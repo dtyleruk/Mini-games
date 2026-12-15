@@ -151,7 +151,9 @@ const Engine=(()=>{
       if(x<0||y<0||x>=g.w||y>=g.h||free[y*g.w+x]>1)continue;
       const mine=flood(g,free,x,y,1);
       // After a turn the computer holds its line for a few moves, as a person would, unless that is unsafe.
-      let v=d===me.d?(hard?1:4):me.cool>0?(hard?-30:-60):0;
+      // ...but it will still turn to face an apple close ahead, or it can circle one for ever.
+      const aim=g.food.some(f=>{for(let k=0;k<4;k++)if(f[0]===x+DX[d]*k&&f[1]===y+DY[d]*k)return true;return false});
+      let v=d===me.d?(hard?1:4):me.cool>0&&!aim?(hard?-30:-60):0;
       const need=hard?len*1.5:6;
       if(mine.size<need)v-=2000-mine.size*4;
       if(Math.abs(ox-x)+Math.abs(oy-y)===1)v-=hard?300:40;

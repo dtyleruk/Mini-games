@@ -55,3 +55,9 @@ test('the easy computer holds its line instead of zigzagging',()=>{
       if(g.over)break;moves++;const t=g.s[0].d!==dir;if(t){turns++;if(prev)back++}prev=t;dir=g.s[0].d}}
   A.ok(turns/moves<.25,'turns on fewer than a quarter of its moves');A.ok(back<turns*.15,'rarely turns twice in a row');
 });
+test('the easy computer does not circle an apple without eating it',()=>{
+  for(let k=0;k<40;k++){const g=E.create(k%2?32:20,k%2?20:25,seeded(300+k));let near=0;
+    while(!g.over&&g.moves<1500){for(let i=0;i<2;i++){const d=E.think(g,i,i===1);g.s[i].q=[];E.turn(g,i,d)}E.step(g);if(g.over)break;
+      const h=g.s[0].b[0];near=g.ate.includes(0)?0:g.food.some(f=>Math.max(Math.abs(f[0]-h[0]),Math.abs(f[1]-h[1]))<=2)?near+1:0;
+      A.ok(near<30,'circled an apple for 30 moves')}}
+});
