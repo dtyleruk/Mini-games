@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Snake Tron</title>
-<meta name="claude:search" content="Snake Tron is a two-player browser game crossing Snake with Tron light cycles. Two glowing snakes, blue and orange, share a dark grid, eat apples to grow and try to trap each other with their tails. First to five rounds wins, on one keyboard, by swiping at each end of a phone, or against the computer.">
+<meta name="claude:search" content="Snake Tron is a two-player browser game crossing Snake with Tron light cycles. Two glowing snakes, blue and orange, share a dark grid, eat apples to grow and try to trap each other with their tails. First to three rounds wins, on one keyboard, by swiping at each end of a phone, or against the computer.">
 <meta name="description" content="Snake meets Tron for two players: eat to grow, then use your tail to trap the other snake.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Tektur:wght@500;800&display=swap" rel="stylesheet">
@@ -172,7 +172,7 @@ if(typeof module!=='undefined')module.exports=Engine;
 
 <script>
 const $=id=>document.getElementById(id),app=$('app'),cv=$('cv'),cx=cv.getContext('2d'),cover=$('cover'),say=$('say');
-const COL=['#3fd8ff','#ff9a2e'],DEEP=['#12647f','#86480c'],GOAL=5;
+const COL=['#3fd8ff','#ff9a2e'],DEEP=['#12647f','#86480c'],GOAL=3;
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,touch=matchMedia('(pointer:coarse)').matches;
 // state: menu (computer plays itself behind the menu), count, play, end (round over), over (match over)
 let state='menu',paused=false,mode='two',wins=[0,0],G=null,acc=0,clock=0,round=0,cell=20,tall=false,bits=[],shake=0,blast=null;
