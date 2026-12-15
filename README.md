@@ -8,13 +8,14 @@ A collection of small browser games made with Claude. Each one is a single page 
 | Redline Ladder: one-button drag racing | [`redline-ladder/`](redline-ladder/) |
 | Bubble Drop: parachute-timing race | [`bubble-drop/`](bubble-drop/) |
 | Claw Snatch: spot-the-tile reaction game against the cats | [`claw-snatch/`](claw-snatch/) |
+| Snake Tron: two snakes, growing tails, one arena | [`snake-tron/`](snake-tron/) |
 
 ## How it fits together
 
 - `index.html` is the home page. It builds the grid of game cards from `games.json`.
 - Each game lives in its own folder as `index.html`, with a `thumb.jpg` for its card.
 - `back.js` adds the "← All games" link to the top of every game page. Each game loads it with `<script src="../back.js" defer></script>`.
-- Every game saves to the browser under its own key prefix (`vgp-`, `bd-`, `redline-ladder-`), so they don't overwrite each other.
+- Every game saves to the browser under its own key prefix (`vgp-`, `bd-`, `redline-ladder-`, `st-`), so they don't overwrite each other.
 
 ## Adding a game
 

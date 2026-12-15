@@ -2,5 +2,6 @@
   {"folder":"vector-grand-prix","title":"Vector Grand Prix","blurb":"Turn-based racing on eleven circuits. Pick a spot in the fan ahead of your car each turn and outfox up to 49 AI rivals, or play a full championship.","tags":["Racing","Turn-based"]},
   {"folder":"redline-ladder","title":"Redline Ladder","blurb":"One-button drag racing. Launch on green, shift on the light, and climb a ladder of eight rivals, spending your winnings on upgrades.","tags":["Racing","Timing"]},
   {"folder":"bubble-drop","title":"Bubble Drop","blurb":"Four bubbles leap from the sky. Open your parachute as late as you dare, land soft, and fight your way up the league.","tags":["Reaction","Timing"]},
-  {"folder":"claw-snatch","title":"Claw Snatch","blurb":"Two dice roll: spot the matching tile and grab it before the cats do. Quick games or a full league against the cats.","tags":["Reaction","Puzzle"]}
+  {"folder":"claw-snatch","title":"Claw Snatch","blurb":"Two dice roll: spot the matching tile and grab it before the cats do. Quick games or a full league against the cats.","tags":["Reaction","Puzzle"]},
+  {"folder":"snake-tron","title":"Snake Tron","blurb":"Snake meets Tron for two players. Eat apples to grow, then use your tail to trap the other snake. Share a keyboard or a phone, or take on the computer.","tags":["2 players","Arcade"]}
 ]
