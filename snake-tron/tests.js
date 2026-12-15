@@ -48,3 +48,10 @@ test('hard computer beats easy computer most of the time, and rounds finish',()=
     A.ok(g.over,'round finished');moves+=m;if(g.winner===h)hard++;else if(g.winner!==null)easy++}
   console.log(`hard ${hard}, easy ${easy}, average ${Math.round(moves/n)} moves`);A.ok(hard>easy*2);
 });
+test('the easy computer holds its line instead of zigzagging',()=>{
+  let moves=0,turns=0,back=0;
+  for(let k=0;k<20;k++){const g=E.create(32,20,seeded(100+k));let prev=false,dir=g.s[0].d;
+    while(!g.over&&g.moves<1500){for(let i=0;i<2;i++){const d=E.think(g,i,false);g.s[i].q=[];E.turn(g,i,d)}E.step(g);
+      if(g.over)break;moves++;const t=g.s[0].d!==dir;if(t){turns++;if(prev)back++}prev=t;dir=g.s[0].d}}
+  A.ok(turns/moves<.25,'turns on fewer than a quarter of its moves');A.ok(back<turns*.15,'rarely turns twice in a row');
+});
