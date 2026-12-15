@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Claw Snatch</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#e6eee4;--panel:#cfe0d3;--text:#0f2f2c;--muted:#4a6b62;--accent:#d9366b;--tile:#f2e7c9;--line:#bfae80;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f2f2c;--panel:#17433e;--text:#f4ecd6;--muted:#9bb8ae;--accent:#ff5d8f}}
+:root[data-theme="dark"]{--bg:#0f2f2c;--panel:#17433e;--text:#f4ecd6;--muted:#9bb8ae;--accent:#ff5d8f}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*:before,*:after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--text);font:600 15px/1.35 Nunito,system-ui,sans-serif;display:flex;justify-content:center}
+#app{width:100%;max-width:440px;padding:10px 12px 18px;display:flex;flex-direction:column;gap:10px}
+h1{font:400 22px 'Dela Gothic One',Nunito,sans-serif;margin:0}
+header{display:flex;align-items:center;justify-content:space-between}
+button{font:inherit;color:inherit;cursor:pointer}
+.ghost-btn,.pill{background:var(--panel);border:0;border-radius:99px;padding:7px 14px;font-weight:800}
+.side{background:var(--panel);border-radius:14px;padding:8px 10px}
+.side .top{display:flex;justify-content:space-between;font-weight:800;margin-bottom:6px}
+.side .top span:last-child{color:var(--muted)}
+.row{display:flex;flex-wrap:wrap;gap:3px;min-height:36px}
+.tile{display:inline-flex;align-items:center;justify-content:center;gap:4px;background:var(--tile);border:2px solid var(--line);border-radius:8px;padding:0;touch-action:manipulation}
+.tile svg{width:19px;height:19px;display:block}
+.tile{width:56px;height:36px;gap:3px}
+
+
+.cats{display:grid;gap:8px}
+
+
+
+
+.pool{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;justify-items:center}
+.slot{height:36px}
+.hit{outline:3px solid var(--accent);outline-offset:1px}
+.mid{display:flex;flex-direction:column;align-items:center;gap:8px}
+.dice{display:flex;gap:12px}
+.die{width:70px;height:70px;background:var(--tile);border:3px solid var(--line);border-radius:16px;display:flex;align-items:center;justify-content:center}
+.die svg{width:44px;height:44px}
+.die.pop{animation:pop .22s ease-out}
+@keyframes pop{from{transform:rotate(-14deg) scale(.6)}to{transform:none}}
+.msg{min-height:22px;font-weight:800;text-align:center}
+.shake{animation:sh .25s}
+@keyframes sh{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.shout{background:var(--accent);color:#fff;border:0;border-radius:14px;padding:14px;font:400 18px 'Dela Gothic One',Nunito,sans-serif}
+.cover{position:fixed;inset:0;background:color-mix(in srgb,var(--bg) 92%,transparent);display:flex;align-items:center;justify-content:center;padding:20px;z-index:5}
+.card{background:var(--panel);border-radius:18px;padding:22px;max-width:360px;width:100%;display:flex;flex-direction:column;gap:14px;max-height:88vh;overflow:auto}
+.card p{margin:0;color:var(--muted)}
+.opts{display:flex;gap:6px;flex-wrap:wrap}
+.opts .pill{border:2px solid transparent}
+.opts .on{border-color:var(--accent)}
+.go{background:var(--accent);color:#fff;border:0;border-radius:14px;padding:13px;font:400 17px 'Dela Gothic One',Nunito,sans-serif}
+.stats{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.stats th,.stats td{text-align:right;padding:6px 4px;border-bottom:1px solid var(--line)}
+.stats th:first-child,.stats td:first-child{text-align:left;color:var(--muted)}
+.stats th{font-weight:800}
+.stats svg{width:16px;height:16px;vertical-align:middle;margin-right:3px}
+.stats .dc{text-align:left;white-space:nowrap}
+.stats td.win{color:var(--accent);font-weight:800}
+.log th:nth-child(3),.log td:nth-child(3),.log th:last-child,.log td:last-child{text-align:left}
+.bt{white-space:nowrap}
+.bt i{display:inline-block;height:14px;border-radius:4px;background:var(--muted);vertical-align:middle;margin-right:6px}
+.bt i.you{background:var(--accent)}
+.bt i.c1{background:#3aa6b9}.bt i.c2{background:#e0a100}.bt i.c3{background:#8e7cc3}
+.bt i.none{opacity:.35;background:repeating-linear-gradient(45deg,var(--muted) 0 3px,transparent 3px 6px)}
+.lg td:nth-child(2),.lg th:nth-child(2){text-align:left}
+.lg tr.me td{color:var(--accent);font-weight:800}
+.rs td{border:0;padding:3px 4px}
+.rs td:nth-child(1){text-align:right;color:var(--text)}
+.rs td:nth-child(2){text-align:center;color:var(--muted)}
+.rs td:nth-child(3){text-align:left}
+.gr td,.gr th{padding:5px 2px;text-align:center;font-size:13px}
+.gr td:first-child,.gr th:first-child{text-align:left;padding-left:0}
+.gr{width:auto;min-width:100%}
+.gr td,.gr th{min-width:34px}
+.gr td:first-child,.gr th:first-child{min-width:74px}
+.gr td.w{font-weight:800;color:var(--text)}
+.gr tr.me td,.rs tr.me td{color:var(--accent);font-weight:800}
+@media(prefers-reduced-motion:reduce){.die.pop,.shake{animation:none}}
+</style><script src="../back.js" defer></script>
+</head><body><div id="app"></div>
+<script>
+const SH=['<circle cx="12" cy="12" r="9"/>','<path d="M12 3 22 21H2z"/>','<rect x="3.5" y="3.5" width="17" height="17" rx="2"/>','<path d="m12 2 2.9 6.6 7.1.7-5.3 4.7 1.5 7L12 17.5 5.8 21l1.5-7L2 9.3l7.1-.7z"/>','<path d="M12 2 22 12 12 22 2 12z"/>','<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/>'];
+const CO=['#d7263d','#1b6ca8','#2a9d5c','#e0a100','#7b3fa0','#e8681a'];
+const sym=i=>`<svg viewBox="0 0 24 24" fill="${CO[i]}">${SH[i]}</svg>`;
+const T=[],MAP={};for(let a=0;a<6;a++)for(let b=a;b<6;b++){MAP[a*6+b]=T.length;T.push([a,b])}
+const DIFF={Easy:[1900,900],Medium:[1150,500],Hard:[780,320]};
+const rnd=n=>Math.floor(Math.random()*n);
+const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+const app=document.getElementById('app');
+let cfg={diff:'Medium',ghosts:false,n:2,mode:'quick',size:6,me:true},S=null,L=null;
+const np=()=>L?2:cfg.n;
+const PL=()=>['you','c1','c2','c3'].slice(0,np()),CATS=()=>PL().slice(1);
+const nm=p=>p==='you'?'You':L&&S?L.names[S.opp]:np()===2?'Cat':'Cat '+p[1];
+const goal=()=>L?5:np()===2?8:6;
+const clr=()=>{if(S){(S.t1||[]).forEach(clearTimeout);clearTimeout(S.t2);clearTimeout(S.t3)}};
+
+const LN=['Whiskers','Mochi','Shadow','Tiger','Luna','Ninja','Pounce','Biscuit','Pepper','Ziggy','Clover','Maple','Bandit','Nimbus','Sushi','Pixel','Olive','Ember','Waffles','Saffron'];
+const ord=n=>n+(['th','st','nd','rd'][n%100>10&&n%100<14?0:n%10]||'th');
+const oppId=()=>{const p=L.rounds[L.r].find(q=>q[0]===0||q[1]===0);return p[0]===0?p[1]:p[0]};
+function simMatch(a,b){
+  const own=Array(21).fill('p'),k={a:L.spd[a],b:L.spd[b]},d=DIFF[cfg.diff],cnt=x=>own.filter(o=>o===x).length;
+  for(let i=0;i<3000;i++){
+    const t=rnd(21),o=own[t];
+    const c=[['a',(d[0]+Math.random()*d[1])*k.a],['b',(d[0]+Math.random()*d[1])*k.b]].sort((p,q)=>p[1]-q[1]);
+    if(c[0][0]===o)continue;
+    own[t]=c[0][0];if(cnt(c[0][0])>=5)break;
+  }
+  const A=cnt('a'),B=cnt('b');return A>B||(A===B&&Math.random()<.5)?[a,b,A,B]:[b,a,B,A];
+}
+function rec(w,l,wt,lt){const W=L.tb[w],O=L.tb[l];W.w++;W.pts+=3;W.tf+=wt;W.ta+=lt;O.l++;O.tf+=lt;O.ta+=wt}
+function leagueInit(){
+  const n=cfg.size,m=cfg.me,k=m?n-1:n,sp=shuf([...Array(k).keys()]).map(i=>.92+i*.2/(k-1)),spd=m?[1,...sp]:sp;
+  const names=m?['You',...shuf([...LN]).slice(0,n-1)]:shuf([...LN]).slice(0,n);
+  let ids=[...Array(n).keys()],rounds=[];
+  for(let r=0;r<n-1;r++){const p=[];for(let i=0;i<n/2;i++)p.push([ids[i],ids[n-1-i]]);rounds.push(p);ids=[ids[0],ids[n-1],...ids.slice(1,n-1)]}
+  L={n,spd,names,me:m,rounds,r:0,tb:names.map(()=>({w:0,l:0,pts:0,tf:0,ta:0})),last:[],hist:[],tab:'t',fin:false};
+  leagueScreen();
+}
+function simRound(){L.last=[];for(const [a,b] of L.rounds[L.r]){const [w,l,wt,lt]=simMatch(a,b);rec(w,l,wt,lt);L.last.push({a,b,sa:w===a?wt:lt,sb:w===a?lt:wt})}L.hist.push(L.last);L.r++;if(L.r>=L.n-1)L.fin=true}
+function leagueAfter(){
+  const o=oppId(),me=S.over==='you',yt=ids('you').length,ot=ids('c1').length;
+  L.last=[];
+  if(me)rec(0,o,yt,ot);else rec(o,0,ot,yt);
+  L.last.push({a:0,b:o,sa:yt,sb:ot});
+  for(const [a,b] of L.rounds[L.r]){if(a===0||b===0)continue;const [w,l,wt,lt]=simMatch(a,b);rec(w,l,wt,lt);L.last.push({a,b,sa:w===a?wt:lt,sb:w===a?lt:wt})}
+  L.hist.push(L.last);L.r++;if(L.r>=L.n-1)L.fin=true;
+  S=null;leagueScreen();
+}
+function standings(){return L.names.map((n,i)=>({i,n,...L.tb[i],td:L.tb[i].tf-L.tb[i].ta})).sort((a,b)=>b.pts-a.pts||b.td-a.td||b.tf-a.tf||a.i-b.i)}
+function leagueScreen(){
+  const rows=standings(),pos=rows.findIndex(r=>r.i===0)+1;
+  const tbl=`<table class='stats lg'><tr><th>#</th><th>Cat</th><th>W</th><th>L</th><th>TD</th><th>Pts</th><th>Rtg</th></tr>${rows.map((r,k)=>`<tr class='${L.me&&r.i===0?'me':''}'><td>${k+1}</td><td>${r.n}</td><td>${r.w}</td><td>${r.l}</td><td>${r.td>0?'+':''}${r.td}</td><td>${r.pts}</td><td>${r.i===0&&L.me?'–':Math.round(100/L.spd[r.i])}</td></tr>`).join('')}</table><p>Pts: 3 per win. TD: tiles won minus tiles lost. Rtg: speed rating, higher is faster.</p>`;
+  const last=L.last.length?`<p>Last round: ${L.last.map(m=>`${L.names[m.a]} ${m.sa}\u2013${m.sb} ${L.names[m.b]}`).join(' \u00b7 ')}</p>`:'';
+  const nms=i=>L.names[i];
+  const mk=m=>`<tr class='${L.me&&(m.a===0||m.b===0)?'me':''}'><td style='font-weight:${m.sa>m.sb?800:600}'>${nms(m.a)}</td><td>${m.sa}–${m.sb}</td><td style='font-weight:${m.sb>m.sa?800:600}'>${nms(m.b)}</td></tr>`;
+  const res=L.hist.length?L.hist.map((rd,k)=>`<p>Round ${k+1}</p><table class='stats rs'>${rd.map(mk).join('')}</table>`).join(''):'<p>No results yet. Play your first match.</p>';
+  const H={};L.hist.forEach(rd=>rd.forEach(m=>{H[m.a+'-'+m.b]=[m.sa,m.sb];H[m.b+'-'+m.a]=[m.sb,m.sa]}));
+  const od=rows.map(r=>r.i);
+  const grid=`<div style='overflow-x:auto'><table class='stats gr'><tr><th></th>${od.map(j=>`<th>${nms(j).slice(0,3)}</th>`).join('')}</tr>${od.map(i=>`<tr class='${L.me&&i===0?'me':''}'><td>${nms(i)}</td>${od.map(j=>{if(i===j)return '<td>·</td>';const h=H[i+'-'+j];return h?`<td class='${h[0]>h[1]?'w':''}'>${h[0]}–${h[1]}</td>`:'<td></td>'}).join('')}</tr>`).join('')}</table></div><p>Tiles won–lost, row cat against column cat. Bold = win.</p>`;
+  const tb2=(k,l)=>`<button class='pill ${L.tab===k?'on':''}' data-lgtab='${k}'>${l}</button>`;
+  const tabsL=`<div class='opts'>${tb2('t','Table')}${tb2('r','Results')}${tb2('g','Grid')}</div>`;
+  const view=L.tab==='r'?res:L.tab==='g'?grid:tbl+last;
+  let body;
+  if(L.fin)body=`${L.me?`<h1>${ord(pos)} of ${L.n}</h1><p>${pos===1?'League champion!':pos<=3?'Podium finish.':'Better luck next season.'}</p>`:`<h1>Final table</h1><p>${rows[0].n} wins the league.</p>`}${tabsL}${view}<button class='go' data-start='1'>New league</button>`;
+  else if(!L.me)body=`<h1>Round ${L.r+1} of ${L.n-1}</h1><p>${L.rounds[L.r].length} matches to simulate this round.</p>${tabsL}${view}<button class='go' data-simr='1'>Sim round</button><button class='ghost-btn' data-sima='1'>Sim all remaining rounds</button>`;
+  else{const o=oppId();body=`<h1>Round ${L.r+1} of ${L.n-1}</h1><p>Next: you vs ${L.names[o]} (speed rating ${Math.round(100/L.spd[o])}). First to 5 tiles.</p>${tabsL}${view}<button class='go' data-lgplay='1'>Play match</button>`}
+  app.innerHTML=`<header><h1>Claw Snatch</h1><button class='ghost-btn' data-menu='1'>Quit</button></header><div class='card' style='max-width:none'>${body}</div>`;
+}
+function menu(){L=null;
+  app.innerHTML=`<header><h1>Claw Snatch</h1></header><div class="cover"><div class="card">
+  <h1>Claw Snatch</h1>
+  <p>Two dice roll. Spot the tile showing the same two symbols and tap it before the cats do. Tiles can be stolen, and the owner can defend one by tapping it first. First to ${goal()} wins.</p>
+  <div class='opts'><button class='pill ${cfg.mode=='quick'?'on':''}' data-mode='quick'>Quick game</button><button class='pill ${cfg.mode=='league'?'on':''}' data-mode='league'>League</button></div>${cfg.mode=='league'?`<div class='opts'>${[4,6,8,12,16,20].map(n=>`<button class='pill ${cfg.size==n?'on':''}' data-size='${n}'>${n} in league</button>`).join('')}</div><div class='opts'><button class='pill ${cfg.me?'on':''}' data-me='1'>I play</button><button class='pill ${!cfg.me?'on':''}' data-me='0'>AI only</button></div><p>${cfg.me?'Everyone plays everyone once. You play each cat in a first-to-5 match while the cats play each other behind the scenes. Win = 3 points.':'Watch the cats play a full league, one round at a time or all at once, then explore the results.'}</p>`:`<div class='opts'>${[2,3,4].map(n=>`<button class='pill ${cfg.n==n?'on':''}' data-n='${n}'>${n} players</button>`).join('')}</div>`}
+  <div class="opts">${Object.keys(DIFF).map(d=>`<button class="pill ${cfg.diff==d?'on':''}" data-diff="${d}">${d}</button>`).join('')}</div>
+  <div class="opts"><button class="pill ${cfg.ghosts?'on':''}" data-gh="1">Ghost tiles: ${cfg.ghosts?'on':'off'}</button></div>
+  <p>${cfg.ghosts?'Five tiles are removed. When a removed tile rolls, hit Cobra Paw! first to take a random tile from the pool.':'Turn on ghost tiles for a harder variant.'}</p>
+  <button class="go" data-start="1">Start game</button></div></div>`;
+}
+function start(opp){
+  clr();
+  const owner=Array(21).fill('pool');
+  if(cfg.ghosts)shuf([...owner.keys()]).slice(0,5).forEach(i=>owner[i]='ghost');
+  S={owner,order:shuf([...owner.keys()]),phase:'idle',target:null,dice:null,locked:false,msg:'Get ready…',hit:null,over:null,fresh:false,rt:Object.fromEntries(PL().map(p=>[p,[]])),miss:0,t0:0,log:[],tab:'sum',t1:[],opp};
+  render();S.t3=setTimeout(roll,1200);
+}
+const ids=p=>S.owner.map((o,i)=>o===p?i:-1).filter(i=>i>=0);
+const canTake=w=>S.owner[S.target]==='ghost'?S.owner.includes('pool'):true;
+function roll(){
+  const a=rnd(6),b=rnd(6);S.dice=[a,b];S.target=MAP[Math.min(a,b)*6+Math.max(a,b)];
+  S.phase='live';S.locked=false;S.hit=null;S.msg='Snatch it!';S.fresh=true;render();S.fresh=false;S.t0=performance.now();
+  const d=DIFF[cfg.diff];
+  const k=L?L.spd[S.opp]:1;
+  S.t1=CATS().map(c=>setTimeout(()=>{if(S.phase==='live'&&canTake(c))end(c)},(d[0]+Math.random()*d[1])*k));
+  S.t2=setTimeout(()=>end(null),4500);
+}
+function end(w){
+  if(S.phase!=='live')return;clr();S.phase='resolved';
+  const o=S.owner[S.target];S.hit=S.target;
+  const ms=performance.now()-S.t0;if(w)S.rt[w].push(ms);S.log.push({d:S.dice,w,ms,gh:o==='ghost',lk:S.locked,df:!!w&&o===w});
+  if(!w){S.msg='Nobody grabbed it.'}
+  else{
+    let id=S.target;
+    if(o==='ghost'){id=shuf(S.owner.map((x,i)=>x==='pool'?i:-1).filter(i=>i>=0))[0];S.hit=id;S.msg=w==='you'?'Cobra Paw! You take a tile from the pool.':nm(w)+' shouts first and takes a tile.'}
+    else if(o===w)S.msg=w==='you'?'You defended your tile!':nm(w)+' defended its tile.';
+    else S.msg=w==='you'?(o==='pool'?'Got it!':'You stole it from '+nm(o)+'!'):(o==='you'?nm(w)+' stole your tile!':o==='pool'?nm(w)+' was faster.':nm(w)+' stole from '+nm(o)+'.');
+    S.owner[id]=w;
+    if(ids(w).length>=goal()){S.over=w;S.phase='over';render();return}
+  }
+  render();S.t3=setTimeout(roll,1700);
+}
+function tap(id){
+  if(S.phase!=='live'||S.locked)return;
+  if(id===S.target&&S.owner[id]!=='ghost')return end('you');
+  lock();
+}
+function shout(){
+  if(S.phase!=='live'||S.locked)return;
+  if(S.owner[S.target]==='ghost'&&canTake('you'))return end('you');
+  lock();
+}
+function lock(){S.locked=true;S.miss++;S.msg='Wrong grab. You’re locked out this roll.';render();const m=document.querySelector('.msg');m&&m.classList.add('shake')}
+const st=a=>a.length?{n:a.length,avg:Math.round(a.reduce((x,y)=>x+y,0)/a.length),best:Math.round(Math.min(...a))}:null;
+function statsHtml(){
+  const P=PL(),R=P.map(p=>st(S.rt[p])),y=R[0],cs=R.slice(1).filter(Boolean);
+  const r=(l,k,u)=>`<tr><td>${l}</td>${R.map(s=>`<td>${s?s[k]+u:'–'}</td>`).join('')}</tr>`;
+  let diff='';
+  if(y&&cs.length){const b=Math.min(...cs.map(s=>s.avg)),who=np()===2?'the cat':'the quickest cat';diff=`<p>${y.avg<b?'You were '+(b-y.avg)+' ms quicker on average than '+who+'.':'You were '+(y.avg-b)+' ms slower on average than '+who+'.'}</p>`}
+  return `<table class="stats"><tr><th></th>${P.map(p=>`<th>${nm(p)}</th>`).join('')}</tr>${r('Rolls won','n','')}${r('Average reaction','avg',' ms')}${r('Fastest','best',' ms')}<tr><td>Wrong grabs</td><td>${S.miss}</td>${CATS().map(()=>'<td>–</td>').join('')}</tr></table>${diff}`;
+}
+function logHtml(){
+  const mx=Math.max(...S.log.map(r=>r.ms),1);
+  const rows=S.log.map((r,i)=>`<tr><td>${i+1}</td><td class="dc">${sym(r.d[0])}${sym(r.d[1])}</td><td class="${r.w==='you'?'win':''}">${r.w?nm(r.w):'Nobody'}${r.gh?' (ghost)':''}${r.df?' (defended)':''}${r.lk?' · you were locked out':''}</td><td class="bt"><i class="${r.w||'none'}" style="width:${Math.max(3,r.ms/mx*64)}px"></i><span>${r.w?Math.round(r.ms)+' ms':'–'}</span></td></tr>`).join('');
+  return `<table class="stats log"><tr><th>#</th><th>Dice</th><th>Snatched by</th><th>Time</th></tr>${rows}</table>`;
+}
+function tabsHtml(){
+  const t=S.tab,b=(k,l)=>`<button class="pill ${t===k?'on':''}" data-tab="${k}">${l}</button>`;
+  return `<div class="opts">${b('sum','Summary')}${b('log','Per roll')}</div>${t==='sum'?statsHtml():logHtml()}`;
+}
+const tile=(id,cls='')=>`<button class="tile ${cls} ${S.hit===id?'hit':''}" data-id="${id}" aria-label="Tile">${sym(T[id][0])}${sym(T[id][1])}</button>`;
+const panel=p=>{const t=ids(p);return `<div class="side"><div class="top"><span>${nm(p)}</span><span>${t.length} / ${goal()}</span></div><div class="row" style="min-height:${Math.ceil(goal()/6)*39-3}px">${t.map(i=>tile(i)).join('')}</div></div>`};
+function render(){
+  app.innerHTML=`<header><h1>Claw Snatch</h1><button class="ghost-btn" data-menu="1">New game</button></header>
+  <div class="cats m${np()}" style="grid-template-columns:1fr">${CATS().map(panel).join('')}</div>
+  <div class="mid"><div class="dice">${S.dice?S.dice.map(d=>`<div class="die ${S.fresh?'pop':''}">${sym(d)}</div>`).join(''):'<div class="die"></div><div class="die"></div>'}</div>
+  <div class="msg">${S.msg}</div></div>
+  <div class="pool">${S.order.map(i=>S.owner[i]==='pool'?tile(i):'<div class="slot"></div>').join('')}</div>
+  ${panel('you')}
+  ${cfg.ghosts?'<button class="shout" data-shout="1">Cobra Paw!</button>':''}
+  ${S.over?`<div class="cover"><div class="card"><h1>${S.over==='you'?'You win!':nm(S.over)+' wins'}</h1><p>${S.over==='you'?'Master Meow nods.':'Master Meow is disappointed. Try again.'}</p>${tabsHtml()}<button class="go" ${L?'data-lg="1"':'data-start="1"'}>${L?'Continue':'Play again'}</button></div></div>`:''}`;
+}
+app.addEventListener('pointerdown',e=>{
+  const t=e.target.closest('[data-id],[data-shout]');if(!t)return;
+  if(t.dataset.id!==undefined&&S&&!S.over){e.preventDefault();return tap(+t.dataset.id)}
+  if(t.dataset.shout)return shout();
+});
+app.addEventListener('click',e=>{
+  const t=e.target.closest('[data-menu],[data-start],[data-diff],[data-gh],[data-tab],[data-n],[data-mode],[data-size],[data-lg],[data-lgplay],[data-lgtab],[data-simr],[data-sima],[data-me]');if(!t)return;
+  if(t.dataset.simr){simRound();return leagueScreen()}
+  if(t.dataset.sima){while(!L.fin)simRound();return leagueScreen()}
+  if(t.dataset.me){cfg.me=t.dataset.me==='1';return menu()}
+  if(t.dataset.lgtab){L.tab=t.dataset.lgtab;return leagueScreen()}
+  if(t.dataset.mode){cfg.mode=t.dataset.mode;return menu()}
+  if(t.dataset.size){cfg.size=+t.dataset.size;return menu()}
+  if(t.dataset.lgplay)return start(oppId());
+  if(t.dataset.lg)return leagueAfter();
+  if(t.dataset.tab){S.tab=t.dataset.tab;return render()}
+  if(t.dataset.menu){clr();S=null;return menu()}
+  if(t.dataset.n){cfg.n=+t.dataset.n;return menu()}
+  if(t.dataset.diff){cfg.diff=t.dataset.diff;return menu()}
+  if(t.dataset.gh){cfg.ghosts=!cfg.ghosts;return menu()}
+  if(t.dataset.start)cfg.mode==='league'?leagueInit():start();
+});
+menu();
+</script></body></html>

@@ -1,0 +1,1080 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vector Grand Prix</title>
+<meta name="claude:search" content="A turn-based top-down racing game on eleven circuits, from a narrow harbour street track to a floodlit desert one, each with its own scenery. Each turn you tap a spot inside a fan-shaped zone in front of your car, set by how hard you can accelerate, brake and steer. Race up to 49 AI rivals that bump and block, play a six-race championship with F1-style points, or watch an all-AI race or whole AI season, then see a replay. Like paper-and-pencil vector racing or Racetrack.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700;800&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: trackside, punchy, a race programme at a club circuit
+   IDEA: the paper "vector racing" game drawn as a painted circuit seen from the commentary box
+   PICTURE: the circuit itself fills the screen; yellow fan of reachable spots ahead of a red car
+   COLOUR and TYPE: mown-grass green ground, asphalt grey, kerb red/white, signal yellow; Barlow Condensed + Barlow
+   LAYOUT: slim title + timing strip, the board large, controls and rules beneath */
+:root{color-scheme:dark;--bg:#1d4a2a;--deep:#123320;--ink:#f3f6ef;--mute:#b9cdb9;--yel:#ffd23f;--red:#e63946;--asph:#3a3e44}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.num{font-family:"Barlow Condensed",system-ui,sans-serif}
+button,select{font:600 16px Barlow,system-ui,sans-serif;min-height:44px;border-radius:10px;border:2px solid #ffffff30;background:var(--deep);color:var(--ink);padding:0 16px;cursor:pointer}
+button:focus-visible,select:focus-visible,canvas:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script src="../back.js" defer></script>
+</head>
+<body>
+<style>
+.top{max-width:1240px;margin:auto;padding:16px max(3vw,14px) 8px;display:flex;flex-wrap:wrap;gap:10px 24px;align-items:flex-end;justify-content:space-between}
+h1{margin:0;font-size:clamp(32px,6vw,48px);line-height:1;font-weight:800;letter-spacing:.5px}
+h1 span{color:var(--yel)}
+.timing{display:flex;flex-wrap:wrap;gap:6px}
+.t{background:var(--deep);border-radius:10px;padding:6px 12px;min-width:74px}
+.t small{display:block;color:var(--mute);font-size:13px;line-height:1.2}
+.t .num{font-size:26px;font-weight:700;line-height:1.1;white-space:nowrap}
+@media(max-width:600px){.timing{flex-wrap:nowrap;width:100%}.t{flex:1;min-width:0;padding:5px 8px}.t .num{font-size:22px}}
+</style>
+<header class="top">
+  <h1>Vector <span>Grand Prix</span></h1>
+  <div class="timing" aria-live="polite">
+    <div class="t"><small>Turn</small><div class="num" id="hTurn">0</div></div>
+    <div class="t"><small>Speed</small><div class="num" id="hSpeed">0</div></div>
+    <div class="t"><small>Lap</small><div class="num" id="hLap">1/1</div></div>
+    <div class="t"><small id="hPosL">Position</small><div class="num" id="hPos">–</div></div>
+    <div class="t"><small id="hBestL">Best</small><div class="num" id="hBest">–</div></div>
+  </div>
+</header>
+
+<style>
+.stage{max-width:1240px;margin:auto;padding:0 max(3vw,14px)}
+.board{position:relative;border-radius:16px;overflow:hidden;box-shadow:0 12px 40px #0006;background:var(--deep)}
+canvas{display:block;width:100%;height:auto;touch-action:manipulation;cursor:crosshair}
+.msg{position:absolute;left:50%;top:12px;transform:translateX(-50%);background:#111c;color:#fff;padding:6px 14px;border-radius:999px;font-weight:600;font-size:15px;pointer-events:none;opacity:0;transition:opacity .25s;max-width:92%;text-align:center}
+.msg.on{opacity:1}
+.done{position:absolute;inset:0;display:none;place-items:center;background:#0b1f12cc;padding:10px}
+.done.on{display:grid}
+.card{background:var(--deep);border:2px solid var(--yel);border-radius:16px;padding:18px 24px;text-align:center;max-width:100%;max-height:100%;display:flex;flex-direction:column;min-height:0}
+.card h2{margin:0 0 4px;font-size:clamp(28px,7vw,40px);line-height:1.05;color:var(--yel)}
+.card p{margin:0 0 14px;color:var(--mute)}
+.res{margin:0 auto 14px;padding:0 6px 0 0;list-style:none;flex:0 1 auto;min-height:48px;overflow-y:auto;min-width:min(100%,260px);text-align:left;width:max-content;max-width:100%;font-size:16px}
+.res li{display:flex;gap:10px;align-items:center;padding:2px 0}.res b{min-width:1.6em}.res li>span:nth-child(3){flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.res .tm{white-space:nowrap}.res .gain{color:var(--yel);font-size:14px;margin-left:6px}.res .tm{margin-left:auto;padding-left:16px;font-variant-numeric:tabular-nums;color:var(--mute)}
+.card button{background:var(--yel);color:#1a1a1a;border-color:var(--yel)}
+.card .btns{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}.card button.alt{background:transparent;color:var(--ink);border-color:#ffffff60}
+.rep{position:absolute;left:10px;top:10px;display:none;gap:6px;align-items:center;flex-wrap:wrap;max-width:calc(100% - 20px)}
+.rep.on{display:flex}.rep .num{background:#0d1a12cc;border-radius:10px;padding:0 10px;line-height:44px;font-size:19px;font-weight:700;white-space:nowrap}
+.rep button{background:#0d1a12cc;border-color:#ffffff40;padding:0 10px;min-width:44px}
+.zoom{position:absolute;right:10px;bottom:10px;display:flex;gap:6px}
+.setup{position:absolute;inset:0;display:none;place-items:center;background:#0b1f12b3;padding:10px}
+.setup.on{display:grid}
+.setup .card{max-width:min(100%,520px);width:100%;overflow-y:auto;padding:14px 18px}
+.setup h2{font-size:clamp(24px,6vw,34px);margin-bottom:2px}
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px;text-align:left;margin:6px 0 4px}
+.opts label{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--mute)}.opts label[hidden]{display:none}
+.opts select{width:100%}
+.opts select:disabled{opacity:.45}
+#sNote{margin:6px 0 10px;min-height:1.4em;font-size:15px}
+.t .num .of{font-size:.6em;color:var(--mute);font-weight:600}
+.go{position:absolute;left:10px;bottom:10px;min-width:96px;font:800 22px/1 "Barlow Condensed",sans-serif;background:var(--yel);color:#1a1a1a;border-color:var(--yel);box-shadow:0 4px 14px #0007;display:none}
+.go.on{display:block}
+.zoom button{width:44px;padding:0;font:700 24px/1 "Barlow Condensed",sans-serif;background:#0d1a12cc;border-color:#ffffff40}
+.zoom button:disabled{opacity:.35;cursor:default}
+</style>
+<main class="stage">
+  <div class="board">
+    <canvas id="cv" width="1000" height="650" tabindex="0" aria-label="Race track. Click inside the yellow zone to move."></canvas>
+    <div class="msg" id="msg"></div>
+    <button class="go" id="go">Go</button>
+    <div class="zoom"><button id="zOut" aria-label="Zoom out">−</button><button id="zIn" aria-label="Zoom in">+</button></div>
+    <div class="done" id="done"><div class="card"><h2 id="dTitle">Chequered flag!</h2><p id="dText"></p><ol class="res" id="dList"></ol><div class="btns"><button id="again">Race again</button><button id="watch" class="alt">Watch replay</button><button id="simRest" class="alt" hidden>Simulate the rest</button><button id="cTable" class="alt" hidden>Full results</button><button id="cSetup" class="alt">Setup</button><button id="newSeason" class="alt" hidden>New season</button></div></div></div>
+    <div class="setup on" id="setup"><div class="card">
+      <h2>Race setup</h2>
+      <div class="opts">
+        <label>Mode<select id="mode"><option value="race">Race</option><option value="watch">Watch AI</option><option value="champ">Championship</option><option value="champai">AI season</option></select></label>
+        <label>Track<select id="track"></select></label>
+        <label>Rivals<select id="rivals"><option>0</option><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>9</option><option>14</option><option>19</option><option>29</option><option>49</option></select></label>
+        <label>Level<select id="lv"><option value="1">Easy</option><option value="2" selected>Medium</option><option value="3">Hard</option><option value="mixed">Mixed</option></select></label>
+        <label>Laps<select id="laps"><option>1</option><option>2</option><option>3</option></select></label>
+        <label id="slenL" hidden>Season<select id="slen"><option value="6">6 races</option><option value="11">11 races</option></select></label>
+        <label id="startL">Your grid slot<select id="start"><option value="back">Back</option><option value="middle">Middle</option><option value="front">Pole</option><option value="random">Random</option></select></label>
+      </div>
+      <p id="sNote"></p>
+      <div class="btns"><button id="begin">Start race</button><button id="sNew" class="alt" hidden>New season</button></div>
+    </div></div>
+    <div class="rep" id="rep"><span class="num" id="repT">Turn 1</span><button id="repPlay">Pause</button><button id="repSpeed">1×</button><button id="repExit">Exit</button></div>
+  </div>
+</main>
+
+<style>
+.bar{max-width:1240px;margin:auto;padding:14px max(3vw,14px);display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.hint{margin-left:auto;color:var(--mute);font-size:15px}
+.rules{max-width:1240px;margin:auto;padding:4px max(3vw,14px) 40px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px}
+.rule{background:var(--deep);border-radius:12px;padding:12px 16px}
+.rule h2{margin:0 0 2px;font-size:22px;line-height:1.1}
+.rule p{margin:0;color:var(--mute);font-size:15px}
+.rule.wide{grid-column:1/-1}
+.tracks{margin:4px 0 0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:4px 20px;color:var(--mute);font-size:15px}
+.tracks b{color:var(--ink);font-weight:600}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+@media(max-width:600px){.hint{margin-left:0;width:100%}}
+</style>
+<section class="bar">
+  <button id="undo">Undo</button>
+  <button id="restart">Restart</button>
+  <button id="toSetup">Setup</button>
+  <button id="ghostT" aria-pressed="true">Next fan: on</button>
+  <span class="hint" id="hint">Click in or near the yellow fan to move there; the faint car shows where you will go.</span>
+</section>
+<style>
+.season{max-width:1240px;margin:auto;padding:4px max(3vw,14px) 18px}
+.season h2{margin:0;font-size:28px;line-height:1.1}
+.season .scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.season .sub{margin:2px 0 10px;color:var(--mute);font-size:15px}
+.stab{border-collapse:separate;border-spacing:0 3px;font-size:15px;min-width:100%}
+.stab th{font:600 13px Barlow,sans-serif;color:var(--mute);text-align:center;padding:2px 4px;white-space:nowrap}
+.stab th.l,.stab td.l{text-align:left}
+.stab td{background:var(--deep);padding:6px 4px;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums}
+.stab td:first-child{border-radius:8px 0 0 8px;padding-left:10px;font-weight:700}.stab td:last-child{border-radius:0 8px 8px 0;padding-right:10px;font-weight:700}
+.stab td.nm{max-width:9em;overflow:hidden;text-overflow:ellipsis}
+.stab .r{min-width:2.2em;border-radius:6px;display:inline-block;padding:1px 0;font-weight:600}
+.stab .p1{background:#e9c046;color:#1a1a1a}.stab .p2{background:#c9ced6;color:#1a1a1a}.stab .p3{background:#c98a52;color:#1a1a1a}
+.stab .pts{background:#2f7a4a}.stab .out{color:var(--mute)}.stab .tbd{color:#ffffff40}
+.stab tr.me td{background:#3a3418}.stab tr.me td.nm{color:var(--yel)}
+.stab th:nth-child(-n+2),.stab td:nth-child(-n+2){position:sticky;z-index:1}.stab th:nth-child(-n+2){background:var(--bg)}
+.stab th:first-child,.stab td:first-child{left:0;width:2.2em;min-width:2.2em}.stab th:nth-child(2),.stab td:nth-child(2){left:2.2em}
+@media(max-width:600px){.stab{font-size:13px}.stab th{font-size:11px;padding:2px 1px}.stab td{padding:5px 1px}
+  .stab td:first-child{padding-left:7px}.stab td:last-child{padding-right:7px}.stab .r{min-width:1.75em}.stab td.nm{max-width:6.8em}.stab .sw{width:9px;height:9px;margin-right:4px}}
+</style>
+<section class="season" id="season" hidden>
+  <h2>Championship</h2>
+  <p class="sub" id="seasonSub"></p>
+  <div class="scroll"><table class="stab" id="seasonTab"></table></div>
+</section>
+
+<section class="rules">
+  <div class="rule wide"><h2>Tracks</h2><ul class="tracks" id="trackList"></ul></div>
+  <div class="rule"><h2><span class="sw" style="background:var(--yel)"></span>The fan</h2><p>Its near edge is full braking, its far edge full throttle. The dashed arc is coasting at your current speed.</p></div>
+  <div class="rule"><h2>Speed and steering</h2><p>While you aim, a faint fan shows where you could go the turn after (turn it off with Next fan). If it turns red, every spot in it leaves the track. Accelerate up to +28 or brake up to −40 a turn, top speed 150. The faster you go, the narrower you can turn: ±70° from rest down to ±22° flat out.</p></div>
+  <div class="rule"><h2>Off the tarmac</h2><p>If your line leaves the track you spin: you stop just inside the edge, facing down the track, and sit out the next turn.</p></div>
+  <div class="rule"><h2><span class="sw" style="background:#2f6fe0"></span><span class="sw" style="background:#f08a24"></span><span class="sw" style="background:#8e5bd6"></span>The grid</h2><p>Up to 49 rivals line up two by two. Choose your slot: back, middle, pole or random. Watch AI puts an AI in your car too and shows the race live, a turn at a time. Each turn the cars move one at a time, leader first, so you wait for everyone ahead of you. Easy rivals look one move ahead, Medium two, Hard three. Mixed gives you Hard, Medium and Easy cars in turn, the hardest nearest the front.</p></div>
+  <div class="rule"><h2>Bumping</h2><p>Drive into another car and you stop where you touch, keeping half the speed of that move. The car you hit is unharmed. The leader moves first, so the car behind sees where it went and has to find a way past. A car that has finished leaves the track.</p></div>
+  <div class="rule"><h2>Winning</h2><p>AI season runs the same championship with every car driven by the AI, raced live; you can also simulate the rest in one go. It is saved separately from your own season. Championship: a season is 6 races on the original tracks, or 11 on every track. The top ten score 25, 18, 15, 12, 10, 8, 6, 4, 2 and 1. Race 1 starts from a random grid; after that the leader starts last. Ties go to the driver with more wins, then more seconds, and so on. The season is saved on this device, so you can stop between races. When the race ends you can watch a replay of the whole field from the grid. Times are counted in turns. If two cars finish in the same turn, the one that crossed the line first wins (cars move one at a time, leader first). Your best time for each race length is kept on this device.</p></div>
+</section>
+<style>
+.tests{max-width:1240px;margin:auto;padding:0 max(3vw,14px) 48px}
+.tests ol{margin:12px 0 0;padding-left:1.4em;color:var(--mute);font-size:15px}
+.tests li.pass::marker{color:#7be08a}.tests li.fail{color:#ffb3b8}
+.tests .sum{margin-left:12px;font-weight:600}
+</style>
+<section class="tests">
+  <button id="runTests">Run self-tests</button><span class="sum" id="testSum"></span>
+  <ol id="testOut"></ol>
+</section>
+
+<script id="engine">
+// Game engine: rules, track and rival AI. No DOM, so tests.js can run it under Node too.
+var VGP=(()=>{
+const W=1000,H=650,ACC=28,BRK=40,VMAX=150,CAR_R=10;
+let rng=Math.random;
+
+// Tracks: the original is a closed Catmull-Rom curve through control points (ctrl), starting at the first one.
+// The rest are straights joined by circular corners (corners: [x, y, radius] in driving order), like real circuits.
+// half is half the tarmac width. Centreline points are spaced about 5.56 units apart, so N depends on length.
+const TRACKS=[
+  {id:'club',name:'Club Circuit',theme:'club',half:46,blurb:'The original: a bit of everything.',
+   ctrl:[[150,330],[175,160],[330,85],[500,120],[600,250],[700,215],[790,120],[915,190],[905,400],[770,540],[560,500],[420,575],[230,560],[150,460]]},
+  {id:'riviera',name:'Riviera',theme:'street',half:30,startAt:0.55,blurb:'Monaco-inspired. The narrowest track: square street corners, the Grand Hotel hairpin, a long curving tunnel, a harbour chicane and the pool esses.',
+   corners:[[140,430,30],[440,430,30],[480,250,150],[560,120,60],[720,110,45],[790,220,35],[625,300,40],[850,415,45],[930,470,90],[860,548,60],[650,548,20],[610,518,20],[560,548,22],[420,550,40],[340,512,30],[270,556,30],[170,556,30]]},
+  {id:'royal',name:'Royal Park',theme:'park',half:52,startAt:0.55,blurb:'Monza-inspired. The widest and fastest: enormous straights broken by tight chicanes, two Lesmos and a huge final Parabolica.',
+   corners:[[140,560,150],[700,565,25],[745,500,25],[800,520,40],[935,420,220],[905,250,22],[860,215,22],[880,110,60],[780,80,70],[330,265,30],[280,330,30],[210,300,40]]},
+  {id:'ardennes',name:'Ardennes',theme:'forest',half:40,startAt:0.6,blurb:'Spa-inspired. Long and fast through the forest: La Source hairpin, Eau Rouge, the Kemmel straight, Pouhon and the bus stop.',
+   corners:[[150,560,35],[140,110,56],[310,255,60],[355,332,60],[435,240,80],[720,90,35],[790,140,35],[845,200,60],[935,300,52],[712,350,90],[838,460,90],[945,520,50],[900,600,40],[260,600,22],[215,560,22]]},
+  {id:'airfield',name:'Old Airfield',theme:'airfield',half:46,startAt:0.5,blurb:'Silverstone-inspired. Flat and open on an old airbase: Abbey, the Loop, Copse, the Maggotts-Becketts esses, Hangar straight and Club.',
+   corners:[[190,530,50],[560,575,90],[800,560,32],[790,425,35],[905,330,60],[885,165,45],[720,85,70],[620,150,35],[545,80,35],[470,150,35],[395,85,45],[150,225,50],[115,385,35]]},
+  {id:'desert',name:'Desert Night',theme:'desert',half:44,startAt:0.6,blurb:'Bahrain-inspired, raced under floodlights. Stop-start: long straights into hairpins, and a twisty infield.',
+   corners:[[120,560,40],[840,560,52],[625,380,40],[885,290,35],[880,130,60],[680,100,30],[560,230,50],[400,150,30],[250,110,40],[120,200,40],[300,330,40],[180,440,35]]},
+  {id:'island',name:'Island',theme:'island',half:36,startAt:0.45,blurb:'Montreal-inspired. A narrow ribbon round an island: a long back straight into the final chicane, a run of esses and a tight hairpin at the far end.',
+   corners:[[690,150,26],[905,150,40],[930,270,40],[840,330,60],[690,350,50],[570,410,40],[500,360,34],[430,410,34],[290,430,60],[175,350,45],[120,215,40],[200,150,40],[600,150,22],[640,195,22]]},
+  {id:'alpine',name:'Alpine Ring',theme:'alpine',half:44,startAt:0.5,blurb:'Red Bull Ring-inspired. Short and punchy in the mountains: three long straights, two hairpins and fast sweepers back down.',
+   corners:[[150,520,70],[600,560,45],[915,150,50],[420,110,40],[330,250,70],[480,330,60],[330,420,55],[230,300,50]]},
+  {id:'dunes',name:'Dunes',theme:'beach',half:40,startAt:0.55,blurb:'Zandvoort-inspired. Tight and twisting through the sand dunes by the sea, with a long curving run onto the main straight.',
+   corners:[[150,500,80],[880,540,45],[870,420,40],[720,380,45],[760,250,50],[600,190,40],[440,250,50],[330,180,45],[160,190,45],[250,330,40],[110,380,40]]},
+  {id:'marina',name:'Marina Night',theme:'nightcity',half:36,startAt:0.5,blurb:'Singapore-inspired. A street circuit at night: square corners through a lit-up city beside the bay.',
+   corners:[[120,560,26],[520,560,26],[520,450,24],[680,450,24],[680,560,26],[900,560,40],[900,330,30],[760,330,24],[760,200,24],[900,200,30],[880,90,40],[430,90,26],[430,220,24],[280,220,24],[280,330,24],[120,330,26]]},
+  {id:'bowl',name:'The Bowl',theme:'tropical',half:42,startAt:0.4,blurb:'Interlagos-inspired. The Senna S, a twisty infield and a long sweeping climb back to the line, among hillside houses and palms.',
+   corners:[[850,560,90],[200,560,40],[120,470,35],[230,400,40],[380,460,55],[612,445,60],[420,245,45],[250,260,50],[330,110,60],[620,110,60],[780,240,60],[900,420,80]]}
+];
+function cr(p0,p1,p2,p3,t){const t2=t*t,t3=t2*t;return [0,1].map(k=>.5*(2*p1[k]+(-p0[k]+p2[k])*t+(2*p0[k]-5*p1[k]+4*p2[k]-p3[k])*t2+(-p0[k]+3*p1[k]-3*p2[k]+p3[k])*t3))}
+const G=4,GW=Math.ceil(W/G)+1,GH=Math.ceil(H/G)+1,built={};
+// Build a track once: evenly spaced centreline, plus a lookup grid of distance to the centreline and nearest index.
+// Straights joined by circular corners. corners: [[x, y, radius], ...] in driving order; the start line sits
+// startAt of the way along the straight from the first corner to the second. Returns a closed list of points ~2 units apart.
+function fillet(corners, startAt) {
+  const n = corners.length, cs = [];
+  for (let i = 0; i < n; i++) {
+    const [px, py, r0] = corners[i], [ax, ay] = corners[(i - 1 + n) % n], [bx, by] = corners[(i + 1) % n];
+    const l1 = Math.hypot(px - ax, py - ay), l2 = Math.hypot(bx - px, by - py);
+    const d1 = [(px - ax) / l1, (py - ay) / l1], d2 = [(bx - px) / l2, (by - py) / l2];
+    const cross = d1[0] * d2[1] - d1[1] * d2[0], th = Math.acos(Math.max(-1, Math.min(1, d1[0] * d2[0] + d1[1] * d2[1])));
+    let t = r0 * Math.tan(th / 2);
+    const tmax = 0.48 * Math.min(l1, l2); if (t > tmax) t = tmax;
+    const r = th > 1e-6 ? t / Math.tan(th / 2) : 0, s = Math.sign(cross) || 1;
+    const S = [px - d1[0] * t, py - d1[1] * t], E = [px + d2[0] * t, py + d2[1] * t];
+    const c = [S[0] - d1[1] * r * s, S[1] + d1[0] * r * s];
+    cs.push({ S, E, c, r, a0: Math.atan2(S[1] - c[1], S[0] - c[0]), sweep: s * th });
+  }
+  const pts = [], line = (a, b, from = 0) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), k = Math.max(1, Math.ceil(L / 2));
+    for (let j = from; j < k; j++) pts.push([a[0] + (b[0] - a[0]) * j / k, a[1] + (b[1] - a[1]) * j / k]); };
+  const arc = q => { const k = Math.max(1, Math.ceil(Math.abs(q.sweep) * q.r / 2));
+    for (let j = 0; j < k; j++) { const a = q.a0 + q.sweep * j / k; pts.push([q.c[0] + Math.cos(a) * q.r, q.c[1] + Math.sin(a) * q.r]); } };
+  const E0 = cs[0].E, S1 = cs[1 % n].S, st = [E0[0] + (S1[0] - E0[0]) * startAt, E0[1] + (S1[1] - E0[1]) * startAt];
+  line(st, S1);
+  for (let i = 1; i <= n; i++) { const q = cs[i % n]; arc(q); const nx = cs[(i + 1) % n]; if (i < n) line(q.E, nx.S); else line(q.E, st); }
+  return pts;
+}
+function build(t){
+  let dense=[];
+  if(t.corners)dense=fillet(t.corners,t.startAt);
+  else{const ctrl=t.ctrl,m=ctrl.length;for(let i=0;i<m;i++)for(let j=0;j<40;j++)dense.push(cr(ctrl[(i-1+m)%m],ctrl[i],ctrl[(i+1)%m],ctrl[(i+2)%m],j/40))}
+  const cum=[0];for(let i=1;i<=dense.length;i++){const a=dense[i-1],b=dense[i%dense.length];cum.push(cum[i-1]+Math.hypot(b[0]-a[0],b[1]-a[1]))}
+  const total=cum[cum.length-1],N=Math.round(total/5.56),C=[];
+  for(let k=0,j=0;k<N;k++){const L=k*total/N;while(cum[j+1]<L)j++;const f=(L-cum[j])/(cum[j+1]-cum[j]),a=dense[j],b=dense[(j+1)%dense.length];C.push([a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f])}
+  const gD=new Float32Array(GW*GH),gI=new Int16Array(GW*GH);
+  for(let y=0;y<GH;y++)for(let x=0;x<GW;x++){let bd=1e9,bi=0;const px=x*G,py=y*G;for(let i=0;i<N;i++){const d=(C[i][0]-px)**2+(C[i][1]-py)**2;if(d<bd){bd=d;bi=i}}gD[y*GW+x]=Math.sqrt(bd);gI[y*GW+x]=bi}
+  return {C,N,gD,gI,length:total};
+}
+// The current track. Everything below reads these, so a race calls setTrack before anything else.
+let TRACK=null,C,N,HALF,START,gD,gI;
+function setTrack(id){
+  const t=TRACKS.find(x=>x.id===id)||TRACKS[0];
+  if(TRACK===t)return t;
+  const b=built[t.id]||(built[t.id]=build(t));
+  ({C,N,gD,gI}=b);HALF=t.half;START=N-5;TRACK=t;return t;
+}
+setTrack('club');
+const tang=i=>{i=((i%N)+N)%N;const a=C[(i-1+N)%N],b=C[(i+1)%N];return Math.atan2(b[1]-a[1],b[0]-a[0])};
+
+function near(p){
+  const fx=p[0]/G,fy=p[1]/G;if(!(fx>=0&&fy>=0&&fx<GW-1&&fy<GH-1))return {d:999,i:0};
+  const x=fx|0,y=fy|0,tx=fx-x,ty=fy-y,o=y*GW+x;
+  const d=(gD[o]*(1-tx)+gD[o+1]*tx)*(1-ty)+(gD[o+GW]*(1-tx)+gD[o+GW+1]*tx)*ty;
+  return {d,i:gI[Math.round(fy)*GW+Math.round(fx)]};
+}
+
+// Movement rules
+const maxTurn=s=>(70-48*s/VMAX)*Math.PI/180;
+const angDiff=(a,b)=>{let d=a-b;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;return d};
+const fan=sp=>[Math.max(0,sp-BRK),Math.min(VMAX,sp+ACC),maxTurn(sp)];
+function inFan(c,p){
+  const d=Math.hypot(p[0]-c.pos[0],p[1]-c.pos[1]),[rMin,rMax,t]=fan(c.sp);
+  if(d<3&&rMin===0)return {ok:true,d:0,a:c.hd};
+  const a=Math.atan2(p[1]-c.pos[1],p[0]-c.pos[0]);
+  return {ok:d>=rMin-.5&&d<=rMax+.5&&Math.abs(angDiff(a,c.hd))<=t+.002,d,a};
+}
+// Walk a line in small steps. Stops at the first point off the tarmac (crash) or closing within
+// two car radii of any obstacle (hit, with hitIdx into obs). `at` is the last good point; prog is centreline progress.
+// The AI calls this hundreds of thousands of times a turn, so the loop does the grid lookup inline and makes no arrays.
+const NOOBS=[];
+function trace(from,idx,to,o={}){
+  const step=o.step||3,obs=o.obs||NOOBS,no=obs.length,fx=from[0],fy=from[1],dx=to[0]-fx,dy=to[1]-fy,lim=HALF-(o.margin||0);
+  const n=Math.max(1,Math.ceil(Math.hypot(dx,dy)/step)),prev=no?new Float64Array(no):null;
+  for(let j=0;j<no;j++)prev[j]=Math.hypot(fx-obs[j][0],fy-obs[j][1]);
+  let prog=0,sx=fx,sy=fy;
+  const at=k=>k>1?[sx,sy]:from;
+  for(let k=1;k<=n;k++){
+    const px=fx+dx*k/n,py=fy+dy*k/n,gx=px/G,gy=py/G;
+    if(!(gx>=0&&gy>=0&&gx<GW-1&&gy<GH-1))return {crash:true,hit:false,at:at(k),idx,prog};
+    const x=gx|0,y=gy|0,tx=gx-x,ty=gy-y,c=y*GW+x;
+    if((gD[c]*(1-tx)+gD[c+1]*tx)*(1-ty)+(gD[c+GW]*(1-tx)+gD[c+GW+1]*tx)*ty>lim)return {crash:true,hit:false,at:at(k),idx,prog};
+    for(let j=0;j<no;j++){const dd=Math.hypot(px-obs[j][0],py-obs[j][1]);
+      if(dd<2*CAR_R&&dd<prev[j])return {crash:false,hit:true,hitIdx:j,at:at(k),idx,prog};prev[j]=dd}
+    const i=gI[Math.round(gy)*GW+Math.round(gx)];
+    let dl=i-idx;if(dl>N/2)dl-=N;if(dl<-N/2)dl+=N;
+    prog+=dl;idx=i;sx=px;sy=py;
+  }
+  return {crash:false,hit:false,at:to,idx,prog};
+}
+
+// Race state. Car 0 is you. Progress is counted from the start line, so cars further back on the grid start below 0.
+// Up to 49 rivals: the first five are named, the rest are numbered. In watch mode car 0 is an AI called Red.
+const NAMES=['You','Blue','Orange','Purple','White','Teal'],MAXR=49;
+const nameOf=(id,watch)=>id===0?(watch?'Red':'You'):NAMES[id]||`Car ${id+1}`;
+// Two by two behind the line, each car 2 or 3 centreline steps behind the one before. Where the grid runs
+// round a bend, a car slides further back until it is clear of everyone placed so far.
+function gridSpots(n){
+  const out=[],at=(g,side)=>{const i=((g%N)+N)%N,h=tang(i),c=C[i];return {pos:[c[0]-Math.sin(h)*18*side,c[1]+Math.cos(h)*18*side],hd:h,g}};
+  for(let k=0;k<n;k++){
+    const side=k%2?1:-1;let g=k?out[k-1].g-(k%2?2:3):START,s=at(g,side);
+    while(near(s.pos).d>HALF-CAR_R||out.some(o=>Math.hypot(o.pos[0]-s.pos[0],o.pos[1]-s.pos[1])<2*CAR_R+4))s=at(--g,side);
+    out.push(s);
+  }
+  return out;
+}
+function mkCar(id,slot,watch,s){
+  return {id,name:nameOf(id,watch),slot,pos:s.pos,hd:s.hd,sp:0,prog:s.g-START,idx:near(s.pos).i,trail:[[...s.pos]],spins:0,bumps:0,skip:0,fin:0}}
+// lv: 0 for a solo run, 1-3 for every rival at that level, or 'mixed' for Hard, Medium, Easy in turn.
+// start: your grid slot, 'back' (default), 'middle', 'front' (pole) or 'random'; rivals fill the rest in order.
+// watch: every car, car 0 included, is driven by the AI and they line up in id order.
+const LEVELS=['Solo','Easy','Medium','Hard'];
+// grid: optional car ids from pole backwards (championship races); otherwise start decides your slot.
+function newRace({laps=1,lv=2,rivals=1,start='back',watch=false,track='club',grid=null}={}){
+  track=setTrack(track).id;
+  if(watch&&!lv)lv=2;
+  const n=1+(lv?Math.max(0,Math.min(MAXR,rivals)):0),cars=[];
+  const you=watch?0:start==='front'?0:start==='middle'?Math.floor((n-1)/2):start==='random'?Math.floor(rng()*n):n-1;
+  const slots=[...Array(n).keys()].filter(k=>k!==you);
+  const spots=gridSpots(n);
+  for(let id=0;id<n;id++){const slot=grid?grid.indexOf(id):id===0?you:slots[id-1],c=mkCar(id,slot,watch,spots[slot]),k=watch?id:id-1;
+    if(k>=0)c.lv=lv==='mixed'?[3,2,1][k%3]:lv;cars.push(c)}
+  return {r:0,track,laps,lv,watch,cars,queue:[],over:false,grid:cars.map(c=>({pos:[...c.pos],hd:c.hd,prog:c.prog})),history:[]};
+}
+const target=S=>N*S.laps+5;
+const lapOf=(S,c)=>Math.min(S.laps,Math.max(1,Math.floor((c.prog+5)/N)+1));
+// Cars still racing, other than c. A car that has crossed the line for the last time has left the track.
+const others=(S,c)=>S.cars.filter(o=>o!==c&&!o.fin);
+// Race order: finished cars by time, then the rest by distance round the track.
+const rank=S=>[...S.cars].sort((a,b)=>(a.fin||1e9)-(b.fin||1e9)||(a.finSeq||1e9)-(b.finSeq||1e9)||b.prog-a.prog||a.slot-b.slot);
+// Each turn the cars still racing move one at a time, leader first.
+const order=S=>S.cars.filter(c=>!c.fin).sort((a,b)=>b.prog-a.prog||a.slot-b.slot).map(c=>c.id);
+
+// Move car c to p (f from inFan). Returns {type:'ok'|'stay'|'crash'|'bump', hit: id of the car hit}.
+function apply(S,c,p,f){
+  const before=c.prog,from=c.pos,obsCars=others(S,c);let type='ok',hit=null;
+  if(f.d===0){c.sp=0;c.trail.push([...c.pos]);return {type:'stay',hit}}
+  const r=trace(from,c.idx,p,{obs:obsCars.map(o=>o.pos)});
+  c.prog+=r.prog;c.idx=r.idx;
+  // A spin leaves you facing down the track, put back a car's width inside the edge so you can always pull away.
+  if(r.crash){const m=C[r.idx],vx=r.at[0]-m[0],vy=r.at[1]-m[1],d=Math.hypot(vx,vy),lim=HALF-CAR_R-4,k=d>lim?lim/d:1;
+    c.pos=[m[0]+vx*k,m[1]+vy*k];c.sp=0;c.hd=tang(r.idx);c.spins++;c.skip=1;type='crash'}
+  else if(r.hit){c.sp=Math.round(Math.hypot(r.at[0]-from[0],r.at[1]-from[1])*.5);c.pos=[...r.at];c.hd=f.a;c.bumps++;type='bump';hit=obsCars[r.hitIdx].id}
+  else{c.pos=[...p];c.sp=Math.round(f.d);c.hd=f.a}
+  c.trail.push([...c.pos]);
+  // Finishing: fin is the number of turns taken; finSeq says who crossed first, since cars move one at a time.
+  if(!c.fin&&c.prog>=target(S)){c.fin=S.r+1;c.finSeq=S.finSeq=(S.finSeq||0)+1}
+  return {type,hit};
+}
+
+// Rival AI: look-ahead search over a sample of each fan. Other cars only matter for the first move.
+const DEPTH={1:[[6,7]],2:[[7,9],[5,7]],3:[[7,9],[5,7],[4,5]]};
+function cands(st,nr,na){
+  const [r0,r1,t]=fan(st.sp),lo=Math.max(4,r0),out=[];if(r1<lo)return out;
+  for(let i=0;i<nr;i++){const r=nr>1?lo+(r1-lo)*i/(nr-1):r1;
+    for(let j=0;j<na;j++){const a=st.hd-t+2*t*j/(na-1);out.push({p:[st.pos[0]+Math.cos(a)*r,st.pos[1]+Math.sin(a)*r],r,a})}}
+  return out;
+}
+// The AI checks its trial lines every 4 units (the real move is checked every 3), so it keeps 2 units clear of the edge.
+const AI_LOOK={step:4,margin:2};
+// Could a car in this state brake hard for the next `depth` moves without leaving the track?
+// Tries straight on first, which is usually safe, so it is usually one line per move.
+function canStop(pos,idx,hd,sp,depth){
+  const [r0,,t]=fan(sp);if(r0<4)return true;
+  for(const j of [2,1,3,0,4]){const a=hd-t+t*j/2,p=[pos[0]+Math.cos(a)*r0,pos[1]+Math.sin(a)*r0],tr=trace(pos,idx,p,AI_LOOK);
+    if(!tr.crash&&(depth<=1||canStop(p,tr.idx,a,r0,depth-1)))return true}
+  return false;
+}
+// End of the look-ahead: a small reward for speed, a big penalty if even two moves of full braking can't save it.
+function leaf(st){return canStop(st.pos,st.idx,st.hd,st.sp,2)?st.sp*.03:-25}
+// Hard searches in two stages: every first move is scored two moves deep (as Medium would), then only the
+// best HARD_BEAM are looked at three moves deep. Same answer almost always, about a fifth of the work.
+const HARD_BEAM=8;
+function value(st,lv,dep=0,obs=[]){
+  const plan=DEPTH[lv];if(dep>=plan.length)return {v:leaf(st),c:null};
+  const beam=lv===3&&dep===0,list=[];
+  for(const c of cands(st,...plan[dep])){
+    const r=trace(st.pos,st.idx,c.p,dep===0?{...AI_LOOK,obs}:AI_LOOK),next={pos:c.p,hd:c.a,sp:c.r,idx:r.idx};
+    let v=r.crash?r.prog-45:r.hit?r.prog-20:r.prog+(beam?value(next,2,1).v:value(next,lv,dep+1).v);
+    if(lv===1&&dep===0)v+=rng()*7;
+    list.push({v,c,r,next,end:r.crash||r.hit});
+  }
+  if(beam){list.sort((a,b)=>b.v-a.v);for(const x of list.slice(0,HARD_BEAM))if(!x.end)x.v=x.r.prog+value(x.next,3,1).v}
+  let best={v:-1e9,c:null};for(const x of list)if(x.v>best.v)best={v:x.v,c:x.c};
+  return best;
+}
+
+// Each move is logged in order ({car, type, from, to, hd, fin}) so the page can replay them one at a time.
+// The race keeps every move, tagged with its turn, in S.history: that is the end-of-race replay.
+const newLog=()=>({events:[],moves:[]});
+function record(S,log,c,type,from,hit){
+  const m={car:c.id,type,from,to:[...c.pos],hd:c.hd,fin:!!c.fin,prog:c.prog};
+  log.moves.push(m);S.history.push({r:S.r,...m});
+  if(type!=='ok'&&type!=='stay')log.events.push({car:c.id,type,hit});
+}
+function aiStep(S,c,log=newLog()){
+  const from=[...c.pos];
+  if(c.skip){c.skip--;return record(S,log,c,'sitout',from,null)}
+  // Only cars it could reach this move matter to the search, which keeps a 50-car grid quick.
+  const reach=fan(c.sp)[1]+2*CAR_R,b=value(c,c.lv,0,others(S,c).map(o=>o.pos).filter(p=>Math.hypot(p[0]-c.pos[0],p[1]-c.pos[1])<=reach));
+  if(!b.c){c.sp=0;c.trail.push([...c.pos]);return record(S,log,c,'stay',from,null)}
+  const res=apply(S,c,b.c.p,{d:b.c.r,a:b.c.a});
+  record(S,log,c,res.type,from,res.hit);
+}
+function endTurn(S){S.queue.shift();if(!S.queue.length)S.r++}
+// Play rivals until it is your move (or, once you have finished, until everyone has).
+// With {oneTurn:true} it also stops when the current turn ends, so a watched race can be shown as it is worked out.
+function advance(S,log=newLog(),opts={}){
+  setTrack(S.track);const r0=S.r;
+  while(!S.over){
+    if(opts.oneTurn&&S.r>r0)break;
+    if(S.cars.every(c=>c.fin)||S.r>=3000){for(const c of S.cars)if(!c.fin)c.fin=Infinity;S.over=true;break}
+    if(!S.queue.length)S.queue=order(S);
+    const c=S.cars[S.queue[0]];
+    if(c.id===0&&!S.watch){
+      if(!c.skip)break;
+      c.skip=0;record(S,log,c,'sitout',[...c.pos],null);
+    }else aiStep(S,c,log);
+    endTurn(S);
+  }
+  return log;
+}
+function playerMove(S,p){
+  setTrack(S.track);
+  if(S.over)return {ok:false,reason:'over',events:[],moves:[]};
+  if(S.queue[0]!==0)return {ok:false,reason:'wait',events:[],moves:[]};
+  const me=S.cars[0],f=inFan(me,p);
+  if(!f.ok)return {ok:false,reason:'reach',events:[],moves:[]};
+  const log=newLog(),from=[...me.pos],res=apply(S,me,p,f);
+  record(S,log,me,res.type,from,res.hit);
+  endTurn(S);advance(S,log);
+  return {ok:true,...log};
+}
+
+// ---- Championship: one race on every track, F1 points for the top ten, standings with countback.
+// Race 1 starts from a random grid; after that the grid is the standings reversed, so the leader starts last.
+const POINTS=[25,18,15,12,10,8,6,4,2,1];
+const classify=S=>rank(S).map((c,i)=>({id:c.id,place:i+1,pts:POINTS[i]||0,fin:c.fin}));
+// watch: an all-AI season, where car 0 is an AI too.
+const FULL=['club','desert','riviera','island','alpine','airfield','ardennes','dunes','royal','marina','bowl'];
+// races: 6 for the original six tracks, or every track (11) in FULL order.
+function newSeason({laps=1,lv=2,rivals=3,watch=false,races=6}={}){
+  const n=1+Math.max(0,Math.min(MAXR,rivals)),g=[...Array(n).keys()];
+  for(let i=n-1;i>0;i--){const j=Math.floor(rng()*(i+1));[g[i],g[j]]=[g[j],g[i]]}
+  const cal=races>6?FULL.filter(id=>TRACKS.some(t=>t.id===id)):TRACKS.slice(0,6).map(t=>t.id);
+  return {v:1,laps,lv:lv||2,rivals:n-1,watch:!!watch,cal,round:0,grid0:g,results:[]};
+}
+// Standings: total points, then most wins, most seconds and so on, then the earlier grid slot in race 1.
+function table(season){
+  const n=season.rivals+1,rows=[...Array(n).keys()].map(id=>({id,pts:0,places:Array(n+1).fill(0),last:null}));
+  season.results.forEach((res,k)=>res.forEach(x=>{const row=rows[x.id];row.pts+=x.pts;row.places[x.place]++;if(k===season.results.length-1)row.last=x}));
+  return rows.sort((a,b)=>{if(b.pts!==a.pts)return b.pts-a.pts;for(let p=1;p<=n;p++)if(b.places[p]!==a.places[p])return b.places[p]-a.places[p];
+    return season.grid0.indexOf(a.id)-season.grid0.indexOf(b.id)});
+}
+const seasonGrid=season=>season.round===0?[...season.grid0]:table(season).map(r=>r.id).reverse();
+const seasonOver=season=>season.round>=season.cal.length;
+function seasonRace(season){const S=newRace({track:season.cal[season.round],laps:season.laps,lv:season.lv,rivals:season.rivals,watch:!!season.watch,grid:seasonGrid(season)});S.round=season.round;return S}
+function recordRace(season,S){if(S.round!==season.round||!S.over)return false;season.results.push(classify(S));season.round++;return true}
+
+const api={W,H,ACC,BRK,VMAX,CAR_R,MAXR,NAMES,LEVELS,nameOf,tang,setTrack,POINTS,classify,newSeason,table,seasonGrid,seasonOver,seasonRace,recordRace,
+  get C(){return C},get N(){return N},get HALF(){return HALF},get START(){return START},get track(){return TRACK.id},
+  TRACKS:TRACKS.map(({id,name,theme,half,blurb})=>({id,name,theme,half,blurb})),near,maxTurn,fan,inFan,trace,newRace,target,lapOf,others,rank,order,
+  apply,value,aiStep,advance,playerMove,setRng:f=>{rng=f||Math.random}};
+if(typeof module==='object'&&module)module.exports=api;
+return api;
+})();
+</script>
+<script>
+{
+const E=VGP,{W,H}=E;
+const cv=document.getElementById('cv');let cx=cv.getContext('2d');
+const $=id=>document.getElementById(id);
+const BODY=['#e63946','#2f6fe0','#f08a24','#8e5bd6','#ececec','#19b5c9'],STRIPE=['#ffd23f','#fff','#fff','#fff','#2b2b2b','#fff'];
+// Cars beyond the first six get evenly spread hues that steer clear of the grass greens
+for(let id=6;id<=E.MAXR+1;id++){const h=[0,20,40,200,220,240,265,290,315,340][id%10]+(id*7)%15;BODY.push(`hsl(${h} 70% ${id%2?52:62}%)`);STRIPE.push('#fff')}
+const col=(id,a)=>a&&BODY[id][0]==='#'?BODY[id]+a:BODY[id];
+let S,hist=[],hover=null,pending=null,msgT,VW=W,VH=H,cam=[W/2,H/2],bgK=0,bgT='',narrow=false;
+const ZOOMS=[1,1.5,2.3,3.2,4.5];let zi=-1;
+const laps=()=>+$('laps').value,fmt=x=>isFinite(x)?String(Math.round(x)):'DNF';
+const store=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},load=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+const trackId=()=>$('track').value;
+// Best times per track and race length (the original track keeps the key it always had)
+const bestKey=()=>trackId()==='club'?'vgp-best2-'+laps():`vgp-best-${trackId()}-${laps()}`,getBest=()=>Math.ceil(+load(bestKey())||0);
+const name=id=>S.cars[id].name;
+
+// ---- Turns: the engine plays the whole sequence at once; the page replays each car's move in order
+let anim=null,view=null;
+const DUR=matchMedia('(prefers-reduced-motion: reduce)').matches?0:240,GAP=90;
+// With more than six cars, each unbroken run of rival moves plays at once; yours always plays on its own.
+function steps(moves){
+  const many=S.cars.length>6,out=[];
+  for(const m of moves){const last=out[out.length-1];
+    if(many&&m.car!==0&&last&&last[0].car!==0&&!last.some(x=>x.car===m.car))last.push(m);else out.push([m])}
+  return out;
+}
+function play(before,moves,together){
+  if(!DUR||!moves.length)return settle();
+  view={cars:before.cars};anim={steps:together?[moves]:steps(moves),i:0,t0:performance.now(),dur:together?380:DUR};requestAnimationFrame(tick);
+}
+function tick(now){
+  if(!anim)return;
+  const a=anim,step=a.steps[a.i];
+  const t=Math.max(0,Math.min(1,(now-a.t0)/a.dur)),e=t<.5?2*t*t:1-(-2*t+2)**2/2;let moved=false;
+  for(const m of step){const c=view.cars[m.car],dx=m.to[0]-m.from[0],dy=m.to[1]-m.from[1];
+    c.pos=[m.from[0]+dx*e,m.from[1]+dy*e];if(dx||dy){c.hd=Math.atan2(dy,dx);moved=true}}
+  if(t>=1){for(const m of step){const c=view.cars[m.car];c.pos=[...m.to];c.hd=m.hd;c.prog=m.prog;if(m.type!=='sitout')c.trail.push([...m.to]);if(m.fin)c.fin=1}
+    a.i++;a.t0=now+(moved?GAP:0);
+    if(a.i>=a.steps.length){anim=null;view=null;return settle()}}
+  draw();requestAnimationFrame(tick);
+}
+function settle(){if(S.over)finish();hud();draw();if(S.watch&&!S.over)requestAnimationFrame(()=>liveTurn(liveId))}
+// Watch mode: work out one turn, show every car's move together, repeat.
+let liveId=0;
+function liveTurn(id){
+  if(id!==liveId||!S.watch||S.over)return;
+  const before={cars:JSON.parse(JSON.stringify(S.cars))},log=E.advance(S,undefined,{oneTurn:true});
+  if(S.over&&!log.moves.length)return settle();
+  play(before,log.moves,true);
+}
+
+// ---- Replay: rebuild the grid, then play S.history back a turn at a time (every car in a turn moves together)
+let rep=null;const REP_MS=480;
+function startReplay(){
+  $('done').classList.remove('on');clearAim();anim=null;
+  const cars=S.cars.map((c,i)=>({...c,pos:[...S.grid[i].pos],hd:S.grid[i].hd,prog:S.grid[i].prog,sp:0,fin:0,trail:[[...S.grid[i].pos]]}));
+  const rounds=[];for(const m of S.history)(rounds[m.r]=rounds[m.r]||[]).push(m);
+  view={cars};const old=rep;rep={rounds:rounds.filter(Boolean),i:0,el:0,last:performance.now(),speed:old?old.speed:1,paused:false};
+  $('rep').classList.add('on');$('repPlay').textContent='Pause';$('repSpeed').textContent=rep.speed+'×';
+  requestAnimationFrame(repTick);
+}
+function repTick(now){
+  if(!rep)return;
+  const dt=now-rep.last;rep.last=now;if(!rep.paused)rep.el+=dt*rep.speed;
+  const round=rep.rounds[rep.i],t=Math.min(1,rep.el/REP_MS),e=t<.5?2*t*t:1-(-2*t+2)**2/2;
+  for(const m of round){const c=view.cars[m.car],dx=m.to[0]-m.from[0],dy=m.to[1]-m.from[1];
+    c.pos=[m.from[0]+dx*e,m.from[1]+dy*e];if(dx||dy)c.hd=Math.atan2(dy,dx)}
+  if(t>=1){
+    for(const m of round){const c=view.cars[m.car];c.pos=[...m.to];c.hd=m.hd;c.prog=m.prog;if(m.type!=='sitout')c.trail.push([...m.to]);if(m.fin)c.fin=1}
+    rep.i++;rep.el=0;
+    if(rep.i>=rep.rounds.length){rep.paused=true;rep.i=rep.rounds.length-1;rep.el=REP_MS;rep.ended=true;$('repPlay').textContent='Again';draw();
+      return}
+  }
+  $('repT').textContent=`Turn ${rep.i+1}/${rep.rounds.length}`;$('hTurn').textContent=rep.i+1;
+  const mine=!S.watch&&round.find(m=>m.car===0);if(mine&&t>=1)$('hSpeed').textContent=Math.round(Math.hypot(mine.to[0]-mine.from[0],mine.to[1]-mine.from[1]));
+  draw();requestAnimationFrame(repTick);
+}
+function stopReplay(){rep=null;view=null;$('rep').classList.remove('on')}
+$('watch').onclick=startReplay;
+$('repPlay').onclick=()=>{if(!rep)return;if(rep.ended)return startReplay();rep.paused=!rep.paused;$('repPlay').textContent=rep.paused?'Play':'Pause'};
+$('repSpeed').onclick=()=>{if(!rep)return;rep.speed=rep.speed>=4?1:rep.speed*2;$('repSpeed').textContent=rep.speed+'×'};
+$('repExit').onclick=()=>{stopReplay();hud();draw();if(S.over)$('done').classList.add('on')};
+function say(ev){
+  const mine=ev.find(e=>e.car===0&&e.type!=='sitout'),hitMe=ev.find(e=>e.hit===0),spun=ev.find(e=>e.car&&e.type==='crash');
+  if(mine&&mine.type==='crash')flash(S.cars.length>1?'Spun off! You sit out a turn while the others move':'Spun off! Speed 0, one turn lost');
+  else if(mine&&mine.type==='bump')flash(`Bump! You hit ${name(mine.hit)} and lost speed`);
+  else if(hitMe)flash(`${name(hitMe.car)} bumped into you`);
+  else if(spun)flash(`${name(spun.car)} spun off`);
+}
+function tryMove(p){
+  if(anim||S.over)return;
+  const before=JSON.parse(JSON.stringify(S)),res=E.playerMove(S,p);
+  if(!res.ok){if(res.reason==='reach')flash('Out of reach — pick a spot in the yellow fan');return}
+  hist.push(before);clearAim();hover=null;say(res.events);
+  // Once you finish, the rest of the race is not replayed: the results show at once.
+  const moves=S.over?res.moves.slice(0,res.moves.findIndex(m=>m.car===0)+1):res.moves;
+  play(before,moves);
+}
+function finish(){
+  if(S.champ)return seasonResult();
+  $('again').textContent='Race again';$('watch').hidden=false;$('newSeason').hidden=true;$('cSetup').hidden=false;$('cTable').hidden=true;$('simRest').hidden=true;
+  const me=S.cars[0],order=E.rank(S),many=S.cars.length>1;
+  if(S.watch){
+    const w=order[0];$('dTitle').textContent=`${w.name} wins`;
+    $('dText').textContent=`${S.cars.length} cars · winning time ${fmt(w.fin)} turns · ${S.cars.reduce((n,c)=>n+c.spins,0)} spins, ${S.cars.reduce((n,c)=>n+c.bumps,0)} bumps`;
+  }else{
+    const b=getBest(),rec=!b||me.fin<b-1e-9,place=order.indexOf(me)+1;if(rec)store(bestKey(),me.fin);
+    $('dTitle').textContent=many?(place===1?'You win!':`You finished P${place}`):(rec?'New best!':'Chequered flag!');
+    $('dText').textContent=`${fmt(me.fin)} turns · ${me.spins} spin${me.spins===1?'':'s'}`+(rec?(b?' · new best':''):` · your best ${fmt(b)}`);
+  }
+  const ol=$('dList');ol.textContent='';
+  if(many)order.forEach((c,i)=>{const li=document.createElement('li'),sw=document.createElement('span'),bb=document.createElement('b'),nm=document.createElement('span'),tm=document.createElement('span');
+    bb.textContent=i+1;sw.className='sw';sw.style.background=col(c.id);nm.textContent=c.lv&&S.lv==='mixed'?`${c.name} (${E.LEVELS[c.lv]})`:c.name;tm.className='tm';tm.textContent=fmt(c.fin);
+    li.append(bb,sw,nm,tm);if(c.id===0&&!S.watch)li.style.color='var(--yel)';ol.appendChild(li)});
+  $('done').classList.add('on');
+}
+function hud(){
+  const me=S.cars[0];$('hTurn').textContent=S.r;$('hSpeed').textContent=S.watch?'–':me.sp;
+  $('hLap').textContent=`${E.lapOf(S,me)}/${S.laps}`;
+  $('hPosL').textContent=S.watch?'Winner':'Position';
+  const hp=$('hPos');hp.textContent=S.watch?(S.over?E.rank(S)[0].name:'–'):S.cars.length>1?`P${E.rank(S).indexOf(me)+1}`:'–';
+  if(!S.watch&&S.cars.length>1){const sm=document.createElement('span');sm.className='of';sm.textContent='/'+S.cars.length;hp.appendChild(sm)}
+  if(S.champ&&season&&season.watch){const t=E.table(season)[0];$('hBestL').textContent='Leader';$('hBest').textContent=season.results.length?E.nameOf(t.id,true):'–'}
+  else if(S.champ&&season){$('hBestL').textContent='Points';$('hBest').textContent=E.table(season).find(x=>x.id===0).pts}
+  else{$('hBestL').textContent='Best';const b=getBest();$('hBest').textContent=b?fmt(b):'–'}
+  $('undo').disabled=!hist.length;
+}
+function flash(t){const m=$('msg');m.textContent=t;m.classList.add('on');clearTimeout(msgT);msgT=setTimeout(()=>m.classList.remove('on'),2200)}
+
+// ---- Drawing
+function path(){cx.beginPath();E.C.forEach((p,i)=>i?cx.lineTo(p[0],p[1]):cx.moveTo(p[0],p[1]));cx.closePath()}
+let bgCache=null;
+// ---- Scenery: each track's setting, drawn once into the background (redrawn only on a new track or zoom)
+const THEMES={
+  club:    {ground:['#2f7440','#2a6a3a'],kerb:'kerb',tree:['#1f5a2c','#2b7a3c'],trees:70,gravel:true},
+  street:  {ground:['#676b70','#62666b'],kerb:'wall',tree:['#2d5e34','#3b7a43'],trees:18,city:true,sea:true},
+  park:    {ground:['#2c7a3d','#276f37'],kerb:'kerb',tree:['#1d5a2a','#2f8040'],trees:150,gravel:true,lake:true},
+  forest:  {ground:['#24603a','#205834'],kerb:'kerb',tree:['#163f22','#25603a'],trees:520,gravel:true},
+  airfield:{ground:['#6a9545','#638c40'],kerb:'kerb',tree:['#3d6a2b','#4f8237'],trees:24,gravel:true,runways:true,runoff:'#7c8186'},
+  desert:  {ground:['#3b3428','#373024'],kerb:'kerb',palm:true,trees:46,dunes:true,night:true,runoff:'#4a4740'},
+  island:  {ground:['#3f8a45','#3a8240'],kerb:'kerb',tree:['#1f5a2c','#2f7d3c'],trees:120,gravel:true,island:true,flat:true},
+  alpine:  {ground:['#567f3d','#507838'],kerb:'kerb',tree:['#163a21','#24512f'],trees:240,gravel:true,mountains:true},
+  beach:   {ground:['#dcc791','#d6c088'],kerb:'kerb',trees:0,gravel:true,beach:true,tufts:true,flat:true},
+  nightcity:{ground:['#1c212d','#1c212d'],kerb:'wall',tree:['#1b3627','#284a36'],trees:20,city:true,cityMin:12,windows:true,bay:true,night:true,flat:true,
+             roofs:['#2b3243','#333b4f','#272e3f','#3a4357']},
+  tropical:{ground:['#3f8f40','#3a873b'],kerb:'kerb',palm:true,trees:70,gravel:true,city:true,cityMin:60,flat:true,
+             roofs:['#e85d5d','#f2c14e','#4ea3e8','#f28c38','#9b6be8','#5fc27e','#f4f1e8']},
+};
+function seeded(str){let h=1779033703;for(const ch of str)h=Math.imul(h^ch.charCodeAt(0),3432918353);
+  return ()=>{h|=0;h=(h+0x6D2B79F5)|0;let t=Math.imul(h^(h>>>15),1|h);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296}}
+function scenery(g,phase){
+  const t=E.TRACKS.find(x=>x.id===E.track),T=THEMES[t.theme],HALF=E.HALF,C=E.C,N=E.N,rnd=seeded(t.id+phase);
+  const clear=(x,y)=>x<6||y<6||x>W-6||y>H-6?0:E.near([x,y]).d;
+  const nrm=i=>{const h=E.tang(i);return [-Math.sin(h),Math.cos(h)]};
+  // points well away from the track, for lakes and runways: the most open spot on the board
+  const inside=(x,y)=>{let w=false;for(let i=0,j=N-1;i<N;j=i++){const a=C[i],b=C[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])w=!w}return w};
+  const open=()=>{let best=[0,0,0];for(let y=40;y<H-40;y+=12)for(let x=40;x<W-40;x+=12){if(!inside(x,y))continue;const d=clear(x,y);if(d>best[2])best=[x,y,d]}return best};
+  // the lake: an ellipse in the most open part of the infield
+  const lake=()=>{const [x,y,d]=open();return [x,y,Math.min(110,d-HALF-30)]};
+  const lk=T.lake&&phase==='objects'?lake():null;
+  // the bay: an ellipse in the most open spot outside the track
+  const openOut=()=>{let best=[0,0,0];for(let y=30;y<H-30;y+=12)for(let x=30;x<W-30;x+=12){if(inside(x,y))continue;const d=clear(x,y);if(d>best[2])best=[x,y,d]}return best};
+  const bay=T.bay?(()=>{const [x,y,d]=openOut();return [x,y,Math.max(0,d-HALF-26)]})():null;
+  const inBay=(x,y,r)=>bay&&bay[2]>20&&((x-bay[0])/(bay[2]*1.3+r))**2+((y-bay[1])/(bay[2]+r))**2<1;
+  // somewhere solid to put things: not in the sea, lake or bay, and on the island if there is one
+  const blocked=(x,y,r)=>(T.sea&&y>580)||(T.beach&&y<74)||inLake(x,y,r)||inBay(x,y,r)||(T.island&&!inside(x,y)&&clear(x,y)>HALF+58-r);
+  const inLake=(x,y,r)=>{if(!lk||lk[2]<=25)return false;const dx=x-lk[0],dy=y-lk[1],c=Math.cos(-.3),s2=Math.sin(-.3),u=dx*c-dy*s2,v=dx*s2+dy*c;return (u/(lk[2]*1.35+10+r))**2+(v/(lk[2]+10+r))**2<1};
+  // main straight: the side with more room gets grandstands, the other the pits
+  const sideRoom=s=>{let m=1e9;for(let i=-40;i<=10;i+=5){const j=(E.START+i+N)%N,n=nrm(j),q=[C[j][0]+n[0]*s*(HALF+40),C[j][1]+n[1]*s*(HALF+40)];m=Math.min(m,clear(q[0],q[1]))}return m};
+  if(phase==='ground'){
+    if(T.city||T.dunes||T.flat){g.fillStyle=T.ground[0];g.fillRect(0,0,W,H)}
+    else for(let x=0;x<W;x+=50){g.fillStyle=(x/50)%2?T.ground[1]:T.ground[0];g.fillRect(x,0,50,H)}
+    if(T.sea){   // harbour along the bottom, a promenade above it, boats moored
+      g.fillStyle='#cfc4ad';g.fillRect(0,586,W,20);
+      const sea=g.createLinearGradient(0,600,0,H);sea.addColorStop(0,'#1f6f9a');sea.addColorStop(1,'#14506f');g.fillStyle=sea;g.fillRect(0,600,W,H-600);
+      g.strokeStyle='#e9e2d0';g.lineWidth=4;for(const x of [180,420,660,880]){g.beginPath();g.moveTo(x,600);g.lineTo(x,H);g.stroke()}
+      for(let i=0;i<26;i++){const x=20+rnd()*(W-40),y=614+rnd()*28,L=14+rnd()*14;
+        g.save();g.translate(x,y);g.rotate(Math.PI/2+(rnd()-.5)*.3);g.fillStyle='#0003';g.beginPath();g.ellipse(2,2,L/2,L/6,0,0,7);g.fill();
+        g.fillStyle=rnd()<.8?'#f4f4f0':'#d9b45a';g.beginPath();g.moveTo(-L/2,-L/6);g.lineTo(L/3,-L/6);g.lineTo(L/2,0);g.lineTo(L/3,L/6);g.lineTo(-L/2,L/6);g.closePath();g.fill();
+        g.fillStyle='#8aa4b8';g.fillRect(-L/6,-L/12,L/4,L/6);g.restore()}
+    }
+    if(T.island){   // open water all round, a sandy shore, the island following the track
+      const sea=g.createLinearGradient(0,0,0,H);sea.addColorStop(0,'#2a7fb0');sea.addColorStop(1,'#1d6690');g.fillStyle=sea;g.fillRect(0,0,W,H);
+      g.strokeStyle='#ffffff22';g.lineWidth=1.5;for(let i=0;i<70;i++){const x=rnd()*W,y=rnd()*H;g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+8,y-3,x+16,y);g.stroke()}
+      path();g.fillStyle='#e2d3a4';g.fill();g.strokeStyle='#e2d3a4';g.lineWidth=HALF*2+136;g.stroke();
+      path();g.fillStyle=T.ground[0];g.fill();g.strokeStyle=T.ground[0];g.lineWidth=HALF*2+120;g.stroke();
+    }
+    if(T.mountains){   // rolling hills, then bare rock and snow wherever the track is far away
+      for(let i=0;i<34;i++){const x=rnd()*W,y=rnd()*H,rr=60+rnd()*110,d=g.createRadialGradient(x-rr*.3,y-rr*.3,rr*.1,x,y,rr);
+        d.addColorStop(0,rnd()<.5?'#7aa04f55':'#2f552455');d.addColorStop(1,'#0000');g.fillStyle=d;g.beginPath();g.arc(x,y,rr,0,7);g.fill()}
+      for(let k=0,n=0;k<400&&n<9;k++){const x=40+rnd()*(W-80),y=40+rnd()*(H-80),rr=34+rnd()*44;if(clear(x,y)<HALF+40+rr)continue;n++;
+        const blob=(f,col)=>{g.fillStyle=col;g.beginPath();for(let j=0;j<10;j++){const a=j/10*Math.PI*2,q=rr*f*(.75+rnd()*.35);j?g.lineTo(x+Math.cos(a)*q,y+Math.sin(a)*q):g.moveTo(x+Math.cos(a)*q,y+Math.sin(a)*q)}g.closePath();g.fill()};
+        blob(1.08,'#0003');blob(1,'#8b8f93');blob(.72,'#a7abaf');blob(.42,'#f3f5f8')}
+    }
+    if(T.beach){   // the North Sea along the top: surf, wet sand, then dunes
+      const sea=g.createLinearGradient(0,0,0,58);sea.addColorStop(0,'#1f5f86');sea.addColorStop(1,'#3e8db5');g.fillStyle=sea;g.fillRect(0,0,W,58);
+      g.fillStyle='#c4ad74';g.fillRect(0,58,W,10);
+      g.strokeStyle='#f4f8fb';g.lineWidth=3;g.beginPath();for(let x=0;x<=W;x+=10){const y=57+Math.sin(x/37)*3;x?g.lineTo(x,y):g.moveTo(x,y)}g.stroke();
+      g.strokeStyle='#ffffff55';g.lineWidth=1.5;for(let i=0;i<14;i++){const x=rnd()*W,y=12+rnd()*36;g.beginPath();g.moveTo(x,y);g.lineTo(x+30+rnd()*40,y);g.stroke()}
+    }
+    if(T.beach)for(let i=0;i<46;i++){const x=rnd()*W,y=80+rnd()*(H-80),rr=40+rnd()*80,d=g.createRadialGradient(x-rr*.3,y-rr*.3,rr*.1,x,y,rr);
+      d.addColorStop(0,'#f1e2b366');d.addColorStop(1,'#b8a06a00');g.fillStyle=d;g.beginPath();g.ellipse(x,y,rr*1.4,rr,rnd()*3,0,7);g.fill()}
+    if(bay&&bay[2]>20){   // the bay: dark water with the city's lights in it
+      g.fillStyle='#cfc4ad44';g.beginPath();g.ellipse(bay[0],bay[1],bay[2]*1.3+8,bay[2]+8,0,0,7);g.fill();
+      g.fillStyle='#0d2134';g.beginPath();g.ellipse(bay[0],bay[1],bay[2]*1.3,bay[2],0,0,7);g.fill();
+      for(let i=0;i<60;i++){const a=rnd()*7,q=Math.sqrt(rnd()),x=bay[0]+Math.cos(a)*q*bay[2]*1.2,y=bay[1]+Math.sin(a)*q*bay[2]*.9;g.fillStyle=['#ffd27a55','#7fd3ff44','#ff7ad955'][i%3];g.fillRect(x,y,6,1.5)}
+    }
+    if(T.dunes)for(let i=0;i<40;i++){const x=rnd()*W,y=rnd()*H,r=40+rnd()*90;
+      const d=g.createRadialGradient(x-r*.3,y-r*.3,r*.1,x,y,r);d.addColorStop(0,'#5a4d3655');d.addColorStop(1,'#2a241a00');g.fillStyle=d;g.beginPath();g.ellipse(x,y,r*1.4,r,rnd()*3,0,7);g.fill()}
+    if(T.lake){const [x,y,r]=lake();
+      if(r>25){g.fillStyle='#1d5a2a';g.beginPath();g.ellipse(x,y,r*1.35+8,r+8,.3,0,7);g.fill();
+        const w=g.createRadialGradient(x-r*.3,y-r*.3,5,x,y,r*1.4);w.addColorStop(0,'#5fb3d6');w.addColorStop(1,'#2b7ea6');g.fillStyle=w;g.beginPath();g.ellipse(x,y,r*1.35,r,.3,0,7);g.fill()}}
+    if(T.runways){   // two crossing runways through the open infield, under the track
+      const [x,y]=open();for(const [a,L] of [[-.45,900],[.62,700]]){g.save();g.translate(x,y);g.rotate(a);
+        g.fillStyle='#8b9095';g.fillRect(-L/2,-26,L,52);g.fillStyle='#e8e8e8';for(let u=-L/2+20;u<L/2-20;u+=40)g.fillRect(u,-1.5,22,3);
+        for(const e of [-1,1])for(let v=-20;v<=20;v+=8)g.fillRect(e*(L/2-30)-8,v-2,16,4);g.restore()}}
+    if(T.runoff){g.save();path();g.strokeStyle=T.runoff;g.lineWidth=HALF*2+56;g.stroke();g.restore()}
+    if(T.gravel){   // gravel on the outside of the tighter corners
+      g.fillStyle='#d9c79c';
+      for(let i=0;i<N;i+=2){const a=E.tang(i-4),b=E.tang(i+4);let dt=b-a;while(dt>Math.PI)dt-=2*Math.PI;while(dt<-Math.PI)dt+=2*Math.PI;
+        if(Math.abs(dt)<.42)continue;const n=nrm(i),s=dt>0?-1:1,o=HALF+22,q=[C[i][0]+n[0]*s*o,C[i][1]+n[1]*s*o];
+        const nq=E.near(q);if(Math.abs(((nq.i-i+N+N/2)%N)-N/2)>14)continue;
+        g.fillStyle='#d9c79c';g.beginPath();g.arc(q[0],q[1],24,0,7);g.fill();
+        g.fillStyle='#b9a473';for(let d=0;d<10;d++){const a=rnd()*7,r=rnd()*22;g.fillRect(q[0]+Math.cos(a)*r,q[1]+Math.sin(a)*r,1.6,1.6)}}
+    }
+    return;
+  }
+  // phase 'objects': things beside the track
+  const tree=(x,y,r)=>{g.fillStyle='#0004';g.beginPath();g.arc(x+r*.35,y+r*.35,r,0,7);g.fill();
+    g.fillStyle=T.tree[0];g.beginPath();g.arc(x,y,r,0,7);g.fill();g.fillStyle=T.tree[1];g.beginPath();g.arc(x-r*.3,y-r*.3,r*.6,0,7);g.fill()};
+  const palm=(x,y,r)=>{g.fillStyle='#0003';g.beginPath();g.arc(x+4,y+4,r*.8,0,7);g.fill();g.strokeStyle='#3f6d34';g.lineWidth=3;g.lineCap='round';
+    for(let k=0;k<7;k++){const a=k*Math.PI*2/7+rnd()*.3;g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+Math.cos(a)*r*.7,y+Math.sin(a)*r*.7-3,x+Math.cos(a)*r,y+Math.sin(a)*r);g.stroke()}
+    g.fillStyle='#6b4f2a';g.beginPath();g.arc(x,y,2.5,0,7);g.fill()};
+  const box=(x,y,w,h,a,fill,roof)=>{g.save();g.translate(x,y);g.rotate(a);g.fillStyle='#0005';g.fillRect(-w/2+4,-h/2+4,w,h);g.fillStyle=fill;g.fillRect(-w/2,-h/2,w,h);
+    if(roof){g.fillStyle=roof;g.fillRect(-w/2,-1,w,2)}g.restore()};
+  if(T.city){   // city blocks on a street grid, a building per plot, the odd little square with a tree
+    const roofs=T.roofs||['#c86b4a','#d9cfb8','#b8604a','#e6dcc6','#a9a39a','#d4875f'],gap=T.cityMin||12,small=t.theme==='tropical';
+    const step=small?20:32;
+    for(let y=6;y<H-6;y+=step)for(let x=6;x<W;x+=step){const w=(small?12:20)+rnd()*(small?6:8),h=(small?11:20)+rnd()*(small?6:8),cx2=x+step/2,cy2=y+step/2;
+      if([[-1,-1],[1,-1],[-1,1],[1,1],[0,0]].some(([u,v])=>clear(cx2+u*w/2,cy2+v*h/2)<HALF+gap)||blocked(cx2,cy2,Math.hypot(w,h)/2)||cy2+h/2>H-4)continue;
+      if(rnd()<.1&&!T.windows){g.fillStyle='#7d8a6a';g.fillRect(cx2-w/2,cy2-h/2,w,h);continue}
+      box(cx2,cy2,w,h,0,roofs[(rnd()*roofs.length)|0],!T.windows&&rnd()<.6?'#0002':null);
+      if(T.windows)for(let wy=cy2-h/2+3;wy<cy2+h/2-2;wy+=4)for(let wx=cx2-w/2+3;wx<cx2+w/2-2;wx+=4)if(rnd()<.45){g.fillStyle=rnd()<.8?'#ffd98a':'#9fdcff';g.fillRect(wx,wy,1.6,1.6)}}
+  }
+  for(let k=0,placed=0;k<T.trees*6&&placed<T.trees;k++){const x=rnd()*W,y=rnd()*H,r=T.palm?9+rnd()*4:6+rnd()*(t.theme==='forest'?9:7),d=clear(x,y);
+    if(d<HALF+14+r||blocked(x,y,r))continue;
+    if(t.theme==='forest'||t.theme==='park'||t.theme==='alpine'){const n=t.theme==='park'?2:3;for(let m=0;m<n;m++){const xx=x+(rnd()-.5)*30,yy=y+(rnd()-.5)*30;if(clear(xx,yy)>HALF+14+r&&!blocked(xx,yy,r))tree(xx,yy,r*(.7+rnd()*.4))}}
+    else (T.palm?palm:tree)(x,y,r);placed++}
+  if(T.tufts)for(let k=0;k<700;k++){const x=rnd()*W,y=rnd()*H;if(clear(x,y)<HALF+12||blocked(x,y,4))continue;
+    g.strokeStyle=rnd()<.5?'#7c9a48':'#5f803a';g.lineWidth=1.4;g.lineCap='round';
+    for(let j=0;j<6;j++){const a=-Math.PI/2+(rnd()-.5)*1.8,L=4+rnd()*5;g.beginPath();g.moveTo(x,y);g.lineTo(x+Math.cos(a)*L,y+Math.sin(a)*L);g.stroke()}}
+  if(bay&&bay[2]>20){   // an observation wheel on the shore of the bay
+    for(let k=0;k<24;k++){const a=k/24*Math.PI*2,x=bay[0]+Math.cos(a)*(bay[2]*1.3+30),y=bay[1]+Math.sin(a)*(bay[2]+30);
+      if(x<40||y<40||x>W-40||y>H-40||clear(x,y)<HALF+40)continue;
+      g.strokeStyle='#d8e4f0';g.lineWidth=2;g.beginPath();g.arc(x,y,26,0,7);g.stroke();g.lineWidth=.8;
+      for(let j=0;j<12;j++){const b=j/12*Math.PI*2;g.beginPath();g.moveTo(x,y);g.lineTo(x+Math.cos(b)*26,y+Math.sin(b)*26);g.stroke();
+        g.fillStyle=['#ff7ad9','#7fd3ff','#ffd27a'][j%3];g.beginPath();g.arc(x+Math.cos(b)*26,y+Math.sin(b)*26,2.2,0,7);g.fill()}
+      break}
+  }
+  // grandstands and pits along the main straight
+  const sg=sideRoom(1)>sideRoom(-1)?1:-1;
+  for(const [side,kind] of [[sg,'stand'],[-sg,'pits']]){
+    for(let i=-34;i<=6;i+=kind==='stand'?20:40){const j=(E.START+i+N)%N,n=nrm(j),h=E.tang(j),o=HALF+(kind==='stand'?34:30),x=C[j][0]+n[0]*side*o,y=C[j][1]+n[1]*side*o;
+      const L=kind==='stand'?112:152,fits=[-1,0,1].every(u=>[-14,14].every(v=>{const px=x+Math.cos(h)*u*L/2+n[0]*side*v,py=y+Math.sin(h)*u*L/2+n[1]*side*v;
+        return px>8&&py>8&&px<W-8&&py<H-8&&clear(px,py)>HALF+8&&!blocked(px,py,0)}));
+      if(!fits)continue;
+      if(kind==='stand'){g.save();g.translate(x,y);g.rotate(h);g.fillStyle='#0005';g.fillRect(-52,-14,108,32);
+        const rows=['#d23c3c','#e8e8e8','#2f6fe0','#e8e8e8','#f2b134'];rows.forEach((c,r)=>{g.fillStyle=c;g.fillRect(-55,side*(-14+r*5.6)-2.8,106,5)});
+        g.fillStyle='#ffffffaa';g.fillRect(-55,side*16-1.5,106,3);g.restore()}
+      else{g.save();g.translate(x,y);g.rotate(h);g.fillStyle='#0005';g.fillRect(-72,-10,148,26);g.fillStyle='#d9dde2';g.fillRect(-75,-13,150,26);
+        for(let d=0;d<10;d++){g.fillStyle=['#e63946','#2f6fe0','#f08a24','#8e5bd6','#19b5c9'][d%5];g.fillRect(-72+d*15,side*-13+(side>0?0:-4),11,4)}g.restore()}
+    }
+  }
+  if(T.runways){[[90,90],[910,90],[90,600]].forEach(([x,y])=>{if(clear(x,y)>HALF+50){g.save();g.translate(x,y);g.fillStyle='#0005';g.fillRect(-36,-20,76,44);
+    const hg=g.createLinearGradient(0,-22,0,22);hg.addColorStop(0,'#a7adb3');hg.addColorStop(.5,'#d6dadf');hg.addColorStop(1,'#9097a0');g.fillStyle=hg;g.fillRect(-38,-22,76,44);g.restore()}})}
+  if(T.night){   // floodlights: a lamp beside the track every so often, each with a warm pool of light
+    g.save();g.globalCompositeOperation='lighter';
+    for(let i=0;i<N;i+=12){const n=nrm(i),sd=i%24?1:-1,q=[C[i][0]+n[0]*sd*(HALF+14),C[i][1]+n[1]*sd*(HALF+14)];if(clear(q[0],q[1])<HALF+10)continue;
+      const lg=g.createRadialGradient(q[0],q[1],1,q[0],q[1],HALF*1.6);lg.addColorStop(0,'#ffdf9a40');lg.addColorStop(1,'#ffdf9a00');g.fillStyle=lg;g.beginPath();g.arc(q[0],q[1],HALF*1.6,0,7);g.fill()}
+    g.restore();
+    for(let i=0;i<N;i+=12){const n=nrm(i),sd=i%24?1:-1,q=[C[i][0]+n[0]*sd*(HALF+14),C[i][1]+n[1]*sd*(HALF+14)];if(clear(q[0],q[1])<HALF+10)continue;
+      g.fillStyle='#fff8e0';g.beginPath();g.arc(q[0],q[1],2.4,0,7);g.fill()}
+  }
+}
+function background(){
+  const k=cv.width/VW,c=document.createElement('canvas');c.width=Math.round(W*k);c.height=Math.round(H*k);const g=c.getContext('2d'),HALF=E.HALF;bgK=k;bgT=E.track;
+  const T=THEMES[E.TRACKS.find(x=>x.id===E.track).theme];
+  g.scale(k,k);
+  const swap=cx;cx=g;
+  g.lineJoin='round';g.lineCap='round';
+  scenery(g,'ground');
+  if(T.kerb==='wall'){   // street circuit: barriers, not kerbs
+    path();g.strokeStyle='#0005';g.lineWidth=HALF*2+18;g.stroke();
+    path();g.strokeStyle='#e4e4e4';g.lineWidth=HALF*2+8;g.stroke();
+    path();g.strokeStyle='#9aa0a6';g.lineWidth=HALF*2+3;g.stroke();
+  }else{
+    path();g.strokeStyle='#0004';g.lineWidth=HALF*2+26;g.stroke();
+    path();g.strokeStyle='#f4f4f4';g.lineWidth=HALF*2+12;g.stroke();
+    path();g.strokeStyle='#d62f3a';g.setLineDash([12,12]);g.stroke();g.setLineDash([]);
+  }
+  path();g.strokeStyle='#3a3e44';g.lineWidth=HALF*2;g.stroke();
+  path();g.strokeStyle='#ffffff22';g.lineWidth=2;g.setLineDash([10,16]);g.stroke();g.setLineDash([]);
+  const a=E.tang(0)+Math.PI/2,p=E.C[0],sq=8,n=Math.ceil(HALF*2/sq);
+  g.save();g.translate(p[0],p[1]);g.rotate(a);
+  for(let i=0;i<n;i++)for(let j=0;j<2;j++){g.fillStyle=(i+j)%2?'#111':'#fff';g.fillRect(-HALF+i*sq,-sq+j*sq,sq,sq)}
+  g.restore();
+  scenery(g,'objects');
+  const sh=g.createRadialGradient(500,325,100,500,325,650);sh.addColorStop(0,'#0000');sh.addColorStop(1,'#0005');g.fillStyle=sh;g.fillRect(0,0,W,H);
+  cx=swap;bgCache=c;
+}
+function rr(x,y,w,h,r){cx.beginPath();if(cx.roundRect)cx.roundRect(x,y,w,h,r);else cx.rect(x,y,w,h)}
+function car(p,hd,ghost,body,stripe){
+  cx.save();cx.translate(p[0],p[1]);cx.rotate(hd);cx.globalAlpha=ghost?.45:1;
+  cx.fillStyle='#111';[[-9,-8],[5,-8],[-9,5],[5,5]].forEach(w=>cx.fillRect(w[0],w[1],6,3));
+  cx.fillStyle='#0005';rr(-11,-5,24,12,4);cx.fill();
+  cx.fillStyle=body;rr(-12,-6,24,12,4);cx.fill();
+  cx.fillStyle='#fff';cx.fillRect(-12,-1.5,24,3);
+  cx.fillStyle=stripe;cx.fillRect(-3,-4,6,8);
+  cx.restore();
+}
+// Your trail in full; rivals show their last few moves, so a full grid stays readable
+function trail(c,col,keep){
+  const pts=keep?c.trail.slice(-keep):c.trail;
+  cx.strokeStyle=col;cx.lineWidth=keep?1.5:2;cx.beginPath();pts.forEach((p,i)=>i?cx.lineTo(p[0],p[1]):cx.moveTo(p[0],p[1]));cx.stroke();
+  cx.fillStyle=col;pts.forEach(p=>{cx.beginPath();cx.arc(p[0],p[1],keep?2:2.6,0,7);cx.fill()});
+}
+// The fan you would have next turn from the spot you are aiming at: faint, or red if every spot in it leaves the track.
+let ghostOn=load('vgp-ghost')!=='off';
+function nextFan(n){
+  const [r0,r1,t]=E.fan(n.sp),[x,y]=n.pos,lo=Math.max(4,r0);let ok=false;
+  for(let i=0;i<5&&!ok;i++)for(let j=0;j<7&&!ok;j++){const d=lo+(r1-lo)*i/4,a=n.hd-t+2*t*j/6;
+    if(!E.trace(n.pos,n.idx,[x+Math.cos(a)*d,y+Math.sin(a)*d]).crash)ok=true}
+  cx.save();cx.beginPath();cx.arc(x,y,r1,n.hd-t,n.hd+t);cx.arc(x,y,r0,n.hd+t,n.hd-t,true);cx.closePath();
+  cx.fillStyle=ok?'#ffffff14':'#ff4d5a22';cx.fill();cx.setLineDash([4,4]);cx.lineWidth=1.3;cx.strokeStyle=ok?'#ffffff70':'#ff6b76d0';cx.stroke();
+  if(!ok){cx.setLineDash([]);cx.font='700 13px "Barlow Condensed",sans-serif';cx.fillStyle='#ff8a93';cx.textAlign='center';
+    cx.fillText('no way out',x+Math.cos(n.hd)*(r0+r1)/2,y+Math.sin(n.hd)*(r0+r1)/2)}
+  cx.restore();
+}
+const clampCam=(v,view,world)=>view>=world?world/2:Math.min(world-view/2,Math.max(view/2,v));
+function draw(){
+  const k=cv.width/VW,D=view||S,me=D.cars[0],live=D.cars.filter(c=>!c.fin);
+  const focus=S.watch?(live.length?live.reduce((a,b)=>b.prog>a.prog?b:a):me):me;
+  E.setTrack(S.track);if(!bgCache||bgK!==k||bgT!==S.track)background();
+  cam=[clampCam(focus.pos[0]+Math.cos(focus.hd)*focus.sp*.5,VW,W),clampCam(focus.pos[1]+Math.sin(focus.hd)*focus.sp*.5,VH,H)];
+  const ox=-(cam[0]-VW/2)*k,oy=-(cam[1]-VH/2)*k;
+  cx.setTransform(1,0,0,1,0,0);cx.fillStyle='#123320';cx.fillRect(0,0,cv.width,cv.height);
+  cx.drawImage(bgCache,ox,oy);cx.setTransform(k,0,0,k,ox,oy);
+  const rivals=S.watch?D.cars:D.cars.slice(1);
+  for(const c of rivals)trail(c,col(c.id,'aa'),8);
+  if(!S.watch)trail(me,'#ffffffcc');
+  if(!S.over&&!S.watch&&!anim&&S.queue[0]===0){
+    const [rMin,rMax,t]=E.fan(me.sp),[x,y]=me.pos;
+    cx.beginPath();cx.arc(x,y,rMax,me.hd-t,me.hd+t);cx.arc(x,y,rMin,me.hd+t,me.hd-t,true);cx.closePath();
+    cx.fillStyle='#ffd23f40';cx.fill();cx.strokeStyle='#ffd23f';cx.lineWidth=2;cx.stroke();
+    if(me.sp>0&&me.sp<=rMax){cx.setLineDash([5,5]);cx.beginPath();cx.arc(x,y,me.sp,me.hd-t,me.hd+t);cx.strokeStyle='#ffd23fcc';cx.lineWidth=1.5;cx.stroke();cx.setLineDash([])}
+    const aim=pending||hover;
+    if(aim){const f=E.inFan(me,aim);if(f.ok&&f.d>0){
+      const r=E.trace(me.pos,me.idx,aim,{obs:E.others(S,me).map(o=>o.pos)}),bad=r.crash?'#ff4d5a':r.hit?'#ff9f1c':'#fff';
+      cx.strokeStyle=bad;cx.lineWidth=2.5;cx.beginPath();cx.moveTo(x,y);cx.lineTo(aim[0],aim[1]);cx.stroke();
+      if(r.crash||r.hit){cx.fillStyle=bad;cx.beginPath();cx.arc(r.at[0],r.at[1],5,0,7);cx.fill()}
+      if(ghostOn&&!r.crash)nextFan(r.hit?{pos:r.at,sp:Math.round(Math.hypot(r.at[0]-x,r.at[1]-y)*.5),hd:f.a,idx:r.idx}:{pos:aim,sp:Math.round(f.d),hd:f.a,idx:r.idx});
+      car(aim,f.a,true,BODY[0],STRIPE[0]);
+      cx.font='700 15px "Barlow Condensed",sans-serif';cx.fillStyle='#fff';cx.textAlign='center';
+      const dv=Math.round(f.d)-me.sp;cx.fillText(`${Math.round(f.d)} (${dv>=0?'+':''}${dv})${r.hit?' · bump':''}`,aim[0],aim[1]-16);
+    }}
+  }
+  for(const c of rivals)if(!c.fin)car(c.pos,c.hd,false,BODY[c.id],STRIPE[c.id]);
+  if(!S.watch&&!me.fin)car(me.pos,me.hd,false,BODY[0],STRIPE[0]);
+}
+
+// ---- Sizing, zoom and input
+function size(){
+  const w=cv.clientWidth;if(!w)return;const d=Math.min(2,window.devicePixelRatio||1),was=narrow;narrow=w<700;
+  if(was!==narrow)zi=-1;   // phone and desktop widths each remember their own zoom
+  if(zi<0){const z=load('vgp-zoom-'+(narrow?'n':'w'));zi=z!==null&&ZOOMS[+z]?+z:(narrow?2:0)}
+  VW=W/ZOOMS[zi];VH=narrow&&zi>0?Math.min(H,VW*1.15):VW*H/W;
+  cv.width=Math.round(w*d);cv.height=Math.round(w*d*VH/VW);
+  $('zOut').disabled=zi===0;$('zIn').disabled=zi===ZOOMS.length-1;draw();
+}
+function zoom(dir){const n=Math.max(0,Math.min(ZOOMS.length-1,zi+dir));if(n===zi)return;zi=n;store('vgp-zoom-'+(narrow?'n':'w'),zi);size()}
+$('zIn').onclick=()=>zoom(1);$('zOut').onclick=()=>zoom(-1);
+cv.addEventListener('wheel',e=>{if(!e.ctrlKey)return;e.preventDefault();zoom(e.deltaY<0?1:-1)},{passive:false});
+cv.addEventListener('keydown',e=>{if(e.key==='+'||e.key==='=')zoom(1);if(e.key==='-')zoom(-1)});
+const ro=new ResizeObserver(size);ro.observe(cv);
+const world=e=>{const r=cv.getBoundingClientRect();return [cam[0]-VW/2+(e.clientX-r.left)*VW/r.width,cam[1]-VH/2+(e.clientY-r.top)*VH/r.height]};
+// Mouse: hover to preview, click to move. Touch: tap or drag in the fan to aim (as often as you like), then press Go.
+const myMove=()=>!anim&&!S.over&&S.queue[0]===0;
+// Pull a point onto the nearest spot inside the fan, so a drag that strays past its edge still aims sensibly.
+function intoFan(c,p){
+  const [r0,r1,t]=E.fan(c.sp),dx=p[0]-c.pos[0],dy=p[1]-c.pos[1];
+  let a=Math.atan2(dy,dx)-c.hd;while(a>Math.PI)a-=2*Math.PI;while(a<-Math.PI)a+=2*Math.PI;
+  a=Math.max(-t,Math.min(t,a))+c.hd;const d=Math.max(Math.max(r0,1),Math.min(r1,Math.hypot(dx,dy)));
+  return [c.pos[0]+Math.cos(a)*d,c.pos[1]+Math.sin(a)*d];
+}
+function aimAt(p){pending=p;$('go').classList.add('on');draw()}
+function clearAim(){pending=null;$('go').classList.remove('on')}
+// A click or tap a little beyond the fan counts as the nearest spot inside it; far away it is ignored.
+const SNAP=150;
+function snap(p){const me=S.cars[0];if(E.inFan(me,p).ok)return p;const q=intoFan(me,p);return Math.hypot(q[0]-p[0],q[1]-p[1])<=SNAP?q:p}
+cv.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'&&myMove()){hover=snap(world(e));draw()}});
+cv.addEventListener('pointerleave',()=>{hover=null;draw()});
+cv.addEventListener('pointerup',e=>{if(e.pointerType!=='mouse'||!myMove())return;const p=snap(world(e));
+  if(E.inFan(S.cars[0],p).ok)tryMove(p);else flash('Too far — click in or near the yellow fan')});
+let drag=false,tap=null;
+cv.addEventListener('touchstart',e=>{
+  if(e.touches.length!==1){drag=false;return}
+  const t=e.touches[0],p=world(t);tap=[t.clientX,t.clientY];
+  if(!myMove()||!E.inFan(S.cars[0],p).ok)return;   // outside the fan: let the page scroll
+  e.preventDefault();drag=true;aimAt(p);
+},{passive:false});
+cv.addEventListener('touchmove',e=>{if(!drag)return;e.preventDefault();aimAt(intoFan(S.cars[0],world(e.touches[0])))},{passive:false});
+cv.addEventListener('touchend',e=>{
+  const t=e.changedTouches[0],still=tap&&Math.hypot(t.clientX-tap[0],t.clientY-tap[1])<10;
+  if(!drag&&still&&myMove()){const p=snap(world(t));if(E.inFan(S.cars[0],p).ok)aimAt(p);else flash('Too far — tap in or near the yellow fan')}
+  drag=false;tap=null;
+});
+$('go').onclick=()=>{if(pending&&myMove()){const p=pending;clearAim();tryMove(p)}};
+cv.addEventListener('keydown',e=>{if(e.key==='Enter')$('go').onclick()});
+$('undo').onclick=()=>{if(hist.length&&!anim&&!rep){S=hist.pop();clearAim();$('done').classList.remove('on');hud();draw()}};
+// ---- Championship (the season is saved in this browser; races themselves are not)
+let season=null,cardMode=null;   // the card between races: 'pre' before one, 'post' after, 'final' after the last
+const champ=()=>$('mode').value==='champ'||$('mode').value==='champai',aiSeason=()=>$('mode').value==='champai';
+// Your season and the AI season are kept apart
+const seasonKey=()=>aiSeason()?'vgp-season-ai':'vgp-season';
+const saveSeason=()=>store(seasonKey(),JSON.stringify(season));
+function loadSeason(){try{const v=JSON.parse(load(seasonKey()));if(v&&v.v===1&&Array.isArray(v.results)&&v.cal.every(id=>E.TRACKS.some(t=>t.id===id)))return v}catch(e){}return null}
+function settingsNow(){const lv=$('lv').value;return {laps:laps(),lv:lv==='mixed'?lv:+lv,rivals:+$('rivals').value,watch:aiSeason(),races:+$('slen').value}}
+// A season counts as under way once its first race is scored and until its last one is.
+const seasonOn=()=>!!season&&season.round>0&&!E.seasonOver(season);
+function syncSelects(){}
+const tname=id=>E.TRACKS.find(t=>t.id===id).name;
+function standingsList(showGain){
+  const ol=$('dList');ol.textContent='';
+  E.table(season).forEach((row,i)=>{const c=S.cars[row.id],li=document.createElement('li'),bb=document.createElement('b'),sw=document.createElement('span'),nm=document.createElement('span'),tm=document.createElement('span');
+    bb.textContent=i+1;sw.className='sw';sw.style.background=col(row.id);nm.textContent=c.lv&&season.lv==='mixed'?`${c.name} (${E.LEVELS[c.lv]})`:c.name;
+    tm.className='tm';tm.textContent=`${row.pts} pts`;
+    if(showGain&&row.last&&row.last.pts){const gn=document.createElement('span');gn.className='gain';gn.textContent=`+${row.last.pts}`;tm.appendChild(gn)}
+    li.append(bb,sw,nm,tm);if(row.id===0&&!season.watch)li.style.color='var(--yel)';ol.appendChild(li)});
+}
+// The season grid: one row per driver in championship order, one column per round, finishing places coloured.
+const SHORT={club:'CLU',riviera:'RIV',royal:'ROY',ardennes:'ARD',airfield:'AIR',desert:'DES',island:'ISL',alpine:'ALP',dunes:'DUN',marina:'MAR',bowl:'BWL'};
+function seasonTable(){
+  const sec=$('season'),tb=$('seasonTab');
+  if(!season||!season.results.length){sec.hidden=true;return}
+  sec.hidden=false;tb.textContent='';
+  const done=season.results.length,total=season.cal.length,el=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e};
+  $('season').querySelector('h2').textContent=season.watch?'AI championship':'Championship';
+  $('seasonSub').textContent=E.seasonOver(season)?`Final standings · ${total} rounds`:`After round ${done} of ${total}`;
+  const hd=el('tr');hd.append(el('th','l','Pos'),el('th','l','Driver'));
+  season.cal.forEach(id=>{const th=el('th','',SHORT[id]||id.slice(0,3).toUpperCase());th.title=tname(id);hd.appendChild(th)});
+  hd.appendChild(el('th','','Pts'));const thead=el('thead');thead.appendChild(hd);tb.appendChild(thead);
+  const body=el('tbody'),lvOf=id=>season.lv!=='mixed'?0:season.watch?[3,2,1][id%3]:id?[3,2,1][(id-1)%3]:0;
+  E.table(season).forEach((row,i)=>{
+    const tr=el('tr',row.id===0&&!season.watch?'me':''),nm=el('td','l nm'),sw=el('span','sw'),lv=lvOf(row.id),who=E.nameOf(row.id,!!season.watch);
+    sw.style.background=col(row.id);nm.append(sw,lv?`${who} (${E.LEVELS[lv][0]})`:who);
+    tr.append(el('td','l',i+1),nm);
+    season.cal.forEach((id,k)=>{const td=el('td'),res=season.results[k];
+      if(!res){td.appendChild(el('span','r tbd','–'))}
+      else{const x=res.find(q=>q.id===row.id);td.appendChild(el('span','r '+(x.place<=3?'p'+x.place:x.pts?'pts':'out'),x.place));td.title=`${tname(id)}: P${x.place}, ${x.pts} points`}
+      tr.appendChild(td)});
+    tr.appendChild(el('td','',row.pts));body.appendChild(tr)});
+  tb.appendChild(body);
+}
+function showSeason(){
+  if(!season)return showSetup();
+  if(E.seasonOver(season)){if(S&&S.champ&&S.over)return seasonResult();season=E.newSeason(settingsNow());saveSeason()}
+  stopReplay();anim=null;view=null;hist=[];clearAim();++liveId;
+  S=E.seasonRace(season);S.champ=true;cardMode='pre';syncSelects();
+  $('dTitle').textContent=`Round ${season.round+1} of ${season.cal.length}: ${tname(S.track)}`;
+  $('dText').textContent=(season.round===0?'Random grid':'Grid in reverse championship order')+(season.watch?` · ${S.cars.length} cars`:` · you start P${S.cars[0].slot+1} of ${S.cars.length}`);
+  standingsList(false);
+  $('again').textContent=season.watch?'Watch race':'Start race';$('watch').hidden=true;$('newSeason').hidden=season.round===0;$('cSetup').hidden=false;$('cTable').hidden=season.round===0;
+  $('simRest').hidden=!season.watch;
+  $('done').classList.add('on');hud();draw();
+}
+function startSeasonRace(){
+  $('done').classList.remove('on');cardMode=null;syncSelects();flash(`Round ${S.round+1}: ${tname(S.track)}`);
+  if(S.watch){const id=liveId;hud();draw();setTimeout(()=>liveTurn(id),300);return}   // an AI season is watched live
+  const before=JSON.parse(JSON.stringify(S)),log=E.advance(S);hud();play(before,log.moves);
+}
+// AI seasons only: race every remaining round instantly and go straight to the final standings.
+function simulateRest(){
+  $('done').classList.remove('on');++liveId;flash('Simulating the rest of the season…');
+  setTimeout(()=>{
+    while(!E.seasonOver(season)){S=E.seasonRace(season);S.champ=true;E.advance(S);E.recordRace(season,S)}
+    saveSeason();seasonResult();draw();
+  },60);
+}
+function seasonResult(){
+  if(E.recordRace(season,S)){saveSeason();hist=[]}
+  seasonTable();$('cTable').hidden=false;
+  const tab=E.table(season),final=E.seasonOver(season),me=tab.findIndex(x=>x.id===0),last=season.results[season.results.length-1],mine=last.find(x=>x.id===0);
+  cardMode=final?'final':'post';syncSelects();
+  const place=mine.place,where=tname(season.cal[season.results.length-1]),nm=id=>E.nameOf(id,season.watch);
+  if(season.watch){
+    $('dTitle').textContent=final?`${nm(tab[0].id)} is champion`:`${nm(last[0].id)} wins at ${where}`;
+    $('dText').textContent=final?`Final standings · ${tab[0].pts} points, ${tab[0].places[1]} win${tab[0].places[1]===1?'':'s'}`
+      :`${nm(tab[0].id)} leads with ${tab[0].pts} points · next: ${tname(season.cal[season.round])}`;
+  }else{
+  $('dTitle').textContent=final?(tab[0].id===0?'You are champion!':`${S.cars[tab[0].id].name} is champion`):(place===1?`You win at ${where}!`:`P${place} at ${where}`);
+  $('dText').textContent=final?`Final standings · you finished P${me+1} with ${tab[me].pts} points`
+    :`${mine.pts?'+'+mine.pts+' points':'No points'} · P${me+1} in the championship · next: ${tname(season.cal[season.round])}`;
+  }
+  standingsList(true);
+  $('again').textContent=final?'New season':'Next race';$('watch').hidden=false;$('newSeason').hidden=final;$('cSetup').hidden=!final;
+  $('simRest').hidden=!season.watch||final;
+  $('done').classList.add('on');hud();
+}
+// ---- Setup: everything is chosen here first; the board behind shows the grid, and nothing moves until Start
+function raceOpts(){const lv=$('lv').value;return {track:trackId(),laps:laps(),lv:lv==='mixed'?lv:+lv,rivals:+$('rivals').value,start:$('start').value,watch:$('mode').value==='watch'}}
+function quiet(){stopReplay();anim=null;view=null;hist=[];clearAim();++liveId;$('done').classList.remove('on')}
+function syncSetup(){
+  const mode=$('mode').value,isChamp=mode==='champ'||mode==='champai',on=isChamp&&seasonOn();
+  if(on){$('laps').value=String(season.laps);$('lv').value=String(season.lv);$('rivals').value=String(season.rivals);$('track').value=season.cal[season.round]}
+  if(on)$('slen').value=season.cal.length>6?'11':'6';
+  for(const id of ['laps','lv','rivals','slen'])$(id).disabled=on;
+  $('track').disabled=isChamp;$('start').disabled=mode!=='race';
+  $('slenL').hidden=!isChamp;$('startL').hidden=isChamp;   // a championship sets the grid itself, so its length takes that slot
+  let note='',btn='Start race';
+  if(mode==='race'&&S)note=S.cars.length>1?`${S.cars.length} cars · you start P${S.cars[0].slot+1}`:'Just you: a time trial';
+  if(mode==='watch'){note='Every car is driven by the AI. Sit back and watch.';btn='Start'}
+  if(mode==='champ'){
+    if(on){const tab=E.table(season),me=tab.findIndex(x=>x.id===0);
+      note=`Season in progress: round ${season.round+1} of ${season.cal.length}, ${tname(season.cal[season.round])} next. You are P${me+1} with ${tab[me].pts} points.`;btn='Continue season'}
+    else{note=+$('slen').value>6?`A new season on every track: ${E.TRACKS.length} races, starting at ${E.TRACKS[0].name}.`:`A new season: 6 races on the original tracks, starting at ${E.TRACKS[0].name}.`;btn='Start season'}
+  }
+  if(mode==='champai'){
+    if(on){const tab=E.table(season);
+      note=`AI season in progress: round ${season.round+1} of ${season.cal.length}, ${tname(season.cal[season.round])} next. ${E.nameOf(tab[0].id,true)} leads with ${tab[0].pts} points.`;btn='Continue season'}
+    else{note=`An all-AI season of ${+$('slen').value>6?E.TRACKS.length:6} races. Every car is driven by the AI; you watch.`;btn='Start season'}
+  }
+  $('sNote').textContent=note;$('begin').textContent=btn;$('sNew').hidden=!on;
+}
+function preview(){   // the grid for what is chosen, drawn behind the setup card
+  if(champ())S=seasonOn()?E.seasonRace(season):E.newRace({...settingsNow(),track:E.TRACKS[0].id,start:'random'});
+  else S=E.newRace(raceOpts());
+  hud();draw();
+}
+function showSetup(){quiet();cardMode=null;preview();syncSetup();$('setup').classList.add('on')}
+// Start straight away with the current settings (the setup's Start, Restart and Race again).
+function startRace(){
+  quiet();$('setup').classList.remove('on');
+  if(champ()){if(!seasonOn()){season=E.newSeason(settingsNow());saveSeason();seasonTable()}return showSeason()}
+  cardMode=null;S=E.newRace(raceOpts());
+  const id=liveId;
+  if(S.watch){hud();draw();setTimeout(()=>liveTurn(id),300);return}   // watched live, a turn at a time
+  const before=JSON.parse(JSON.stringify(S)),log=E.advance(S);   // cars ahead of you on the grid go first
+  hud();play(before,log.moves);
+}
+$('restart').onclick=()=>{if(!$('setup').classList.contains('on'))startRace()};
+$('begin').onclick=startRace;
+$('toSetup').onclick=showSetup;
+const ghostBtn=()=>{$('ghostT').textContent='Next fan: '+(ghostOn?'on':'off');$('ghostT').setAttribute('aria-pressed',String(ghostOn))};
+$('ghostT').onclick=()=>{ghostOn=!ghostOn;store('vgp-ghost',ghostOn?'on':'off');ghostBtn();draw()};ghostBtn();$('cSetup').onclick=showSetup;
+$('cTable').onclick=()=>$('season').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});
+$('again').onclick=()=>{
+  if(!champ())return startRace();
+  if(cardMode==='pre')return startSeasonRace();
+  if(cardMode==='final'){season=E.newSeason(settingsNow());saveSeason();seasonTable()}
+  showSeason();
+};
+// Starting again throws the season away, so it takes a second tap within a few seconds.
+let confirmT=null;
+$('newSeason').onclick=()=>{
+  const b=$('newSeason');
+  if(!confirmT){b.textContent='Tap again to start over';confirmT=setTimeout(()=>{confirmT=null;b.textContent='New season'},3000);return}
+  clearTimeout(confirmT);confirmT=null;b.textContent='New season';
+  season=E.newSeason(settingsNow());saveSeason();seasonTable();showSeason();
+};
+// In the setup, the same two-tap guard before a season in progress is thrown away.
+let confirmS=null;
+$('sNew').onclick=()=>{
+  const b=$('sNew');
+  if(!confirmS){b.textContent='Tap again to start over';confirmS=setTimeout(()=>{confirmS=null;b.textContent='New season'},3000);return}
+  clearTimeout(confirmS);confirmS=null;b.textContent='New season';
+  season=null;store('vgp-season','');seasonTable();preview();syncSetup();
+};
+for(const t of E.TRACKS){const li=document.createElement('li'),b=document.createElement('b');b.textContent=t.name+'. ';li.append(b,t.blurb);$('trackList').appendChild(li)}
+for(const t of E.TRACKS){const o=document.createElement('option');o.value=t.id;o.textContent=t.name;$('track').appendChild(o)}
+for(const id of ['track','laps','rivals','lv','start','mode','slen'])$(id).onchange=()=>{store('vgp-'+id,$(id).value);
+  if(id==='mode'){season=loadSeason();seasonTable()}
+  preview();syncSetup()};
+$('simRest').onclick=simulateRest;
+for(const id of ['track','laps','rivals','lv','start','mode','slen']){const v=load('vgp-'+id);if(v!==null&&[...$(id).options].some(o=>o.value===v))$(id).value=v}
+if(matchMedia('(hover:none)').matches)$('hint').textContent='Tap or drag in or near the yellow fan to aim, then press Go. Use − and + to zoom.';
+
+// ---- Self-tests (tests.js, loaded on demand; the same file runs under Node)
+$('runTests').onclick=()=>{
+  const run=()=>{
+    const out=$('testOut');out.textContent='';let pass=0,all=0;
+    const A={ok:(c,m)=>{if(!c)throw new Error(m||'expected true')},close:(a,b,t,m)=>{if(!(Math.abs(a-b)<=t))throw new Error(`${m||'close'}: ${a} vs ${b}`)}};
+    window.vgpSuite(E,(nm,fn)=>{all++;const li=document.createElement('li');
+      try{fn();pass++;li.className='pass';li.textContent=nm}catch(err){li.className='fail';li.textContent=`${nm} — ${err.message}`}
+      out.appendChild(li)},A);
+    $('testSum').textContent=`${pass}/${all} passed`;
+  };
+  if(window.vgpSuite)return run();
+  $('testSum').textContent='Running…';
+  const s=document.createElement('script');s.src='tests.js';s.onload=()=>setTimeout(run,20);s.onerror=()=>{$('testSum').textContent='Could not load tests.js'};document.body.appendChild(s);
+};
+season=loadSeason();
+showSetup();seasonTable();size();
+}
+</script>
+</body>
+</html>
