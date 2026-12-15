@@ -424,7 +424,7 @@ const el=Math.max(0,t-T.green),lines=[['You',P],[A.name,A]];
 const y0=W<820&&t>treeEnd()?clamp(H*.075,24,44)*1.9+12:10;ctx.fillStyle='rgba(20,20,24,.75)';rr(10,y0,Math.min(W*.34,210),fs*2.9,8);ctx.fill();
 lines.forEach(([n,c],i)=>{ctx.fillStyle=c.foul?'#ff6b5e':'#f4e3c1';const tm=c.foul?'red light':c.done?c.et.toFixed(3)+' s':c.launched?(t-c.launchT).toFixed(2):(t>=T.green?'…':'');ctx.fillText(n,20,y0+fs*1.15+i*fs*1.25);ctx.textAlign='right';ctx.fillText(tm,Math.min(W*.34,210),y0+fs*1.15+i*fs*1.25);ctx.textAlign='left'})}
 function render(){
-if(!W)return;ctx.setTransform(dpr,0,0,dpr,0,0);if(shake>.01&&!reduce){const m=shake*H*.009;ctx.translate(W/2,H/2);ctx.scale(1.02,1.02);ctx.translate(-W/2,-H/2);ctx.translate((rnd()-.5)*m,(rnd()-.5)*m*1.4)}
+if(!W)return;ctx.setTransform(dpr,0,0,dpr,0,0);if(shake>.01&&!reduce){const m=shake*H*.009;ctx.translate((rnd()-.5)*m,(rnd()-.5)*m*1.4)}
 const ppm=H/17,view=W/ppm,creep=state=='run'?-.7*(1-clamp(t/T.stage,0,1)):-.7;
 const target=P.x+creep-view*.42;camX+=(target-camX)*(state=='run'?1:.1);
 bg();boards();track();
