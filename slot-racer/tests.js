@@ -1,0 +1,53 @@
+// Slot Racer physics tests. Run from the repo root with Node 18+:  node --test slot-racer/tests.js
+const test=require('node:test'),A=require('node:assert'),fs=require('node:fs'),path=require('node:path');
+const src=fs.readFileSync(path.join(__dirname,'index.html'),'utf8').match(/<script id="engine">([\s\S]*?)<\/script>/)[1];
+const mod={exports:{}};new Function('module',src)(mod);const E=mod.exports,K=E.K;
+const seeded=s=>()=>{s=(s+0x6D2B79F5)|0;let t=Math.imul(s^(s>>>15),1|s);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296};
+const tracks=E.TRACKS.map(d=>E.buildTrack(d));
+// Run a race to the end with fixed throttles for the humans; returns the race.
+const run=(T,cars,laps,thr=[0,0],limit=400)=>{const R=E.createRace(T,{laps,cars,rnd:seeded(3)});while(!R.over&&R.t<limit)E.step(R,1/240,thr);return R};
+const cpu=skill=>({lane:1,cpu:true,skill,wob:0});
+
+test('every track has two lanes of equal length and one crossover bridge',()=>{
+  for(const T of tracks){const [a,b]=T.lanes.map(l=>l.L);
+    A.ok(Math.abs(a-b)/a<.005,`${T.def.id}: lanes ${a.toFixed(0)} and ${b.toFixed(0)}`);
+    A.equal(T.bridges.length,1,T.def.id)}
+});
+test('no bend is so tight that the inside lane folds over itself',()=>{
+  for(const T of tracks){const kmax=Math.max(...T.cl.k.map(Math.abs));A.ok(1/kmax>K.LANE*2.5,`${T.def.id}: min radius ${(1/kmax).toFixed(0)}`)}
+});
+test('the start line is on a straight, away from the bridge',()=>{
+  for(const T of tracks){A.ok(Math.abs(T.cl.k[0])<1/500,T.def.id);A.ok(!E.onBridge(T,0),T.def.id)}
+});
+test('flat out, the car leaves the slot; a gentle throttle gets round safely',()=>{
+  for(const T of tracks){
+    A.ok(run(T,[{lane:0}],2,[1],60).cars[0].crashes>0,T.def.id+' flat out');
+    const R=run(T,[{lane:0}],2,[.4],120);A.equal(R.cars[0].crashes,0,T.def.id+' gentle');A.ok(R.over)}
+});
+test('the computer finishes cleanly on every level, quicker the harder it is',()=>{
+  for(const T of tracks){let prev=Infinity;
+    for(const s of [.8,.88,.94]){const R=run(T,[cpu(s)],5);const c=R.cars[0];
+      A.equal(c.crashes,0,`${T.def.id} skill ${s}`);A.ok(c.fin<prev,`${T.def.id} skill ${s}`);prev=c.fin}}
+});
+test('a perfect driver can beat the hard computer',()=>{
+  for(const T of tracks){const hard=run(T,[cpu(.94)],3).cars[0].fin,best=run(T,[cpu(1)],3).cars[0];
+    A.ok(best.crashes===0&&best.fin<hard,T.def.id)}
+});
+test('a short slide is forgiven but a long one is not',()=>{
+  const T=tracks[0],R=E.createRace(T,{laps:1,cars:[{lane:0}]});R.t=0;const c=R.cars[0];
+  const i=T.lanes[0].k.reduce((m,k,j,a)=>Math.abs(k)>Math.abs(a[m])?j:m,0);c.d=T.lanes[0].s[i];c.total=c.d;c.i=i;
+  const lim=Math.sqrt(K.GRIP/Math.abs(T.lanes[0].k[i]));
+  c.v=lim*1.04;E.step(R,1/60,[c.v/K.VMAX]);A.equal(c.off,null);A.ok(c.slip>0);
+  for(let k=0;k<30&&!c.off;k++){c.v=lim*1.2;E.step(R,1/60,[1])}A.ok(c.off,'long slide ends off the track');
+});
+test('laps are counted and timed, and the car is put back after an off',()=>{
+  const T=tracks[1],R=run(T,[{lane:0}],3,[.42],200),c=R.cars[0];
+  A.equal(c.laps.length,3);A.ok(Math.abs(c.laps.reduce((a,b)=>a+b)-c.fin)<1e-9);A.equal(c.best,Math.min(...c.laps));
+  const R2=E.createRace(T,{laps:1,cars:[{lane:0}]});R2.t=0;
+  while(!R2.cars[0].off)E.step(R2,1/240,[1]);let t=0;while(R2.cars[0].off){E.step(R2,1/240,[0]);t+=1/240}
+  A.ok(Math.abs(t-K.OFF_TIME)<.02);A.equal(R2.cars[0].v,0);
+});
+test('the race ends when everyone finishes, winner first',()=>{
+  const R=run(tracks[0],[{lane:0},cpu(.9)],2,[.3]);A.ok(R.over);
+  A.equal(E.order(R)[0].cpu,true);A.ok(R.cars[0].fin===null||R.cars[0].fin>R.cars[1].fin);
+});
