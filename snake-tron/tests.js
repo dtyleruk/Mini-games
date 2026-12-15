@@ -61,3 +61,16 @@ test('the easy computer does not circle an apple without eating it',()=>{
       const h=g.s[0].b[0];near=g.ate.includes(0)?0:g.food.some(f=>Math.max(Math.abs(f[0]-h[0]),Math.abs(f[1]-h[1]))<=2)?near+1:0;
       A.ok(near<30,'circled an apple for 30 moves')}}
 });
+test('Tron rules: no apples, and every move leaves a wall from the start',()=>{
+  const g=E.create(32,20,seeded(5),'tron');A.equal(g.food.length,0);
+  for(let i=0;i<3;i++)E.step(g);A.deepEqual(g.s.map(s=>s.b.length),[E.START+3,E.START+3]);
+});
+test('Snake rules: tails keep following, even after TRON moves',()=>{
+  const g=E.create(12,12,seeded(1),'snake');g.food=[];[[[3,3],[2,3],[1,3]],[[10,10],[9,10],[8,10]]].forEach((b,i)=>{g.s[i].b=b;g.s[i].d=i?U:R});
+  g.moves=E.TRON+10;E.step(g);A.equal(g.tron,false);A.deepEqual(g.s.map(s=>s.b.length),[3,3]);
+});
+test('rounds finish under every rule set against the computer',()=>{
+  for(const rules of ['both','snake','tron'])for(let k=0;k<8;k++){const g=E.create(k%2?32:20,k%2?20:25,seeded(500+k),rules);
+    while(!g.over&&g.moves<3000){for(let i=0;i<2;i++){const d=E.think(g,i,i===0);g.s[i].q=[];E.turn(g,i,d)}E.step(g)}
+    A.ok(g.over,rules+' round finished')}
+});

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Snake Tron</title>
-<meta name="claude:search" content="Snake Tron is a two-player browser game crossing Snake with Tron light cycles. Two glowing snakes, blue and orange, share a dark grid, eat apples to grow and try to trap each other with their tails. First to three rounds wins, on one keyboard, by swiping at each end of a phone, or against the computer.">
+<meta name="claude:search" content="Snake Tron is a two-player browser game crossing Snake with Tron light cycles. Two glowing snakes, blue and orange, share a dark grid, eat apples to grow and try to trap each other with their tails. Play it with Snake Tron, classic Snake or Tron light-cycle rules, first to three rounds, on one keyboard, by swiping at each end of a phone, or against the computer.">
 <meta name="description" content="Snake meets Tron for two players: eat to grow, then use your tail to trap the other snake.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Tektur:wght@500;800&display=swap" rel="stylesheet">
@@ -52,7 +52,12 @@ h2{font-size:44px}
 .card button:hover{border-color:var(--ink)}
 .card button.main{background:var(--p0);border-color:var(--p0);color:#0e0b1e}
 .keys{color:var(--mute);font-size:14px}
+.menu{display:grid;gap:inherit}.menu>div{display:grid;gap:inherit;min-width:0}
+.rules{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;border-radius:12px;background:#0e0b1e;margin-bottom:4px}
+.card .rules button{min-height:44px;padding:4px;border:2px solid transparent;background:none;color:var(--mute);font-size:16px;line-height:1.1;text-align:center}
+.card .rules button[aria-pressed=true]{background:#3a3170;border-color:#ffffff38;color:var(--ink)}
 @media(max-height:480px){h1{font-size:40px}h1 span{display:inline-block;margin-right:10px}.card{gap:7px}.card p{margin:0;font-size:14px}.card button{min-height:44px}}
+@media(max-height:480px) and (min-aspect-ratio:3/2){.card.wide{width:min(100%,720px)}.wide .menu{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px;align-items:center}}
 @media(max-height:360px){#cover{padding:8px 16px}h1{font-size:34px}.card{gap:6px}.card button{min-height:40px;font-size:17px}.keys{font-size:13px}}
 </style>
 <script src="../back.js" defer></script>
@@ -72,14 +77,16 @@ const Engine=(()=>{
   const DX=[0,1,0,-1],DY=[-1,0,1,0];            // up, right, down, left; d^2 is the opposite way
   const START=4,GROW=4,FOOD=3;                  // starting length, cells gained per apple, apples on the floor
   const TRON=500;                               // moves before tails stop retracting, so careful players can't circle forever
+  // Rules: 'both' (Snake Tron), 'snake' (apples, tails always follow), 'tron' (no apples, every move leaves a wall)
+  const lockAt=(g,n)=>g.rules==='tron'||(g.rules==='both'&&n>TRON);   // do tails stay put on move n?
   const same=(a,b)=>a[0]===b[0]&&a[1]===b[1];
   const snake=(x,y,d)=>({b:Array.from({length:START},(_,i)=>[x-DX[d]*i,y-DY[d]*i]),d,q:[],grow:0,alive:true,moved:false,vac:null,why:null,cool:0});
 
-  function create(w,h,rng=Math.random){
+  function create(w,h,rng=Math.random,rules='both'){
     // Opposite corners, mirrored, so neither side has an edge.
     const s=w>=h?[snake(5,h-6,1),snake(w-6,5,3)]:[snake(4,h-6,0),snake(w-5,5,2)];
-    const g={w,h,s,food:[],rng,over:false,winner:null,ate:[],moves:0,tron:false};
-    while(g.food.length<FOOD)if(!addFood(g))break;
+    const g={w,h,s,food:[],rng,rules,over:false,winner:null,ate:[],moves:0,tron:rules==='tron'};
+    while(rules!=='tron'&&g.food.length<FOOD)if(!addFood(g))break;
     return g;
   }
   function addFood(g){
@@ -102,7 +109,7 @@ const Engine=(()=>{
   // Both snakes move at once.
   function step(g){
     if(g.over)return g;
-    g.ate=[];g.tron=++g.moves>TRON;
+    g.ate=[];g.tron=lockAt(g,++g.moves);
     const to=g.s.map(s=>{
       if(s.q.length)s.d=s.q.shift();
       if(g.tron)s.vac=null;else if(s.grow>0){s.grow--;s.vac=null}else s.vac=s.b.pop();
@@ -142,7 +149,7 @@ const Engine=(()=>{
   }
   function think(g,i,hard=true){
     const me=g.s[i],op=g.s[1-i],[hx,hy]=me.b[0],[ox,oy]=op.b[0],free=new Int16Array(g.w*g.h);
-    for(const s of g.s)s.b.forEach((c,k)=>{free[c[1]*g.w+c[0]]=g.moves>=TRON?9999:s.b.length-k+s.grow});
+    for(const s of g.s)s.b.forEach((c,k)=>{free[c[1]*g.w+c[0]]=lockAt(g,g.moves+1)?9999:s.b.length-k+s.grow});
     const his=flood(g,free,ox,oy,0),len=me.b.length+me.grow;
     let best=me.d,bv=-1e9;
     for(let d=0;d<4;d++){
@@ -177,6 +184,8 @@ const $=id=>document.getElementById(id),app=$('app'),cv=$('cv'),cx=cv.getContext
 const COL=['#3fd8ff','#ff9a2e'],DEEP=['#12647f','#86480c'],GOAL=3;
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,touch=matchMedia('(pointer:coarse)').matches;
 // state: menu (computer plays itself behind the menu), count, play, end (round over), over (match over)
+let rules='both';try{const r=localStorage.getItem('st-rules');if(['both','snake','tron'].includes(r))rules=r}catch(e){}
+const RULES={both:['Snake Tron','Eat apples to grow, then use your tail to trap the other snake.'],snake:['Snake','Classic Snake for two. Eat apples to grow, and don’t hit a wall, yourself or the other snake.'],tron:['Tron','Light cycles. No apples: every move leaves a wall behind you. Make the other one crash first.']};
 let state='menu',paused=false,mode='two',wins=[0,0],G=null,acc=0,clock=0,round=0,cell=20,tall=false,bits=[],shake=0,blast=null;
 
 /* ---------- sound ---------- */
@@ -202,7 +211,7 @@ function layout(){
   cx.setTransform(dpr,0,0,dpr,0,0);
   $('pad1').classList.toggle('flip',now&&touch&&mode==='two'&&state!=='menu');
 }
-const newBoard=()=>tall?Engine.create(20,25):Engine.create(32,20);
+const newBoard=()=>tall?Engine.create(20,25,undefined,rules):Engine.create(32,20,undefined,rules);
 new ResizeObserver(layout).observe(app);
 
 /* ---------- words ---------- */
@@ -221,12 +230,13 @@ function pads(){
   }
 }
 function tell(big,small=''){say.innerHTML=big?`<b>${big}</b>${small?`<span>${small}</span>`:''}`:''}
-function card(html,focus){cover.innerHTML=`<div class="card">${html}</div>`;cover.hidden=false;const b=cover.querySelector('.main');if(focus&&b)b.focus({preventScroll:true})}
+function card(html,focus,cls=''){cover.innerHTML=`<div class="card ${cls}">${html}</div>`;cover.hidden=false;const b=cover.querySelector('.main');if(focus&&b)b.focus({preventScroll:true})}
 function menu(){
   state='menu';paused=false;wins=[0,0];G=null;bits=[];blast=null;tell('');layout();pads();$('pause').hidden=true;
-  card(`<h1><span>Snake</span><span>Tron</span></h1><p>Eat apples to grow, then use your tail to trap the other snake. First to ${GOAL} rounds wins.</p>
-  <button class="main" data-go="two">2 players</button><button data-go="easy">Computer, easy</button><button data-go="hard">Computer, hard</button>
-  <p class="keys">${touch?'2 players: one at each end of the screen. Swipe the way you want to turn.':'Blue: W A S D. Orange: arrow keys. Space pauses.'}</p>`);
+  card(`<div class="menu"><div><h1><span>Snake</span><span>Tron</span></h1><p>${RULES[rules][1]} First to ${GOAL} rounds wins.</p>
+  <p class="keys">${touch?'2 players: one at each end of the screen. Swipe the way you want to turn.':'Blue: W A S D. Orange: arrow keys. Space pauses.'}</p></div>
+  <div><div class="rules" role="group" aria-label="Rules">${Object.keys(RULES).map(k=>`<button data-rules="${k}" aria-pressed="${k===rules}">${RULES[k][0]}</button>`).join('')}</div>
+  <button class="main" data-go="two">2 players</button><button data-go="easy">Computer, easy</button><button data-go="hard">Computer, hard</button></div></div>`,false,'wide');
 }
 function match(m){mode=m;wins=[0,0];startRound()}
 function startRound(){
@@ -241,6 +251,7 @@ function setPause(p){
 }
 cover.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;wake();const go=b.dataset.go;b.blur();
+  if(b.dataset.rules){rules=b.dataset.rules;try{localStorage.setItem('st-rules',rules)}catch(e){}menu();cover.querySelector(`[data-rules=${rules}]`).focus({preventScroll:true});return}
   if(go==='resume')setPause(false);else if(go==='menu')menu();else if(go==='again')match(mode);else match(go);
 });
 const svg=p=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg>`;
@@ -282,9 +293,10 @@ let lastCount=0,tronSay=0;
 const pace=()=>state==='menu'?110:mode==='easy'?Math.max(95,165-round*.7):Math.max(70,130-round*.9);   // ms per move: quicker the longer a round lasts, gentler against the easy computer
 function burst(x,y,c,n){if(calm)return;for(let k=0;k<n;k++){const a=Math.random()*6.283,v=2+Math.random()*9;bits.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,t:.35+Math.random()*.45,c})}}
 function move(){
-  if(state==='menu'||mode!=='two')for(let i=state==='menu'?0:1;i<2;i++){const d=Engine.think(G,i,state==='menu'||mode==='hard');G.s[i].q=[];Engine.turn(G,i,d)}
+  // In the Tron demo two hard players always draw the same way, so the second one plays easy there.
+  if(state==='menu'||mode!=='two')for(let i=state==='menu'?0:1;i<2;i++){const d=Engine.think(G,i,state==='menu'?!(rules==='tron'&&i):mode==='hard');G.s[i].q=[];Engine.turn(G,i,d)}
   const was=G.tron;Engine.step(G);
-  if(G.tron&&!was&&state==='play'){tell('Tron mode','Tails stop shrinking');tronSay=1.6;tone(196,784,.5,'sawtooth',.07)}
+  if(G.rules==='both'&&G.tron&&!was&&state==='play'){tell('Tron mode','Tails stop shrinking');tronSay=1.6;tone(196,784,.5,'sawtooth',.07)}
   for(const i of G.ate){const h=G.s[i].b[0];burst(h[0]+.5,h[1]+.5,'#ff4f7b',10);tone(i?330:440,i?660:880,.11)}
   if(G.over){
     blast=0;clock=0;
@@ -307,6 +319,7 @@ function update(dt){
   }
   if(state==='play'){round+=dt;if(tronSay>0&&(tronSay-=dt)<=0)tell('')}
   if((state==='play'||(state==='menu'&&!calm))&&!G.over){
+    if(state==='menu'&&G.moves>700){G=newBoard();acc=0}   // careful computers can last for ever in Snake, so the demo starts afresh
     acc+=dt*1000;let p=pace();
     while(acc>=p&&!G.over){acc-=p;move()}
   }else if(G.over){
