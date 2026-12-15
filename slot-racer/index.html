@@ -89,7 +89,7 @@ kbd{font:600 13px system-ui,sans-serif;border:1px solid var(--line);border-botto
  <div class="card"><h3>How to drive</h3><ul>
   <li>Press and slide on the throttle bar beside the track: higher is faster. Let go and the motor brakes hard.</li>
   <li>On a keyboard, hold <kbd>↑</kbd> or <kbd>Space</kbd> to squeeze the trigger, release to ease off. Player 2 holds <kbd>W</kbd>.</li>
-  <li>When the car nears its limit the tail steps out. Hold it too long and the car leaves the slot; the marshal puts it back after a couple of seconds.</li>
+  <li>Near the limit the car warns you: an amber glow, a few sparks, a tyre squeal and an amber glow on your throttle bar. Past the limit the tail swings out, the sparks pour and the bar glows orange: ease off now, or the car leaves the slot and the marshal puts it back after a couple of seconds.</li>
   <li>Both lanes are the same length: the figure-of-eight swaps inside and outside at the bridge.</li>
  </ul></div>
  <div class="card"><h3>Lap records</h3><table><thead><tr><th>Track</th><th class="n">Best lap</th></tr></thead><tbody id="recs"></tbody></table></div>
@@ -99,7 +99,7 @@ kbd{font:600 13px system-ui,sans-serif;border:1px solid var(--line);border-botto
 <script id="engine">
 (function(){
 // Slot car physics. World units are 3 mm of real track; the world is about 1600 x 1000.
-const STEP=4,LANE=30,HALF=64,VMAX=760,KUP=4.5,KDN=3.2,GRIP=1000,SLIP_UP=6,SLIP_DN=1.5,SLIP_MAX=.25,OFF_TIME=2.2,COUNT=3.2,FIN_WAIT=10;
+const STEP=4,LANE=30,HALF=64,VMAX=760,KUP=4.5,KDN=3.2,GRIP=1000,SLIP_UP=3,SLIP_CAP=.7,SLIP_DN=1.5,SLIP_MAX=.25,OFF_TIME=2.2,COUNT=3.2,FIN_WAIT=10;
 const TAU=Math.PI*2,wrap=a=>((a+Math.PI)%TAU+TAU)%TAU-Math.PI,dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 const TRACKS=[
  {id:'eight',name:'Figure Eight',blurb:'Two long sweepers joined by a crossover bridge.',curve:t=>{const s=Math.sin(t),c=Math.cos(t),d=1+s*s;return[800+700*c/d,500+1.75*700*s*c/d]},start:.2},
@@ -189,7 +189,8 @@ function stepCar(R,c,thr,dt){
   if(R.laps&&c.lap>=R.laps&&c.fin===null){c.fin=R.t;if(R.firstFin===null)R.firstFin=R.t;R.ev.push({type:'finish',car:c.n})}}
  c.i=locate(l,c.d,c.i);const P=pose(l,c.d,c.i);
  c.r=c.v*c.v*Math.abs(P.k)/GRIP;c.side=Math.sign(P.k);
- if(c.r>1)c.slip+=(c.r-1)*SLIP_UP*dt;else c.slip=Math.max(0,c.slip-SLIP_DN*dt);
+ // the slide builds faster the further over the limit, but never quicker than SLIP_CAP, so there is always time to lift
+ if(c.r>1)c.slip+=Math.min((c.r-1)*SLIP_UP,SLIP_CAP)*dt;else c.slip=Math.max(0,c.slip-SLIP_DN*dt);
  if(c.slip>SLIP_MAX){
   const out=-c.side,nx=-Math.sin(P.h)*out,ny=Math.cos(P.h)*out;
   c.off={t:0,x:P.x,y:P.y,vx:Math.cos(P.h)*c.v*.8+nx*c.v*.35,vy:Math.sin(P.h)*c.v*.8+ny*c.v*.35,a:P.h+c.side*.5,spin:c.side*(5+c.v/120)};
@@ -203,8 +204,10 @@ function step(R,dt,inputs){
  if(R.laps&&R.firstFin!==null&&(R.cars.every(c=>c.fin!==null)||R.t>R.firstFin+FIN_WAIT))R.over=true;
  return R;
 }
+// 0 = plenty of grip; .5 = right at the limit; 1 = leaving the slot. Drives the tail slide, sparks, squeal and pad glow.
+function warn(c){if(c.off)return 0;const g=Math.max(0,Math.min(1,(c.r-.7)/.3));return Math.min(1,g*.5+c.slip/SLIP_MAX*.5)}
 function order(R){return R.cars.slice().sort((a,b)=>(a.fin===null)-(b.fin===null)||(a.fin!==null?a.fin-b.fin:b.total-a.total))}
-const api={TRACKS,buildTrack,createRace,step,order,pose,locate,onBridge,K:{STEP,LANE,HALF,VMAX,KUP,KDN,GRIP,SLIP_MAX,OFF_TIME,COUNT}};
+const api={TRACKS,buildTrack,createRace,step,order,warn,pose,locate,onBridge,K:{STEP,LANE,HALF,VMAX,KUP,KDN,GRIP,SLIP_UP,SLIP_CAP,SLIP_MAX,OFF_TIME,COUNT}};
 if(typeof module!=='undefined')module.exports=api;else window.SR=api;
 })();
 </script>
@@ -257,11 +260,15 @@ function updateKeys(dt){for(let n=0;n<2;n++){if(padHeld[n])continue;thr[n]=keyHe
 // ---------- sound ----------
 let ac=null,eng=[],sound=store.get('sound',true);
 function audioOn(){if(!sound||ac)return;try{ac=new (window.AudioContext||window.webkitAudioContext)();
- eng=[0,1].map(()=>{const o=ac.createOscillator(),f=ac.createBiquadFilter(),g=ac.createGain();o.type='sawtooth';f.type='lowpass';f.frequency.value=900;g.gain.value=0;o.connect(f).connect(g).connect(ac.destination);o.start();return{o,g}})}catch(e){ac=null}}
+ const nb=ac.createBuffer(1,ac.sampleRate,ac.sampleRate),nd=nb.getChannelData(0);for(let i=0;i<nd.length;i++)nd[i]=Math.random()*2-1;
+ eng=[0,1].map(()=>{const o=ac.createOscillator(),f=ac.createBiquadFilter(),g=ac.createGain();o.type='sawtooth';f.type='lowpass';f.frequency.value=900;g.gain.value=0;o.connect(f).connect(g).connect(ac.destination);o.start();
+  const ns=ac.createBufferSource(),bp=ac.createBiquadFilter(),sg=ac.createGain();ns.buffer=nb;ns.loop=true;bp.type='bandpass';bp.frequency.value=2600;bp.Q.value=6;sg.gain.value=0;ns.connect(bp).connect(sg).connect(ac.destination);ns.start();
+  return{o,g,bp,sg}})}catch(e){ac=null}}
 function beep(f,len,vol=.08,type='square'){if(!ac||!sound)return;const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(vol,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+len);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+len)}
 function crunch(){if(!ac||!sound)return;const b=ac.createBuffer(1,ac.sampleRate*.35,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length)**2;const s=ac.createBufferSource(),g=ac.createGain();g.gain.value=.25;s.buffer=b;s.connect(g).connect(ac.destination);s.start()}
 function engineSound(){if(!ac)return;const now=ac.currentTime;eng.forEach((e,n)=>{const c=race&&race.cars[n];const on=sound&&c&&!race.over&&!paused&&!c.off;
- e.o.frequency.setTargetAtTime(60+(c?c.v:0)*.55,now,.05);e.g.gain.setTargetAtTime(on?.012+c.thr*.03+(c.v/K.VMAX)*.015:0,now,.05)})}
+ e.o.frequency.setTargetAtTime(60+(c?c.v:0)*.55,now,.05);e.g.gain.setTargetAtTime(on?.012+c.thr*.03+(c.v/K.VMAX)*.015:0,now,.05);
+ const w=on?E.warn(c):0;e.sg.gain.setTargetAtTime(w>.12?w*w*.35:0,now,.04);e.bp.frequency.setTargetAtTime(2200+w*1400,now,.05)})}
 function sndLabel(){$('#snd').textContent=sound?'Sound on':'Sound off'}
 $('#snd').onclick=()=>{sound=!sound;store.set('sound',sound);sndLabel();if(sound)audioOn();engineSound()};sndLabel();
 
@@ -334,7 +341,7 @@ function drawCar(x,y,a,col,num,lift){
 function rr(g,x,y,w,h,r){g.beginPath();g.roundRect?g.roundRect(x,y,w,h,r):g.rect(x,y,w,h)}
 function carPose(T,c){
  if(c.off)return{x:c.off.x,y:c.off.y,a:c.off.a,lift:1+Math.max(0,.25-Math.abs(c.off.t-.25))*.8};
- const l=T.lanes[c.lane],P=E.pose(l,c.d,c.i),tail=Math.min(1,Math.max(0,(c.r-.8)/.2))*.12+c.slip*1.6;
+ const l=T.lanes[c.lane],P=E.pose(l,c.d,c.i),tail=Math.max(0,Math.min(1,(c.r-.7)/.3))**1.5*.12+c.slip*1.3;
  return{x:P.x,y:P.y,a:P.h+c.side*tail,lift:1,tail};
 }
 function draw(){
@@ -345,12 +352,17 @@ function draw(){
  const cars=race?race.cars:[],poses=cars.map(c=>({c,p:carPose(T,c),up:!c.off&&E.onBridge(T,c.i)}));
  // skid marks
  for(const s of skids){g.strokeStyle=`rgba(10,10,12,${.35*s.life})`;g.lineWidth=3;g.beginPath();g.moveTo(s.x1,s.y1);g.lineTo(s.x2,s.y2);g.stroke()}
+ // warning glow under any car near or past its grip limit
+ const glow=q=>{const w=E.warn(q.c);if(w<.12)return;const x=q.p.x-Math.cos(q.p.a)*22,y=q.p.y-Math.sin(q.p.a)*22,r=40+w*40,gr=g.createRadialGradient(x,y,0,x,y,r);
+  gr.addColorStop(0,w<.5?`rgba(255,200,26,${w*.9})`:`rgba(255,90,31,${.35+w*.45})`);gr.addColorStop(1,'rgba(255,120,30,0)');g.fillStyle=gr;g.beginPath();g.arc(x,y,r,0,TAU);g.fill()};
+ for(const q of poses)if(!q.up)glow(q);
  for(const q of poses)if(!q.up&&!q.c.off)drawCar(q.p.x,q.p.y,q.p.a,COL[q.c.n],NUM[q.c.n],1);
  for(const b of T.bridges)drawTrackPart(T,b.a,b.b,false,true);
+ for(const q of poses)if(q.up)glow(q);
  for(const q of poses)if(q.up)drawCar(q.p.x,q.p.y,q.p.a,COL[q.c.n],NUM[q.c.n],1);
  for(const q of poses)if(q.c.off)drawCar(q.p.x,q.p.y,q.p.a,COL[q.c.n],NUM[q.c.n],q.p.lift);
  // sparks from the braids when the tail is out
- for(const s of sparks){g.fillStyle=`rgba(255,${180+s.life*70|0},80,${s.life})`;g.fillRect(s.x-2,s.y-2,4,4)}
+ for(const s of sparks){const r=4+s.w*6;g.fillStyle=`rgba(255,${s.w>.5?150+s.life*60|0:210+s.life*45|0},${s.w>.5?40:110},${Math.min(1,s.life)})`;g.fillRect(s.x-r/2,s.y-r/2,r,r)}
  g.setTransform(dpr,0,0,dpr,0,0);
  // lights and banners
  if(race&&race.t<.8){const n=race.t<0?Math.min(5,Math.floor((race.t+K.COUNT)/(K.COUNT-.2)*5)+1):0,go=race.t>=0;
@@ -364,10 +376,11 @@ function banner(text,col,y=.5,life=1.6){banners.push({text,col,y,life})}
 function fx(dt){
  for(const a of [skids,sparks,banners]){for(const s of a){s.life-=dt*(a===skids?.08:a===sparks?2.5:1);if(s.vx){s.x+=s.vx*dt;s.y+=s.vy*dt}}for(let i=a.length-1;i>=0;i--)if(a[i].life<=0)a.splice(i,1)}
  if(!race||paused)return;
- for(const c of race.cars){if(c.off||c.slip<.02&&c.r<.95)continue;const p=carPose(race.T,c),bx=p.x-Math.cos(p.a)*44,by=p.y-Math.sin(p.a)*44;
-  if(c.last)skids.push({x1:c.last[0],y1:c.last[1],x2:bx,y2:by,life:1});c.last=[bx,by];
-  if(Math.random()<.6)sparks.push({x:p.x,y:p.y,vx:(Math.random()-.5)*160,vy:(Math.random()-.5)*160,life:1})}
- for(const c of race.cars)if(c.off||c.slip<.02&&c.r<.95)c.last=null;
+ for(const c of race.cars){const w=E.warn(c);if(w<.12){c.last=null;continue}
+  const p=carPose(race.T,c),bx=p.x-Math.cos(p.a)*44,by=p.y-Math.sin(p.a)*44;
+  // sparks from the braids under the guide: a few at first, a shower as the tail lets go
+  let n=w*w*dt*260;while(n>0){if(n>=1||Math.random()<n)sparks.push({x:p.x+(Math.random()-.5)*10,y:p.y+(Math.random()-.5)*10,vx:(Math.random()-.5)*(80+w*260),vy:(Math.random()-.5)*(80+w*260),life:.6+w*.5,w});n--}
+  if(w>=.45){if(c.last)skids.push({x1:c.last[0],y1:c.last[1],x2:bx,y2:by,life:1});c.last=[bx,by]}else c.last=null}
  if(skids.length>400)skids.splice(0,skids.length-400);
 }
 
@@ -380,7 +393,8 @@ function hud(){
   const now=race&&race.t>0&&c.fin===null?race.t-c.lapT:null;
   return `<div class="pl" style="--c:${COL[c.n]}"><i></i><b>${names[c.n]||''}${c.off?' · off!':c.fin!=null?' · finished':''}</b><span>${lapTxt}<span>This <em>${fmt(now)}</em></span><span>Last <em>${fmt(c.laps[c.laps.length-1])}</em></span><span>Best <em>${fmt(c.best)}</em></span><span><em>${Math.round(c.v*.3456)}</em> km/h</span></span></div>`}).join('');
 }
-function pads(){for(let n=0;n<2;n++){const p=$('#pad'+n);p.querySelector('.fill').style.height=(thr[n]*100)+'%';p.querySelector('.lvl').textContent=Math.round(thr[n]*100)}}
+function pads(){for(let n=0;n<2;n++){const p=$('#pad'+n),c=race&&race.cars[n],w=c&&!c.cpu?E.warn(c):0;
+ p.style.boxShadow=w>.12?`inset 0 0 0 ${3+w*5|0}px ${w<.5?'#ffc81a':'#ff5a1f'}, 0 0 ${w*24|0}px ${w<.5?'#ffc81a':'#ff5a1f'}`:'';p.querySelector('.fill').style.height=(thr[n]*100)+'%';p.querySelector('.lvl').textContent=Math.round(thr[n]*100)}}
 function recs(){$('#recs').innerHTML=E.TRACKS.map(t=>`<tr><td>${t.name}</td><td class="n">${fmt(store.get('best-'+t.id,null))}</td></tr>`).join('')}
 
 // ---------- race flow ----------

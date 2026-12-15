@@ -38,7 +38,7 @@ test('a short slide is forgiven but a long one is not',()=>{
   const i=T.lanes[0].k.reduce((m,k,j,a)=>Math.abs(k)>Math.abs(a[m])?j:m,0);c.d=T.lanes[0].s[i];c.total=c.d;c.i=i;
   const lim=Math.sqrt(K.GRIP/Math.abs(T.lanes[0].k[i]));
   c.v=lim*1.04;E.step(R,1/60,[c.v/K.VMAX]);A.equal(c.off,null);A.ok(c.slip>0);
-  for(let k=0;k<30&&!c.off;k++){c.v=lim*1.2;E.step(R,1/60,[1])}A.ok(c.off,'long slide ends off the track');
+  for(let k=0;k<120&&!c.off;k++){c.d=T.lanes[0].s[i];c.i=i;c.v=lim*1.2;E.step(R,1/60,[1])}A.ok(c.off,'long slide ends off the track');
 });
 test('laps are counted and timed, and the car is put back after an off',()=>{
   const T=tracks[1],R=run(T,[{lane:0}],3,[.42],200),c=R.cars[0];
@@ -50,4 +50,24 @@ test('laps are counted and timed, and the car is put back after an off',()=>{
 test('the race ends when everyone finishes, winner first',()=>{
   const R=run(tracks[0],[{lane:0},cpu(.9)],2,[.3]);A.ok(R.over);
   A.equal(E.order(R)[0].cpu,true);A.ok(R.cars[0].fin===null||R.cars[0].fin>R.cars[1].fin);
+});
+test('the warning builds before the limit, and a slide gives time to react',()=>{
+  const T=tracks[0],R=E.createRace(T,{laps:1,cars:[{lane:0}]});R.t=0;const c=R.cars[0];
+  const i=T.lanes[0].k.reduce((m,k,j,a)=>Math.abs(k)>Math.abs(a[m])?j:m,0),lim=Math.sqrt(K.GRIP/Math.abs(T.lanes[0].k[i]));
+  const at=f=>{c.d=T.lanes[0].s[i];c.total=c.d;c.i=i;c.v=lim*f;c.slip=0;c.off=null;E.step(R,1e-4,[f*lim/K.VMAX]);return E.warn(c)};
+  A.equal(at(.8),0);A.ok(at(.9)>0);A.ok(at(.97)>at(.9));A.ok(at(.97)<.5);
+  // held 10% over the limit, the car slides for over half a second before it goes
+  at(Math.sqrt(1.1));let t=0;while(!c.off&&t<5){c.d=T.lanes[0].s[i];c.i=i;c.v=lim*Math.sqrt(1.1);E.step(R,1/240,[1]);t+=1/240}
+  A.ok(c.off&&t>.5&&t<1.2,`slid for ${t.toFixed(2)}s`);
+});
+test('even flat out into a bend, lifting at the first sparks saves the car',()=>{
+  for(const T of tracks){
+    // time from the first warning to leaving the slot, flat out
+    const R=E.createRace(T,{laps:1,cars:[{lane:0}]});R.t=0;const c=R.cars[0];let t0=null;
+    while(!c.off){E.step(R,1/240,[1]);if(t0===null&&E.warn(c)>.12)t0=R.t}
+    A.ok(R.t-t0>.3,`${T.def.id}: ${(R.t-t0).toFixed(2)}s of warning`);
+    // same again, but lift off 0.15s after the warning shows
+    const R2=E.createRace(T,{laps:1,cars:[{lane:0}]});R2.t=0;const c2=R2.cars[0];let w0=null;
+    while(R2.t<4&&!c2.off){const lift=w0!==null&&R2.t-w0>.15;E.step(R2,1/240,[lift?0:1]);if(w0===null&&E.warn(c2)>.12)w0=R2.t;if(lift&&E.warn(c2)===0)break}
+    A.equal(c2.off,null,T.def.id)}
 });
