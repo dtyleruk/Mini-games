@@ -62,10 +62,10 @@ test('the same seed gives the same race',()=>{
   A.deepEqual(a.cars.map(c=>c.place),b.cars.map(c=>c.place));
 });
 
-test('a race takes about 2 to 3 minutes and everyone gets a place',()=>{
+test('a race takes about 2 minutes and everyone gets a place',()=>{
   const S=Sim.run(base,{seed:9});
   A.ok(S.done&&S.finishers.length===12);A.deepEqual([...S.cars.map(c=>c.place)].sort((a,b)=>a-b),[1,2,3,4,5,6,7,8,9,10,11,12]);
-  const t=S.cars[S.finishers[0]].finishT;A.ok(t>120&&t<180,t);
+  const t=S.cars[S.finishers[0]].finishT;A.ok(t>100&&t<150,t);
 });
 
 test('balance: staying in your starting lane rarely wins',()=>{

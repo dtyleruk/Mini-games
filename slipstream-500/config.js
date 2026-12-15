@@ -2,8 +2,8 @@
 // Units: metres, seconds, metres per second. Lanes are numbered 0 (inside) to LANES-1 (outside).
 const SLIP_CFG={
   race:{
-    laps:3,               // a lap takes about 48 s, so 3 laps is about 2.5 minutes
-    lapLength:4000,       // m
+    laps:3,               // a lap takes about 37 s, so 3 laps is just under 2 minutes
+    lapLength:3200,       // m
     cars:12,
     lastLapAggro:1.8,     // multiplies AI aggression once the leader starts the last lap
     timeLimit:400         // s, a safety stop for headless runs
