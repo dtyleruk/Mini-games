@@ -71,3 +71,20 @@ test('even flat out into a bend, lifting at the first sparks saves the car',()=>
     while(R2.t<4&&!c2.off){const lift=w0!==null&&R2.t-w0>.15;E.step(R2,1/240,[lift?0:1]);if(w0===null&&E.warn(c2)>.12)w0=R2.t;if(lift&&E.warn(c2)===0)break}
     A.equal(c2.off,null,T.def.id)}
 });
+test('the X swaps lanes every lap, so over two laps both cars cover the same distance',()=>{
+  for(const T of tracks){const R=run(T,[{lane:0},{lane:1}],2,[.4,.36],200),[a,b]=R.cars;
+    A.equal(a.crashes+b.crashes,0,T.def.id);A.equal(a.lane,0);A.equal(T.lanes[0].L+T.lanes[1].L,T.lanes[1].L+T.lanes[0].L);
+    // each lane's slot ends where the other's begins
+    const [l0,l1]=T.lanes;A.ok(Math.hypot(l0.p[T.N-1][0]-l1.p[0][0],l0.p[T.N-1][1]-l1.p[0][1])<K.STEP*1.5,T.def.id);
+    A.ok(!E.onBridge(T,T.x.c),T.def.id+': X not under the bridge')}
+  const R=E.createRace(tracks[0],{laps:4,cars:[{lane:0}]});R.t=0;const lanes=[];
+  while(R.cars[0].lap<3){const l=R.cars[0].lap;E.step(R,1/240,[.4]);if(R.cars[0].lap!==l)lanes.push(R.cars[0].lane)}
+  A.deepEqual(lanes,[1,0,1]);
+});
+test('two cars meeting in the X collide; a car length apart they do not',()=>{
+  for(const T of tracks){
+    const at=(gap)=>{const R=E.createRace(T,{laps:4,cars:[{lane:0},{lane:1}]});R.t=0;
+      R.cars.forEach((c,n)=>{const l=T.lanes[c.lane];c.i=T.x.a-30-(n?gap:0);c.d=l.s[c.i];c.total=c.d;c.v=400});
+      for(let k=0;k<120;k++)E.step(R,1/240,[400/K.VMAX,400/K.VMAX]);return R.cars.map(c=>c.crashes)};
+    A.deepEqual(at(0),[1,1],T.def.id+' side by side');A.deepEqual(at(25),[0,0],T.def.id+' 100 units apart')}
+});

@@ -90,7 +90,7 @@ kbd{font:600 13px system-ui,sans-serif;border:1px solid var(--line);border-botto
   <li>Press and slide on the throttle bar beside the track: higher is faster. Let go and the motor brakes hard.</li>
   <li>On a keyboard, hold <kbd>↑</kbd> or <kbd>Space</kbd> to squeeze the trigger, release to ease off. Player 2 holds <kbd>W</kbd>.</li>
   <li>Near the limit the car warns you: an amber glow, a few sparks, a tyre squeal and an amber glow on your throttle bar. Past the limit the tail swings out, the sparks pour and the bar glows orange: ease off now, or the car leaves the slot and the marshal puts it back after a couple of seconds.</li>
-  <li>Both lanes are the same length: the figure-of-eight swaps inside and outside at the bridge.</li>
+  <li>An X crossover just before the line swaps the lanes every lap, so both cars drive both lanes. Arrive at the X alongside the other car and you'll both be knocked out of the slot.</li>
  </ul></div>
  <div class="card"><h3>Lap records</h3><table><thead><tr><th>Track</th><th class="n">Best lap</th></tr></thead><tbody id="recs"></tbody></table></div>
 </section>
@@ -99,12 +99,12 @@ kbd{font:600 13px system-ui,sans-serif;border:1px solid var(--line);border-botto
 <script id="engine">
 (function(){
 // Slot car physics. World units are 3 mm of real track; the world is about 1600 x 1000.
-const STEP=4,LANE=30,HALF=64,VMAX=760,KUP=4.5,KDN=3.2,GRIP=1000,SLIP_UP=3,SLIP_CAP=.7,SLIP_DN=1.5,SLIP_MAX=.25,OFF_TIME=2.2,COUNT=3.2,FIN_WAIT=10;
+const STEP=4,LANE=30,HALF=64,VMAX=760,KUP=4.5,KDN=3.2,GRIP=1000,SLIP_UP=3,SLIP_CAP=.7,SLIP_DN=1.5,SLIP_MAX=.25,OFF_TIME=2.2,COUNT=3.2,FIN_WAIT=10,XH=16,XGAP=10,CAR_LEN=60,CAR_W=24;
 const TAU=Math.PI*2,wrap=a=>((a+Math.PI)%TAU+TAU)%TAU-Math.PI,dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 const TRACKS=[
- {id:'eight',name:'Figure Eight',blurb:'Two long sweepers joined by a crossover bridge.',curve:t=>{const s=Math.sin(t),c=Math.cos(t),d=1+s*s;return[800+700*c/d,500+1.75*700*s*c/d]},start:.2},
- {id:'club',name:'Club Circuit',blurb:'A long straight, a tight hairpin and a quick kink.',pts:[[700,500],[900,700],[1200,800],[1450,720],[1500,450],[1380,230],[1100,200],[900,300],[500,700],[300,820],[130,700],[125,480],[185,370],[175,250],[240,150],[360,130],[450,190],[560,340]],start:.07},
- {id:'kidney',name:'Twin Hairpins',blurb:'Tight at both ends, flat out in between.',pts:[[800,500],[1000,640],[1300,760],[1500,640],[1480,380],[1300,300],[1120,380],[1000,370],[800,500],[600,630],[480,620],[300,700],[110,580],[140,330],[330,240],[600,370]],start:.1}
+ {id:'eight',name:'Figure Eight',blurb:'Two long sweepers joined by a crossover bridge.',curve:t=>{const s=Math.sin(t),c=Math.cos(t),d=1+s*s;return[800+700*c/d,500+1.75*700*s*c/d]},start:.013},
+ {id:'club',name:'Club Circuit',blurb:'A long straight, a tight hairpin and a quick kink.',pts:[[700,500],[900,700],[1200,800],[1450,720],[1500,450],[1380,230],[1100,200],[900,300],[500,700],[300,820],[130,700],[125,480],[185,370],[175,250],[240,150],[360,130],[450,190],[560,340]],start:.112},
+ {id:'kidney',name:'Twin Hairpins',blurb:'Tight at both ends, flat out in between.',pts:[[800,500],[1000,640],[1300,760],[1500,640],[1480,380],[1300,300],[1120,380],[1000,370],[800,500],[600,630],[480,620],[300,700],[110,580],[140,330],[330,240],[600,370]],start:.11}
 ];
 function cr(p0,p1,p2,p3,n,out){
  const t1=dist(p0,p1)**.5||1e-3,t2=t1+(dist(p1,p2)**.5||1e-3),t3=t2+(dist(p2,p3)**.5||1e-3);
@@ -132,12 +132,16 @@ function smooth(pts,passes){
  let p=pts;for(let k=0;k<passes;k++){const n=p.length;p=p.map((q,i)=>{const a=p[(i-1+n)%n],b=p[(i+1)%n];return[(a[0]+2*q[0]+b[0])/4,(a[1]+2*q[1]+b[1])/4]})}
  return p;
 }
-function makeLane(p){
- const N=p.length,s=new Float64Array(N+1),h=new Float64Array(N),k=new Float64Array(N);
- for(let i=0;i<N;i++)s[i+1]=s[i]+dist(p[i],p[(i+1)%N]);
- for(let i=0;i<N;i++){const a=p[(i-1+N)%N],b=p[(i+1)%N];h[i]=Math.atan2(b[1]-a[1],b[0]-a[0])}
- for(let i=0;i<N;i++){const a=(i-1+N)%N,b=(i+1)%N;k[i]=wrap(h[b]-h[a])/(dist(p[a],p[i])+dist(p[i],p[b]))}
+// q: the lane this one runs into at the line (itself unless an X swaps them)
+function makeLane(p,gk,q=p){
+ const N=p.length,s=new Float64Array(N+1),h=new Float64Array(N),k=new Float64Array(N),P=i=>i<0?q[N+i]:i>=N?q[i-N]:p[i];
+ for(let i=0;i<N;i++)s[i+1]=s[i]+dist(P(i),P(i+1));
+ const hd=i=>{const a=P(i-1),b=P(i+1);return Math.atan2(b[1]-a[1],b[0]-a[0])};
+ for(let i=0;i<N;i++)h[i]=hd(i);
+ for(let i=0;i<N;i++)k[i]=wrap(hd(i+1)-hd(i-1))/(dist(P(i-1),P(i))+dist(P(i),P(i+1)));
  let kk=k;for(let r=0;r<4;r++)kk=kk.map((v,i)=>(kk[(i-1+N)%N]+2*v+kk[(i+1)%N])/4);
+ // through the X the guide follows the diagonal slot but the car feels only the bend of the track itself
+ if(gk)kk=kk.map((v,i)=>gk(i)??v);
  // fastest speed at each point: cornering grip, then the motor brake's reach backwards (dv/ds = -KDN off throttle)
  const prof=new Float64Array(N);for(let i=0;i<N;i++)prof[i]=Math.min(VMAX,Math.sqrt(GRIP/Math.max(1e-6,Math.abs(kk[i]))));
  for(let r=0;r<2;r++)for(let i=N-1;i>=0;i--){const j=(i+1)%N;prof[i]=Math.min(prof[i],prof[j]+KDN*(s[i+1]-s[i]))}
@@ -151,13 +155,16 @@ function buildTrack(def){
  let c=resample(smooth(resample(rawCurve(def),STEP),40),STEP);
  const k0=Math.round(def.start*c.length);c=c.slice(k0).concat(c.slice(0,k0));
  const N=c.length,n=c.map((q,i)=>{const a=c[(i-1+N)%N],b=c[(i+1)%N],d=dist(a,b);return[-(b[1]-a[1])/d,(b[0]-a[0])/d]});
- const lanes=[-LANE,LANE].map(o=>makeLane(c.map((q,i)=>[q[0]+n[i][0]*o,q[1]+n[i][1]*o])));
+ // an X crossover just before the line swaps the lanes once a lap: lane 0 starts on one side and ends on the other
+ const cl=makeLane(c),xc=N-XH-XGAP,x={a:xc-XH,b:xc+XH,c:xc};
+ const off=(i,sg)=>sg*(i<x.a?-LANE:i>x.b?LANE:-LANE*Math.cos(Math.PI*(i-x.a)/(2*XH)));
+ const lp=[1,-1].map(sg=>c.map((q,i)=>[q[0]+n[i][0]*off(i,sg),q[1]+n[i][1]*off(i,sg)]));
+ const lanes=[0,1].map(m=>makeLane(lp[m],i=>i>=x.a-6&&i<=x.b+6?cl.k[i]:null,lp[1-m]));
  const bridges=[],R=Math.ceil(130/STEP);
  for(let i=0;i<N;i++)for(let j=i+40;j<N;j++){if(N-(j-i)<40)continue;
-  if(segX(c[i],c[(i+1)%N],c[j],c[(j+1)%N]))bridges.push({a:j-R,b:j+R,under:i})}
+  if(segX(c[i],c[(i+1)%N],c[j],c[(j+1)%N]))bridges.push(j+R<x.a-10?{a:j-R,b:j+R,under:i}:{a:i-R,b:i+R,under:j})}
  const xs=c.map(q=>q[0]),ys=c.map(q=>q[1]);
- const cl=makeLane(c);
- return{def,c,n,N,lanes,bridges,cl,box:[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)]};
+ return{def,c,n,N,lanes,bridges,cl,x,box:[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)]};
 }
 const onBridge=(T,i)=>T.bridges.some(b=>{const d=((i-b.a)%T.N+T.N)%T.N;return d<=b.b-b.a});
 function locate(l,d,i){if(!(i>=0&&i<l.N)||d<l.s[i])i=0;while(l.s[i+1]<=d)i++;return i}
@@ -183,31 +190,49 @@ function stepCar(R,c,thr,dt){
  if(c.fin!==null)thr=Math.min(thr,.3);
  c.thr=thr;
  const tg=thr*VMAX;c.v+=(tg-c.v)*Math.min(1,(tg>c.v?KUP:KDN)*dt);
- const ds=c.v*dt;c.d+=ds;c.total+=ds;if(c.d>=l.L)c.d-=l.L;
- while(c.total>=(c.lap+1)*l.L){c.lap++;const lt=R.t-c.lapT;c.lapT=R.t;c.laps.push(lt);if(c.best===null||lt<c.best)c.best=lt;R.ev.push({type:'lap',car:c.n,time:lt});
+ const ds=c.v*dt;c.d+=ds;c.total+=ds;
+ if(c.d>=l.L){c.d-=l.L;c.i=0;c.lane^=1;c.lap++;const lt=R.t-c.lapT;c.lapT=R.t;c.laps.push(lt);if(c.best===null||lt<c.best)c.best=lt;R.ev.push({type:'lap',car:c.n,time:lt});
   if(c.cpu)c.sk=c.skill*(1+(R.rnd()-.5)*c.wob);
   if(R.laps&&c.lap>=R.laps&&c.fin===null){c.fin=R.t;if(R.firstFin===null)R.firstFin=R.t;R.ev.push({type:'finish',car:c.n})}}
- c.i=locate(l,c.d,c.i);const P=pose(l,c.d,c.i);
+ const ln=R.T.lanes[c.lane];c.i=locate(ln,c.d,c.i);const P=pose(ln,c.d,c.i);
  c.r=c.v*c.v*Math.abs(P.k)/GRIP;c.side=Math.sign(P.k);
  // the slide builds faster the further over the limit, but never quicker than SLIP_CAP, so there is always time to lift
  if(c.r>1)c.slip+=Math.min((c.r-1)*SLIP_UP,SLIP_CAP)*dt;else c.slip=Math.max(0,c.slip-SLIP_DN*dt);
- if(c.slip>SLIP_MAX){
-  const out=-c.side,nx=-Math.sin(P.h)*out,ny=Math.cos(P.h)*out;
-  c.off={t:0,x:P.x,y:P.y,vx:Math.cos(P.h)*c.v*.8+nx*c.v*.35,vy:Math.sin(P.h)*c.v*.8+ny*c.v*.35,a:P.h+c.side*.5,spin:c.side*(5+c.v/120)};
-  R.ev.push({type:'off',car:c.n,v:c.v});c.v=0;c.crashes++;
- }
+ if(c.slip>SLIP_MAX)deslot(R,c,P,-c.side,'off');
+}
+// throw a car out of its slot; out is +1 to fly to the left of its travel, -1 to the right
+function deslot(R,c,P,out,type){
+ const nx=-Math.sin(P.h)*out,ny=Math.cos(P.h)*out,sd=-out||1;
+ c.off={t:0,x:P.x,y:P.y,vx:Math.cos(P.h)*c.v*.8+nx*(c.v*.35+60),vy:Math.sin(P.h)*c.v*.8+ny*(c.v*.35+60),a:P.h+sd*.5,spin:sd*(5+c.v/120)};
+ R.ev.push({type,car:c.n,v:c.v});c.v=0;c.crashes++;
+}
+// the body as a line from just ahead of the guide blade to the rear bumper
+function body(R,c){const P=pose(R.T.lanes[c.lane],c.d,c.i),dx=Math.cos(P.h),dy=Math.sin(P.h);return{P,a:[P.x+dx*6,P.y+dy*6],b:[P.x-dx*CAR_LEN,P.y-dy*CAR_LEN]}}
+function segDist(a,b,c,d){
+ if(segX(a,b,c,d))return 0;
+ const pd=(p,a,b)=>{const vx=b[0]-a[0],vy=b[1]-a[1],t=Math.max(0,Math.min(1,((p[0]-a[0])*vx+(p[1]-a[1])*vy)/(vx*vx+vy*vy)));return Math.hypot(p[0]-a[0]-vx*t,p[1]-a[1]-vy*t)};
+ return Math.min(pd(a,c,d),pd(b,c,d),pd(c,a,b),pd(d,a,b));
+}
+// two cars meeting in the X collide and both leave the slot
+function clash(R){
+ const x=R.T.x,inX=c=>!c.off&&c.i>=x.a-20&&c.i<=x.b+12;
+ for(let m=0;m<R.cars.length;m++)for(let n=m+1;n<R.cars.length;n++){const A=R.cars[m],B=R.cars[n];if(!inX(A)||!inX(B))continue;
+  const a=body(R,A),b=body(R,B);if(segDist(a.a,a.b,b.a,b.b)>=CAR_W)continue;
+  const side=(p,q)=>Math.sign((q.x-p.x)*-Math.sin(p.h)+(q.y-p.y)*Math.cos(p.h))||1;
+  deslot(R,A,a.P,-side(a.P,b.P),'clash');deslot(R,B,b.P,-side(b.P,a.P),'clash');(A.total<B.total?A:B).off.t=-.8}
 }
 function step(R,dt,inputs){
  if(R.over)return R;
  R.t+=dt;if(R.t<0)return R;
  for(const c of R.cars)stepCar(R,c,c.cpu?aiThrottle(R,c):(inputs&&inputs[c.n])||0,dt);
+ clash(R);
  if(R.laps&&R.firstFin!==null&&(R.cars.every(c=>c.fin!==null)||R.t>R.firstFin+FIN_WAIT))R.over=true;
  return R;
 }
 // 0 = plenty of grip; .5 = right at the limit; 1 = leaving the slot. Drives the tail slide, sparks, squeal and pad glow.
 function warn(c){if(c.off)return 0;const g=Math.max(0,Math.min(1,(c.r-.7)/.3));return Math.min(1,g*.5+c.slip/SLIP_MAX*.5)}
 function order(R){return R.cars.slice().sort((a,b)=>(a.fin===null)-(b.fin===null)||(a.fin!==null?a.fin-b.fin:b.total-a.total))}
-const api={TRACKS,buildTrack,createRace,step,order,warn,pose,locate,onBridge,K:{STEP,LANE,HALF,VMAX,KUP,KDN,GRIP,SLIP_UP,SLIP_CAP,SLIP_MAX,OFF_TIME,COUNT}};
+const api={TRACKS,buildTrack,createRace,step,order,warn,body,segDist,pose,locate,onBridge,K:{STEP,LANE,HALF,VMAX,KUP,KDN,GRIP,SLIP_UP,SLIP_CAP,SLIP_MAX,OFF_TIME,COUNT}};
 if(typeof module!=='undefined')module.exports=api;else window.SR=api;
 })();
 </script>
@@ -220,7 +245,9 @@ const COL=['#d7261e','#f2b705'],NUM=['7','3'];
 const CPU={Easy:{skill:.8,wob:.06},Medium:{skill:.88,wob:.04},Hard:{skill:.94,wob:.025}};
 const MODES=[['cpu','Vs computer'],['two','2 players'],['prac','Practice']];
 const store={get(k,d){try{const v=localStorage.getItem('sr-'+k);return v===null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('sr-'+k,JSON.stringify(v))}catch(e){}}};
-const opt=Object.assign({mode:'cpu',track:'eight',laps:5,cpu:'Medium'},store.get('opts',{}));
+const opt=Object.assign({mode:'cpu',track:'eight',laps:6,cpu:'Medium'},store.get('opts',{}));
+// even lap counts only: with the X each car drives each lane on alternate laps
+if(![4,6,10,20].includes(opt.laps))opt.laps=6;
 const fmt=t=>t==null?'–':t.toFixed(3);
 const tracks={};const getTrack=id=>tracks[id]||(tracks[id]=E.buildTrack(E.TRACKS.find(t=>t.id===id)||E.TRACKS[0]));
 
@@ -237,7 +264,7 @@ function menuSync(){
 }
 seg($('#oMode'),MODES,'mode',menuSync);
 seg($('#oTrack'),E.TRACKS.map(t=>[t.id,t.name]),'track',menuSync);
-seg($('#oLaps'),[[3,'3'],[5,'5'],[10,'10'],[20,'20']],'laps');
+seg($('#oLaps'),[[4,'4'],[6,'6'],[10,'10'],[20,'20']],'laps');
 seg($('#oCpu'),Object.keys(CPU).map(k=>[k,k]),'cpu');
 
 // ---------- input ----------
@@ -287,7 +314,7 @@ function pathOf(pts,a,b,closed){const p=new Path2D(),N=pts.length;for(let i=a;i<
 function trackLayers(T,a,b,closed,bridge){
  const g=T.geo||(T.geo={}),key=a+':'+b;if(g[key])return g[key];
  const N=T.N,edge=o=>{const pts=[];for(let i=a;i<=b;i++){const j=((i%N)+N)%N;pts.push([T.c[j][0]+T.n[j][0]*o,T.c[j][1]+T.n[j][1]*o])}return pathOf(pts,0,pts.length-1,closed)};
- return g[key]={c:pathOf(T.c,a,b,closed),lanes:T.lanes.map(l=>pathOf(l.p,a,b,closed)),e1:edge(K.HALF),e2:edge(-K.HALF)};
+ return g[key]={c:pathOf(T.c,a,b,closed),lanes:closed?[pathOf(T.lanes[0].p.concat(T.lanes[1].p),0,2*N-1,true)]:T.lanes.map(l=>pathOf(l.p,a,b,false)),e1:edge(K.HALF),e2:edge(-K.HALF)};
 }
 function drawTrackPart(T,a,b,closed,bridge){
  const L=trackLayers(T,a,b,closed);ctx.lineJoin='round';ctx.lineCap=closed?'round':'butt';
@@ -296,7 +323,8 @@ function drawTrackPart(T,a,b,closed,bridge){
  ctx.strokeStyle='#eceae4';ctx.lineWidth=2*K.HALF+8;ctx.stroke(L.c);
  ctx.strokeStyle='#2b2d33';ctx.lineWidth=2*K.HALF;ctx.stroke(L.c);
  ctx.setLineDash([]);ctx.strokeStyle='rgba(255,255,255,.08)';ctx.lineWidth=2;ctx.stroke(L.c);
- for(const p of L.lanes){ctx.strokeStyle='#9aa0a8';ctx.lineWidth=12;ctx.stroke(p);ctx.strokeStyle='#33363d';ctx.lineWidth=6;ctx.stroke(p);ctx.strokeStyle='#08090b';ctx.lineWidth=3.5;ctx.stroke(p)}
+ for(const p of L.lanes){ctx.strokeStyle='#9aa0a8';ctx.lineWidth=12;ctx.stroke(p)}
+ for(const p of L.lanes){ctx.strokeStyle='#33363d';ctx.lineWidth=6;ctx.stroke(p);ctx.strokeStyle='#08090b';ctx.lineWidth=3.5;ctx.stroke(p)}
 }
 function makeBg(T,v){
  const c=document.createElement('canvas');c.width=cv.width;c.height=cv.height;const g=c.getContext('2d');
@@ -320,7 +348,8 @@ function makeBg(T,v){
   const P=T.c[0],nn=T.n[0],tx=nn[1],ty=-nn[0];
   for(let r2=0;r2<2;r2++)for(let q=-8;q<8;q++){ctx.fillStyle=(q+r2)&1?'#111':'#fafafa';const o1=q*K.HALF/8,x=P[0]+nn[0]*o1-tx*r2*8,y=P[1]+nn[1]*o1-ty*r2*8;
    ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+nn[0]*K.HALF/8,y+nn[1]*K.HALF/8);ctx.lineTo(x+nn[0]*K.HALF/8-tx*8,y+nn[1]*K.HALF/8-ty*8);ctx.lineTo(x-tx*8,y-ty*8);ctx.fill()}
-  for(const l2 of T.lanes){ctx.strokeStyle='#08090b';ctx.lineWidth=3.5;ctx.lineCap='round';const a=l2.p[T.N-2],b=l2.p[2];ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke()}
+  // joints marking the ends of the X piece
+  for(const j of [T.x.a-4,T.x.b+4]){const q=T.c[j],m=T.n[j];ctx.strokeStyle='rgba(255,255,255,.22)';ctx.lineWidth=2;ctx.lineCap='butt';ctx.beginPath();ctx.moveTo(q[0]+m[0]*K.HALF,q[1]+m[1]*K.HALF);ctx.lineTo(q[0]-m[0]*K.HALF,q[1]-m[1]*K.HALF);ctx.stroke()}
  });
  return c;
 }
@@ -372,7 +401,7 @@ function draw(){
   g.lineWidth=5;g.strokeStyle='rgba(0,0,0,.7)';g.strokeText(b.text,W/2,b.y*H);g.fillStyle=b.col||'#fff';g.fillText(b.text,W/2,b.y*H);g.globalAlpha=1}
 }
 const skids=[],sparks=[],banners=[];
-function banner(text,col,y=.5,life=1.6){banners.push({text,col,y,life})}
+function banner(text,col,y=.5,life=1.6){banners.length=0;banners.push({text,col,y,life})}
 function fx(dt){
  for(const a of [skids,sparks,banners]){for(const s of a){s.life-=dt*(a===skids?.08:a===sparks?2.5:1);if(s.vx){s.x+=s.vx*dt;s.y+=s.vy*dt}}for(let i=a.length-1;i>=0;i--)if(a[i].life<=0)a.splice(i,1)}
  if(!race||paused)return;
@@ -409,15 +438,16 @@ function startRace(){
  $('#menu').hidden=true;$('#res').hidden=true;setPause(false);$('#pad1').hidden=opt.mode!=='two';
  $('#menuBtn').textContent=opt.mode==='prac'?'Finish session':'Menu';lightsSeen=0;
 }
-let lightsSeen=0;
+let lightsSeen=0,clashShown=false;
 function events(){
  if(race.t<0){const n=Math.floor((race.t+K.COUNT)/(K.COUNT-.2)*5)+1;if(n>lightsSeen&&n<=5){lightsSeen=n;beep(440,.15)}}
  else if(lightsSeen<6){lightsSeen=6;beep(880,.4);banner('Go!','#2fd35b',.5,.9)}
  for(const e of race.ev){const c=race.cars[e.car];
+  if(e.type==='clash'&&!clashShown){clashShown=true;crunch();crunch();banner('Crash at the crossover!','#ff8a3d',.42)}
   if(e.type==='off'){crunch();banner(race.cars.length>1?c.name+' is off!':'Off!',COL[e.car],.42)}
   if(e.type==='lap'&&!c.cpu){beep(1320,.08,.05);const id=race.T.def.id,b=store.get('best-'+id,null);if(b===null||e.time<b){store.set('best-'+id,e.time);recs();if(b!==null)banner('Lap record '+fmt(e.time),'#ffc81a',.6)}}
   if(e.type==='finish'&&race.firstFin===race.t)banner(c.name+(c.name==='You'?' win!':' wins!'),COL[e.car],.5,2.5)}
- race.ev.length=0;
+ race.ev.length=0;clashShown=false;
 }
 function results(){
  const o=E.order(race),win=o[0],T=race.T,prac=!race.laps;
