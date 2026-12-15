@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Snake Tron</title>
-<meta name="claude:search" content="Snake Tron is a two-player browser game crossing Snake with Tron light cycles. Two glowing snakes, blue and orange, share a dark grid, eat apples to grow and try to trap each other with their tails. Play it with Snake Tron, classic Snake or Tron light-cycle rules, first to three rounds, on one keyboard, by swiping at each end of a phone, or against the computer.">
+<meta name="claude:search" content="Snake Tron is a two-player browser game crossing Snake with Tron light cycles. Two glowing snakes, blue and orange, share a dark grid, eat apples to grow and try to trap each other with their tails. Play Snake Tron or Tron light-cycle rules, first to three rounds, on one keyboard, by swiping at each end of a phone, or against the computer, or play classic Snake on your own.">
 <meta name="description" content="Snake meets Tron for two players: eat to grow, then use your tail to trap the other snake.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Tektur:wght@500;800&display=swap" rel="stylesheet">
@@ -77,14 +77,14 @@ const Engine=(()=>{
   const DX=[0,1,0,-1],DY=[-1,0,1,0];            // up, right, down, left; d^2 is the opposite way
   const START=4,GROW=4,FOOD=3;                  // starting length, cells gained per apple, apples on the floor
   const TRON=500;                               // moves before tails stop retracting, so careful players can't circle forever
-  // Rules: 'both' (Snake Tron), 'snake' (apples, tails always follow), 'tron' (no apples, every move leaves a wall)
+  // Rules: 'both' (Snake Tron), 'snake' (classic Snake: one snake on its own), 'tron' (no apples, every move leaves a wall)
   const lockAt=(g,n)=>g.rules==='tron'||(g.rules==='both'&&n>TRON);   // do tails stay put on move n?
   const same=(a,b)=>a[0]===b[0]&&a[1]===b[1];
   const snake=(x,y,d)=>({b:Array.from({length:START},(_,i)=>[x-DX[d]*i,y-DY[d]*i]),d,q:[],grow:0,alive:true,moved:false,vac:null,why:null,cool:0});
 
   function create(w,h,rng=Math.random,rules='both'){
     // Opposite corners, mirrored, so neither side has an edge.
-    const s=w>=h?[snake(5,h-6,1),snake(w-6,5,3)]:[snake(4,h-6,0),snake(w-5,5,2)];
+    const s=rules==='snake'?[w>=h?snake(5,h>>1,1):snake(w>>1,h-6,0)]:w>=h?[snake(5,h-6,1),snake(w-6,5,3)]:[snake(4,h-6,0),snake(w-5,5,2)];
     const g={w,h,s,food:[],rng,rules,over:false,winner:null,ate:[],moves:0,tron:rules==='tron'};
     while(rules!=='tron'&&g.food.length<FOOD)if(!addFood(g))break;
     return g;
@@ -96,7 +96,7 @@ const Engine=(()=>{
     // Of a few random spots, use the one closest to equally far from both heads.
     let best=null,bv=1e9;
     for(let k=0;k<4;k++){
-      const c=free[g.rng()*free.length|0],[a,b]=g.s.map(s=>Math.abs(s.b[0][0]-c[0])+Math.abs(s.b[0][1]-c[1]));
+      const c=free[g.rng()*free.length|0],[a,b=a]=g.s.map(s=>Math.abs(s.b[0][0]-c[0])+Math.abs(s.b[0][1]-c[1]));
       if(Math.abs(a-b)<bv){bv=Math.abs(a-b);best=c}
     }
     g.food.push(best);return true;
@@ -106,7 +106,7 @@ const Engine=(()=>{
     if(d===last||d===(last^2)||s.q.length>=2)return false;
     s.q.push(d);return true;
   }
-  // Both snakes move at once.
+  // Both snakes move at once. (In Snake there is only one.)
   function step(g){
     if(g.over)return g;
     g.ate=[];g.tron=lockAt(g,++g.moves);
@@ -118,9 +118,9 @@ const Engine=(()=>{
     const why=g.s.map((s,i)=>{
       const t=to[i],o=g.s[1-i];
       if(t[0]<0||t[1]<0||t[0]>=g.w||t[1]>=g.h)return 'wall';
-      if(same(t,to[1-i])||(same(t,o.b[0])&&same(to[1-i],s.b[0])))return 'head';
+      if(o&&(same(t,to[1-i])||(same(t,o.b[0])&&same(to[1-i],s.b[0]))))return 'head';
       if(s.b.some(c=>same(c,t)))return 'self';
-      if(o.b.some(c=>same(c,t)))return 'trap';
+      if(o&&o.b.some(c=>same(c,t)))return 'trap';
       return null;
     });
     g.s.forEach((s,i)=>{
@@ -129,7 +129,7 @@ const Engine=(()=>{
       const f=g.food.findIndex(c=>same(c,to[i]));
       if(f>=0){g.food.splice(f,1);s.grow+=GROW;g.ate.push(i)}
     });
-    if(why[0]||why[1]){g.over=true;g.winner=why[0]&&why[1]?null:why[0]?1:0}
+    if(why.some(Boolean)){g.over=true;g.winner=g.s.length<2||(why[0]&&why[1])?null:why[0]?1:0}
     else for(const _ of g.ate)addFood(g);
     return g;
   }
@@ -148,9 +148,9 @@ const Engine=(()=>{
     return {D,size:q.length};
   }
   function think(g,i,hard=true){
-    const me=g.s[i],op=g.s[1-i],[hx,hy]=me.b[0],[ox,oy]=op.b[0],free=new Int16Array(g.w*g.h);
+    const me=g.s[i],op=g.s[1-i],[hx,hy]=me.b[0],[ox,oy]=op?op.b[0]:[-9,-9],free=new Int16Array(g.w*g.h);
     for(const s of g.s)s.b.forEach((c,k)=>{free[c[1]*g.w+c[0]]=lockAt(g,g.moves+1)?9999:s.b.length-k+s.grow});
-    const his=flood(g,free,ox,oy,0),len=me.b.length+me.grow;
+    const his=op?flood(g,free,ox,oy,0):{D:new Int16Array(g.w*g.h).fill(-1)},len=me.b.length+me.grow;
     let best=me.d,bv=-1e9;
     for(let d=0;d<4;d++){
       if(d===(me.d^2))continue;
@@ -184,8 +184,10 @@ const $=id=>document.getElementById(id),app=$('app'),cv=$('cv'),cx=cv.getContext
 const COL=['#3fd8ff','#ff9a2e'],DEEP=['#12647f','#86480c'],GOAL=3;
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,touch=matchMedia('(pointer:coarse)').matches;
 // state: menu (computer plays itself behind the menu), count, play, end (round over), over (match over)
+// mode: two (2 players), easy or hard (against the computer), solo (Snake rules, on your own)
 let rules='both';try{const r=localStorage.getItem('st-rules');if(['both','snake','tron'].includes(r))rules=r}catch(e){}
-const RULES={both:['Snake Tron','Eat apples to grow, then use your tail to trap the other snake.'],snake:['Snake','Classic Snake for two. Eat apples to grow, and don’t hit a wall, yourself or the other snake.'],tron:['Tron','Light cycles. No apples: every move leaves a wall behind you. Make the other one crash first.']};
+const RULES={both:['Snake Tron','Eat apples to grow, then use your tail to trap the other snake.'],snake:['Snake','Classic Snake, on your own. Eat apples to grow, and don’t hit the wall or your own tail.'],tron:['Tron','Light cycles. No apples: every move leaves a wall behind you. Make the other one crash first.']};
+let score=0,best=0,newBest=false;try{best=+localStorage.getItem('st-best')||0}catch(e){}
 let state='menu',paused=false,mode='two',wins=[0,0],G=null,acc=0,clock=0,round=0,cell=20,tall=false,bits=[],shake=0,blast=null;
 
 /* ---------- sound ---------- */
@@ -215,7 +217,7 @@ const newBoard=()=>tall?Engine.create(20,25,undefined,rules):Engine.create(32,20
 new ResizeObserver(layout).observe(app);
 
 /* ---------- words ---------- */
-const name=i=>mode==='two'?['Blue','Orange'][i]:['You','Computer'][i];
+const name=i=>mode==='solo'?'You':mode==='two'?['Blue','Orange'][i]:['You','Computer'][i];
 const won=i=>name(i)+(name(i)==='You'?' win':' wins');
 function reason(){
   const L=G.winner===null?null:1-G.winner;
@@ -224,6 +226,10 @@ function reason(){
   return name(L)+({wall:' hit the wall',self:name(L)==='You'?' ran into yourself':' ran into itself',trap:' hit '+o+' tail',head:' crashed'})[G.s[L].why];
 }
 function pads(){
+  if(mode==='solo'&&state!=='menu'){
+    $('pad0').innerHTML=`<div class="name">You</div><div class="len">Score <b>${score}</b></div><div class="how">${touch?'Swipe anywhere':'WASD or arrows'}</div>`;
+    $('pad1').innerHTML=`<div class="name">Best</div><div class="len"><b>${Math.max(best,score)}</b></div>`;return;
+  }
   for(let i=0;i<2;i++){
     const how=mode!=='two'&&i===1?'':touch?(tall?'Swipe on this half':'Swipe on this side'):mode!=='two'?'WASD or arrows':i?'Arrow keys':'W A S D';
     $('pad'+i).innerHTML=state==='menu'?'':`<div class="name">${name(i)}</div><div class="pips" role="img" aria-label="${wins[i]} of ${GOAL} rounds won">${Array.from({length:GOAL},(_,k)=>`<i class="${k<wins[i]?'on':''}"></i>`).join('')}</div><div class="len">Length <b>${G.s[i].b.length}</b></div>${how?`<div class="how">${mode!=='two'&&touch?'Swipe anywhere':how}</div>`:''}`;
@@ -232,16 +238,17 @@ function pads(){
 function tell(big,small=''){say.innerHTML=big?`<b>${big}</b>${small?`<span>${small}</span>`:''}`:''}
 function card(html,focus,cls=''){cover.innerHTML=`<div class="card ${cls}">${html}</div>`;cover.hidden=false;const b=cover.querySelector('.main');if(focus&&b)b.focus({preventScroll:true})}
 function menu(){
+  const solo=rules==='snake';
   state='menu';paused=false;wins=[0,0];G=null;bits=[];blast=null;tell('');layout();pads();$('pause').hidden=true;
-  card(`<div class="menu"><div><h1><span>Snake</span><span>Tron</span></h1><p>${RULES[rules][1]} First to ${GOAL} rounds wins.</p>
-  <p class="keys">${touch?'2 players: one at each end of the screen. Swipe the way you want to turn.':'Blue: W A S D. Orange: arrow keys. Space pauses.'}</p></div>
+  card(`<div class="menu"><div><h1><span>Snake</span><span>Tron</span></h1><p>${RULES[rules][1]}${solo?best?` Your best is ${best}.`:'':` First to ${GOAL} rounds wins.`}</p>
+  <p class="keys">${solo?touch?'Swipe the way you want to turn.':'W A S D or arrow keys. Space pauses.':touch?'2 players: one at each end of the screen. Swipe the way you want to turn.':'Blue: W A S D. Orange: arrow keys. Space pauses.'}</p></div>
   <div><div class="rules" role="group" aria-label="Rules">${Object.keys(RULES).map(k=>`<button data-rules="${k}" aria-pressed="${k===rules}">${RULES[k][0]}</button>`).join('')}</div>
-  <button class="main" data-go="two">2 players</button><button data-go="easy">Computer, easy</button><button data-go="hard">Computer, hard</button></div></div>`,false,'wide');
+  ${solo?'<button class="main" data-go="solo">Play</button>':'<button class="main" data-go="two">2 players</button><button data-go="easy">Computer, easy</button><button data-go="hard">Computer, hard</button>'}</div></div>`,false,'wide');
 }
 function match(m){mode=m;wins=[0,0];startRound()}
 function startRound(){
   const r=app.getBoundingClientRect();tall=r.height>r.width;
-  state='count';paused=false;tronSay=0;G=newBoard();acc=0;clock=0;round=0;bits=[];blast=null;cover.hidden=true;$('pause').hidden=false;
+  state='count';paused=false;tronSay=0;score=0;newBest=false;G=newBoard();acc=0;clock=0;round=0;bits=[];blast=null;cover.hidden=true;$('pause').hidden=false;
   lastCount=0;layout();pads();
 }
 function setPause(p){
@@ -290,13 +297,14 @@ addEventListener('blur',()=>setPause(true));
 
 /* ---------- game loop ---------- */
 let lastCount=0,tronSay=0;
-const pace=()=>state==='menu'?110:mode==='easy'?Math.max(95,165-round*.7):Math.max(70,130-round*.9);   // ms per move: quicker the longer a round lasts, gentler against the easy computer
+const pace=()=>state==='menu'?110:mode==='solo'?Math.max(65,140-score*2.5):mode==='easy'?Math.max(95,165-round*.7):Math.max(70,130-round*.9);   // ms per move: in Snake quicker with every apple, otherwise the longer a round lasts; gentler against the easy computer
 function burst(x,y,c,n){if(calm)return;for(let k=0;k<n;k++){const a=Math.random()*6.283,v=2+Math.random()*9;bits.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,t:.35+Math.random()*.45,c})}}
 function move(){
   // In the Tron demo two hard players always draw the same way, so the second one plays easy there.
-  if(state==='menu'||mode!=='two')for(let i=state==='menu'?0:1;i<2;i++){const d=Engine.think(G,i,state==='menu'?!(rules==='tron'&&i):mode==='hard');G.s[i].q=[];Engine.turn(G,i,d)}
+  if(state==='menu'||mode==='easy'||mode==='hard')for(let i=state==='menu'?0:1;i<G.s.length;i++){const d=Engine.think(G,i,state==='menu'?!(rules==='tron'&&i):mode==='hard');G.s[i].q=[];Engine.turn(G,i,d)}
   const was=G.tron;Engine.step(G);
   if(G.rules==='both'&&G.tron&&!was&&state==='play'){tell('Tron mode','Tails stop shrinking');tronSay=1.6;tone(196,784,.5,'sawtooth',.07)}
+  if(mode==='solo'&&state==='play')score+=G.ate.length;
   for(const i of G.ate){const h=G.s[i].b[0];burst(h[0]+.5,h[1]+.5,'#ff4f7b',10);tone(i?330:440,i?660:880,.11)}
   if(G.over){
     blast=0;clock=0;
@@ -304,8 +312,13 @@ function move(){
     if(state==='play'){
       if(!calm)shake=.35;
       tone(220,40,.5,'sawtooth',.1);state='end';
-      if(G.winner!==null)wins[G.winner]++;
-      tell(G.winner===null?'Draw':won(G.winner),reason());
+      if(mode==='solo'){
+        if(score>best){best=score;newBest=true;try{localStorage.setItem('st-best',best)}catch(e){}}
+        tell('Game over',G.s[0].why==='wall'?'You hit the wall':'You ran into yourself');
+      }else{
+        if(G.winner!==null)wins[G.winner]++;
+        tell(G.winner===null?'Draw':won(G.winner),reason());
+      }
     }
   }
   if(state!=='menu')pads();
@@ -327,7 +340,9 @@ function update(dt){
     if(state==='menu'&&clock>1.8){G=newBoard();blast=null;acc=0}
     if(state==='end'&&clock>1.9){
       tell('');const w=wins.findIndex(x=>x>=GOAL);
-      if(w<0)startRound();
+      if(mode==='solo'){state='over';$('pause').hidden=true;if(newBest)[523,659,784,1047].forEach((f,k)=>tone(f,f,.18,'square',.06,k*.12));
+        card(`<h2 style="color:var(--p0)">${newBest?'New best!':'Game over'}</h2><p>You scored ${score}.${newBest?'':` Your best is ${best}.`}</p><button class="main" data-go="again">Play again</button><button data-go="menu">Menu</button>`,true)}
+      else if(w<0)startRound();
       else{state='over';$('pause').hidden=true;[523,659,784,1047].forEach((f,k)=>tone(f,f,.18,'square',.06,k*.12));
         card(`<h2 style="color:${COL[w]}">${won(w)}</h2><p>${wins[w]} rounds to ${wins[1-w]}</p><button class="main" data-go="again">Play again</button><button data-go="menu">Menu</button>`,true)}
     }

@@ -65,12 +65,13 @@ test('Tron rules: no apples, and every move leaves a wall from the start',()=>{
   const g=E.create(32,20,seeded(5),'tron');A.equal(g.food.length,0);
   for(let i=0;i<3;i++)E.step(g);A.deepEqual(g.s.map(s=>s.b.length),[E.START+3,E.START+3]);
 });
-test('Snake rules: tails keep following, even after TRON moves',()=>{
-  const g=E.create(12,12,seeded(1),'snake');g.food=[];[[[3,3],[2,3],[1,3]],[[10,10],[9,10],[8,10]]].forEach((b,i)=>{g.s[i].b=b;g.s[i].d=i?U:R});
-  g.moves=E.TRON+10;E.step(g);A.equal(g.tron,false);A.deepEqual(g.s.map(s=>s.b.length),[3,3]);
+test('Snake rules: one snake on its own, and its tail always follows',()=>{
+  const g=E.create(32,20,seeded(6),'snake');A.equal(g.s.length,1);A.equal(g.food.length,E.FOOD);
+  g.food=[];g.moves=E.TRON+10;E.step(g);A.equal(g.tron,false);A.equal(g.s[0].b.length,E.START);
+  while(!g.over)E.step(g);A.equal(g.s[0].why,'wall');A.equal(g.winner,null);
 });
-test('rounds finish under every rule set against the computer',()=>{
+test('rounds finish under every rule set with the computer playing',()=>{
   for(const rules of ['both','snake','tron'])for(let k=0;k<8;k++){const g=E.create(k%2?32:20,k%2?20:25,seeded(500+k),rules);
-    while(!g.over&&g.moves<3000){for(let i=0;i<2;i++){const d=E.think(g,i,i===0);g.s[i].q=[];E.turn(g,i,d)}E.step(g)}
+    while(!g.over&&g.moves<3000){for(let i=0;i<g.s.length;i++){const d=E.think(g,i,i===0);g.s[i].q=[];E.turn(g,i,d)}E.step(g)}
     A.ok(g.over,rules+' round finished')}
 });
