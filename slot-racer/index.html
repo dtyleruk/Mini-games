@@ -99,7 +99,7 @@ kbd{font:600 13px system-ui,sans-serif;border:1px solid var(--line);border-botto
 <script id="engine">
 (function(){
 // Slot car physics. World units are 3 mm of real track; the world is about 1600 x 1000.
-const STEP=4,LANE=30,HALF=64,VMAX=760,KUP=1.7,KDN=3.2,GRIP=1000,SLIP_UP=6,SLIP_DN=1.5,SLIP_MAX=.25,OFF_TIME=2.2,COUNT=3.2,FIN_WAIT=10;
+const STEP=4,LANE=30,HALF=64,VMAX=760,KUP=4.5,KDN=3.2,GRIP=1000,SLIP_UP=6,SLIP_DN=1.5,SLIP_MAX=.25,OFF_TIME=2.2,COUNT=3.2,FIN_WAIT=10;
 const TAU=Math.PI*2,wrap=a=>((a+Math.PI)%TAU+TAU)%TAU-Math.PI,dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 const TRACKS=[
  {id:'eight',name:'Figure Eight',blurb:'Two long sweepers joined by a crossover bridge.',curve:t=>{const s=Math.sin(t),c=Math.cos(t),d=1+s*s;return[800+700*c/d,500+1.75*700*s*c/d]},start:.2},
@@ -252,7 +252,7 @@ addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('select'))r
  if(e.key==='Escape'||e.key==='p'||e.key==='P'){if(race&&!race.over)setPause(!paused);return}
  const n=keyOf(e.key);if(n<0||!race||$('#menu').hidden===false)return;keyHeld[n]=true;e.preventDefault()});
 addEventListener('keyup',e=>{const n=keyOf(e.key);if(n>=0)keyHeld[n]=false});
-function updateKeys(dt){for(let n=0;n<2;n++){if(padHeld[n])continue;thr[n]=keyHeld[n]?Math.min(1,thr[n]+dt*1.6):Math.max(0,thr[n]-dt*4)}}
+function updateKeys(dt){for(let n=0;n<2;n++){if(padHeld[n])continue;thr[n]=keyHeld[n]?Math.min(1,thr[n]+dt*4):Math.max(0,thr[n]-dt*4)}}
 
 // ---------- sound ----------
 let ac=null,eng=[],sound=store.get('sound',true);
