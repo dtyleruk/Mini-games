@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Slipstream 500</title>
+<meta name="claude:search" content="Slipstream 500 is a top-down stock car drafting game on a three-lane superspeedway. Start at the back of a twelve-car pack where every car has the same top speed, then tuck into the draft, pick the fastest line and pull out for a slingshot pass to reach the front over three laps. Left and right or A and D change lane; tap or swipe on a phone.">
+<meta name="description" content="Stock car drafting on a superspeedway: start last, use the draft and the slingshot to win.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Russo+One&family=Saira+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e9edf2,#111418);--ink:light-dark(#141820,#eef1f5);--card:light-dark(#fff,#1c2129);--line:light-dark(#d3d9e1,#2f3641);--muted:light-dark(#566170,#9aa5b4);--acc:#ffc21a;--hot:#ff4d2e;--asph:#1b1f25}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 17px/1.45 "Saira Condensed",system-ui,sans-serif;overflow-x:clip}
+button{font:700 19px/1 "Saira Condensed",sans-serif;letter-spacing:.02em;cursor:pointer;border:0;border-radius:10px;min-height:46px;padding:0 20px;background:var(--acc);color:#16130a}
+button:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+button.ghost{background:transparent;color:inherit;box-shadow:inset 0 0 0 2px currentColor}
+.top{background:var(--asph);color:#f2f4f7}
+.wrap{max-width:1240px;margin:0 auto;padding:0 14px}
+.top .wrap{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding-block:12px}
+h1{font:400 clamp(28px,5vw,42px)/1 "Russo One",sans-serif;margin:0;letter-spacing:.01em}
+h1 b{color:var(--acc);font-weight:400}
+.top p{margin:0;flex:1 1 240px;color:#b8c0cc}
+#stage{position:relative;margin:14px 0;border-radius:14px;overflow:hidden;background:#3c6b35;aspect-ratio:16/9;max-height:80vh;width:100%;box-shadow:0 0 0 4px var(--asph),0 14px 40px rgba(0,0,0,.25);touch-action:none;user-select:none;-webkit-user-select:none}
+@media(max-width:700px){#stage{aspect-ratio:auto;height:min(78vh,760px)}.top p{display:none}}
+canvas{display:block;width:100%;height:100%}
+#hud{position:absolute;inset:10px 10px auto 10px;display:flex;gap:8px;justify-content:space-between;align-items:flex-start;pointer-events:none;color:#fff;font-weight:700;text-shadow:0 1px 3px #000a}
+#hud>div{background:#0d1014b8;border-radius:10px;padding:5px 11px;line-height:1.05}
+#hud small{display:block;font:600 12px "Saira Condensed",sans-serif;letter-spacing:.08em;color:#c8d0da;text-transform:uppercase}
+#hud b{font:400 26px/1 "Russo One",sans-serif;font-variant-numeric:tabular-nums}
+#meter{position:absolute;left:50%;transform:translateX(-50%);bottom:54px;width:min(420px,calc(100% - 20px));background:#0d1014b8;border-radius:10px;padding:5px 11px 6px;color:#fff;pointer-events:none;display:grid;grid-template-columns:auto 1fr auto;gap:2px 10px;align-items:center}
+#meter[hidden]{display:none}
+#meter small{font:600 12px "Saira Condensed",sans-serif;letter-spacing:.08em;color:#c8d0da;text-transform:uppercase}
+@media(max-width:700px){#hud{inset:8px 8px auto 8px}#hud>div{padding:4px 8px}#hud b{font-size:20px}#hud small{font-size:11px}}
+#bar{height:12px;border-radius:6px;background:#ffffff26;overflow:hidden;position:relative}
+#bar i{position:absolute;inset:0 auto 0 0;width:0;background:linear-gradient(90deg,#5fd3ff,#ffc21a);border-radius:6px}
+#bar.full i{background:linear-gradient(90deg,#ffc21a,#ff4d2e)}
+#bar em{position:absolute;top:-2px;bottom:-2px;width:2px;background:#fff9}
+#line{font:600 14px "Saira Condensed",sans-serif;color:#e4e9ef;white-space:nowrap}
+#pop{position:absolute;left:0;right:0;top:34%;text-align:center;font:400 clamp(26px,6vw,46px)/1 "Russo One",sans-serif;color:#fff;text-shadow:0 2px 10px #000c;pointer-events:none;opacity:0;transition:opacity .25s}
+#pop.on{opacity:1}
+.ov{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:14px;background:rgba(8,10,14,.45)}
+.ov[hidden]{display:none}
+.box{background:var(--card);color:var(--ink);border-radius:14px;padding:18px 20px;max-width:460px;width:100%;max-height:100%;overflow:auto;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.box h2{font:400 clamp(26px,4vw,34px)/1.05 "Russo One",sans-serif;margin:0 0 6px}
+.box p{margin:0 0 8px}
+.sub{color:var(--muted)}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}.row button{flex:1 1 auto}
+.keys{font-size:15px;color:var(--muted);margin-top:10px}
+kbd{font:600 14px "Saira Condensed",sans-serif;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px}
+table{border-collapse:collapse;width:100%;font-size:16px;margin-top:8px}
+td{padding:3px 6px;border-bottom:1px solid var(--line)}td.n{text-align:end;font-variant-numeric:tabular-nums;width:2.5em}
+tr.me td{font-weight:700;color:light-dark(#9a6b00,var(--acc))}
+.chip{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-inline-end:6px}
+.how{color:var(--muted);max-width:75ch;margin:0 0 28px}
+</style>
+<script src="../back.js" defer></script>
+</head><body>
+<header class="top"><div class="wrap"><h1>Slipstream <b>500</b></h1><p>Twelve cars, one top speed. Start last and draft your way to the front.</p></div></header>
+<main class="wrap">
+<div id="stage" aria-label="Slipstream 500 race">
+<canvas id="cv" role="img" aria-label="Top-down view of the pack on the superspeedway"></canvas>
+<div id="hud" hidden>
+  <div><small>Position</small><b id="hPos">12</b><small id="hOf">of 12</small></div>
+  <div><small>Lap</small><b id="hLap">1</b><small id="hLaps">of 3</small></div>
+  <div><small>Speed</small><b id="hSpd">0</b><small>mph</small></div>
+</div>
+<div id="meter" hidden><small>Draft</small><div id="bar"><i></i><em></em></div><span id="line"></span></div>
+<div id="pop" aria-live="polite"></div>
+<div class="ov" id="intro"><div class="box">
+  <h2>Slipstream 500</h2>
+  <p>Every car has the same top speed, and you start at the back of twelve. You can't win on pace alone.</p>
+  <p class="sub">Tuck in behind a car to fill your draft meter: longer lines run faster. Pull out into clean air with a full meter for a slingshot, then cut back in ahead.</p>
+  <div class="row"><button id="go">Start the race</button></div>
+  <p class="keys"><kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd> to change lane (<kbd>↑</kbd> <kbd>↓</kbd> work too). On a phone, tap either side or swipe. Throttle is automatic. <kbd>P</kbd> pauses.</p>
+</div></div>
+<div class="ov" id="result" hidden><div class="box">
+  <h2 id="rHead">Finished</h2><p class="sub" id="rSub"></p>
+  <table><tbody id="rBody"></tbody></table>
+  <div class="row"><button id="again">Race again</button></div>
+  <p class="keys"><kbd>Enter</kbd> or <kbd>R</kbd> to restart.</p>
+</div></div>
+<div class="ov" id="paused" hidden><div class="box"><h2>Paused</h2><div class="row"><button id="resume">Carry on</button><button class="ghost" id="restart">Restart</button></div></div></div>
+</div>
+<p class="how">Drafting test build (steps 1 and 2): lanes, the pack, the draft and the slingshot. Bump drafting, contact and wrecks come next.</p>
+</main>
+<script src="config.js"></script>
+<script src="sim.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id),cv=$('cv'),ctx=cv.getContext('2d'),stage=$('stage'),CFG=SLIP_CFG,Sim=SlipSim;
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+// Cosmetic roster: invented drivers, one per grid slot (the last slot is you).
+const ROSTER=[
+  ['Mo Whitaker',4,'#2f7de1','#fff'],['Jessa Quill',22,'#e2443a','#fff'],['Boone Hartley',9,'#1a9b62','#ffe27a'],
+  ['Tamsin Ruiz',31,'#f08a24','#1b1b1b'],['Cash Delgado',58,'#7a4fd6','#fff'],['Lou Brannigan',13,'#d93f8b','#fff'],
+  ['Ida Fenwick',70,'#2a2d34','#ff7a1a'],['Rocco Vale',6,'#eef0f2','#d6262e'],['Petra Lund',45,'#14a3b8','#fff'],
+  ['Gus Okafor',27,'#8fbf2f','#14361a'],['Wren Talbot',83,'#b8862b','#111'],['You',1,'#ffc21a','#111']];
+const TEMPER={steady:'Steady',blocker:'Blocker',charger:'Charger',rookie:'Rookie'};
+const LANES=CFG.track.lanes,LW=CFG.track.laneWidth,CL=CFG.track.carLength,CW=2.05,MPH=2.23694;
+const WALL=1.2,APRON=4.5;                       // m: wall thickness, flat apron inside the bottom lane
+let S,mode='demo',paused=false,acc=0,last=0,camS=0,parts=[],popT=0,best=null;
+try{best=+localStorage.getItem('ss5-best')||null}catch(e){}
+
+function newRace(demo){
+  S=Sim.create(CFG,demo?{playerBrain:'steady'}:{});
+  for(const c of S.cars){c.ps=c.s;c.px=c.x}
+  camS=S.cars[S.player].s;parts=[];
+}
+
+// ---------- view geometry ----------
+let W=0,H=0,dpr=1,portrait=false,ppm=10,along=0,cross=0,top0=0;
+function resize(){
+  dpr=Math.min(2,devicePixelRatio||1);W=cv.clientWidth;H=cv.clientHeight;
+  cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
+  portrait=H>W*1.05;along=portrait?H:W;cross=portrait?W:H;
+  const band=LANES*LW+WALL+APRON;
+  ppm=Math.min(cross*.62/band,along/(portrait?72:88));
+  top0=(cross/ppm-band)/2-.6;                  // m from the screen edge (outside) to the wall
+}
+addEventListener('resize',resize);
+// Track frame: x metres along the track relative to the camera (forward = +), y metres across from the outside edge of the screen.
+const BACK=.3;                                 // share of the screen behind the camera point
+function frame(){
+  if(portrait)ctx.setTransform(0,-ppm*dpr,ppm*dpr,0,0,H*(1-BACK)*dpr);   // forward is up, the wall on the left
+  else ctx.setTransform(ppm*dpr,0,0,ppm*dpr,W*BACK*dpr,0);             // forward is right, the wall at the top
+}
+const laneY=x=>top0+WALL+(LANES-1-x+.5)*LW;  // centre of lane x (may be fractional)
+const viewLen=()=>along/ppm;
+
+// ---------- drawing ----------
+const hash=n=>{n=Math.imul(n^61,0x45d9f3b);n^=n>>>15;n=Math.imul(n,0x2c1b3c6d);return((n^n>>>12)>>>0)/4294967296};
+const CROWD=['#a5534b','#c9c4ba','#51719f','#b59a4a','#5c7f63','#76669a','#a87650','#3a3f4a'];
+function drawTrack(){
+  const back=-along*BACK/ppm,fwd=viewLen()+back,x0=back-2,x1=fwd+2;
+  const crossM=cross/ppm,yWall=top0,yTrack=top0+WALL,yApron=yTrack+LANES*LW,yGrass=yApron+APRON;
+  // grandstand and crowd outside the wall
+  ctx.fillStyle='#4a505b';ctx.fillRect(x0,-2,x1-x0,yWall+2);
+  const seat=.8,first=Math.floor((camS+x0)/seat),lastS=Math.ceil((camS+x1)/seat);
+  for(let r=0,y=yWall-2;y>-2;r++,y-=.9){
+    if(r%5===4){ctx.fillStyle='#3d424c';ctx.fillRect(x0,y,x1-x0,.9);continue}   // aisle
+    for(let k=first;k<=lastS;k++){const h=hash(k*131+r*7919);if(h<.3)continue;
+      ctx.fillStyle=CROWD[(h*997|0)%CROWD.length];ctx.fillRect(k*seat-camS+.12,y+.15,.5,.55)}
+  }
+  // catch fence posts and wall
+  ctx.fillStyle='#c9ced6';ctx.fillRect(x0,yWall-.35,x1-x0,.3);
+  for(let k=Math.floor((camS+x0)/6);k<=(camS+x1)/6;k++){ctx.fillRect(k*6-camS,yWall-1.4,.12,1.4)}
+  ctx.fillStyle='#eceff3';ctx.fillRect(x0,yWall,x1-x0,WALL);
+  ctx.fillStyle='#2f6fd6';ctx.fillRect(x0,yWall+WALL*.62,x1-x0,WALL*.22);
+  ctx.fillStyle='#b9bfc9';for(let k=Math.floor((camS+x0)/9);k<=(camS+x1)/9;k++)ctx.fillRect(k*9-camS,yWall,.08,WALL);
+  // asphalt
+  ctx.fillStyle='#34383f';ctx.fillRect(x0,yTrack,x1-x0,LANES*LW);
+  ctx.fillStyle='#2e3238';for(let k=0;k<LANES;k++)ctx.fillRect(x0,yTrack+k*LW+LW*.32,x1-x0,LW*.36); // rubbered-in grooves
+  // dashed lane lines
+  ctx.fillStyle='#e9ecef';
+  for(let k=1;k<LANES;k++){const y=yTrack+k*LW-.07;
+    for(let d=Math.floor((camS+x0)/12)*12;d<camS+x1;d+=12)ctx.fillRect(d-camS,y,4.5,.14)}
+  // apron with double line and infield grass with mowing stripes
+  ctx.fillStyle='#ffd23f';ctx.fillRect(x0,yApron+.15,x1-x0,.16);ctx.fillRect(x0,yApron+.45,x1-x0,.16);
+  ctx.fillStyle='#4a4f57';ctx.fillRect(x0,yApron+.7,x1-x0,APRON-.7);
+  ctx.fillStyle='#3e8a3c';ctx.fillRect(x0,yGrass,x1-x0,crossM-yGrass+2);
+  ctx.fillStyle='#46963f';for(let d=Math.floor((camS+x0)/20)*20;d<camS+x1;d+=20)if(((d/20)|0)%2)ctx.fillRect(d-camS,yGrass,10,crossM-yGrass+2);
+  // the start/finish line
+  const L=CFG.race.lapLength;
+  for(let d=Math.ceil((camS+x0)/L)*L;d<camS+x1;d+=L){
+    const sq=LW*LANES/12;
+    for(let i=0;i<12;i++)for(let j=0;j<2;j++){ctx.fillStyle=(i+j)%2?'#111':'#f6f6f6';ctx.fillRect(d-camS+j*sq,yTrack+i*sq,sq,sq)}
+    ctx.fillStyle='#e24b3b';ctx.fillRect(d-camS-.2,yWall-1.8,.4,1.8);
+  }
+}
+
+function drawCar(c,k,x,y,me){
+  const [,,col,trim]=ROSTER[k];
+  ctx.save();ctx.translate(x,y);
+  // shadow
+  ctx.fillStyle='rgba(0,0,0,.35)';ctx.beginPath();ctx.roundRect(-CL/2+.25,-CW/2+.3,CL,CW,.7);ctx.fill();
+  if(me){ctx.strokeStyle='rgba(255,194,26,.55)';ctx.lineWidth=.35;ctx.beginPath();ctx.roundRect(-CL/2-.35,-CW/2-.35,CL+.7,CW+.7,1);ctx.stroke()}
+  // body: nose at +x
+  ctx.fillStyle=col;ctx.beginPath();ctx.roundRect(-CL/2,-CW/2,CL,CW,[.5,.9,.9,.5]);ctx.fill();
+  ctx.fillStyle=trim;ctx.fillRect(-CL/2,-.18,CL,.36);                     // stripe
+  ctx.fillStyle='#11161d';                                              // windows
+  ctx.beginPath();ctx.roundRect(.25,-CW/2+.22,1.0,CW-.44,.25);ctx.fill();
+  ctx.beginPath();ctx.roundRect(-1.75,-CW/2+.3,.7,CW-.6,.2);ctx.fill();
+  ctx.fillStyle=col;ctx.beginPath();ctx.roundRect(-1.05,-CW/2+.2,1.3,CW-.4,.2);ctx.fill(); // roof
+  ctx.fillStyle='#f6f6f6';ctx.beginPath();ctx.arc(-.4,0,.52,0,7);ctx.fill();
+  ctx.fillStyle='#111';ctx.font='700 .62px "Saira Condensed",sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.save();ctx.translate(-.4,0);if(portrait)ctx.rotate(Math.PI/2);ctx.fillText(ROSTER[k][1],0,.04);ctx.restore();
+  ctx.fillStyle='#14181e';ctx.fillRect(-CL/2,-CW/2+.05,.22,CW-.1);         // rear spoiler
+  ctx.restore();
+}
+
+// air streaks: white lines in the gap behind any car someone is drafting, flowing back past the follower
+function updateParts(dt,alpha){
+  for(const c of S.cars){
+    const a=c.ahead>=0?S.cars[c.ahead]:null;
+    if(a&&c.draft>.12&&c.gapA<CFG.draft.range){
+      const n=c.draft*dt*(calm?10:26);
+      for(let i=0;i<n||Math.random()<n-i;i++){
+        const g=Math.max(0,c.gapA);
+        parts.push({s:a.s-CL*.5-Math.random()*(g+CL*.6),y:(a.x+c.x)/2+(Math.random()-.5)*.55,v:a.v*(.86+Math.random()*.05),len:1.5+Math.random()*3*c.draft,life:.5+Math.random()*.4,t:0,w:c.draft,hot:false})
+      }
+    }
+    if(c.sling>.01){const n=c.sling/CFG.sling.gain*dt*40;
+      for(let i=0;i<n;i++)parts.push({s:c.s-CL*.4+Math.random()*CL,y:c.x+(Math.random()<.5?-.42:.42),v:c.v*.8,len:2+Math.random()*3,life:.35,t:0,w:1,hot:true})}
+  }
+  for(const p of parts){p.t+=dt;p.s+=p.v*dt}
+  parts=parts.filter(p=>p.t<p.life);
+  if(parts.length>900)parts.splice(0,parts.length-900);
+}
+function drawParts(){
+  ctx.lineCap='round';
+  for(const p of parts){
+    const f=1-p.t/p.life,a=Math.min(1,p.t*8)*f;
+    ctx.strokeStyle=p.hot?`rgba(255,210,90,${.8*a})`:`rgba(235,245,255,${.55*a*p.w+.08})`;
+    ctx.lineWidth=p.hot?.14:.09;
+    const x=p.s-camS,y=laneY(p.y);ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-p.len,y);ctx.stroke();
+  }
+}
+
+// the whole pack in a strip, so you can see lines forming beyond the screen
+function drawStrip(){
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  const w=Math.min(W-20,420),h=8*LANES+8,x0=(W-w)/2,y0=H-h-10;
+  const cars=S.cars.filter(c=>!c.finished||c.player);
+  let lo=Infinity,hi=-Infinity;for(const c of cars){lo=Math.min(lo,c.s);hi=Math.max(hi,c.s)}
+  const span=Math.max(80,hi-lo+20),mid=(hi+lo)/2;
+  ctx.fillStyle='#0d1014b8';ctx.beginPath();ctx.roundRect(x0,y0,w,h,7);ctx.fill();
+  ctx.fillStyle='#ffffff1c';for(let k=0;k<LANES;k++)ctx.fillRect(x0+6,y0+4+k*8+3,w-12,2);
+  for(const c of cars){
+    const px=x0+w/2+(c.s-mid)/span*(w-16),py=y0+4+(LANES-1-c.x)*8+4;
+    ctx.fillStyle=c.player?'#ffc21a':ROSTER[c.i][2];ctx.beginPath();ctx.arc(px,py,c.player?4:3,0,7);ctx.fill();
+    if(c.player){ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.stroke()}
+  }
+}
+
+function render(alpha){
+  const me=S.cars[S.player],ms=me.ps+(me.s-me.ps)*alpha;
+  camS+=(ms-camS)*(mode==='demo'?.2:.35);if(Math.abs(ms-camS)>30)camS=ms;
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#3e8a3c';ctx.fillRect(0,0,W,H);
+  frame();drawTrack();drawParts();
+  const order=[...S.cars].sort((a,b)=>a.s-b.s);
+  for(const c of order){
+    const s=c.ps+(c.s-c.ps)*alpha,x=c.px+(c.x-c.px)*alpha;
+    if(s-camS<-60||s-camS>viewLen()+20)continue;
+    drawCar(c,c.i,s-camS,laneY(x),c.player&&mode==='race');
+  }
+  drawStrip();
+}
+
+// ---------- HUD ----------
+const ord=n=>n+(['th','st','nd','rd'][(n%100-20)%10]||['th','st','nd','rd'][n%100]||'th');
+function hud(){
+  const me=S.cars[S.player],pos=Sim.position(S,S.player);
+  $('hPos').textContent=pos;$('hOf').textContent='of '+S.cars.length;
+  $('hLap').textContent=Sim.lapOf(S,me);$('hLaps').textContent=S.lastLap&&!me.finished?'Last lap!':'of '+CFG.race.laps;
+  $('hSpd').textContent=Math.round(me.v*MPH);
+  const bar=$('bar');bar.querySelector('i').style.width=(me.charge*100).toFixed(0)+'%';
+  bar.querySelector('em').style.left=(CFG.sling.minCharge*100)+'%';bar.classList.toggle('full',me.charge>.8);
+  $('line').textContent=me.draft>.1?`In the draft · line of ${me.line}`:me.push>.2?`Leading a line of ${me.line}`:'Clean air';
+}
+function pop(t){const p=$('pop');p.textContent=t;p.classList.add('on');popT=1.1}
+
+// ---------- race flow ----------
+function start(){
+  $('intro').hidden=true;$('result').hidden=true;$('paused').hidden=true;$('hud').hidden=false;$('meter').hidden=false;
+  mode='race';paused=false;newRace(false);pop('Green flag!');
+}
+function finish(){
+  const me=S.cars[S.player];mode='done';
+  const p=me.place,nb=best==null||p<best;if(nb){best=p;try{localStorage.setItem('ss5-best',p)}catch(e){}}
+  $('rHead').textContent=p===1?'You win!':`You finished ${ord(p)}`;
+  $('rSub').textContent=`From 12th on the grid. Best finish: ${ord(best)}${nb&&p>0?' (new best)':''}.`;
+  const st=Sim.standings(S);
+  $('rBody').innerHTML=st.map((i,k)=>{const c=S.cars[i],[n,num,col]=ROSTER[i];
+    return `<tr class="${c.player?'me':''}"><td class="n">${k+1}</td><td><span class="chip" style="background:${col}"></span>${c.player?'You':n} <span class="sub">#${num}${c.temper&&!c.player?' · '+TEMPER[c.temper]:''}</span></td></tr>`}).join('');
+  $('result').hidden=false;$('again').focus({preventScroll:true});
+}
+function setPause(on){if(mode!=='race')return;paused=on;$('paused').hidden=!on;if(on)$('resume').focus({preventScroll:true})}
+
+function tick(t){
+  const dt=Math.min(.1,Math.max(0,(t-last)/1000));last=t;
+  if(!paused){
+    acc+=dt;const step=1/60;let n=0;
+    while(acc>=step&&n<8){for(const c of S.cars){c.ps=c.s;c.px=c.x}Sim.step(S,step);acc-=step;n++;
+      for(const e of S.events){
+        if(mode!=='race'||e.car!==S.player)continue;
+        if(e.type==='sling')pop(e.power>.8?'Slingshot!':'Pull out');
+        if(e.type==='blocked')pop('Blocked');
+      }
+      S.events.length=0;
+    }
+    if(mode==='race'&&S.cars[S.player].finished)finish();
+    if(mode==='demo'&&S.done)newRace(true);
+    updateParts(dt);
+    if(popT>0&&(popT-=dt)<=0)$('pop').classList.remove('on');
+  }
+  render(Math.min(1,acc*60));
+  if(mode==='race')hud();
+  requestAnimationFrame(tick);
+}
+
+// ---------- input ----------
+// Left means the driver's left: towards the wall (outside). On a landscape screen that's up.
+const steer=d=>{if(mode==='race'&&!paused)Sim.steer(S,S.player,d)};
+addEventListener('keydown',e=>{
+  const k=e.key.toLowerCase();
+  if(['arrowleft','a','arrowup','w'].includes(k)){steer(1);e.preventDefault()}
+  else if(['arrowright','d','arrowdown','s'].includes(k)){steer(-1);e.preventDefault()}
+  else if(k==='p'||k==='escape')setPause(!paused);
+  else if((k==='enter'||k==='r')&&mode==='done'){start();e.preventDefault()}
+});
+let touch=null;
+stage.addEventListener('pointerdown',e=>{if(mode!=='race'||paused||e.target.closest('.ov'))return;touch={x:e.clientX,y:e.clientY,done:false};e.preventDefault()});
+stage.addEventListener('pointermove',e=>{
+  if(!touch||touch.done)return;const dx=e.clientX-touch.x,dy=e.clientY-touch.y;
+  if(Math.hypot(dx,dy)>24){touch.done=true;steer(portrait?(dx<0?1:-1):(dy<0?1:-1))}
+});
+stage.addEventListener('pointerup',e=>{
+  if(!touch)return;
+  if(!touch.done){const r=stage.getBoundingClientRect();
+    steer(portrait?(e.clientX-r.left<r.width/2?1:-1):(e.clientY-r.top<r.height/2?1:-1))}
+  touch=null;
+});
+$('go').onclick=start;$('again').onclick=start;$('restart').onclick=start;$('resume').onclick=()=>setPause(false);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)setPause(true)});
+
+resize();newRace(true);requestAnimationFrame(t=>{last=t;requestAnimationFrame(tick)});
+}
+</script>
+</body></html>
