@@ -50,6 +50,11 @@ const SLIP_CFG={
   ai:{
     think:[.25,.55],
     passWeight:.025,
+    breakaway:2,          // stuck this many times their patience, they pull out to start a new line regardless
+    followWeight:.03,     // pull to follow a car from their line that has just pulled out (builds new lines)
+    followTime:3,         // s that pull lasts after the car moved
+    followCars:2,         // how far up the line that car can be, in car spacings
+    midAggro:1.4,         // aggression builds to this by the start of the last lap
     passCars:2,           // most cars in its own line ahead an AI will try to pass in clean air
     slingTrust:.25,       // how much of a slingshot the AI counts on when weighing a pull-out (it fades, so not much)
     gapGain:.35,          // m/s of closing speed per m of extra gap when an AI holds station behind a car

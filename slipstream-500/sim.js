@@ -68,6 +68,7 @@ const SlipSim=(()=>{
   }
 
   function startChange(S,c,L){
+    c.moveFrom=c.lane;c.moveT=S.t;
     c.from=c.lane;c.lane=L;c.lt=0;c.exitCharge=c.charge;c.slingChecked=false;c.stuck=0;c.hold=S.cfg.ai.commit;
   }
 
@@ -113,11 +114,27 @@ const SlipSim=(()=>{
     return false;
   }
 
+  // How bold the AI is: builds from 1 at the start to midAggro by the end of the second-last lap, then lastLapAggro.
+  function aggroOf(S){
+    const R=S.cfg.race;if(S.lastLap)return R.lastLapAggro;
+    let lead=0;for(const c of S.cars)lead=Math.max(lead,c.s);
+    return 1+(S.cfg.ai.midAggro-1)*clamp(lead/(S.finishDist-R.lapLength),0,1);
+  }
+  // Did a car just ahead of c in its own line pull out into lane L in the last few seconds?
+  function leaderPulledInto(S,c,L){
+    const A=S.cfg.ai,reach=S.cfg.draft.chainGap+S.cfg.track.carLength;
+    for(const o of S.cars){
+      if(o===c||o.finished||o.lane!==L||o.moveFrom!==c.lane||S.t-o.moveT>A.followTime)continue;
+      const d=o.s-c.s;if(d>0&&d<reach*A.followCars)return true;
+    }
+    return false;
+  }
+
   // AI judgement for car c (also used to drive your car in headless runs).
   function decide(S,c){
     const A=S.cfg.ai,T=A.temperaments[c.temper]||A.temperaments.steady,rng=S.rng;
     if(c.lt<1||c.finished||c.hold>0&&c.stuck<1)return;
-    const aggro=S.lastLap?S.cfg.race.lastLapAggro:1;
+    const aggro=aggroOf(S);
     let best=c.lane,bestV=-Infinity;
     for(const L of [c.lane-1,c.lane,c.lane+1]){
       if(L<0||L>=S.cfg.track.lanes)continue;
@@ -127,7 +144,11 @@ const SlipSim=(()=>{
       else{
         // only worth pulling out to pass if there's a draft to catch over there, or few enough cars to clear
         const lineAhead=c.gapA<S.cfg.draft.chainGap?c.nA:0;
-        if(hasDraft(S,c,L)||lineAhead<=A.passCars*Math.min(1,c.charge+.2))v+=A.passWeight*aggro*Math.min(1,c.stuck/T.patience);
+        // ...or if it's been stuck so long it will start a new line anyway
+        const breakaway=c.stuck>T.patience*A.breakaway/aggro;
+        if(breakaway||hasDraft(S,c,L)||lineAhead<=A.passCars*Math.min(1,c.charge+.2))v+=A.passWeight*aggro*Math.min(1,c.stuck/T.patience);
+        // go with a car from our line that has just pulled out into L, so breakaways become new lines
+        if(leaderPulledInto(S,c,L))v+=A.followWeight*aggro;
         // Block: move across on a car closing fast from behind in that lane, if we're not tucked in ourselves.
         if(T.block>0&&c.gapA>S.cfg.draft.chainGap){
           for(const o of S.cars){
@@ -183,7 +204,7 @@ const SlipSim=(()=>{
       let tau=null;
       if(c.temper&&a&&!c.finished){
         const T=cfg.ai.temperaments[c.temper]||cfg.ai.temperaments.steady;
-        const want=T.gap/(S.lastLap?cfg.race.lastLapAggro:1);
+        const want=T.gap/aggroOf(S);
         const hold=a.v+clamp((c.gapA-want)*cfg.ai.gapGain,-3,3);
         if(hold<target){target=hold;tau=cfg.ai.liftTau}
       }
