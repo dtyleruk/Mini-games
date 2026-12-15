@@ -88,3 +88,18 @@ test('two cars meeting in the X collide; a car length apart they do not',()=>{
       for(let k=0;k<120;k++)E.step(R,1/240,[400/K.VMAX,400/K.VMAX]);return R.cars.map(c=>c.crashes)};
     A.deepEqual(at(0),[1,1],T.def.id+' side by side');A.deepEqual(at(25),[0,0],T.def.id+' 100 units apart')}
 });
+test('after a crash in the X both cars are put back together, just before it',()=>{
+  for(const T of tracks){const R=E.createRace(T,{laps:4,cars:[{lane:0},{lane:1}]});R.t=0;
+    R.cars.forEach(c=>{const l=T.lanes[c.lane];c.i=T.x.a-30;c.d=l.s[c.i];c.total=c.d;c.v=400});
+    let t=0;while(!R.cars[0].off&&t<1){E.step(R,1/240,[.53,.53]);t+=1/240}
+    A.ok(R.cars.every(c=>c.off),T.def.id);
+    while(R.cars.some(c=>c.off))E.step(R,1/240,[0,0]);
+    R.cars.forEach(c=>{A.equal(c.i,T.x.a-K.XBACK,T.def.id);A.ok(Math.abs(c.d-T.lanes[c.lane].s[c.i])<1e-9);A.equal(c.lap,0)});
+    A.equal(R.cars[0].off,null);A.equal(R.cars[1].off,null)}
+});
+test('the computer gives way at the X instead of crashing into you',()=>{
+  for(const T of tracks){const R=E.createRace(T,{laps:4,cars:[{lane:0},{lane:1,cpu:true,skill:.94}]});R.t=0;
+    R.cars.forEach(c=>{const l=T.lanes[c.lane];c.i=T.x.a-K.XBACK;c.d=l.s[c.i];c.total=c.d;c.v=0});
+    let clashes=0;for(let k=0;k<336;k++){E.step(R,1/240,[.8]);clashes+=R.ev.filter(e=>e.type==='clash').length;R.ev.length=0}
+    A.equal(clashes,0,T.def.id);A.equal(R.cars[0].lap,1,T.def.id);A.ok(R.cars[1].i>T.x.b||R.cars[1].lap===1,T.def.id+': the computer follows through')}
+});

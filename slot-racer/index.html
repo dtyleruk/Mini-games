@@ -99,7 +99,7 @@ kbd{font:600 13px system-ui,sans-serif;border:1px solid var(--line);border-botto
 <script id="engine">
 (function(){
 // Slot car physics. World units are 3 mm of real track; the world is about 1600 x 1000.
-const STEP=4,LANE=30,HALF=64,VMAX=760,KUP=4.5,KDN=3.2,GRIP=1000,SLIP_UP=3,SLIP_CAP=.7,SLIP_DN=1.5,SLIP_MAX=.25,OFF_TIME=2.2,COUNT=3.2,FIN_WAIT=10,XH=16,XGAP=10,CAR_LEN=60,CAR_W=24;
+const STEP=4,LANE=30,HALF=64,VMAX=760,KUP=4.5,KDN=3.2,GRIP=1000,SLIP_UP=3,SLIP_CAP=.7,SLIP_DN=1.5,SLIP_MAX=.25,OFF_TIME=2.2,COUNT=3.2,FIN_WAIT=10,XH=16,XGAP=10,XBACK=20,CAR_LEN=60,CAR_W=24;
 const TAU=Math.PI*2,wrap=a=>((a+Math.PI)%TAU+TAU)%TAU-Math.PI,dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 const TRACKS=[
  {id:'eight',name:'Figure Eight',blurb:'Two long sweepers joined by a crossover bridge.',curve:t=>{const s=Math.sin(t),c=Math.cos(t),d=1+s*s;return[800+700*c/d,500+1.75*700*s*c/d]},start:.013},
@@ -180,13 +180,20 @@ function aiThrottle(R,c){
  // aim for the slowest point between here and a short reaction distance ahead
  const l=R.T.lanes[c.lane];let d=c.d+c.v*.12+8;if(d>=l.L)d-=l.L;
  const j=locate(l,d,c.i);let m=Infinity;for(let i=c.i;;i=(i+1)%l.N){m=Math.min(m,l.prof[i]);if(i===j)break}
- const T=m*c.sk;
- return Math.max(0,Math.min(1,T/VMAX+(T-c.v)/VMAX*1.5));
+ const T=m*c.sk;let th=Math.max(0,Math.min(1,T/VMAX+(T-c.v)/VMAX*1.5));
+ // give way at the X: unless clearly ahead, stop short of it until the other car is through
+ const x=R.T.x,left=q=>R.T.lanes[q.lane].s[x.b+12]-q.d,near=q=>!q.off&&q.i>=x.a-90&&q.i<=x.b+12;
+ if(near(c)&&c.i<x.a-2)for(const o of R.cars){if(o===c||!near(o))continue;
+  const gap=left(o)-left(c);if(gap>150||gap>100&&o.v<50)continue;
+  const room=Math.max(0,l.s[x.a-4]-c.d),vs=KDN*room*.8;th=Math.min(th,Math.max(0,vs/VMAX+(vs-c.v)/VMAX*1.5))}
+ return th;
 }
 function stepCar(R,c,thr,dt){
  const l=R.T.lanes[c.lane];
  if(c.off){const o=c.off;o.t+=dt;const f=Math.exp(-3*dt);o.vx*=f;o.vy*=f;o.x+=o.vx*dt;o.y+=o.vy*dt;o.a+=o.spin*dt;o.spin*=Math.exp(-2.5*dt);
-  if(o.t>=OFF_TIME){c.off=null;c.v=0;c.slip=0}return}
+  if(o.t>=OFF_TIME){c.off=null;c.v=0;c.slip=0;
+   // after a crash in the X the marshal sets the car down just before it, level with the other car
+   if(o.back!=null){const nd=l.s[o.back];c.total+=nd-c.d;c.d=nd;c.i=o.back}}return}
  if(c.fin!==null)thr=Math.min(thr,.3);
  c.thr=thr;
  const tg=thr*VMAX;c.v+=(tg-c.v)*Math.min(1,(tg>c.v?KUP:KDN)*dt);
@@ -219,7 +226,7 @@ function clash(R){
  for(let m=0;m<R.cars.length;m++)for(let n=m+1;n<R.cars.length;n++){const A=R.cars[m],B=R.cars[n];if(!inX(A)||!inX(B))continue;
   const a=body(R,A),b=body(R,B);if(segDist(a.a,a.b,b.a,b.b)>=CAR_W)continue;
   const side=(p,q)=>Math.sign((q.x-p.x)*-Math.sin(p.h)+(q.y-p.y)*Math.cos(p.h))||1;
-  deslot(R,A,a.P,-side(a.P,b.P),'clash');deslot(R,B,b.P,-side(b.P,a.P),'clash');(A.total<B.total?A:B).off.t=-.8}
+  deslot(R,A,a.P,-side(a.P,b.P),'clash');deslot(R,B,b.P,-side(b.P,a.P),'clash');A.off.back=B.off.back=x.a-XBACK}
 }
 function step(R,dt,inputs){
  if(R.over)return R;
@@ -232,7 +239,7 @@ function step(R,dt,inputs){
 // 0 = plenty of grip; .5 = right at the limit; 1 = leaving the slot. Drives the tail slide, sparks, squeal and pad glow.
 function warn(c){if(c.off)return 0;const g=Math.max(0,Math.min(1,(c.r-.7)/.3));return Math.min(1,g*.5+c.slip/SLIP_MAX*.5)}
 function order(R){return R.cars.slice().sort((a,b)=>(a.fin===null)-(b.fin===null)||(a.fin!==null?a.fin-b.fin:b.total-a.total))}
-const api={TRACKS,buildTrack,createRace,step,order,warn,body,segDist,pose,locate,onBridge,K:{STEP,LANE,HALF,VMAX,KUP,KDN,GRIP,SLIP_UP,SLIP_CAP,SLIP_MAX,OFF_TIME,COUNT}};
+const api={TRACKS,buildTrack,createRace,step,order,warn,body,segDist,pose,locate,onBridge,K:{STEP,LANE,HALF,VMAX,KUP,KDN,GRIP,SLIP_UP,SLIP_CAP,SLIP_MAX,OFF_TIME,COUNT,XBACK}};
 if(typeof module!=='undefined')module.exports=api;else window.SR=api;
 })();
 </script>
