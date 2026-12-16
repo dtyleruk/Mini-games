@@ -180,13 +180,8 @@ function aiThrottle(R,c){
  // aim for the slowest point between here and a short reaction distance ahead
  const l=R.T.lanes[c.lane];let d=c.d+c.v*.12+8;if(d>=l.L)d-=l.L;
  const j=locate(l,d,c.i);let m=Infinity;for(let i=c.i;;i=(i+1)%l.N){m=Math.min(m,l.prof[i]);if(i===j)break}
- const T=m*c.sk;let th=Math.max(0,Math.min(1,T/VMAX+(T-c.v)/VMAX*1.5));
- // give way at the X: unless clearly ahead, stop short of it until the other car is through
- const x=R.T.x,left=q=>R.T.lanes[q.lane].s[x.b+12]-q.d,near=q=>!q.off&&q.i>=x.a-90&&q.i<=x.b+12;
- if(near(c)&&c.i<x.a-2)for(const o of R.cars){if(o===c||!near(o))continue;
-  const gap=left(o)-left(c);if(gap>150||gap>100&&o.v<50)continue;
-  const room=Math.max(0,l.s[x.a-4]-c.d),vs=KDN*room*.8;th=Math.min(th,Math.max(0,vs/VMAX+(vs-c.v)/VMAX*1.5))}
- return th;
+ const T=m*c.sk;
+ return Math.max(0,Math.min(1,T/VMAX+(T-c.v)/VMAX*1.5));
 }
 // crossing the line: the X has put the car in the other lane, so the next lap runs in that one
 function newLap(R,c){

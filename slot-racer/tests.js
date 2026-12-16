@@ -99,9 +99,3 @@ test('after a crash in the X both cars are put back together, just past it',()=>
     R.ev.length=0;let clashes=0;for(let k=0;k<240;k++){E.step(R,1/240,[.5,.5]);clashes+=R.ev.filter(e=>e.type==='clash').length;R.ev.length=0}
     A.equal(clashes,0,T.def.id)}
 });
-test('the computer gives way at the X instead of crashing into you',()=>{
-  for(const T of tracks){const R=E.createRace(T,{laps:4,cars:[{lane:0},{lane:1,cpu:true,skill:.94}]});R.t=0;
-    R.cars.forEach(c=>{const l=T.lanes[c.lane];c.i=T.x.a-20;c.d=l.s[c.i];c.total=c.d;c.v=0});
-    let clashes=0;for(let k=0;k<336;k++){E.step(R,1/240,[.8]);clashes+=R.ev.filter(e=>e.type==='clash').length;R.ev.length=0}
-    A.equal(clashes,0,T.def.id);A.equal(R.cars[0].lap,1,T.def.id);A.ok(R.cars[1].i>T.x.b||R.cars[1].lap===1,T.def.id+': the computer follows through')}
-});
