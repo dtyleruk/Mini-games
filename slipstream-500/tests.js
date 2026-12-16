@@ -45,11 +45,18 @@ test('no slingshot with an empty meter',()=>{
   A.ok(!fired);
 });
 
-test('you cannot move into a car alongside; a second press waits for the first move',()=>{
-  const S=Sim.create(base,{seed:6}),me=S.cars[S.player];  // back row: a car alongside in lane 0
+test('you cannot move into a car alongside; a press during a move waits for it to finish',()=>{
+  const S=Sim.create(base,{seed:6}),me=S.cars[S.player],L=me.lane;  // back row, outside: a car alongside on the inside
   A.equal(Sim.steer(S,S.player,-1),false);A.ok(S.events.some(e=>e.type==='blocked'));
-  A.ok(Sim.steer(S,S.player,1));Sim.steer(S,S.player,-1);A.equal(me.queued,-1);
-  A.equal(Sim.steer(S,S.player,1)&&me.lane,2,'no third lane out there');
+  A.ok(Sim.steer(S,S.player,1));A.equal(me.lane,L+1);
+  Sim.steer(S,S.player,-1);A.equal(me.queued,-1,'queued');
+  run(S,1);A.equal(me.lane,L,'and then carried out');
+});
+
+test('no lane beyond the wall or the apron',()=>{
+  const S=Sim.create(base,{seed:6}),me=S.cars[S.player];
+  me.lane=me.x=me.from=base.track.lanes-1;A.equal(Sim.steer(S,S.player,1),false);
+  me.lane=me.x=me.from=0;A.equal(Sim.steer(S,S.player,-1),false);
 });
 
 test('a copied race plays on exactly like the original',()=>{

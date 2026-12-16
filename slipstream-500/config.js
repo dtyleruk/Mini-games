@@ -9,7 +9,7 @@ const SLIP_CFG={
     timeLimit:400         // s, a safety stop for headless runs
   },
   track:{
-    lanes:3,
+    lanes:4,
     laneWidth:4.2,        // m, used for drawing
     carLength:5.2,        // m, bumper to bumper
     carWidth:.55          // in lanes: cars closer than this sideways are touching
@@ -39,7 +39,7 @@ const SLIP_CFG={
     minCharge:.25         // below this the pull-out gives nothing
   },
   start:{
-    lanes:[0,1],          // the grid lines up two by two in these lanes
+    lanes:[1,2],          // the grid lines up two by two in these lanes (the middle two)
     rowGap:9,             // m between rows
     stagger:2,            // m the outside car sits behind the inside one
     speed:82              // m/s, a rolling start
