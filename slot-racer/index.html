@@ -105,8 +105,8 @@ const STEP=4,LANE=30,HALF=64,VMAX=760,KUP=4.5,KDN=3.2,GRIP=1000,SLIP_UP=3,SLIP_C
 const TAU=Math.PI*2,wrap=a=>((a+Math.PI)%TAU+TAU)%TAU-Math.PI,dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 const TRACKS=[
  {id:'eight',name:'Figure Eight',blurb:'Two long sweepers, a crossover bridge, and the X halfway round.',curve:t=>{const s=Math.sin(t),c=Math.cos(t),d=1+s*s;return[800+700*c/d,500+1.75*700*s*c/d]},start:0,x:.5},
- {id:'club',name:'Club Circuit',blurb:'A long straight, a tight hairpin and a quick kink.',pts:[[700,500],[900,700],[1200,800],[1450,720],[1500,450],[1380,230],[1100,200],[900,300],[500,700],[300,820],[130,700],[125,480],[185,370],[175,250],[240,150],[360,130],[450,190],[560,340]],start:.112},
- {id:'kidney',name:'Twin Hairpins',blurb:'Tight at both ends, flat out in between.',pts:[[800,500],[1000,640],[1300,760],[1500,640],[1480,380],[1300,300],[1120,380],[1000,370],[800,500],[600,630],[480,620],[300,700],[110,580],[140,330],[330,240],[600,370]],start:.11}
+ {id:'club',name:'Club Circuit',blurb:'A long back straight with the X, a tight hairpin and a quick kink.',pts:[[700,480],[790,620],[860,730],[940,790],[1040,790],[1140,790],[1240,790],[1340,790],[1420,780],[1500,680],[1505,450],[1420,270],[1200,200],[1000,230],[850,330],[560,620],[450,720],[300,800],[160,720],[125,510],[175,395],[160,285],[225,180],[310,150],[400,150],[500,150],[600,150],[680,230]],start:.875,x:.28,rec:'club-2'},
+ {id:'kidney',name:'Twin Hairpins',blurb:'Tight at both ends, with the X on the far straight.',pts:[[800,500],[940,616],[1040,656],[1140,696],[1240,736],[1340,776],[1470,720],[1510,520],[1430,360],[1300,300],[1120,380],[1000,370],[800,500],[600,630],[480,620],[300,700],[130,600],[118,430],[165,300],[250,250],[360,280],[460,320],[560,360],[680,420]],start:.106,x:.79,rec:'kidney-2'}
 ];
 function cr(p0,p1,p2,p3,n,out){
  const t1=dist(p0,p1)**.5||1e-3,t2=t1+(dist(p1,p2)**.5||1e-3),t3=t2+(dist(p2,p3)**.5||1e-3);
@@ -438,7 +438,7 @@ function hud(){
 }
 function pads(){for(let n=0;n<2;n++){const p=$('#pad'+n),c=race&&race.cars[n],w=c&&!c.cpu?E.warn(c):0;
  p.style.boxShadow=w>.12?`inset 0 0 0 ${3+w*5|0}px ${w<.5?'#ffc81a':'#ff5a1f'}, 0 0 ${w*24|0}px ${w<.5?'#ffc81a':'#ff5a1f'}`:'';p.querySelector('.fill').style.height=(thr[n]*100)+'%';p.querySelector('.lvl').textContent=Math.round(thr[n]*100)}}
-function recs(){$('#recs').innerHTML=E.TRACKS.map(t=>`<tr><td>${t.name}</td><td class="n">${fmt(store.get('best-'+t.id,null))}</td></tr>`).join('')}
+function recs(){$('#recs').innerHTML=E.TRACKS.map(t=>`<tr><td>${t.name}</td><td class="n">${fmt(store.get('best-'+(t.rec||t.id),null))}</td></tr>`).join('')}
 
 // ---------- race flow ----------
 let race=null,paused=false,last=0,hudT=0;
@@ -459,7 +459,7 @@ function events(){
  for(const e of race.ev){const c=race.cars[e.car];
   if(e.type==='clash'&&!clashShown){clashShown=true;crunch();crunch();banner('Crash at the crossover!','#ff8a3d',.42)}
   if(e.type==='off'){crunch();banner(race.cars.length>1?c.name+' is off!':'Off!',COL[e.car],.42)}
-  if(e.type==='lap'&&!c.cpu){beep(1320,.08,.05);const id=race.T.def.id,b=store.get('best-'+id,null);if(b===null||e.time<b){store.set('best-'+id,e.time);recs();if(b!==null)banner('Lap record '+fmt(e.time),'#ffc81a',.6)}}
+  if(e.type==='lap'&&!c.cpu){beep(1320,.08,.05);const id=race.T.def.rec||race.T.def.id,b=store.get('best-'+id,null);if(b===null||e.time<b){store.set('best-'+id,e.time);recs();if(b!==null)banner('Lap record '+fmt(e.time),'#ffc81a',.6)}}
   if(e.type==='finish'&&race.firstFin===race.t)banner(c.name+(c.name==='You'?' win!':' wins!'),COL[e.car],.5,2.5)}
  race.ev.length=0;clashShown=false;
 }
