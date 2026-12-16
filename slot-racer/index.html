@@ -63,6 +63,7 @@ td i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline
 .card ul{margin:0;padding-inline-start:18px}
 kbd{font:600 13px system-ui,sans-serif;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px}
 @media(max-width:640px){.top p{display:none}.pad{flex-basis:56px}}
+#stage.lefty #pad0{order:-1}#stage.lefty #pad1{order:1}
 </style><script src="../back.js" defer></script>
 </head><body>
 <header class="top"><div class="wrap"><h1>Slot <b>Racer</b></h1><p>One trigger. Go fast, stay in the slot.</p><button class="ghost" id="snd">Sound on</button><button class="ghost" id="menuBtn">Menu</button></div></header>
@@ -77,6 +78,7 @@ kbd{font:600 13px system-ui,sans-serif;border:1px solid var(--line);border-botto
    <div class="opt"><b>Track</b><div class="seg" id="oTrack"></div></div>
    <div class="opt" id="oLapsW"><b>Laps</b><div class="seg" id="oLaps"></div></div>
    <div class="opt" id="oCpuW"><b>Computer</b><div class="seg" id="oCpu"></div></div>
+   <div class="opt"><b>Your throttle</b><div class="seg" id="oHand"></div></div>
    <div class="row"><button id="go">Start</button></div>
    <p class="hint" id="keys"></p>
   </div></div>
@@ -87,7 +89,7 @@ kbd{font:600 13px system-ui,sans-serif;border:1px solid var(--line);border-botto
 </div>
 <section class="info">
  <div class="card"><h3>How to drive</h3><ul>
-  <li>Press and slide on the throttle bar beside the track: higher is faster. Let go and the motor brakes hard.</li>
+  <li>Press and slide on the throttle bar beside the track: higher is faster. Let go and the motor brakes hard. Pick which side your bar sits on in the menu.</li>
   <li>On a keyboard, hold <kbd>↑</kbd> or <kbd>Space</kbd> to squeeze the trigger, release to ease off. Player 2 holds <kbd>W</kbd>.</li>
   <li>Near the limit the car warns you: an amber glow, a few sparks, a tyre squeal and an amber glow on your throttle bar. Past the limit the tail swings out, the sparks pour and the bar glows orange: ease off now, or the car leaves the slot and the marshal puts it back after a couple of seconds.</li>
   <li>An X crossover just before the line swaps the lanes every lap, so both cars drive both lanes. Arrive at the X alongside the other car and you'll both be knocked out of the slot.</li>
@@ -251,7 +253,7 @@ const COL=['#d7261e','#f2b705'],NUM=['7','3'];
 const CPU={Easy:{skill:.8,wob:.06},Medium:{skill:.88,wob:.04},Hard:{skill:.94,wob:.025}};
 const MODES=[['cpu','Vs computer'],['two','2 players'],['prac','Practice']];
 const store={get(k,d){try{const v=localStorage.getItem('sr-'+k);return v===null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('sr-'+k,JSON.stringify(v))}catch(e){}}};
-const opt=Object.assign({mode:'cpu',track:'eight',laps:6,cpu:'Medium'},store.get('opts',{}));
+const opt=Object.assign({mode:'cpu',track:'eight',laps:6,cpu:'Medium',hand:'right'},store.get('opts',{}));
 // even lap counts only: with the X each car drives each lane on alternate laps
 if(![4,6,10,20].includes(opt.laps))opt.laps=6;
 const fmt=t=>t==null?'–':t.toFixed(3);
@@ -265,13 +267,16 @@ function seg(el,items,key,after){
 }
 function menuSync(){
  $('#oLapsW').hidden=opt.mode==='prac';$('#oCpuW').hidden=opt.mode!=='cpu';
- $('#keys').innerHTML=opt.mode==='two'?'Red: slide the right-hand bar or hold <kbd>↑</kbd>. Yellow: the left-hand bar or hold <kbd>W</kbd>.':'Slide the bar on the right, or hold <kbd>↑</kbd> or <kbd>Space</kbd>.';
+ const me=opt.hand==='left'?'left':'right',you=me==='left'?'right':'left';
+ $('#stage').classList.toggle('lefty',me==='left');store.set('opts',opt);
+ $('#keys').innerHTML=opt.mode==='two'?`Red: slide the ${me}-hand bar or hold <kbd>↑</kbd>. Yellow: the ${you}-hand bar or hold <kbd>W</kbd>.`:`Slide the bar on the ${me}, or hold <kbd>↑</kbd> or <kbd>Space</kbd>.`;
  $('#pad1').hidden=opt.mode!=='two';preview();
 }
 seg($('#oMode'),MODES,'mode',menuSync);
 seg($('#oTrack'),E.TRACKS.map(t=>[t.id,t.name]),'track',menuSync);
 seg($('#oLaps'),[[4,'4'],[6,'6'],[10,'10'],[20,'20']],'laps');
 seg($('#oCpu'),Object.keys(CPU).map(k=>[k,k]),'cpu');
+seg($('#oHand'),[['left','Left side'],['right','Right side']],'hand',menuSync);
 
 // ---------- input ----------
 const thr=[0,0],keyHeld=[false,false],padHeld=[false,false];
