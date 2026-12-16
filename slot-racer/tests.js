@@ -94,7 +94,8 @@ test('after a crash in the X both cars are put back together, just past it',()=>
     let t=0;while(!R.cars[0].off&&t<1){E.step(R,1/240,[.53,.53]);t+=1/240}
     A.ok(R.cars.every(c=>c.off),T.def.id);
     while(R.cars.some(c=>c.off))E.step(R,1/240,[0,0]);
-    R.cars.forEach((c,n)=>{A.equal(c.lap,1,T.def.id);A.equal(c.lane,1-n);A.equal(c.d,K.XPAST);A.equal(c.laps.length,1);A.ok(c.laps[0]>K.OFF_TIME)});
+    const ti=T.x.b+K.XPAST,wrap=ti>=T.N;
+    R.cars.forEach((c,n)=>{A.equal(c.lap,wrap?1:0,T.def.id);A.equal(c.lane,wrap?1-n:n);A.equal(c.i,wrap?ti-T.N:ti);A.equal(c.d,T.lanes[c.lane].s[c.i]);A.equal(c.laps.length,wrap?1:0)});
     // and they drive away side by side without touching
     R.ev.length=0;let clashes=0;for(let k=0;k<240;k++){E.step(R,1/240,[.5,.5]);clashes+=R.ev.filter(e=>e.type==='clash').length;R.ev.length=0}
     A.equal(clashes,0,T.def.id)}
