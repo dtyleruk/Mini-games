@@ -9,6 +9,7 @@ A collection of small browser games made with Claude. Each one is a single page 
 | Bubble Drop: parachute-timing race | [`bubble-drop/`](bubble-drop/) |
 | Claw Snatch: spot-the-tile reaction game against the cats | [`claw-snatch/`](claw-snatch/) |
 | Snake Tron: two snakes, growing tails, one arena | [`snake-tron/`](snake-tron/) |
+| Slot Racer: throttle-only slot-car racing on two-lane tracks | [`slot-racer/`](slot-racer/) |
 
 ## How it fits together
 
@@ -16,7 +17,7 @@ A collection of small browser games made with Claude. Each one is a single page 
 - Each game lives in its own folder as `index.html`, with a `thumb.jpg` for its card.
 - `back.js` adds the "← All games" link to the top of every game page. Each game loads it with `<script src="../back.js" defer></script>`.
 - `net.js` lets browsers play each other online with a four-letter room code, and `lobby.js` is the online menu and waiting room built on it (Claw Snatch, Redline Ladder, Bubble Drop and Vector Grand Prix use both). See below.
-- Every game saves to the browser under its own key prefix (`vgp-`, `bd-`, `redline-ladder-`, `st-`, `cs-`), so they don't overwrite each other.
+- Every game saves to the browser under its own key prefix (`vgp-`, `bd-`, `redline-ladder-`, `st-`, `cs-`, `sr-`), so they don't overwrite each other.
 
 ## Adding a game
 
