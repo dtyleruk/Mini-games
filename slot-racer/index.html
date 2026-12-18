@@ -46,6 +46,7 @@ canvas{display:block;width:100%;height:100%}
 .opt{margin:10px 0 0}
 .opt>b{display:block;font:700 15px "Barlow Condensed",sans-serif;color:var(--muted);margin-bottom:4px}
 .seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg#oTrack{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,128px),1fr))}
 .seg button{flex:1 1 auto;background:transparent;color:inherit;box-shadow:inset 0 0 0 1px var(--line);font-size:16px;padding:0 10px}
 .seg button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--red);background:color-mix(in srgb,var(--red) 12%,transparent)}
 .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
@@ -75,7 +76,7 @@ kbd{font:600 13px system-ui,sans-serif;border:1px solid var(--line);border-botto
   <div class="ov" id="menu"><div class="box">
    <h2>Race day</h2><p class="sub">You only control the throttle. Squeeze for speed, ease off before the bends.</p>
    <div class="opt"><b>Mode</b><div class="seg" id="oMode"></div></div>
-   <div class="opt"><b>Track</b><div class="seg" id="oTrack"></div></div>
+   <div class="opt"><b>Track</b><div class="seg" id="oTrack"></div><p class="hint" id="tBlurb"></p></div>
    <div class="opt" id="oLapsW"><b>Laps</b><div class="seg" id="oLaps"></div></div>
    <div class="opt" id="oCpuW"><b>Computer</b><div class="seg" id="oCpu"></div></div>
    <div class="opt"><b>Your throttle</b><div class="seg" id="oHand"></div></div>
@@ -92,7 +93,7 @@ kbd{font:600 13px system-ui,sans-serif;border:1px solid var(--line);border-botto
   <li>Press and slide on the throttle bar beside the track: higher is faster. Let go and the motor brakes hard. Pick which side your bar sits on in the menu.</li>
   <li>On a keyboard, hold <kbd>↑</kbd> or <kbd>Space</kbd> to squeeze the trigger, release to ease off. Player 2 holds <kbd>W</kbd>.</li>
   <li>Near the limit the car warns you: an amber glow, a few sparks, a tyre squeal and an amber glow on your throttle bar. Past the limit the tail swings out, the sparks pour and the bar glows orange: ease off now, or the car leaves the slot and the marshal puts it back after a couple of seconds.</li>
-  <li>An X crossover swaps the lanes every lap, so both cars drive both lanes. Arrive at the X alongside the other car and you'll both be knocked out of the slot.</li>
+  <li>On three tracks an X crossover swaps the lanes every lap, so both cars drive both lanes. Arrive at the X alongside the other car and you'll both be knocked out of the slot. Grand Sweep and Esses have no X: you keep your lane, so close racing is safe.</li>
  </ul></div>
  <div class="card"><h3>Lap records</h3><table><thead><tr><th>Track</th><th class="n">Best lap</th></tr></thead><tbody id="recs"></tbody></table></div>
 </section>
@@ -106,7 +107,9 @@ const TAU=Math.PI*2,wrap=a=>((a+Math.PI)%TAU+TAU)%TAU-Math.PI,dist=(a,b)=>Math.h
 const TRACKS=[
  {id:'eight',name:'Figure Eight',blurb:'Two long sweepers, a crossover bridge, and the X halfway round.',curve:t=>{const s=Math.sin(t),c=Math.cos(t),d=1+s*s;return[800+700*c/d,500+1.75*700*s*c/d]},start:0,x:.5},
  {id:'club',name:'Club Circuit',blurb:'A long back straight with the X, a tight hairpin and a quick kink.',pts:[[700,480],[790,620],[860,730],[940,790],[1040,790],[1140,790],[1240,790],[1340,790],[1420,780],[1500,680],[1505,450],[1420,270],[1200,200],[1000,230],[850,330],[560,620],[450,720],[300,800],[160,720],[125,510],[175,395],[160,285],[225,180],[310,150],[400,150],[500,150],[600,150],[680,230]],start:.875,x:.28,rec:'club-2'},
- {id:'kidney',name:'Twin Hairpins',blurb:'Tight at both ends, with the X on the far straight.',pts:[[800,500],[940,616],[1040,656],[1140,696],[1240,736],[1340,776],[1470,720],[1510,520],[1430,360],[1300,300],[1120,380],[1000,370],[800,500],[600,630],[480,620],[300,700],[130,600],[118,430],[165,300],[250,250],[360,280],[460,320],[560,360],[680,420]],start:.106,x:.79,rec:'kidney-2'}
+ {id:'kidney',name:'Twin Hairpins',blurb:'Tight at both ends, with the X on the far straight.',pts:[[800,500],[940,616],[1040,656],[1140,696],[1240,736],[1340,776],[1470,720],[1510,520],[1430,360],[1300,300],[1120,380],[1000,370],[800,500],[600,630],[480,620],[300,700],[130,600],[118,430],[165,300],[250,250],[360,280],[460,320],[560,360],[680,420]],start:.106,x:.79,rec:'kidney-2'},
+ {id:'sweep',name:'Grand Sweep',blurb:'No X: big fast sweepers, made for racing side by side.',noX:true,pts:[[800,500],[960,650],[1150,760],[1350,790],[1500,700],[1530,480],[1430,280],[1220,200],[1020,260],[640,640],[450,780],[250,790],[110,650],[100,420],[200,250],[400,200],[600,330]],start:.929},
+ {id:'esses',name:'Esses',blurb:'No X: a wiggle top and bottom, a kink and some tight corners.',noX:true,pts:[[800,520],[930,630],[1050,690],[1180,670],[1300,705],[1420,740],[1520,700],[1560,570],[1520,420],[1420,310],[1300,290],[1210,315],[1090,300],[960,350],[640,700],[480,780],[310,795],[170,730],[115,570],[150,450],[140,330],[235,205],[420,175],[560,300],[660,420]],start:.912}
 ];
 function cr(p0,p1,p2,p3,n,out){
  const t1=dist(p0,p1)**.5||1e-3,t2=t1+(dist(p1,p2)**.5||1e-3),t3=t2+(dist(p2,p3)**.5||1e-3);
@@ -159,13 +162,14 @@ function buildTrack(def){
  const N=c.length,n=c.map((q,i)=>{const a=c[(i-1+N)%N],b=c[(i+1)%N],d=dist(a,b);return[-(b[1]-a[1])/d,(b[0]-a[0])/d]});
  // an X crossover just before the line swaps the lanes once a lap: lane 0 starts on one side and ends on the other
  // def.x places the X part-way round the lap; without it the X sits just before the line
- const cl=makeLane(c),xc=def.x!=null?Math.round(def.x*N):N-XH-XGAP,x={a:xc-XH,b:xc+XH,c:xc};
- const off=(i,sg)=>sg*(i<x.a?-LANE:i>x.b?LANE:-LANE*Math.cos(Math.PI*(i-x.a)/(2*XH)));
+ // def.noX: no crossover, each car keeps its lane (a figure-eight keeps the two lanes the same length anyway)
+ const cl=makeLane(c),xc=def.x!=null?Math.round(def.x*N):N-XH-XGAP,x=def.noX?null:{a:xc-XH,b:xc+XH,c:xc};
+ const off=(i,sg)=>sg*(!x||i<x.a?-LANE:i>x.b?LANE:-LANE*Math.cos(Math.PI*(i-x.a)/(2*XH)));
  const lp=[1,-1].map(sg=>c.map((q,i)=>[q[0]+n[i][0]*off(i,sg),q[1]+n[i][1]*off(i,sg)]));
- const lanes=[0,1].map(m=>makeLane(lp[m],i=>i>=x.a-6&&i<=x.b+6?cl.k[i]:null,lp[1-m]));
+ const lanes=x?[0,1].map(m=>makeLane(lp[m],i=>i>=x.a-6&&i<=x.b+6?cl.k[i]:null,lp[1-m])):lp.map(p=>makeLane(p));
  const bridges=[],R=Math.ceil(130/STEP);
  for(let i=0;i<N;i++)for(let j=i+40;j<N;j++){if(N-(j-i)<40)continue;
-  if(segX(c[i],c[(i+1)%N],c[j],c[(j+1)%N]))bridges.push(j+R<x.a-10?{a:j-R,b:j+R,under:i}:{a:i-R,b:i+R,under:j})}
+  if(segX(c[i],c[(i+1)%N],c[j],c[(j+1)%N]))bridges.push((x?j+R<x.a-10:j+R<N-12)?{a:j-R,b:j+R,under:i}:{a:i-R,b:i+R,under:j})}
  const xs=c.map(q=>q[0]),ys=c.map(q=>q[1]);
  return{def,c,n,N,lanes,bridges,cl,x,box:[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)]};
 }
@@ -188,7 +192,7 @@ function aiThrottle(R,c){
 }
 // crossing the line: the X has put the car in the other lane, so the next lap runs in that one
 function newLap(R,c){
- c.lane^=1;c.lap++;const lt=R.t-c.lapT;c.lapT=R.t;c.laps.push(lt);if(c.best===null||lt<c.best)c.best=lt;R.ev.push({type:'lap',car:c.n,time:lt});
+ if(R.T.x)c.lane^=1;c.lap++;const lt=R.t-c.lapT;c.lapT=R.t;c.laps.push(lt);if(c.best===null||lt<c.best)c.best=lt;R.ev.push({type:'lap',car:c.n,time:lt});
  if(c.cpu)c.sk=c.skill*(1+(R.rnd()-.5)*c.wob);
  if(R.laps&&c.lap>=R.laps&&c.fin===null){c.fin=R.t;if(R.firstFin===null)R.firstFin=R.t;R.ev.push({type:'finish',car:c.n})}
 }
@@ -226,7 +230,7 @@ function segDist(a,b,c,d){
 }
 // two cars meeting in the X collide and both leave the slot
 function clash(R){
- const x=R.T.x,inX=c=>!c.off&&c.i>=x.a-20&&c.i<=x.b+12;
+ const x=R.T.x;if(!x)return;const inX=c=>!c.off&&c.i>=x.a-20&&c.i<=x.b+12;
  for(let m=0;m<R.cars.length;m++)for(let n=m+1;n<R.cars.length;n++){const A=R.cars[m],B=R.cars[n];if(!inX(A)||!inX(B))continue;
   const a=body(R,A),b=body(R,B);if(segDist(a.a,a.b,b.a,b.b)>=CAR_W)continue;
   const side=(p,q)=>Math.sign((q.x-p.x)*-Math.sin(p.h)+(q.y-p.y)*Math.cos(p.h))||1;
@@ -269,7 +273,7 @@ function seg(el,items,key,after){
  el.onclick=e=>{const b=e.target.closest('button');if(!b)return;opt[key]=typeof opt[key]==='number'?+b.dataset.v:b.dataset.v;sync();after&&after()};sync();
 }
 function menuSync(){
- $('#oLapsW').hidden=opt.mode==='prac';$('#oCpuW').hidden=opt.mode!=='cpu';
+ $('#oLapsW').hidden=opt.mode==='prac';$('#tBlurb').textContent=(E.TRACKS.find(t=>t.id===opt.track)||E.TRACKS[0]).blurb;$('#oCpuW').hidden=opt.mode!=='cpu';
  const me=opt.hand==='left'?'left':'right',you=me==='left'?'right':'left';
  $('#stage').classList.toggle('lefty',me==='left');store.set('opts',opt);
  $('#keys').innerHTML=opt.mode==='two'?`Red: slide the ${me}-hand bar or hold <kbd>↑</kbd>. Yellow: the ${you}-hand bar or hold <kbd>W</kbd>.`:`Slide the bar on the ${me}, or hold <kbd>↑</kbd> or <kbd>Space</kbd>.`;
@@ -328,7 +332,7 @@ function pathOf(pts,a,b,closed){const p=new Path2D(),N=pts.length;for(let i=a;i<
 function trackLayers(T,a,b,closed,bridge){
  const g=T.geo||(T.geo={}),key=a+':'+b;if(g[key])return g[key];
  const N=T.N,edge=o=>{const pts=[];for(let i=a;i<=b;i++){const j=((i%N)+N)%N;pts.push([T.c[j][0]+T.n[j][0]*o,T.c[j][1]+T.n[j][1]*o])}return pathOf(pts,0,pts.length-1,closed)};
- return g[key]={c:pathOf(T.c,a,b,closed),lanes:closed?[pathOf(T.lanes[0].p.concat(T.lanes[1].p),0,2*N-1,true)]:T.lanes.map(l=>pathOf(l.p,a,b,false)),e1:edge(K.HALF),e2:edge(-K.HALF)};
+ return g[key]={c:pathOf(T.c,a,b,closed),lanes:closed?(T.x?[pathOf(T.lanes[0].p.concat(T.lanes[1].p),0,2*N-1,true)]:T.lanes.map(l=>pathOf(l.p,0,N-1,true))):T.lanes.map(l=>pathOf(l.p,a,b,false)),e1:edge(K.HALF),e2:edge(-K.HALF)};
 }
 function drawTrackPart(T,a,b,closed,bridge){
  const L=trackLayers(T,a,b,closed);ctx.lineJoin='round';ctx.lineCap=closed?'round':'butt';
@@ -363,7 +367,7 @@ function makeBg(T,v){
   for(let r2=0;r2<2;r2++)for(let q=-8;q<8;q++){ctx.fillStyle=(q+r2)&1?'#111':'#fafafa';const o1=q*K.HALF/8,x=P[0]+nn[0]*o1-tx*r2*8,y=P[1]+nn[1]*o1-ty*r2*8;
    ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+nn[0]*K.HALF/8,y+nn[1]*K.HALF/8);ctx.lineTo(x+nn[0]*K.HALF/8-tx*8,y+nn[1]*K.HALF/8-ty*8);ctx.lineTo(x-tx*8,y-ty*8);ctx.fill()}
   // joints marking the ends of the X piece
-  for(const j of [T.x.a-4,T.x.b+4]){const q=T.c[j],m=T.n[j];ctx.strokeStyle='rgba(255,255,255,.22)';ctx.lineWidth=2;ctx.lineCap='butt';ctx.beginPath();ctx.moveTo(q[0]+m[0]*K.HALF,q[1]+m[1]*K.HALF);ctx.lineTo(q[0]-m[0]*K.HALF,q[1]-m[1]*K.HALF);ctx.stroke()}
+  if(T.x)for(const j of [T.x.a-4,T.x.b+4]){const q=T.c[j],m=T.n[j];ctx.strokeStyle='rgba(255,255,255,.22)';ctx.lineWidth=2;ctx.lineCap='butt';ctx.beginPath();ctx.moveTo(q[0]+m[0]*K.HALF,q[1]+m[1]*K.HALF);ctx.lineTo(q[0]-m[0]*K.HALF,q[1]-m[1]*K.HALF);ctx.stroke()}
  });
  return c;
 }
