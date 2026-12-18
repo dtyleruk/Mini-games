@@ -65,7 +65,12 @@ td i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline
 kbd{font:600 13px system-ui,sans-serif;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px}
 @media(max-width:640px){.top p{display:none}.pad{flex-basis:56px}}
 #stage.lefty #pad0{order:-1}#stage.lefty #pad1{order:1}
-</style><script src="../back.js" defer></script>
+.fld{font:600 17px Barlow,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 12px;width:100%}
+.fld.code{text-transform:uppercase;letter-spacing:.3em;text-align:center;font-weight:700}
+.bigcode{font:400 54px/1 "Russo One",sans-serif;letter-spacing:.12em;text-align:center;color:var(--red);margin:6px 0}
+.err{color:var(--red);font-weight:600}
+.box .mgl-who{margin:8px 0}
+</style><script src="../back.js" defer></script><script src="../net.js"></script><script src="../lobby.js"></script>
 </head><body>
 <header class="top"><div class="wrap"><h1>Slot <b>Racer</b></h1><p>One trigger. Go fast, stay in the slot.</p><button class="ghost" id="snd">Sound on</button><button class="ghost" id="menuBtn">Menu</button></div></header>
 <main class="wrap">
@@ -80,10 +85,11 @@ kbd{font:600 13px system-ui,sans-serif;border:1px solid var(--line);border-botto
    <div class="opt" id="oLapsW"><b>Laps</b><div class="seg" id="oLaps"></div></div>
    <div class="opt" id="oCpuW"><b>Computer</b><div class="seg" id="oCpu"></div></div>
    <div class="opt"><b>Your throttle</b><div class="seg" id="oHand"></div></div>
-   <div class="row"><button id="go">Start</button></div>
+   <div class="row"><button id="go">Start</button><button class="ghost" id="onl">Race a friend online</button></div>
    <p class="hint" id="keys"></p>
   </div></div>
-  <div class="ov" id="res" hidden><div class="box"><h2 id="rHead"></h2><p class="sub" id="rSub"></p><table><thead id="rTh"></thead><tbody id="rBody"></tbody></table><div class="row"><button id="again">Race again</button><button class="ghost" id="toMenu">Change settings</button></div></div></div>
+  <div class="ov" id="res" hidden><div class="box"><h2 id="rHead"></h2><p class="sub" id="rSub"></p><table><thead id="rTh"></thead><tbody id="rBody"></tbody></table><p class="hint" id="rReady" hidden></p><div class="row"><button id="again">Race again</button><button class="ghost" id="toMenu">Change settings</button></div></div></div>
+  <div class="ov" id="online" hidden><div class="box" id="onBox"></div></div>
   <div class="ov" id="pause" hidden><div class="box"><h2>Paused</h2><div class="row"><button id="resume">Resume</button><button class="ghost" id="quit">Quit race</button></div></div></div>
  </div>
  <div class="pad" id="pad0" style="--c:#d7261e"><div class="fill"></div><div class="ticks"></div><span class="nm">P1</span><span class="lvl">0</span></div>
@@ -93,6 +99,7 @@ kbd{font:600 13px system-ui,sans-serif;border:1px solid var(--line);border-botto
   <li>Press and slide on the throttle bar beside the track: higher is faster. Let go and the motor brakes hard. Pick which side your bar sits on in the menu.</li>
   <li>On a keyboard, hold <kbd>↑</kbd> or <kbd>Space</kbd> to squeeze the trigger, release to ease off. Player 2 holds <kbd>W</kbd>.</li>
   <li>Near the limit the car warns you: an amber glow, a few sparks, a tyre squeal and an amber glow on your throttle bar. Past the limit the tail swings out, the sparks pour and the bar glows orange: ease off now, or the car leaves the slot and the marshal puts it back after a couple of seconds.</li>
+  <li>To race a friend on another phone or computer, pick <b>Race a friend online</b>. One of you hosts and gets a code; the other joins with it. Online races use Grand Sweep or Esses, the tracks with no X, so the cars never touch.</li>
   <li>On three tracks an X crossover swaps the lanes every lap, so both cars drive both lanes. Arrive at the X alongside the other car and you'll both be knocked out of the slot. Grand Sweep and Esses have no X: you keep your lane, so close racing is safe.</li>
  </ul></div>
  <div class="card"><h3>Lap records</h3><table><thead><tr><th>Track</th><th class="n">Best lap</th></tr></thead><tbody id="recs"></tbody></table></div>
@@ -297,7 +304,7 @@ function padSetup(n){
 padSetup(0);padSetup(1);
 const keyOf=k=>{if(k==='ArrowUp'||k===' '||k==='ArrowRight')return 0;if(k==='w'||k==='W')return opt.mode==='two'?1:0;return -1};
 addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('select'))return;
- if(e.key==='Escape'||e.key==='p'||e.key==='P'){if(race&&!race.over)setPause(!paused);return}
+ if(e.key==='Escape'||e.key==='p'||e.key==='P'){if(race&&!race.over&&!N)setPause(!paused);return}
  const n=keyOf(e.key);if(n<0||!race||$('#menu').hidden===false)return;keyHeld[n]=true;e.preventDefault()});
 addEventListener('keyup',e=>{const n=keyOf(e.key);if(n>=0)keyHeld[n]=false});
 function updateKeys(dt){for(let n=0;n<2;n++){if(padHeld[n])continue;thr[n]=keyHeld[n]?Math.min(1,thr[n]+dt*4):Math.max(0,thr[n]-dt*4)}}
@@ -392,7 +399,7 @@ function carPose(T,c){
  return{x:P.x,y:P.y,a:P.h+c.side*tail,lift:1,tail};
 }
 function draw(){
- const T=race?race.T:getTrack(opt.track),v=getView(T),g=ctx;
+ const T=race?race.T:getTrack($('#online').hidden?opt.track:opt.otrack),v=getView(T),g=ctx;
  if(!bgCanvas||bgCanvas.T!==T){bgCanvas=makeBg(T,v);bgCanvas.T=T}
  g.setTransform(1,0,0,1,0,0);g.drawImage(bgCanvas,0,0);
  worldTf(v);
@@ -440,7 +447,7 @@ function hud(){
   const now=race&&race.t>0&&c.fin===null?race.t-c.lapT:null;
   return `<div class="pl" style="--c:${COL[c.n]}"><i></i><b>${names[c.n]||''}${c.off?' · off!':c.fin!=null?' · finished':''}</b><span>${lapTxt}<span>This <em>${fmt(now)}</em></span><span>Last <em>${fmt(c.laps[c.laps.length-1])}</em></span><span>Best <em>${fmt(c.best)}</em></span><span><em>${Math.round(c.v*.3456)}</em> km/h</span></span></div>`}).join('');
 }
-function pads(){for(let n=0;n<2;n++){const p=$('#pad'+n),c=race&&race.cars[n],w=c&&!c.cpu?E.warn(c):0;
+function pads(){for(let n=0;n<2;n++){const p=$('#pad'+n),c=race&&race.cars[N&&n===0?N.me:n],w=c&&!c.cpu?E.warn(c):0;
  p.style.boxShadow=w>.12?`inset 0 0 0 ${3+w*5|0}px ${w<.5?'#ffc81a':'#ff5a1f'}, 0 0 ${w*24|0}px ${w<.5?'#ffc81a':'#ff5a1f'}`:'';p.querySelector('.fill').style.height=(thr[n]*100)+'%';p.querySelector('.lvl').textContent=Math.round(thr[n]*100)}}
 function recs(){$('#recs').innerHTML=E.TRACKS.map(t=>`<tr><td>${t.name}</td><td class="n">${fmt(store.get('best-'+(t.rec||t.id),null))}</td></tr>`).join('')}
 
@@ -463,8 +470,9 @@ function events(){
  for(const e of race.ev){const c=race.cars[e.car];
   if(e.type==='clash'&&!clashShown){clashShown=true;crunch();crunch();banner('Crash at the crossover!','#ff8a3d',.42)}
   if(e.type==='off'){crunch();banner(race.cars.length>1?c.name+' is off!':'Off!',COL[e.car],.42)}
-  if(e.type==='lap'&&!c.cpu){beep(1320,.08,.05);const id=race.T.def.rec||race.T.def.id,b=store.get('best-'+id,null);if(b===null||e.time<b){store.set('best-'+id,e.time);recs();if(b!==null)banner('Lap record '+fmt(e.time),'#ffc81a',.6)}}
-  if(e.type==='finish'&&race.firstFin===race.t)banner(c.name+(c.name==='You'?' win!':' wins!'),COL[e.car],.5,2.5)}
+  if(e.type==='lap'&&!c.cpu&&(!N||e.car===N.me)){beep(1320,.08,.05);const id=race.T.def.rec||race.T.def.id,b=store.get('best-'+id,null);if(b===null||e.time<b){store.set('best-'+id,e.time);recs();if(b!==null)banner('Lap record '+fmt(e.time),'#ffc81a',.6)}}
+  if(e.type==='finish'&&N&&e.car===N.me)banner(firstFin()===c.fin&&!(N.theirs&&N.theirs.fin!=null&&N.theirs.fin<c.fin)?'Finished first!':'Finished',COL[e.car],.5,2.5);
+  if(e.type==='finish'&&!N&&race.firstFin===race.t)banner(c.name+(c.name==='You'?' win!':' wins!'),COL[e.car],.5,2.5)}
  race.ev.length=0;clashShown=false;
 }
 function results(){
@@ -480,25 +488,121 @@ function results(){
  $('#res').hidden=false;
 }
 function setPause(p){paused=p;$('#pause').hidden=!p;engineSound()}
-$('#go').onclick=startRace;$('#again').onclick=startRace;
-$('#toMenu').onclick=()=>{race=null;$('#res').hidden=true;$('#menu').hidden=false;menuSync()};
+$('#go').onclick=startRace;$('#again').onclick=()=>O?lob.again():startRace();
+$('#toMenu').onclick=()=>{if(O)return lob.leave();race=null;$('#res').hidden=true;$('#menu').hidden=false;menuSync()};
 $('#resume').onclick=()=>setPause(false);
 $('#quit').onclick=()=>{setPause(false);race=null;$('#menu').hidden=false;menuSync();hud()};
-$('#menuBtn').onclick=()=>{if(race&&!race.over&&!race.laps&&race.t>0){race.over=true;results();return}if(race&&!race.over){setPause(true);return}race=null;$('#res').hidden=true;$('#menu').hidden=false;menuSync()};
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&race&&!race.over)setPause(true)});
+$('#menuBtn').onclick=()=>{if(O)return lob.leave();if(race&&!race.over&&!race.laps&&race.t>0){race.over=true;results();return}if(race&&!race.over){setPause(true);return}race=null;$('#res').hidden=true;$('#menu').hidden=false;menuSync()};
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&race&&!race.over&&!N)setPause(true)});
 function preview(){view=null;bgCanvas=null;hud()}
+
+// ---------- online: race a friend ----------
+// Only on tracks with no X, where the two cars never meet. Each browser drives its own car in fixed 4 ms steps and
+// sends its throttle, step by step, to the other, which replays it exactly on the rival car (shown a moment ahead of
+// what it knows, guessing the throttle stays put). Each driver's own result is the official one, so lag can't decide
+// the race. The shared lobby (../lobby.js) handles the codes, leaving and racing again.
+const DT=.004,ONL=E.TRACKS.filter(t=>t.noX);
+let O=null,N=null;
+if(!ONL.some(t=>t.id===opt.otrack))opt.otrack=ONL[0].id;
+if(![4,6,10,20].includes(opt.olaps))opt.olaps=6;
+function onPanel(h){$('#onBox').innerHTML=h;$('#online').hidden=false;$('#menu').hidden=true;$('#res').hidden=true}
+const lob=MGLobby.create({
+ game:'sr',max:2,nameKey:'sr-name',defName:'Driver',show:onPanel,auto:true,
+ text:{title:'Race a friend online',host:'Host a race',join:"Or join a friend's race:",back:'Back',thing:'race',share:'Race me on Slot Racer.',
+  intro:'Head to head with someone on another phone or computer. Online races use the tracks with no X, so the cars never touch.'},
+ cls:{h:'h2',p:'sub',btn:'',ghost:'ghost',field:'fld',code:'fld code',big:'bigcode',err:'err',row:'row'},
+ extra:()=>{const b=(k,v,l)=>`<button type="button" data-${k}="${v}" aria-pressed="${String(opt[k==='ot'?'otrack':'olaps'])===String(v)}">${l}</button>`;
+  return `<div class="opt"><b>Track (the host decides)</b><div class="seg">${ONL.map(t=>b('ot',t.id,t.name)).join('')}</div></div>
+  <div class="opt" style="margin-bottom:12px"><b>Laps</b><div class="seg">${[4,6,10,20].map(n=>b('ol',n,n)).join('')}</div></div>`},
+ onSession:s=>{O=s},
+ onStart:()=>hostGo(),onAgain:()=>hostGo(),
+ onMessage:m=>onNet(m),
+ onReady:()=>readyLine(),
+ onEnd:()=>{N=null;race=null;$('#res').hidden=true;hud()},
+ onBack:()=>{N=null;race=null;$('#online').hidden=true;$('#res').hidden=true;$('#menu').hidden=false;$('#menuBtn').textContent='Menu';$('#pad0').style.setProperty('--c',COL[0]);$('#toMenu').textContent='Change settings';$('#again').disabled=false;$('#again').textContent='Race again';$('#rReady').hidden=true;menuSync();hud()},
+});
+$('#online').addEventListener('click',e=>{const b=e.target.closest('[data-ot],[data-ol]');if(!b)return;if(b.dataset.ot)opt.otrack=b.dataset.ot;else opt.olaps=+b.dataset.ol;store.set('opts',opt);lob.menu()});
+$('#onl').onclick=()=>lob.menu();
+function hostGo(){lob.begin();const m={t:'race',track:opt.otrack,laps:opt.olaps};lob.send(m);netRace(m)}
+function netRace(m){
+ const T=getTrack(ONL.some(t=>t.id===m.track)?m.track:ONL[0].id),me=O.role==='host'?0:1,them=O.players.find(p=>p.id!==O.me);
+ const one=(n,name)=>{const R=E.createRace(T,{laps:m.laps,cars:[{lane:n,name}]});R.cars[0].n=n;return R};
+ N={me,k:0,t0:performance.now(),mine:one(me,'You'),conf:one(1-me,them?them.name:'Friend'),ck:0,upto:0,ins:[],ii:0,cq:0,lastQ:-1,buf:[],sent:-1,lastSend:0,mineRep:null,theirs:null};
+ race={T,laps:m.laps,t:-K.COUNT,cars:[],ev:[],over:false,firstFin:null,online:true};
+ thr[0]=thr[1]=0;keyHeld[0]=keyHeld[1]=false;skids.length=sparks.length=banners.length=0;lightsSeen=0;audioOn();
+ $('#online').hidden=true;$('#menu').hidden=true;$('#res').hidden=true;setPause(false);$('#pad1').hidden=true;$('#pad0').style.setProperty('--c',COL[me]);$('#menuBtn').textContent='Leave';
+ compose();hud();
+}
+const inp=(n,q)=>{const a=[];a[n]=q;return a};
+const report=c=>({fin:c.fin,best:c.best,lap:c.lap,crashes:c.crashes,total:c.total,laps:c.laps});
+// The first finish time known so far; the race ends 10 s after it for anyone still going.
+const firstFin=()=>{const f=[N.mine.cars[0].fin,N.theirs&&N.theirs.fin].filter(x=>x!=null);return f.length?Math.min(...f):null};
+function onNet(m){
+ if(m.t==='race')return netRace(m);
+ if(!N)return;
+ if(m.t==='in'&&Array.isArray(m.c)){for(const x of m.c)N.ins.push([+x[0],+x[1]]);N.upto=Math.max(N.upto,+m.upto||0);confirm()}
+ if(m.t==='fin'){N.theirs=m.r;banner(N.conf.cars[0].name+(m.r.fin!=null?' finished':' is out of time'),COL[1-N.me],.42);maybeDone()}
+}
+// Replay the rival car up to the last step we have its throttle for.
+function confirm(){
+ const R=N.conf;
+ while(N.ck<N.upto){while(N.ii<N.ins.length&&N.ins[N.ii][0]<=N.ck)N.cq=N.ins[N.ii++][1];R.over=false;E.step(R,DT,inp(1-N.me,N.cq));N.ck++}
+ for(const e of R.ev)if(e.type==='off')race.ev.push(e);R.ev.length=0;
+}
+function tickOnline(){
+ if(!N)return;
+ const target=Math.floor((performance.now()-N.t0)/1000/DT),R=N.mine,c=R.cars[0];let n=0;
+ while(N.k<target&&n++<5000){
+  const q=Math.round(thr[0]*100)/100;if(q!==N.lastQ){N.buf.push([N.k,q]);N.lastQ=q}
+  R.over=false;E.step(R,DT,inp(N.me,q));N.k++;
+  const f=firstFin();
+  if(!N.mineRep&&(c.fin!=null||(f!=null&&R.t>=f+10))){N.mineRep=report(c);lob.send({t:'fin',r:N.mineRep});if(c.fin==null)banner('Out of time','#fff',.42);maybeDone()}
+ }
+ for(const e of R.ev)race.ev.push(e);R.ev.length=0;
+ const now=performance.now();
+ if(now-N.lastSend>50&&(N.buf.length||N.sent!==N.k)){lob.send({t:'in',c:N.buf,upto:N.k});N.buf=[];N.sent=N.k;N.lastSend=now}
+}
+// What's drawn: your car as it is, and the rival a short guess ahead of what has arrived, at your race time.
+function compose(){
+ const C=N.conf,p=JSON.parse(JSON.stringify(C.cars[0])),P={...C,cars:[p],ev:[],over:false},to=Math.min(N.k,N.ck+375);
+ for(let k=N.ck;k<to;k++){P.over=false;E.step(P,DT,inp(1-N.me,N.cq))}
+ if(N.theirs&&N.theirs.fin!=null){p.fin=N.theirs.fin}
+ race.cars=[];race.cars[N.me]=N.mine.cars[0];race.cars[1-N.me]=p;race.t=N.mine.t;
+}
+function maybeDone(){
+ if(!N||!N.mineRep||!N.theirs||race.over)return;
+ race.over=true;setTimeout(netResults,1000);
+}
+function netResults(){
+ if(!N)return;
+ const rows=[{n:N.me,name:'You',...N.mineRep},{n:1-N.me,name:N.conf.cars[0].name,...N.theirs}].sort((a,b)=>(a.fin==null)-(b.fin==null)||(a.fin!=null?a.fin-b.fin:b.lap-a.lap||b.total-a.total));
+ const w=rows[0],L=race.laps;
+ $('#rHead').textContent=w.name==='You'?'You win!':w.name+' wins!';
+ $('#rSub').textContent=`${L} laps of ${race.T.def.name}.`+(rows[1].fin!=null?` Won by ${(rows[1].fin-w.fin).toFixed(3)} s.`:'');
+ $('#rTh').innerHTML='<tr><th>Driver</th><th class="n">Time</th><th class="n">Best lap</th><th class="n">Offs</th></tr>';
+ $('#rBody').innerHTML=rows.map(c=>`<tr><td><i style="--c:${COL[c.n]}"></i>${lob.esc(c.name)}</td><td class="n">${c.fin!=null?fmt(c.fin):(L-c.lap)+' lap'+(L-c.lap>1?'s':'')+' down'}</td><td class="n">${fmt(c.best)}</td><td class="n">${c.crashes}</td></tr>`).join('');
+ $('#again').textContent='Race again';$('#toMenu').textContent='Leave';readyLine();$('#res').hidden=false;
+}
+function readyLine(){
+ const r=lob.readyInfo(),f=N?N.conf.cars[0].name:'';
+ $('#again').disabled=r.mine;$('#again').textContent=r.mine?'Ready':'Race again';
+ $('#rReady').hidden=!(r.mine||r.ready.length);$('#rReady').textContent=r.mine?`Waiting for ${f}…`:`${f} is ready.`;
+}
+window.__sr={live:()=>({N,race,O,thr})};
+setInterval(()=>{if(N&&document.hidden){thr[0]=0;keyHeld[0]=false;tickOnline()}},200);
 
 function frame(t){
  const dt=Math.min(.05,(t-last)/1000||0);last=t;
  updateKeys(dt);
- if(race&&!paused&&!race.over){for(let k=0,n=Math.ceil(dt/.004);k<n;k++)E.step(race,dt/n,thr);events();if(race.over)setTimeout(results,1200)}
+ if(N){tickOnline();compose();events()}
+ else if(race&&!paused&&!race.over){for(let k=0,n=Math.ceil(dt/.004);k<n;k++)E.step(race,dt/n,thr);events();if(race.over)setTimeout(results,1200)}
  fx(paused?0:dt);
  if(W>0)draw();
  pads();engineSound();
  if((hudT+=dt)>.1){hudT=0;hud()}
  requestAnimationFrame(frame);
 }
-menuSync();recs();hud();requestAnimationFrame(frame);
+menuSync();recs();hud();requestAnimationFrame(frame);if(lob.invited)lob.menu();
 }
 </script>
 </body></html>
