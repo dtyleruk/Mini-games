@@ -44,6 +44,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .cover{position:fixed;inset:0;background:color-mix(in srgb,var(--bg) 92%,transparent);display:flex;align-items:center;justify-content:center;padding:20px;z-index:5}
 .card{background:var(--panel);border-radius:18px;padding:22px;max-width:360px;width:100%;display:flex;flex-direction:column;gap:14px;max-height:88vh;overflow:auto}
 .card p{margin:0;color:var(--muted)}
+.card .lrow{display:flex;flex-direction:column;gap:14px}.card .mgl-who,.card .mgl-join{margin:0}#lobName{margin:0}
 .opts{display:flex;gap:6px;flex-wrap:wrap}
 .opts .pill{border:2px solid transparent}
 .opts .on{border-color:var(--accent)}
@@ -59,7 +60,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .bt{white-space:nowrap}
 .bt i{display:inline-block;height:14px;border-radius:4px;background:var(--muted);vertical-align:middle;margin-right:6px}
 .bt i.you{background:var(--accent)}
-.bt i.c1{background:#3aa6b9}.bt i.c2{background:#e0a100}.bt i.c3{background:#8e7cc3}
+.bt i.h0,.bt i.h1{background:#2a9d5c}.bt i.h2{background:#e8681a}.bt i.h3{background:#1b6ca8}.bt i.c1{background:#3aa6b9}.bt i.c2{background:#e0a100}.bt i.c3{background:#8e7cc3}
 .bt i.none{opacity:.35;background:repeating-linear-gradient(45deg,var(--muted) 0 3px,transparent 3px 6px)}
 .lg td:nth-child(2),.lg th:nth-child(2){text-align:left}
 .lg tr.me td{color:var(--accent);font-weight:800}
@@ -74,8 +75,13 @@ button{font:inherit;color:inherit;cursor:pointer}
 .gr td:first-child,.gr th:first-child{min-width:74px}
 .gr td.w{font-weight:800;color:var(--text)}
 .gr tr.me td,.rs tr.me td{color:var(--accent);font-weight:800}
+.code{font:400 44px 'Dela Gothic One',Nunito,sans-serif;letter-spacing:8px;text-align:center;color:var(--accent)}
+.field{font:inherit;color:var(--text);background:var(--bg);border:2px solid var(--line);border-radius:12px;padding:10px 12px;width:100%}
+.field.big{text-transform:uppercase;letter-spacing:6px;text-align:center;font-weight:800;font-size:20px}
+.err{color:var(--accent)!important;font-weight:800}
+.lag{font-size:12px;color:var(--muted);text-align:center}
 @media(prefers-reduced-motion:reduce){.die.pop,.shake{animation:none}}
-</style><script src="../back.js" defer></script>
+</style><script src="../back.js" defer></script><script src="../net.js"></script><script src="../lobby.js"></script>
 </head><body><div id="app"></div>
 <script>
 const SH=['<circle cx="12" cy="12" r="9"/>','<path d="M12 3 22 21H2z"/>','<rect x="3.5" y="3.5" width="17" height="17" rx="2"/>','<path d="m12 2 2.9 6.6 7.1.7-5.3 4.7 1.5 7L12 17.5 5.8 21l1.5-7L2 9.3l7.1-.7z"/>','<path d="M12 2 22 12 12 22 2 12z"/>','<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/>'];
@@ -86,12 +92,13 @@ const DIFF={Easy:[1900,900],Medium:[1150,500],Hard:[780,320]};
 const rnd=n=>Math.floor(Math.random()*n);
 const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
 const app=document.getElementById('app');
-let cfg={diff:'Medium',ghosts:false,n:2,mode:'quick',size:6,me:true},S=null,L=null;
-const np=()=>L?2:cfg.n;
-const PL=()=>['you','c1','c2','c3'].slice(0,np()),CATS=()=>PL().slice(1);
-const nm=p=>p==='you'?'You':L&&S?L.names[S.opp]:np()===2?'Cat':'Cat '+p[1];
+let cfg={diff:'Medium',ghosts:false,n:2,mode:'quick',size:6,me:true,oc:0},S=null,L=null,O=null;
+const np=()=>L?2:O?O.players.length+O.cats:cfg.n;
+const PL=()=>O?['you',...O.players.map(p=>loc(p.id)).filter(p=>p!=='you'),...['c1','c2','c3'].slice(0,O.cats)]:['you','c1','c2','c3'].slice(0,np()),CATS=()=>PL().filter(p=>p[0]==='c'),OPP=()=>PL().slice(1);
+const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const nm=p=>p==='you'?'You':p[0]==='h'?esc((pinfo(p)||{name:'Player'}).name)+(pinfo(p)&&pinfo(p).gone?' (left)':''):L&&S?L.names[S.opp]:CATS().length===1?'Cat':'Cat '+p[1];
 const goal=()=>L?5:np()===2?8:6;
-const clr=()=>{if(S){(S.t1||[]).forEach(clearTimeout);clearTimeout(S.t2);clearTimeout(S.t3)}};
+const clr=()=>{if(S){(S.t1||[]).forEach(clearTimeout);clearTimeout(S.t2);clearTimeout(S.t3);clearTimeout(S.t4)}};
 
 const LN=['Whiskers','Mochi','Shadow','Tiger','Luna','Ninja','Pounce','Biscuit','Pepper','Ziggy','Clover','Maple','Bandit','Nimbus','Sushi','Pixel','Olive','Ember','Waffles','Saffron'];
 const ord=n=>n+(['th','st','nd','rd'][n%100>10&&n%100<14?0:n%10]||'th');
@@ -145,66 +152,155 @@ function leagueScreen(){
   else{const o=oppId();body=`<h1>Round ${L.r+1} of ${L.n-1}</h1><p>Next: you vs ${L.names[o]} (speed rating ${Math.round(100/L.spd[o])}). First to 5 tiles.</p>${tabsL}${view}<button class='go' data-lgplay='1'>Play match</button>`}
   app.innerHTML=`<header><h1>Claw Snatch</h1><button class='ghost-btn' data-menu='1'>Quit</button></header><div class='card' style='max-width:none'>${body}</div>`;
 }
-function menu(){L=null;
+function menu(err){L=null;
+  const on=cfg.mode=='online',pill=(k,v,l)=>`<button class='pill ${cfg[k]==v?'on':''}' data-${k}='${v}'>${l}</button>`;
+  const quick=`<div class='opts'>${[2,3,4].map(n=>`<button class='pill ${cfg.n==n?'on':''}' data-n='${n}'>${n} players</button>`).join('')}</div>`;
+  const league=`<div class='opts'>${[4,6,8,12,16,20].map(n=>`<button class='pill ${cfg.size==n?'on':''}' data-size='${n}'>${n} in league</button>`).join('')}</div><div class='opts'><button class='pill ${cfg.me?'on':''}' data-me='1'>I play</button><button class='pill ${!cfg.me?'on':''}' data-me='0'>AI only</button></div><p>${cfg.me?'Everyone plays everyone once. You play each cat in a first-to-5 match while the cats play each other behind the scenes. Win = 3 points.':'Watch the cats play a full league, one round at a time or all at once, then explore the results.'}</p>`;
+  const online=`<p>Play friends live on other phones or computers, up to 4 players. One of you hosts and gets a four-letter code; the others join with it. The host's settings below are used.</p>
+  ${lob.field()}
+  <div class='opts'>${['No cats','+1 cat','+2 cats','+3 cats'].map((l,i)=>`<button class='pill ${cfg.oc==i?'on':''}' data-oc='${i}'>${l}</button>`).join('')}</div><p>Cats fill any empty seats, up to 4 players in all.</p>`;
+  const diff=`<div class="opts">${Object.keys(DIFF).map(d=>`<button class="pill ${cfg.diff==d?'on':''}" data-diff="${d}">${d}</button>`).join('')}</div>`;
   app.innerHTML=`<header><h1>Claw Snatch</h1></header><div class="cover"><div class="card">
   <h1>Claw Snatch</h1>
-  <p>Two dice roll. Spot the tile showing the same two symbols and tap it before the cats do. Tiles can be stolen, and the owner can defend one by tapping it first. First to ${goal()} wins.</p>
-  <div class='opts'><button class='pill ${cfg.mode=='quick'?'on':''}' data-mode='quick'>Quick game</button><button class='pill ${cfg.mode=='league'?'on':''}' data-mode='league'>League</button></div>${cfg.mode=='league'?`<div class='opts'>${[4,6,8,12,16,20].map(n=>`<button class='pill ${cfg.size==n?'on':''}' data-size='${n}'>${n} in league</button>`).join('')}</div><div class='opts'><button class='pill ${cfg.me?'on':''}' data-me='1'>I play</button><button class='pill ${!cfg.me?'on':''}' data-me='0'>AI only</button></div><p>${cfg.me?'Everyone plays everyone once. You play each cat in a first-to-5 match while the cats play each other behind the scenes. Win = 3 points.':'Watch the cats play a full league, one round at a time or all at once, then explore the results.'}</p>`:`<div class='opts'>${[2,3,4].map(n=>`<button class='pill ${cfg.n==n?'on':''}' data-n='${n}'>${n} players</button>`).join('')}</div>`}
-  <div class="opts">${Object.keys(DIFF).map(d=>`<button class="pill ${cfg.diff==d?'on':''}" data-diff="${d}">${d}</button>`).join('')}</div>
+  <p>Two dice roll. Spot the tile showing the same two symbols and tap it before ${on?'everyone else':'the cats'}. Tiles can be stolen, and the owner can defend one by tapping it first. First to ${on?'8 (6 with three or more players)':goal()} wins.</p>
+  <div class='opts'>${pill('mode','quick','Quick game')}${pill('mode','league','League')}${pill('mode','online','Online')}</div>
+  ${on?online:cfg.mode=='league'?league:quick}
+  ${!on||cfg.oc?diff:''}
   <div class="opts"><button class="pill ${cfg.ghosts?'on':''}" data-gh="1">Ghost tiles: ${cfg.ghosts?'on':'off'}</button></div>
   <p>${cfg.ghosts?'Five tiles are removed. When a removed tile rolls, hit Cobra Paw! first to take a random tile from the pool.':'Turn on ghost tiles for a harder variant.'}</p>
-  <button class="go" data-start="1">Start game</button></div></div>`;
+  ${err?`<p class='err'>${esc(err)}</p>`:''}
+  ${on?`<button class="go" data-lob="host">Host a game</button><p>Or join a friend's game:</p>${lob.joinBox()}`:`<button class="go" data-start="1">Start game</button>`}</div></div>`;
+}
+
+// ---- Online play, up to four people. The host's browser is the referee: it rolls, runs any cats and decides each
+// roll. Each browser times its own player from the moment the dice appear on that screen, so network lag does not
+// decide who was faster. The host waits one round trip for everyone's time before ruling on a roll.
+// Players have shared ids h0 (the host) to h3; each browser shows its own player as 'you'.
+const loc=c=>O&&c===O.me?'you':c,can=p=>O&&p==='you'?O.me:p;
+const pinfo=id=>O&&O.players.find(p=>p.id===can(id));
+// The shared lobby (../lobby.js) handles codes, who's in, leaving and playing again.
+const card=h=>{app.innerHTML=`<header><h1>Claw Snatch</h1></header><div class="cover"><div class="card">${h}</div></div>`};
+const lob=MGLobby.create({
+  game:'cs',max:4,nameKey:'cs-name',defName:'Player',show:card,
+  text:{title:'Online',host:'Host a game',thing:'game',start:n=>`Start game (${n+Math.min(cfg.oc,4-n)} players)`,share:'Play Claw Snatch with me.'},
+  cls:{h:'h1',btn:'go',ghost:'ghost-btn',field:'field',code:'field big',big:'code',err:'err',joinBtn:'pill',row:'lrow'},
+  note:n=>{const cats=Math.min(cfg.oc,4-n);return n>1?`<p>${cats?`Plus ${cats} cat${cats>1?'s':''}.`:'No cats.'}</p>`:''},
+  onSession:s=>{O=s;if(s)s.cats=0},
+  onStart:()=>start(),onAgain:()=>start(),
+  onMessage:(m,id)=>onNet(m,id),
+  onLeave:()=>{if(!S)return;if(S.phase==='live'){if(O.role==='host')decide()}else render()},
+  onReady:()=>S&&S.over&&render(),
+  onEnd:()=>{clr();if(S)S.phase='gone'},
+  onBack:()=>{clr();S=null;menu()},
+});
+function onNet(m,id){
+  if(O.role==='host'){
+    if(!S||m.seq!==S.seq)return;
+    if(m.t==='grab')cand(id,+m.ms);
+    if(m.t==='lock'){S.done[id]=1;decide()}
+    return;
+  }
+  if(m.t==='start'){O.cats=m.cats;cfg.ghosts=m.ghosts;return begin(m.owner,m.order)}
+  if(!S)return;
+  if(m.t==='roll'){S.seq=m.seq;return show(m.dice[0],m.dice[1])}
+  if(m.t==='res'&&m.seq===S.seq&&S.phase==='live'){clr();apply(m.w&&loc(m.w),m.id,m.ms)}
+}
+const here=()=>lob.here().map(loc);
+const readyHtml=()=>lob.readyHtml('Play again');
+function cand(p,ms){
+  if(S.phase!=='live'||!(ms>=0&&ms<4500)||S.cand[p]!=null)return;
+  S.cand[p]=ms;if(p[0]==='h')S.done[p]=1;decide();
+}
+// Waits until no one still to report could have been quicker than the best time so far, then rules.
+function decide(timeout){
+  if(!S||S.phase!=='live')return;
+  const el=performance.now()-S.t0,pend=here().filter(p=>p!=='you'&&!S.done[p]);
+  const wait=Math.min(Math.max(0,...pend.map(p=>lob.rtt(p))),1500)+150;
+  let b=null;for(const p in S.cand)if(b===null||S.cand[p]<S.cand[b])b=p;
+  if(b===null){if(timeout||!pend.length&&(S.sent||S.locked)&&!CATS().length)end(null);return}
+  if(pend.length&&el<S.cand[b]+wait){clearTimeout(S.t4);S.t4=setTimeout(decide,S.cand[b]+wait-el+5);return}
+  end(b,S.cand[b]);
 }
 function start(opp){
   clr();
   const owner=Array(21).fill('pool');
   if(cfg.ghosts)shuf([...owner.keys()]).slice(0,5).forEach(i=>owner[i]='ghost');
-  S={owner,order:shuf([...owner.keys()]),phase:'idle',target:null,dice:null,locked:false,msg:'Get ready…',hit:null,over:null,fresh:false,rt:Object.fromEntries(PL().map(p=>[p,[]])),miss:0,t0:0,log:[],tab:'sum',t1:[],opp};
-  render();S.t3=setTimeout(roll,1200);
+  const order=shuf([...owner.keys()]);
+  if(O){lob.begin();O.cats=Math.min(cfg.oc,4-O.players.length);lob.send({t:'start',cats:O.cats,ghosts:cfg.ghosts,owner,order})}
+  begin(owner,order,opp);
+}
+function begin(owner,order,opp){
+  clr();if(O)O.ready={};
+  S={owner,order,phase:'idle',target:null,dice:null,locked:false,msg:'Get ready…',hit:null,over:null,fresh:false,rt:Object.fromEntries(PL().map(p=>[p,[]])),miss:0,t0:0,log:[],tab:'sum',t1:[],opp,seq:0};
+  render();if(!O||O.role==='host')S.t3=setTimeout(roll,1200);
 }
 const ids=p=>S.owner.map((o,i)=>o===p?i:-1).filter(i=>i>=0);
 const canTake=w=>S.owner[S.target]==='ghost'?S.owner.includes('pool'):true;
+function show(a,b){
+  S.dice=[a,b];S.target=MAP[Math.min(a,b)*6+Math.max(a,b)];
+  S.phase='live';S.locked=false;S.sent=false;S.hit=null;S.msg='Snatch it!';S.fresh=true;render();S.fresh=false;S.t0=performance.now();
+}
 function roll(){
-  const a=rnd(6),b=rnd(6);S.dice=[a,b];S.target=MAP[Math.min(a,b)*6+Math.max(a,b)];
-  S.phase='live';S.locked=false;S.hit=null;S.msg='Snatch it!';S.fresh=true;render();S.fresh=false;S.t0=performance.now();
+  const a=rnd(6),b=rnd(6);
+  if(O){S.seq++;S.cand={};S.done={};lob.send({t:'roll',seq:S.seq,dice:[a,b]})}
+  show(a,b);
   const d=DIFF[cfg.diff];
   const k=L?L.spd[S.opp]:1;
-  S.t1=CATS().map(c=>setTimeout(()=>{if(S.phase==='live'&&canTake(c))end(c)},(d[0]+Math.random()*d[1])*k));
-  S.t2=setTimeout(()=>end(null),4500);
+  S.t1=CATS().map(c=>{const ms=(d[0]+Math.random()*d[1])*k;return setTimeout(()=>{if(S.phase==='live'&&canTake(c))O?cand(c,ms):end(c)},ms)});
+  S.t2=O?setTimeout(()=>decide(true),4500+Math.min(O.room.rtt,1500)+150):setTimeout(()=>end(null),4500);
 }
-function end(w){
-  if(S.phase!=='live')return;clr();S.phase='resolved';
-  const o=S.owner[S.target];S.hit=S.target;
-  const ms=performance.now()-S.t0;if(w)S.rt[w].push(ms);S.log.push({d:S.dice,w,ms,gh:o==='ghost',lk:S.locked,df:!!w&&o===w});
+// Rules on a roll: the winner w (or null), and their reaction time. Run offline, or by the online host.
+function end(w,ms){
+  if(S.phase!=='live')return;clr();
+  if(ms==null)ms=performance.now()-S.t0;
+  let id=S.target;
+  if(w&&S.owner[id]==='ghost')id=shuf(S.owner.map((x,i)=>x==='pool'?i:-1).filter(i=>i>=0))[0];
+  if(O)lob.send({t:'res',seq:S.seq,w:w&&can(w),id,ms});
+  apply(w,id,ms);
+}
+function apply(w,id,ms){
+  S.phase='resolved';
+  const o=S.owner[S.target];S.hit=id;
+  if(w)S.rt[w].push(ms);S.log.push({d:S.dice,w,ms,gh:o==='ghost',lk:S.locked,df:!!w&&o===w});
+  const its=w&&w[0]==='h'?'their':'its';
   if(!w){S.msg='Nobody grabbed it.'}
   else{
-    let id=S.target;
-    if(o==='ghost'){id=shuf(S.owner.map((x,i)=>x==='pool'?i:-1).filter(i=>i>=0))[0];S.hit=id;S.msg=w==='you'?'Cobra Paw! You take a tile from the pool.':nm(w)+' shouts first and takes a tile.'}
-    else if(o===w)S.msg=w==='you'?'You defended your tile!':nm(w)+' defended its tile.';
+    if(o==='ghost')S.msg=w==='you'?'Cobra Paw! You take a tile from the pool.':nm(w)+' shouts first and takes a tile.';
+    else if(o===w)S.msg=w==='you'?'You defended your tile!':nm(w)+' defended '+its+' tile.';
     else S.msg=w==='you'?(o==='pool'?'Got it!':'You stole it from '+nm(o)+'!'):(o==='you'?nm(w)+' stole your tile!':o==='pool'?nm(w)+' was faster.':nm(w)+' stole from '+nm(o)+'.');
     S.owner[id]=w;
     if(ids(w).length>=goal()){S.over=w;S.phase='over';render();return}
   }
-  render();S.t3=setTimeout(roll,1700);
+  render();if(!O||O.role==='host')S.t3=setTimeout(roll,1700);
+}
+// You grabbed correctly. Offline that settles it; online your time goes to the referee.
+function grab(){
+  if(!O)return end('you');
+  S.sent=true;const ms=performance.now()-S.t0;
+  if(O.role==='host')cand('you',ms);else lob.send({t:'grab',seq:S.seq,ms});
 }
 function tap(id){
-  if(S.phase!=='live'||S.locked)return;
-  if(id===S.target&&S.owner[id]!=='ghost')return end('you');
+  if(S.phase!=='live'||S.locked||S.sent)return;
+  if(id===S.target&&S.owner[id]!=='ghost')return grab();
   lock();
 }
 function shout(){
-  if(S.phase!=='live'||S.locked)return;
-  if(S.owner[S.target]==='ghost'&&canTake('you'))return end('you');
+  if(S.phase!=='live'||S.locked||S.sent)return;
+  if(S.owner[S.target]==='ghost'&&canTake('you'))return grab();
   lock();
 }
-function lock(){S.locked=true;S.miss++;S.msg='Wrong grab. You’re locked out this roll.';render();const m=document.querySelector('.msg');m&&m.classList.add('shake')}
+function lock(){
+  S.locked=true;S.miss++;S.msg='Wrong grab. You’re locked out this roll.';render();const m=document.querySelector('.msg');m&&m.classList.add('shake');
+  if(O&&O.role==='guest')lob.send({t:'lock',seq:S.seq});else if(O)decide();
+}
 const st=a=>a.length?{n:a.length,avg:Math.round(a.reduce((x,y)=>x+y,0)/a.length),best:Math.round(Math.min(...a))}:null;
 function statsHtml(){
   const P=PL(),R=P.map(p=>st(S.rt[p])),y=R[0],cs=R.slice(1).filter(Boolean);
   const r=(l,k,u)=>`<tr><td>${l}</td>${R.map(s=>`<td>${s?s[k]+u:'–'}</td>`).join('')}</tr>`;
   let diff='';
-  if(y&&cs.length){const b=Math.min(...cs.map(s=>s.avg)),who=np()===2?'the cat':'the quickest cat';diff=`<p>${y.avg<b?'You were '+(b-y.avg)+' ms quicker on average than '+who+'.':'You were '+(y.avg-b)+' ms slower on average than '+who+'.'}</p>`}
-  return `<table class="stats"><tr><th></th>${P.map(p=>`<th>${nm(p)}</th>`).join('')}</tr>${r('Rolls won','n','')}${r('Average reaction','avg',' ms')}${r('Fastest','best',' ms')}<tr><td>Wrong grabs</td><td>${S.miss}</td>${CATS().map(()=>'<td>–</td>').join('')}</tr></table>${diff}`;
+  const ri=R.map((s,i)=>s&&i?i:0).filter(i=>i).sort((a,b)=>R[a].avg-R[b].avg)[0];
+  if(y&&ri){const b=R[ri].avg,who=O?nm(P[ri]):np()===2?'the cat':'the quickest cat';diff=`<p>${y.avg<b?'You were '+(b-y.avg)+' ms quicker on average than '+who+'.':'You were '+(y.avg-b)+' ms slower on average than '+who+'.'}</p>`}
+  return `<table class="stats"><tr><th></th>${P.map(p=>`<th>${nm(p)}</th>`).join('')}</tr>${r('Rolls won','n','')}${r('Average reaction','avg',' ms')}${r('Fastest','best',' ms')}<tr><td>Wrong grabs</td><td>${S.miss}</td>${OPP().map(()=>'<td>–</td>').join('')}</tr></table>${diff}`;
 }
 function logHtml(){
   const mx=Math.max(...S.log.map(r=>r.ms),1);
@@ -218,14 +314,14 @@ function tabsHtml(){
 const tile=(id,cls='')=>`<button class="tile ${cls} ${S.hit===id?'hit':''}" data-id="${id}" aria-label="Tile">${sym(T[id][0])}${sym(T[id][1])}</button>`;
 const panel=p=>{const t=ids(p);return `<div class="side"><div class="top"><span>${nm(p)}</span><span>${t.length} / ${goal()}</span></div><div class="row" style="min-height:${Math.ceil(goal()/6)*39-3}px">${t.map(i=>tile(i)).join('')}</div></div>`};
 function render(){
-  app.innerHTML=`<header><h1>Claw Snatch</h1><button class="ghost-btn" data-menu="1">New game</button></header>
-  <div class="cats m${np()}" style="grid-template-columns:1fr">${CATS().map(panel).join('')}</div>
+  app.innerHTML=`<header><h1>Claw Snatch</h1><button class="ghost-btn" data-menu="1">${O?'Leave':'New game'}</button></header>
+  <div class="cats m${np()}" style="grid-template-columns:1fr">${OPP().map(panel).join('')}</div>
   <div class="mid"><div class="dice">${S.dice?S.dice.map(d=>`<div class="die ${S.fresh?'pop':''}">${sym(d)}</div>`).join(''):'<div class="die"></div><div class="die"></div>'}</div>
   <div class="msg">${S.msg}</div></div>
   <div class="pool">${S.order.map(i=>S.owner[i]==='pool'?tile(i):'<div class="slot"></div>').join('')}</div>
   ${panel('you')}
   ${cfg.ghosts?'<button class="shout" data-shout="1">Cobra Paw!</button>':''}
-  ${S.over?`<div class="cover"><div class="card"><h1>${S.over==='you'?'You win!':nm(S.over)+' wins'}</h1><p>${S.over==='you'?'Master Meow nods.':'Master Meow is disappointed. Try again.'}</p>${tabsHtml()}<button class="go" ${L?'data-lg="1"':'data-start="1"'}>${L?'Continue':'Play again'}</button></div></div>`:''}`;
+  ${S.over?`<div class="cover"><div class="card"><h1>${S.over==='you'?'You win!':nm(S.over)+' wins'}</h1><p>${S.over==='you'?'Master Meow nods.':'Master Meow is disappointed. Try again.'}</p>${tabsHtml()}${O?readyHtml():`<button class="go" ${L?'data-lg="1"':'data-start="1"'}>${L?'Continue':'Play again'}</button>`}</div></div>`:''}`;
 }
 app.addEventListener('pointerdown',e=>{
   const t=e.target.closest('[data-id],[data-shout]');if(!t)return;
@@ -233,7 +329,8 @@ app.addEventListener('pointerdown',e=>{
   if(t.dataset.shout)return shout();
 });
 app.addEventListener('click',e=>{
-  const t=e.target.closest('[data-menu],[data-start],[data-diff],[data-gh],[data-tab],[data-n],[data-mode],[data-size],[data-lg],[data-lgplay],[data-lgtab],[data-simr],[data-sima],[data-me]');if(!t)return;
+  const t=e.target.closest('[data-oc],[data-menu],[data-start],[data-diff],[data-gh],[data-tab],[data-n],[data-mode],[data-size],[data-lg],[data-lgplay],[data-lgtab],[data-simr],[data-sima],[data-me]');if(!t)return;
+  if(t.dataset.oc){cfg.oc=+t.dataset.oc;return menu()}
   if(t.dataset.simr){simRound();return leagueScreen()}
   if(t.dataset.sima){while(!L.fin)simRound();return leagueScreen()}
   if(t.dataset.me){cfg.me=t.dataset.me==='1';return menu()}
@@ -243,11 +340,12 @@ app.addEventListener('click',e=>{
   if(t.dataset.lgplay)return start(oppId());
   if(t.dataset.lg)return leagueAfter();
   if(t.dataset.tab){S.tab=t.dataset.tab;return render()}
-  if(t.dataset.menu){clr();S=null;return menu()}
+  if(t.dataset.menu)return lob.leave();
   if(t.dataset.n){cfg.n=+t.dataset.n;return menu()}
   if(t.dataset.diff){cfg.diff=t.dataset.diff;return menu()}
   if(t.dataset.gh){cfg.ghosts=!cfg.ghosts;return menu()}
   if(t.dataset.start)cfg.mode==='league'?leagueInit():start();
 });
+if(lob.invited)cfg.mode='online';
 menu();
 </script></body></html>

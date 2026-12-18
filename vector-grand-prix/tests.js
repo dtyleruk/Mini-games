@@ -391,6 +391,24 @@
       E.playerMove(S, p); E.playerMove(copy, p);
       A.ok(JSON.stringify(S) === JSON.stringify(copy), 'same result');
     });
+
+    test('online: the race waits for each person, and each moves only their own car', () => {
+      E.setRng(seeded(7));
+      const S = E.newRace({ track: 'club', laps: 1, lv: 2, rivals: 3, grid: [3, 2, 1, 0] }); S.humans = [0, 1];
+      let n = 0, moved = { 0: 0, 1: 0 };
+      E.advance(S);
+      while (!S.over && n++ < 400) {
+        const id = S.queue[0];
+        A.ok(S.humans.includes(id), 'stops only on a person\'s move');
+        const other = id === 0 ? 1 : 0;
+        A.ok(!E.playerMove(S, S.cars[id].pos, other).ok, 'the other person cannot move now');
+        const c = S.cars[id], b = E.value(c, 2, 0, obsFor(S, c));
+        A.ok(E.playerMove(S, b.c.p, id).ok, 'the person whose turn it is can');
+        moved[id]++;
+      }
+      A.ok(S.over && moved[0] > 3 && moved[1] > 3, 'both people drove to the finish');
+      E.setRng();
+    });
   }
 
   if (typeof window !== 'undefined') { window.vgpSuite = suite; return; }

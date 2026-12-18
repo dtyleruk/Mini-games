@@ -21,7 +21,7 @@ button,select{font:600 16px Barlow,system-ui,sans-serif;min-height:44px;border-r
 button:focus-visible,select:focus-visible,canvas:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
-<script src="../back.js" defer></script>
+<script src="../back.js" defer></script><script src="../net.js"></script><script src="../lobby.js"></script>
 </head>
 <body>
 <style>
@@ -78,6 +78,13 @@ canvas{display:block;width:100%;height:auto;touch-action:manipulation;cursor:cro
 .go.on{display:block}
 .zoom button{width:44px;padding:0;font:700 24px/1 "Barlow Condensed",sans-serif;background:#0d1a12cc;border-color:#ffffff40}
 .zoom button:disabled{opacity:.35;cursor:default}
+.fld{font:600 17px Barlow,sans-serif;color:var(--ink);background:#0b1f12;border:2px solid #ffffff30;border-radius:10px;min-height:44px;padding:0 12px;width:100%}
+.fld.code{text-transform:uppercase;letter-spacing:.3em;text-align:center;flex:1}
+.jr{display:flex;gap:8px;margin:0 0 10px}.jr button{flex:none}
+.bigcode{font:800 58px/1 "Barlow Condensed",sans-serif;letter-spacing:.14em;color:var(--yel);margin:4px 0 8px}
+.who{list-style:none;margin:0 auto 12px;padding:0;text-align:left;width:max-content;max-width:100%}.who li{padding:2px 0}
+#online .card{max-width:min(100%,460px);width:100%;overflow-y:auto}
+#online .err{color:#ff9aa2;font-weight:600}
 </style>
 <main class="stage">
   <div class="board">
@@ -85,7 +92,7 @@ canvas{display:block;width:100%;height:auto;touch-action:manipulation;cursor:cro
     <div class="msg" id="msg"></div>
     <button class="go" id="go">Go</button>
     <div class="zoom"><button id="zOut" aria-label="Zoom out">−</button><button id="zIn" aria-label="Zoom in">+</button></div>
-    <div class="done" id="done"><div class="card"><h2 id="dTitle">Chequered flag!</h2><p id="dText"></p><ol class="res" id="dList"></ol><div class="btns"><button id="again">Race again</button><button id="watch" class="alt">Watch replay</button><button id="simRest" class="alt" hidden>Simulate the rest</button><button id="cTable" class="alt" hidden>Full results</button><button id="cSetup" class="alt">Setup</button><button id="newSeason" class="alt" hidden>New season</button></div></div></div>
+    <div class="done" id="done"><div class="card"><h2 id="dTitle">Chequered flag!</h2><p id="dText"></p><ol class="res" id="dList"></ol><p id="dReady" hidden></p><div class="btns"><button id="again">Race again</button><button id="oNow" class="alt" hidden>Start now</button><button id="watch" class="alt">Watch replay</button><button id="simRest" class="alt" hidden>Simulate the rest</button><button id="cTable" class="alt" hidden>Full results</button><button id="cSetup" class="alt">Setup</button><button id="newSeason" class="alt" hidden>New season</button></div></div></div>
     <div class="setup on" id="setup"><div class="card">
       <h2>Race setup</h2>
       <div class="opts">
@@ -98,8 +105,9 @@ canvas{display:block;width:100%;height:auto;touch-action:manipulation;cursor:cro
         <label id="startL">Your grid slot<select id="start"><option value="back">Back</option><option value="middle">Middle</option><option value="front">Pole</option><option value="random">Random</option></select></label>
       </div>
       <p id="sNote"></p>
-      <div class="btns"><button id="begin">Start race</button><button id="sNew" class="alt" hidden>New season</button></div>
+      <div class="btns"><button id="begin">Start race</button><button id="sNew" class="alt" hidden>New season</button><button id="onl" class="alt">Race friends online</button></div>
     </div></div>
+    <div class="setup" id="online"><div class="card" id="onBox"></div></div>
     <div class="rep" id="rep"><span class="num" id="repT">Turn 1</span><button id="repPlay">Pause</button><button id="repSpeed">1×</button><button id="repExit">Exit</button></div>
   </div>
 </main>
@@ -408,7 +416,9 @@ function aiStep(S,c,log=newLog()){
   record(S,log,c,res.type,from,res.hit);
 }
 function endTurn(S){S.queue.shift();if(!S.queue.length)S.r++}
-// Play rivals until it is your move (or, once you have finished, until everyone has).
+// Cars driven by people: car 0 alone, unless S.humans lists them (online races), or none when everyone is watching.
+const human=(S,id)=>S.humans?S.humans.includes(id):id===0&&!S.watch;
+// Play rivals until it is a person's move (or, once they have all finished, until everyone has).
 // With {oneTurn:true} it also stops when the current turn ends, so a watched race can be shown as it is worked out.
 function advance(S,log=newLog(),opts={}){
   setTrack(S.track);const r0=S.r;
@@ -417,7 +427,7 @@ function advance(S,log=newLog(),opts={}){
     if(S.cars.every(c=>c.fin)||S.r>=3000){for(const c of S.cars)if(!c.fin)c.fin=Infinity;S.over=true;break}
     if(!S.queue.length)S.queue=order(S);
     const c=S.cars[S.queue[0]];
-    if(c.id===0&&!S.watch){
+    if(human(S,c.id)){
       if(!c.skip)break;
       c.skip=0;record(S,log,c,'sitout',[...c.pos],null);
     }else aiStep(S,c,log);
@@ -425,11 +435,11 @@ function advance(S,log=newLog(),opts={}){
   }
   return log;
 }
-function playerMove(S,p){
+function playerMove(S,p,id=0){
   setTrack(S.track);
   if(S.over)return {ok:false,reason:'over',events:[],moves:[]};
-  if(S.queue[0]!==0)return {ok:false,reason:'wait',events:[],moves:[]};
-  const me=S.cars[0],f=inFan(me,p);
+  if(S.queue[0]!==id)return {ok:false,reason:'wait',events:[],moves:[]};
+  const me=S.cars[id],f=inFan(me,p);
   if(!f.ok)return {ok:false,reason:'reach',events:[],moves:[]};
   const log=newLog(),from=[...me.pos],res=apply(S,me,p,f);
   record(S,log,me,res.type,from,res.hit);
@@ -465,7 +475,7 @@ function recordRace(season,S){if(S.round!==season.round||!S.over)return false;se
 const api={W,H,ACC,BRK,VMAX,CAR_R,MAXR,NAMES,LEVELS,nameOf,tang,setTrack,POINTS,classify,newSeason,table,seasonGrid,seasonOver,seasonRace,recordRace,
   get C(){return C},get N(){return N},get HALF(){return HALF},get START(){return START},get track(){return TRACK.id},
   TRACKS:TRACKS.map(({id,name,theme,half,blurb})=>({id,name,theme,half,blurb})),near,maxTurn,fan,inFan,trace,newRace,target,lapOf,others,rank,order,
-  apply,value,aiStep,advance,playerMove,setRng:f=>{rng=f||Math.random}};
+  apply,value,aiStep,advance,playerMove,human,setRng:f=>{rng=f||Math.random}};
 if(typeof module==='object'&&module)module.exports=api;
 return api;
 })();
@@ -513,7 +523,7 @@ function tick(now){
     if(a.i>=a.steps.length){anim=null;view=null;return settle()}}
   draw();requestAnimationFrame(tick);
 }
-function settle(){if(S.over)finish();hud();draw();if(S.watch&&!S.over)requestAnimationFrame(()=>liveTurn(liveId))}
+function settle(){if(S.over)finish();hud();draw();if(O)setTimeout(drain);if(S.watch&&!S.over)requestAnimationFrame(()=>liveTurn(liveId))}
 // Watch mode: work out one turn, show every car's move together, repeat.
 let liveId=0;
 function liveTurn(id){
@@ -563,9 +573,10 @@ function say(ev){
 }
 function tryMove(p){
   if(anim||S.over)return;
+  if(O&&O.role==='guest'){if(O.wait)return;O.wait=true;clearAim();hover=null;lob.send({t:'move',p});return}
   const before=JSON.parse(JSON.stringify(S)),res=E.playerMove(S,p);
   if(!res.ok){if(res.reason==='reach')flash('Out of reach — pick a spot in the yellow fan');return}
-  hist.push(before);clearAim();hover=null;say(res.events);
+  if(O)sendUpd(res);else hist.push(before);clearAim();hover=null;say(res.events);
   // Once you finish, the rest of the race is not replayed: the results show at once.
   const moves=S.over?res.moves.slice(0,res.moves.findIndex(m=>m.car===0)+1):res.moves;
   play(before,moves);
@@ -578,14 +589,15 @@ function finish(){
     const w=order[0];$('dTitle').textContent=`${w.name} wins`;
     $('dText').textContent=`${S.cars.length} cars · winning time ${fmt(w.fin)} turns · ${S.cars.reduce((n,c)=>n+c.spins,0)} spins, ${S.cars.reduce((n,c)=>n+c.bumps,0)} bumps`;
   }else{
-    const b=getBest(),rec=!b||me.fin<b-1e-9,place=order.indexOf(me)+1;if(rec)store(bestKey(),me.fin);
+    const b=O?0:getBest(),rec=!O&&(!b||me.fin<b-1e-9),place=order.indexOf(me)+1;if(rec)store(bestKey(),me.fin);
     $('dTitle').textContent=many?(place===1?'You win!':`You finished P${place}`):(rec?'New best!':'Chequered flag!');
-    $('dText').textContent=`${fmt(me.fin)} turns · ${me.spins} spin${me.spins===1?'':'s'}`+(rec?(b?' · new best':''):` · your best ${fmt(b)}`);
+    $('dText').textContent=`${fmt(me.fin)} turns · ${me.spins} spin${me.spins===1?'':'s'}`+(O?'':rec?(b?' · new best':''):` · your best ${fmt(b)}`);
   }
   const ol=$('dList');ol.textContent='';
   if(many)order.forEach((c,i)=>{const li=document.createElement('li'),sw=document.createElement('span'),bb=document.createElement('b'),nm=document.createElement('span'),tm=document.createElement('span');
-    bb.textContent=i+1;sw.className='sw';sw.style.background=col(c.id);nm.textContent=c.lv&&S.lv==='mixed'?`${c.name} (${E.LEVELS[c.lv]})`:c.name;tm.className='tm';tm.textContent=fmt(c.fin);
+    bb.textContent=i+1;sw.className='sw';sw.style.background=col(c.col??c.id);nm.textContent=c.lv&&S.lv==='mixed'&&!(S.humans||[]).includes(c.id)?`${c.name} (${E.LEVELS[c.lv]})`:c.name;tm.className='tm';tm.textContent=fmt(c.fin);
     li.append(bb,sw,nm,tm);if(c.id===0&&!S.watch)li.style.color='var(--yel)';ol.appendChild(li)});
+  if(O)readyCard();
   $('done').classList.add('on');
 }
 function hud(){
@@ -596,8 +608,10 @@ function hud(){
   if(!S.watch&&S.cars.length>1){const sm=document.createElement('span');sm.className='of';sm.textContent='/'+S.cars.length;hp.appendChild(sm)}
   if(S.champ&&season&&season.watch){const t=E.table(season)[0];$('hBestL').textContent='Leader';$('hBest').textContent=season.results.length?E.nameOf(t.id,true):'–'}
   else if(S.champ&&season){$('hBestL').textContent='Points';$('hBest').textContent=E.table(season).find(x=>x.id===0).pts}
+  else if(O){$('hBestL').textContent='People';$('hBest').textContent=S.humans?S.humans.length:'–'}
   else{$('hBestL').textContent='Best';const b=getBest();$('hBest').textContent=b?fmt(b):'–'}
-  $('undo').disabled=!hist.length;
+  $('undo').disabled=!hist.length||!!O;
+  if(O&&!S.over&&O.inGame){const h=S.queue[0];$('hint').textContent=S.cars[0].fin?'You have finished. Watching the rest of the race…':h===0?'Your move.':E.human(S,h)?`Waiting for ${S.cars[h].name}…`:'…'}
 }
 function flash(t){const m=$('msg');m.textContent=t;m.classList.add('on');clearTimeout(msgT);msgT=setTimeout(()=>m.classList.remove('on'),2200)}
 
@@ -820,7 +834,7 @@ function draw(){
   cx.setTransform(1,0,0,1,0,0);cx.fillStyle='#123320';cx.fillRect(0,0,cv.width,cv.height);
   cx.drawImage(bgCache,ox,oy);cx.setTransform(k,0,0,k,ox,oy);
   const rivals=S.watch?D.cars:D.cars.slice(1);
-  for(const c of rivals)trail(c,col(c.id,'aa'),8);
+  for(const c of rivals)trail(c,col(c.col??c.id,'aa'),8);
   if(!S.watch)trail(me,'#ffffffcc');
   if(!S.over&&!S.watch&&!anim&&S.queue[0]===0){
     const [rMin,rMax,t]=E.fan(me.sp),[x,y]=me.pos;
@@ -833,13 +847,13 @@ function draw(){
       cx.strokeStyle=bad;cx.lineWidth=2.5;cx.beginPath();cx.moveTo(x,y);cx.lineTo(aim[0],aim[1]);cx.stroke();
       if(r.crash||r.hit){cx.fillStyle=bad;cx.beginPath();cx.arc(r.at[0],r.at[1],5,0,7);cx.fill()}
       if(ghostOn&&!r.crash)nextFan(r.hit?{pos:r.at,sp:Math.round(Math.hypot(r.at[0]-x,r.at[1]-y)*.5),hd:f.a,idx:r.idx}:{pos:aim,sp:Math.round(f.d),hd:f.a,idx:r.idx});
-      car(aim,f.a,true,BODY[0],STRIPE[0]);
+      car(aim,f.a,true,BODY[me.col??0],STRIPE[me.col??0]);
       cx.font='700 15px "Barlow Condensed",sans-serif';cx.fillStyle='#fff';cx.textAlign='center';
       const dv=Math.round(f.d)-me.sp;cx.fillText(`${Math.round(f.d)} (${dv>=0?'+':''}${dv})${r.hit?' · bump':''}`,aim[0],aim[1]-16);
     }}
   }
-  for(const c of rivals)if(!c.fin)car(c.pos,c.hd,false,BODY[c.id],STRIPE[c.id]);
-  if(!S.watch&&!me.fin)car(me.pos,me.hd,false,BODY[0],STRIPE[0]);
+  for(const c of rivals)if(!c.fin)car(c.pos,c.hd,false,BODY[c.col??c.id],STRIPE[c.col??c.id]);
+  if(!S.watch&&!me.fin)car(me.pos,me.hd,false,BODY[me.col??0],STRIPE[me.col??0]);
 }
 
 // ---- Sizing, zoom and input
@@ -858,7 +872,7 @@ cv.addEventListener('keydown',e=>{if(e.key==='+'||e.key==='=')zoom(1);if(e.key==
 const ro=new ResizeObserver(size);ro.observe(cv);
 const world=e=>{const r=cv.getBoundingClientRect();return [cam[0]-VW/2+(e.clientX-r.left)*VW/r.width,cam[1]-VH/2+(e.clientY-r.top)*VH/r.height]};
 // Mouse: hover to preview, click to move. Touch: tap or drag in the fan to aim (as often as you like), then press Go.
-const myMove=()=>!anim&&!S.over&&S.queue[0]===0;
+const myMove=()=>!anim&&!S.over&&S.queue[0]===0&&!(O&&O.wait);
 // Pull a point onto the nearest spot inside the fan, so a drag that strays past its edge still aims sensibly.
 function intoFan(c,p){
   const [r0,r1,t]=E.fan(c.sp),dx=p[0]-c.pos[0],dy=p[1]-c.pos[1];
@@ -1021,13 +1035,14 @@ function startRace(){
   const before=JSON.parse(JSON.stringify(S)),log=E.advance(S);   // cars ahead of you on the grid go first
   hud();play(before,log.moves);
 }
-$('restart').onclick=()=>{if(!$('setup').classList.contains('on'))startRace()};
+$('restart').onclick=()=>{if(O)return flash('Leave the online race first');if(!$('setup').classList.contains('on'))startRace()};
 $('begin').onclick=startRace;
-$('toSetup').onclick=showSetup;
+$('toSetup').onclick=()=>O?flash('Leave the online race first'):showSetup();
 const ghostBtn=()=>{$('ghostT').textContent='Next fan: '+(ghostOn?'on':'off');$('ghostT').setAttribute('aria-pressed',String(ghostOn))};
-$('ghostT').onclick=()=>{ghostOn=!ghostOn;store('vgp-ghost',ghostOn?'on':'off');ghostBtn();draw()};ghostBtn();$('cSetup').onclick=showSetup;
+$('ghostT').onclick=()=>{ghostOn=!ghostOn;store('vgp-ghost',ghostOn?'on':'off');ghostBtn();draw()};ghostBtn();$('cSetup').onclick=()=>O?lob.leave():showSetup();
 $('cTable').onclick=()=>$('season').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});
 $('again').onclick=()=>{
+  if(O)return lob.again();
   if(!champ())return startRace();
   if(cardMode==='pre')return startSeasonRace();
   if(cardMode==='final'){season=E.newSeason(settingsNow());saveSeason();seasonTable()}
@@ -1072,8 +1087,97 @@ $('runTests').onclick=()=>{
   $('testSum').textContent='Running…';
   const s=document.createElement('script');s.src='tests.js';s.onload=()=>setTimeout(run,20);s.onerror=()=>{$('testSum').textContent='Could not load tests.js'};document.body.appendChild(s);
 };
+// ---- Online: up to six people, each on their own device, plus any AI rivals from the host's setup. The host's
+// browser runs the race. On your turn your pick goes to the host, which plays it and sends every move that follows
+// to everyone. Each browser shows its own car as car 0 (the one with the fan) but keeps every car's colour.
+// The shared lobby (../lobby.js) handles the menu, codes, who's in, leaving and racing again.
+let O=null;
+const clone=x=>JSON.parse(JSON.stringify(x));
+function onPanel(h){$('onBox').innerHTML=h;$('setup').classList.remove('on');$('online').classList.add('on')}
+const offPanel=()=>$('online').classList.remove('on');
+const lob=MGLobby.create({
+  game:'vgp',max:6,nameKey:'vgp-name',defName:'Driver',show:onPanel,keepGoing:true,
+  text:{title:'Race friends online',host:'Host a race',join:"Or join a friend's race:",back:'Back to setup',thing:'race',start:()=>'Start race',share:'Race me on Vector Grand Prix.',
+    get intro(){const o=raceOpts(),lvn={1:'Easy',2:'Medium',3:'Hard',mixed:'Mixed'}[o.lv];return `Up to 6 people, each on their own phone or computer. One of you hosts and gets a code; the others join with it. The host's setup is used: <b>${tname(o.track)}</b>, ${o.laps} lap${o.laps>1?'s':''}, ${o.rivals?o.rivals+' '+lvn+' AI rival'+(o.rivals>1?'s':''):'no AI rivals'}. The grid is random.`}},
+  cls:{h:'h2',btn:'',ghost:'alt',field:'fld',code:'fld code',big:'bigcode',err:'err',row:'btns',who:'who',join:'jr'},
+  dot:(p,i)=>col(i),
+  note:n=>{const o=raceOpts();return `<p>${tname(o.track)} · ${o.laps} lap${o.laps>1?'s':''} · ${n} ${n>1?'people':'person'}${o.rivals?' + '+o.rivals+' AI':''}</p>`},
+  onSession:s=>{O=s;if(!s){$('dReady').hidden=true;$('oNow').hidden=true;$('cSetup').textContent='Setup';$('again').disabled=false}},
+  onStart:()=>hostRace(),onAgain:()=>hostRace(),
+  onMessage:(m,id)=>onNet(m,id),
+  onLeave:id=>{
+    aiTakesOver(O.role==='host'?carOf(id):Lk(carOf(id)));
+    if(O.role==='host'){O.q.push({adv:1});drain()}
+    if(S.over)readyCard();
+  },
+  onReady:()=>{if(S.over)readyCard()},
+  onEnd:()=>quiet(),
+  onBack:()=>{offPanel();showSetup()},
+});
+const carOf=hid=>O.players.findIndex(p=>p.id===hid);
+function aiTakesOver(id){const c=S.cars[id];if(!c||!S.humans)return;S.humans=S.humans.filter(x=>x!==id);c.lv=c.lv||2;if(!/\(AI\)$/.test(c.name))c.name+=' (AI)';flash(`${c.name.replace(' (AI)','')} left; the AI drives their car`);hud();draw()}
+const compact=S=>S.cars.map(c=>({pos:c.pos,hd:c.hd,sp:c.sp,prog:c.prog,idx:c.idx,fin:c.fin===Infinity?-1:c.fin,finSeq:c.finSeq,spins:c.spins,bumps:c.bumps,skip:c.skip}));
+// Host: tell everyone what happened since the last update.
+function sendUpd(log){lob.send({t:'upd',hist:S.history.slice(O.sent),cars:compact(S),queue:S.queue,r:S.r,over:S.over,finSeq:S.finSeq,ev:log.events});O.sent=S.history.length}
+function hostRace(){
+  quiet();offPanel();$('setup').classList.remove('on');
+  lob.begin();O.q=[];
+  const o=raceOpts(),h=O.players.length,ids=[...Array(h+o.rivals).keys()];
+  for(let i=ids.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[ids[i],ids[j]]=[ids[j],ids[i]]}
+  S=E.newRace({track:o.track,laps:o.laps,lv:o.lv,rivals:h-1+o.rivals,grid:ids});S.humans=[...Array(h).keys()];
+  S.cars.forEach((c,i)=>{c.col=i;if(i&&i<h)c.name=O.players[i].name});
+  const names=S.cars.map((c,i)=>i===0?O.name:c.name);
+  lob.each(id=>lob.send({t:'race',S,names,k:carOf(id)},id));
+  O.sent=S.history.length;
+  const before=clone(S),log=E.advance(S);sendUpd(log);hud();play(before,log.moves);
+}
+// Guest: your own copy of the race, with your car swapped into slot 0.
+function relabel(src,k,names){
+  const L=x=>x===0?k:x===k?0:x,T=clone(src),cars=[];
+  T.cars.forEach((c,i)=>{c.id=L(i);c.col=i;c.name=i===k?'You':names[i];cars[L(i)]=c});T.cars=cars;
+  T.queue=T.queue.map(L);T.history.forEach(m=>m.car=L(m.car));const g=[];T.grid.forEach((x,i)=>g[L(i)]=x);T.grid=g;T.humans=T.humans.map(L);
+  return T;
+}
+const Lk=x=>x===0?O.k:x===O.k?0:x;
+function applyUpd(m){
+  O.wait=false;const before=clone(S),moves=[];
+  for(const h of m.hist){const x={...h,car:Lk(h.car)};S.history.push(x);moves.push(x);if(x.type!=='sitout')S.cars[x.car].trail.push([...x.to])}
+  m.cars.forEach((c,i)=>Object.assign(S.cars[Lk(i)],c,{fin:c.fin===-1?Infinity:c.fin}));
+  S.queue=m.queue.map(Lk);S.r=m.r;S.over=m.over;S.finSeq=m.finSeq;
+  say(m.ev.map(e=>({car:Lk(e.car),type:e.type,hit:e.hit==null?e.hit:Lk(e.hit)})));
+  play(before,moves);
+}
+// Updates and moves wait until the current animation has finished, then play in order.
+function drain(){
+  if(!O||!O.q||anim||!O.q.length)return;
+  const it=O.q.shift();
+  if(O.role==='guest')return applyUpd(it);
+  if(it.adv){if(S.over)return drain();const before=clone(S),log=E.advance(S);sendUpd(log);hud();return play(before,log.moves)}
+  const before=clone(S),res=E.playerMove(S,it.p,it.id);
+  if(!res.ok){lob.send({t:'bad',reason:res.reason},it.from);return drain()}
+  sendUpd(res);say(res.events);play(before,res.moves);
+}
+function onNet(m,from){
+  if(O.role==='host'){
+    if(m.t==='move'&&O.inGame&&Array.isArray(m.p)&&m.p.length===2){O.q.push({id:carOf(from),p:m.p.map(Number),from});drain()}
+    return;
+  }
+  if(m.t==='race'){quiet();offPanel();$('setup').classList.remove('on');O.k=m.k;O.q=[];O.wait=false;S=relabel(m.S,m.k,m.names);hud();draw();return}
+  if(m.t==='upd'){O.q.push(m);return drain()}
+  if(m.t==='bad'){O.wait=false;flash('That move was not allowed. Try again.');hud();return draw()}
+}
+function readyCard(){
+  const r=lob.readyInfo();
+  $('again').textContent=r.mine?'Ready':'Race again';$('again').disabled=r.mine;$('cSetup').textContent='Leave';$('cSetup').hidden=false;$('watch').hidden=false;
+  $('dReady').hidden=false;$('dReady').textContent=r.alone?'Everyone else has left.':r.mine?`Waiting for ${r.waiting.join(', ')}…`:r.ready.length?`Ready: ${r.ready.join(', ')}`:'';
+  $('oNow').hidden=!r.force;
+}
+$('oNow').onclick=()=>lob.again(true);
+$('onl').onclick=()=>lob.menu();
+window.__vgp={live:()=>({S,O,anim:!!anim}),tryMove:p=>tryMove(p)};
+
 season=loadSeason();
-showSetup();seasonTable();size();
+showSetup();seasonTable();size();if(lob.invited)lob.menu();
 }
 </script>
 </body>
