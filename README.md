@@ -15,7 +15,7 @@ A collection of small browser games made with Claude. Each one is a single page 
 - `index.html` is the home page. It builds the grid of game cards from `games.json`.
 - Each game lives in its own folder as `index.html`, with a `thumb.jpg` for its card.
 - `back.js` adds the "← All games" link to the top of every game page. Each game loads it with `<script src="../back.js" defer></script>`.
-- `net.js` lets two browsers play each other online with a four-letter room code (Claw Snatch uses it). See below.
+- `net.js` lets browsers play each other online with a four-letter room code (Claw Snatch uses it). See below.
 - Every game saves to the browser under its own key prefix (`vgp-`, `bd-`, `redline-ladder-`, `st-`, `cs-`), so they don't overwrite each other.
 
 ## Adding a game
@@ -32,7 +32,7 @@ Serve the folder with any static server, for example `python3 -m http.server`, a
 
 ## Online play
 
-`net.js` connects two browsers peer to peer, so the site stays static with no server of its own. One player hosts and gets a four-letter code (and an invite link, `?join=CODE`); the other joins with it. The free public PeerJS server only introduces the two browsers. After that, messages go directly between them, or through PeerJS's relay on networks that block direct connections. PeerJS itself is bundled in `lib/` and is loaded only when someone opens a room.
+`net.js` connects browsers peer to peer, so the site stays static with no server of its own. One player hosts and gets a four-letter code (and an invite link, `?join=CODE`); the others join with it. Every guest connects to the host only. The free public PeerJS server only introduces the two browsers. After that, messages go directly between them, or through PeerJS's relay on networks that block direct connections. PeerJS itself is bundled in `lib/` and is loaded only when someone opens a room.
 
 To add it to a game, load `<script src="../net.js"></script>` and call `MGNet.host(gameId, handlers)` or `MGNet.join(gameId, code, handlers)`. The comment at the top of `net.js` lists the handlers and the `room` methods. The pattern that works best is the one Claw Snatch uses: the host's browser is the referee and owns all randomness, and the guest sends only its inputs. For reaction games, each browser times its own player from when something appears on that screen, so lag doesn't decide who was quicker.
 

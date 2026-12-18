@@ -1,20 +1,35 @@
-// Online play for two browsers, peer to peer, with a short room code. Any game can use it.
+// Online play between browsers, peer to peer, with a four-letter room code. Any game can use it.
 // A game loads it with <script src="../net.js"></script>. PeerJS (lib/peerjs.min.js) is loaded only when a room opens,
-// so solo play costs nothing. The public PeerJS server only introduces the two browsers; after that, messages go
-// straight between them (or through PeerJS's relay on networks that block direct connections).
+// so solo play costs nothing. The public PeerJS server only introduces the browsers; after that, messages go straight
+// between them (or through PeerJS's relay on networks that block direct connections).
 //
-//   MGNet.host('cs', {onOpen, onMessage, onClose, onCode})  -> Promise<room>   onCode(code, link) fires once a code is ready
+// One player hosts and the others join. Every guest talks to the host only, so the host's page is the natural referee:
+// it decides what happens and tells the guests, who send it their inputs.
+//
+//   MGNet.host('cs', {max, onCode, onJoin, onLeave, onMessage, onClose})  -> Promise<room>
+//     max: players in the room including the host (default 2). onCode(code, link) once a code is ready.
+//     onJoin(id) and onLeave(id, reason) as guests come and go. onMessage(msg, id) from a guest.
 //   MGNet.join('cs', 'BXQT', {onOpen, onMessage, onClose})  -> Promise<room>
-//   room.send(obj)  room.close()  room.rtt (ms, round trip)  room.role ('host' | 'guest')  room.code  room.link
-//   MGNet.codeFromURL()  the code in ?join=CODE, if the page was opened from an invite link
-//   MGNet.share(link, text)  opens the share sheet, or copies the link; resolves to 'shared', 'copied' or 'failed'
+//     onOpen(room) once connected to the host. onMessage(msg) from the host.
+//   Both: onClose(reason) once, when this room ends for you: 'left' (the other side closed the game or the connection
+//     dropped), 'lost' (no reply for a while), 'full' (no room for another player), 'started' (the game had already
+//     started) or 'closed' (you closed it).
 //
-// onOpen(room) runs when the other player connects. onClose(reason) runs once, with 'left' (they closed the game or the
-// connection dropped), 'lost' (no reply for a while), 'full' (the room already has two players) or 'closed' (you closed it).
-// Messages are plain JSON objects. Keys starting with "__" are used here for the clock and must not be used by games.
+//   room.send(msg)        guest: to the host. host: to every guest.
+//   room.send(msg, id)    host: to one guest.
+//   room.peers            host: ids of the guests connected now.
+//   room.rtt              round trip in ms: guest to host; for the host, the slowest guest's. room.rttOf(id) for one guest.
+//   room.lock(on)         host: stop (or start again) letting new players in, for example while a game is running.
+//   room.close()  room.role ('host' | 'guest')  room.code  room.link (an invite link: this page with ?join=CODE)
+//
+//   MGNet.codeFromURL()   the code in ?join=CODE, if the page was opened from an invite link. MGNet.clearURL() removes it.
+//   MGNet.share(link, text)  opens the share sheet, or copies the link; resolves to 'shared', 'copied' or 'failed'.
+//
+// Messages are plain JSON objects. Keys starting with "__" are used here and must not be used by games.
+// To test without the internet, run a PeerJS server locally and set window.MGNET_OPTS (PeerJS options) before this loads.
 (function(){
   const ABC='BCDFGHJKLMNPQRSTVWXZ',BASE=(document.currentScript&&document.currentScript.src||location.href).replace(/[^/]*$/,'');
-  const PREFIX='mg-minigames-';
+  const PREFIX='mg-minigames-',now=()=>performance.now();
   let lib=null;
   const loadLib=()=>lib||(lib=new Promise((ok,no)=>{
     if(window.Peer)return ok();
@@ -26,66 +41,67 @@
   const peerOpts=()=>Object.assign({debug:0},window.MGNET_OPTS||{});
   const inviteLink=code=>{const u=new URL(location.href);u.search='';u.hash='';u.searchParams.set('join',code);return u.toString()};
 
-  function makeRoom(role,code,peer,h){
-    let conn=null,ended=false,ping=null,lastHeard=0,samples=0;
-    const room={role,code,link:inviteLink(code),rtt:150,connected:false,
-      send(m){if(conn&&conn.open)try{conn.send(m)}catch(e){}},
-      close(){finish('closed')}};
-    function finish(reason){
-      if(ended)return;ended=true;room.connected=false;clearInterval(ping);
-      try{conn&&conn.close()}catch(e){}
-      setTimeout(()=>{try{peer.destroy()}catch(e){}},200);
-      h.onClose&&h.onClose(reason);
-    }
-    function attach(c){
-      conn=c;
-      c.on('data',m=>{
-        lastHeard=performance.now();
-        if(!m||typeof m!=='object')return;
-        if(m.__ping!==undefined)return room.send({__pong:m.__ping});
-        if(m.__pong!==undefined){const r=performance.now()-m.__pong;room.rtt=samples++?room.rtt*.6+r*.4:r;return}
-        if(m.__full)return finish('full');
-        h.onMessage&&h.onMessage(m);
-      });
-      c.on('close',()=>finish('left'));
-      c.on('error',()=>finish('left'));
-      const opened=()=>{
-        room.connected=true;lastHeard=performance.now();
-        ping=setInterval(()=>{
-          if(performance.now()-lastHeard>9000)return finish('lost');
-          room.send({__ping:performance.now()});
-        },1500);
-        room.send({__ping:performance.now()});
-        h.onOpen&&h.onOpen(room);
-      };
-      c.open?opened():c.on('open',opened);
-    }
-    room._attach=attach;room._finish=finish;room._busy=()=>!!conn;
-    // If the tab closes, tell the other side straight away rather than waiting for the timeout.
-    addEventListener('pagehide',()=>finish('closed'));
-    return room;
+  // One data connection, with a heartbeat that measures the round trip and notices a silent drop.
+  function wire(c,onMsg,onGone){
+    let timer=null,n=0;
+    const L={id:c.peer,rtt:150,last:now(),gone:false,
+      send(m){if(c.open)try{c.send(m)}catch(e){}},
+      drop(r){if(L.gone)return;L.gone=true;clearInterval(timer);if(r==='closed')L.send({__bye:1});setTimeout(()=>{try{c.close()}catch(e){}},80);onGone(r)},
+      start(){
+        L.last=now();
+        timer=setInterval(()=>{if(now()-L.last>9000)return L.drop('lost');L.send({__ping:now()})},1500);
+        L.send({__ping:now()});
+      }};
+    c.on('data',m=>{
+      L.last=now();
+      if(!m||typeof m!=='object')return;
+      if(m.__ping!==undefined)return L.send({__pong:m.__ping});
+      if(m.__pong!==undefined){const r=now()-m.__pong;L.rtt=n++?L.rtt*.6+r*.4:r;return}
+      if(m.__bye)return L.drop('left');
+      if(m.__full)return L.drop(m.__full==='started'?'started':'full');
+      onMsg(m);
+    });
+    c.on('close',()=>L.drop('left'));
+    c.on('error',()=>L.drop('left'));
+    return L;
   }
+  const destroyLater=peer=>setTimeout(()=>{try{peer.destroy()}catch(e){}},300);
 
   function host(game,h={}){
+    const max=Math.max(2,h.max||2);
     return loadLib().then(()=>new Promise((ok,no)=>{
       let tries=0;
       const attempt=()=>{
-        const code=newCode(),peer=new Peer(PREFIX+game+'-'+code,peerOpts());
-        let room=null;
+        const code=newCode(),peer=new Peer(PREFIX+game+'-'+code,peerOpts()),links=new Map();
+        let room=null,ended=false;
+        const finish=r=>{
+          if(ended)return;ended=true;
+          const all=[...links.values()];links.clear();all.forEach(L=>L.drop('closed'));
+          destroyLater(peer);h.onClose&&h.onClose(r);
+        };
         peer.on('open',()=>{
-          room=makeRoom('host',code,peer,h);
+          room={role:'host',code,link:inviteLink(code),locked:false,
+            get peers(){return[...links.keys()]},
+            get rtt(){let m=0;links.forEach(L=>{m=Math.max(m,L.rtt)});return m||150},
+            rttOf:id=>links.has(id)?links.get(id).rtt:150,
+            send(m,id){if(id!==undefined){const L=links.get(id);L&&L.send(m)}else links.forEach(L=>L.send(m))},
+            lock(on){room.locked=on!==false},
+            close(){finish('closed')}};
+          addEventListener('pagehide',()=>finish('closed'));
           h.onCode&&h.onCode(code,room.link);
           ok(room);
         });
         peer.on('connection',c=>{
-          if(!room||room._busy()){c.on('open',()=>{c.send({__full:1});setTimeout(()=>c.close(),300)});return}
-          room._attach(c);
+          const no=room&&!room.locked&&!ended&&links.size<max-1?null:room&&room.locked?'started':'full';
+          if(no){c.on('open',()=>{c.send({__full:no});setTimeout(()=>c.close(),400)});return}
+          const L=wire(c,m=>h.onMessage&&h.onMessage(m,L.id),r=>{if(links.get(L.id)===L){links.delete(L.id);if(!ended)h.onLeave&&h.onLeave(L.id,r)}});
+          const opened=()=>{links.set(L.id,L);L.start();h.onJoin&&h.onJoin(L.id)};
+          c.open?opened():c.on('open',opened);
         });
-        peer.on('disconnected',()=>{try{if(!peer.destroyed)peer.reconnect()}catch(e){}});
+        peer.on('disconnected',()=>{try{if(!peer.destroyed&&!ended)peer.reconnect()}catch(e){}});
         peer.on('error',e=>{
           if(e.type==='unavailable-id'&&tries++<5){peer.destroy();return attempt()}
-          if(room&&room.connected)return; // the game connection is direct; the intro server going away does not matter
-          if(room)return room._finish('left');
+          if(room)return; // players already connected talk directly; the intro server going away does not matter
           no(new Error(msg(e)));
         });
       };
@@ -96,18 +112,30 @@
   function join(game,code,h={}){
     code=clean(code);
     return loadLib().then(()=>new Promise((ok,no)=>{
-      const peer=new Peer(peerOpts());let room=null,done=false;
-      const fail=t=>{if(done)return;done=true;try{peer.destroy()}catch(e){}no(new Error(t))};
+      const peer=new Peer(peerOpts());let L=null,done=false,ended=false;
+      const fail=t=>{if(done)return;done=true;ended=true;try{peer.destroy()}catch(e){}no(new Error(t))};
       const timer=setTimeout(()=>fail('Could not reach that game. Check the code and try again.'),15000);
+      const room={role:'guest',code,link:inviteLink(code),get rtt(){return L?L.rtt:150},rttOf:()=>room.rtt,peers:[],lock(){},
+        send(m){L&&L.send(m)},close(){L?L.drop('closed'):fail('closed')}};
       peer.on('open',()=>{
-        room=makeRoom('guest',code,peer,Object.assign({},h,{onOpen(r){done=true;clearTimeout(timer);ok(r);h.onOpen&&h.onOpen(r)}}));
-        room._attach(peer.connect(PREFIX+game+'-'+code,{reliable:true}));
+        const c=peer.connect(PREFIX+game+'-'+code,{reliable:true});
+        L=wire(c,m=>h.onMessage&&h.onMessage(m),r=>{
+          if(ended)return;ended=true;destroyLater(peer);
+          if(!done){done=true;clearTimeout(timer);return no(new Error(r==='started'?'That game has already started.':r==='full'?'That game is full.':'Could not reach that game. Try again.'))}
+          h.onClose&&h.onClose(r);
+        });
+        c.on('open',()=>{
+          L.start();
+          // Wait a moment in case the host turns us away as full, so we never show "joined" and then "full".
+          setTimeout(()=>{if(ended||done)return;done=true;clearTimeout(timer);ok(room);h.onOpen&&h.onOpen(room)},250);
+        });
       });
       peer.on('error',e=>{
-        if(room&&room.connected)return;
+        if(done)return;
         clearTimeout(timer);
         fail(e.type==='peer-unavailable'?'No game with that code. Check it and try again.':msg(e));
       });
+      addEventListener('pagehide',()=>room.close());
     }));
   }
 
