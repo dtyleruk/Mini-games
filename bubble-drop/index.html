@@ -90,11 +90,11 @@ ul{margin:0;padding-left:18px;font-size:15px}
 .card .pills button.on{box-shadow:inset 0 0 0 2px var(--acc)}
 .bigcode{font:700 56px/1 Fredoka,sans-serif;letter-spacing:.14em;text-align:center;color:var(--acc);margin:8px 0}
 .card .err{color:#d6301a;font-weight:600}
-.card .who{display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid var(--line)}
+.card .mgl-who{gap:0}.card .mgl-who li{padding:6px 0;border-top:1px solid var(--line)}
 #onl{display:block;width:100%;margin-top:8px;min-height:48px;border:0;border-radius:14px;background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--line);font:600 18px Fredoka,sans-serif;cursor:pointer}
 #onl[hidden]{display:none}
 </style>
-<script src="../back.js" defer></script><script src="../net.js"></script>
+<script src="../back.js" defer></script><script src="../net.js"></script><script src="../lobby.js"></script>
 </head>
 <body>
 <main>
@@ -347,87 +347,43 @@ function table(){
 // wants. Each browser runs its own bubble and sends only when it jumped (timed from GO on that screen) and when it
 // opened its parachute (timed from its jump). Bubbles fall in fixed steps, so every browser replays the others
 // exactly. The host plans the computer bubbles, rules on timeouts and sends the official result of each round.
-const ocfg={name:'',code:MGNet.codeFromURL()||'',ai:true,skill:1};
-try{ocfg.name=localStorage.getItem('bd-name')||''}catch(e){}
+// The shared lobby (../lobby.js) handles the menu, codes, who's in, leaving and playing again.
+const ocfg={ai:true,skill:1};
 const SKILL=[['Easy',.1],['Medium',.5],['Hard',.95]],AIN=[['Fizz','#ff7aa8'],['Glob','#ffd166'],['Suds','#7ee08a']];
-function card(h){ov.innerHTML='<div class="card">'+h+'</div>';ov.hidden=false;act.style.visibility='hidden';table()}
-function onMenu(err){
- onPanel=true;
- const pill=(k,v,l)=>'<button data-'+k+'="'+v+'" class="'+(String(ocfg[k])===String(v)?'on':'')+'">'+l+'</button>';
- card('<h3>Play friends online</h3><p>Up to 4 players, each on their own phone or computer. One of you hosts and gets a code; the others join with it. Online cups don\'t count towards your league.</p>'
-  +'<input class="fld" id="oName" maxlength="14" placeholder="Your name" value="'+esc(ocfg.name)+'" autocomplete="nickname">'
-  +'<div class="pills">'+pill('ai','true','Computer bubbles fill empty seats')+pill('ai','false','Just us')+'</div>'
-  +(ocfg.ai?'<div class="pills">'+SKILL.map((x,i)=>pill('skill',i,x[0])).join('')+'</div>':'')
-  +(err?'<p class="err">'+esc(err)+'</p>':'')
-  +'<button class="ob" data-o="host">Host a cup</button><p>Or join a friend\'s cup:</p>'
-  +'<div class="jr"><input class="fld code" id="oCode" maxlength="4" placeholder="CODE" value="'+esc(ocfg.code)+'" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="ob" data-o="join">Join</button></div>'
-  +'<button class="ob gh" data-o="back">Back</button>');
-}
-const who=()=>O.players.map(p=>'<div class="who"><span class="dot" style="background:'+p.col+'"></span><span>'+esc(p.name)+(p.id===O.me?' (you)':'')+(p.id==='h0'?' · host':'')+'</span></div>').join('');
-function hostLobby(){
- if(!O.code)return card('<h3>Hosting</h3><p>Getting a code…</p><button class="ob gh" data-o="leave">Cancel</button>');
- const n=O.players.length,ai=ocfg.ai?4-n:0;
- card('<h3>Your code</h3><div class="bigcode">'+O.code+'</div><p>Friends pick Play friends online and join with this code, or open the invite link. Up to 4 players.</p>'
-  +'<button class="ob gh" data-o="share">Share invite link</button><p id="oMsg" style="margin:0"></p>'+who()
-  +(n>1?'<p>'+(ai?'Plus '+ai+' computer bubble'+(ai>1?'s':'')+' ('+SKILL[ocfg.skill][0].toLowerCase()+').':'No computer bubbles.')+'</p><button class="ob" data-o="start">Start cup ('+(n+ai)+' bubbles)</button>':'<p>Waiting for friends to join…</p>')
-  +'<button class="ob gh" data-o="leave">Leave</button>');
-}
-function guestLobby(){const h=O.players.find(p=>p.id==='h0');card('<h3>'+(h?esc(h.name)+'’s cup':'Joined')+'</h3><p>You’re in. Waiting for the host to start…</p>'+who()+'<button class="ob gh" data-o="leave">Leave</button>')}
-function goOnline(role){
- const name=(ocfg.name.trim()||'Bubble').slice(0,14),code=MGNet.clean(ocfg.code);
- if(role==='guest'&&code.length!==4)return onMenu('Type the four-letter code your friend sees.');
- try{localStorage.setItem('bd-name',ocfg.name)}catch(e){}MGNet.clearURL();
- O={role,name,me:role==='host'?'h0':null,players:role==='host'?[{id:'h0',name,col:ALL[0].col}]:[],pid:new Map(),room:null,ready:{},inCup:false,skill:SKILL[ocfg.skill][1]};
- const me=O,h={onMessage:(m,from)=>me===O&&onNet(m,from),onClose:r=>me===O&&netGone(r)};
- if(role==='host'){
-  h.max=4;h.onCode=(c,link)=>{if(me!==O)return;me.code=c;me.link=link;hostLobby()};h.onLeave=id=>me===O&&dropPlayer(id);
-  hostLobby();
- }else{
-  card('<h3>Joining</h3><p>Connecting to cup '+code+'…</p><button class="ob gh" data-o="leave">Cancel</button>');
-  h.onOpen=r=>{if(me===O){O.room=r;r.send({t:'hi',name,col:ALL[0].col})}};
- }
- (role==='host'?MGNet.host('bd',h):MGNet.join('bd',code,h)).then(r=>{if(me===O)O.room=r;else r.close()},e=>{if(me===O){O=null;onMenu(e.message)}});
-}
-function leaveOnline(){
- if(O){const r=O.room;O=null;r&&r.close()}
- onPanel=false;pause=0;fx=null;conf=[];state='menu';msg='';sub='';round=0;setRoster();R.forEach(r=>{r.hp=100;r.pts=0;r.out=false;r.land=null;r.startAt=null;r.alt=H});
- ov.hidden=true;act.style.visibility='';act.textContent='Start cup';table();
-}
-function netGone(r){
- const h=O&&O.players.find(p=>p.id==='h0'),room=O&&O.room;O=null;if(room&&r==='alone')room.close();
- const why=r==='alone'?'Everyone else left the cup.':r==='lost'?'The connection dropped.':(h?esc(h.name):'The host')+' left, so the cup has ended.';
- pause=0;onPanel=true;card('<h3>Cup over</h3><p>'+why+'</p><button class="ob" data-o="back">Back</button>');
-}
-function netSend(m){m.n=round;if(O.role==='host'){m.id=O.me;O.room.send(m)}else O.room.send(m)}
-function sendLobby(){O.room.send({t:'lobby',players:O.players})}
-function dropPlayer(pid){
- const id=O.pid.get(pid);if(!id)return;O.pid.delete(pid);delete O.ready[id];
- if(!O.inCup){O.players=O.players.filter(p=>p.id!==id);sendLobby();return hostLobby()}
- const p=O.players.find(x=>x.id===id);if(p)p.gone=true;
- const r=R.find(x=>x.id===id);if(r){r.gone=true;r.out=true}
- O.room.send({t:'left',id});
- if(!O.players.some(p=>p.id!=='h0'&&!p.gone))return netGone('alone');
- table();if((state==='round'||state==='cup')&&!ov.hidden&&!pause){if(allReady())nextUp();else standings(pend)}
-}
+function card(h){onPanel=true;ov.innerHTML='<div class="card">'+h+'</div>';ov.hidden=false;act.style.visibility='hidden';table()}
+const showing=()=>!ov.hidden&&pause<=0&&(state==='round'||state==='cup');
+const lob=MGLobby.create({
+ game:'bd',max:4,nameKey:'bd-name',defName:'Bubble',show:card,
+ text:{title:'Play friends online',host:'Host a cup',join:"Or join a friend's cup:",thing:'cup',start:n=>'Start cup ('+(n+(ocfg.ai?4-n:0))+' bubbles)',share:'Play Bubble Drop with me.',
+  intro:'Up to 4 players, each on their own phone or computer. One of you hosts and gets a code; the others join with it. Online cups don\'t count towards your league.'},
+ cls:{h:'h3',btn:'ob',ghost:'ob gh',field:'fld',code:'fld code',big:'bigcode',err:'err',join:'jr'},
+ extra:()=>{const pill=(k,v,l)=>'<button data-'+k+'="'+v+'" class="'+(String(ocfg[k])===String(v)?'on':'')+'">'+l+'</button>';
+  return '<div class="pills">'+pill('ai','true','Computer bubbles fill empty seats')+pill('ai','false','Just us')+'</div>'+(ocfg.ai?'<div class="pills">'+SKILL.map((x,i)=>pill('skill',i,x[0])).join('')+'</div>':'')},
+ note:n=>{const ai=ocfg.ai?4-n:0;return n>1?'<p>'+(ai?'Plus '+ai+' computer bubble'+(ai>1?'s':'')+' ('+SKILL[ocfg.skill][0].toLowerCase()+').':'No computer bubbles.')+'</p>':''},
+ dot:p=>p.col,
+ hello:()=>({col:ALL[0].col}),
+ admit:(p,m,players)=>{const taken=players.map(x=>x.col);let col=String(m.col||'');if(!COLS.some(c=>c[0]===col)||taken.includes(col))col=COLS.map(c=>c[0]).find(c=>!taken.includes(c));p.col=col},
+ onSession:s=>{O=s},
+ onStart:()=>hostStart(),
+ onAgain:()=>{if(state==='cup')hostStart();else hostRound()},
+ onMessage:(m,id)=>onNet(m,id),
+ onLeave:id=>{const r=R.find(x=>x.id===id);if(r){r.gone=true;r.out=true}table();if(showing())standings(pend)},
+ onReady:()=>{if(showing())standings(pend)},
+ onEnd:()=>{pause=0},
+ onBack:()=>{
+  onPanel=false;pause=0;fx=null;conf=[];state='menu';msg='';sub='';round=0;setRoster();R.forEach(r=>{r.hp=100;r.pts=0;r.out=false;r.land=null;r.startAt=null;r.alt=H});
+  ov.hidden=true;act.style.visibility='';act.textContent='Start cup';table();
+ },
+});
+function netSend(m){m.n=round;if(O.role==='host')m.id=O.me;lob.send(m)}
 function onNet(m,from){
  if(O.role==='host'){
-  if(m.t==='hi'&&!O.inCup&&!O.pid.has(from)){
-   const used=O.players.map(p=>p.id),id=['h1','h2','h3'].find(x=>!used.includes(x));if(!id)return;
-   let col=String(m.col||'');const taken=O.players.map(p=>p.col);if(!COLS.some(c=>c[0]===col)||taken.includes(col))col=COLS.map(c=>c[0]).find(c=>!taken.includes(c));
-   O.pid.set(from,id);O.players.push({id,name:String(m.name||'Bubble').slice(0,14),col});O.room.send({t:'welcome',me:id},from);sendLobby();return hostLobby();
-  }
-  const id=O.pid.get(from);if(!id)return;
-  if(m.t==='again')return again(id);
-  if(m.t==='jump'||m.t==='chute'||m.t==='landed'){m.id=id;O.room.send(m);return ev(m)}
+  if(m.t==='jump'||m.t==='chute'||m.t==='landed'){m.id=from;lob.send(m);ev(m)}
   return;
  }
- if(m.t==='welcome'){O.me=m.me;return}
- if(m.t==='lobby'){O.players=m.players;if(!O.inCup)guestLobby();return}
- if(m.t==='cup'){O.me=m.me;O.skill=m.skill;O.players=m.players;return startCup(m.roster)}
+ if(m.t==='cup'){O.skill=m.skill;return startCup(m.roster)}
  if(m.t==='round')return newRound(m.plan);
  if(m.t==='res'&&m.n===round&&state==='fall'){m.rows.forEach(x=>{const r=R.find(q=>q.id===x.id);if(r)Object.assign(r,x)});return roundOver()}
- if(m.t==='left'){const r=R.find(x=>x.id===m.id);if(r){r.gone=true;r.out=true}delete O.ready[m.id];table();if(!ov.hidden&&!pause&&(state==='round'||state==='cup'))standings(pend);return}
- if(m.t==='ready'){O.ready=Object.fromEntries(m.ids.map(i=>[i,1]));if(!ov.hidden&&!pause&&(state==='round'||state==='cup'))standings(pend);return}
  if(m.t==='jump'||m.t==='chute'||m.t==='landed')ev(m);
 }
 // Another player's jump, parachute or landing, for the round in play.
@@ -438,56 +394,31 @@ function ev(m){
  if(m.t==='landed')r.ok=true;
 }
 function startCup(roster){
- onPanel=false;O.inCup=true;O.ready={};fx=null;conf=[];round=0;pause=0;
+ onPanel=false;O.ready={};fx=null;conf=[];round=0;pause=0;
  const mine=roster.find(x=>x.id===O.me),rest=roster.filter(x=>x.id!==O.me);
  R.splice(0,R.length,...[mine,...rest].map(x=>({id:x.id,name:x.name,col:x.col,ai:!!x.ai,me:x.id===O.me?1:0,hp:100,pts:0,out:false,popped:false,sdmg:0,wins:0,best:null})));
  table();if(O.role==='host')hostRound();
 }
 function hostStart(){
- O.players=O.players.filter(p=>!p.gone);O.room.lock(true);
+ lob.begin();
  const taken=O.players.map(p=>p.col),roster=O.players.map(p=>({id:p.id,name:p.name,col:p.col}));
  if(ocfg.ai)AIN.slice(0,4-roster.length).forEach(([n,c],i)=>{if(taken.includes(c))c=COLS.map(x=>x[0]).find(x=>!taken.includes(x));taken.push(c);roster.push({id:'a'+(i+1),name:n,col:c,ai:1})});
  O.skill=SKILL[ocfg.skill][1];
- for(const [pid,id] of O.pid)O.room.send({t:'cup',me:id,roster,skill:O.skill,players:O.players},pid);
+ lob.send({t:'cup',roster,skill:O.skill});
  startCup(roster);
 }
 function hostRound(){
  O.ready={};newRound();
- O.room.send({t:'round',plan:{goAt,ai:R.filter(r=>r.ai&&r.startAt!=null).map(r=>({id:r.id,rel:r.startAt-goAt,slip:r.slip,dep:r.deployAt}))}});
+ lob.send({t:'round',plan:{goAt,ai:R.filter(r=>r.ai&&r.startAt!=null).map(r=>({id:r.id,rel:r.startAt-goAt,slip:r.slip,dep:r.deployAt}))}});
 }
-function hostRes(){O.room.send({t:'res',n:round,rows:R.map(r=>({id:r.id,land:r.land,dmg:r.dmg,hp:r.hp,out:r.out,popped:r.popped,timedOut:r.timedOut,impact:r.impact}))})}
-const here=()=>R.filter(r=>!r.ai&&!r.gone).map(r=>r.id);
-const allReady=()=>here().every(i=>O.ready[i]);
-function nextUp(){if(state==='cup')hostStart();else hostRound()}
-function again(id,now){
- O.ready[id]=1;
- if(O.role==='guest'){if(id===O.me)O.room.send({t:'again'});return standings(pend)}
- O.room.send({t:'ready',ids:Object.keys(O.ready)});
- if(now||allReady())return nextUp();
- standings(pend);
-}
-function readyHtml(){
- const nm=i=>{const r=R.find(x=>x.id===i);return r?esc(r.name):''},wait=here().filter(i=>!O.ready[i]),lbl=state==='cup'?'Play again':'Next round';
- if(!O.ready[O.me])return '<button id="nr" class="ob" data-o="ready">'+lbl+'</button>'+(wait.length<here().length?'<p>Ready: '+here().filter(i=>O.ready[i]).map(nm).join(', ')+'</p>':'');
- return '<p>Waiting for '+wait.map(nm).join(', ')+'…</p>'+(O.role==='host'?'<button class="ob gh" data-o="now">Start now</button>':'');
-}
-document.getElementById('onl').addEventListener('click',()=>onMenu());
+function hostRes(){lob.send({t:'res',n:round,rows:R.map(r=>({id:r.id,land:r.land,dmg:r.dmg,hp:r.hp,out:r.out,popped:r.popped,timedOut:r.timedOut,impact:r.impact}))})}
+const readyHtml=()=>lob.readyHtml(state==='cup'?'Play again':'Next round');
+document.getElementById('onl').addEventListener('click',()=>{onPanel=true;lob.menu()});
 ov.addEventListener('click',e=>{
- const b=e.target.closest('[data-o],[data-ai],[data-skill]');if(!b)return;
- if(b.dataset.ai){ocfg.ai=b.dataset.ai==='true';return onMenu()}
- if(b.dataset.skill){ocfg.skill=+b.dataset.skill;return onMenu()}
- const k=b.dataset.o;
- if(k==='host')return goOnline('host');
- if(k==='join')return goOnline('guest');
- if(k==='back'){onPanel=false;if(O)return leaveOnline();ov.hidden=true;act.style.visibility='';return table()}
- if(k==='leave')return leaveOnline();
- if(k==='start')return hostStart();
- if(k==='ready')return again(O.me);
- if(k==='now')return again(O.me,true);
- if(k==='share'&&O&&O.link)return MGNet.share(O.link,'Play Bubble Drop with me. Code: '+O.code).then(r=>{const m=document.getElementById('oMsg');if(m&&r==='copied')m.textContent='Link copied.'});
+ const b=e.target.closest('[data-ai],[data-skill]');if(!b)return;
+ if(b.dataset.ai){ocfg.ai=b.dataset.ai==='true';return lob.menu()}
+ if(b.dataset.skill){ocfg.skill=+b.dataset.skill;return lob.menu()}
 });
-ov.addEventListener('input',e=>{if(e.target.id==='oName')ocfg.name=e.target.value;if(e.target.id==='oCode')ocfg.code=e.target.value=MGNet.clean(e.target.value).slice(0,4)});
-ov.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='oCode')goOnline('guest')});
 
 let W=0,Hh=0,dpr=1;
 function resize(){dpr=devicePixelRatio||1;W=cv.clientWidth;Hh=cv.clientHeight;cv.width=W*dpr;cv.height=Hh*dpr}
@@ -596,7 +527,7 @@ function swUI(){swEl.innerHTML=COLS.map(([c,n])=>'<button style="background:'+c+
 swEl.addEventListener('click',e=>{const b=e.target.closest('button');if(b){setCol(b.dataset.c,true);b.blur()}});
 try{const c=localStorage.getItem('bd-col');if(c&&COLS.some(x=>x[0]===c))setCol(c,false)}catch(e){}
 swUI();
-setRoster();R.forEach(r=>{r.hp=100;r.pts=0});table();requestAnimationFrame(loop);if(ocfg.code)onMenu();
+setRoster();R.forEach(r=>{r.hp=100;r.pts=0});table();requestAnimationFrame(loop);if(lob.invited){onPanel=true;lob.menu()}
 window.__bd={live:()=>({state,clock,goAt,R,O,round,pause})};
 }
 </script>

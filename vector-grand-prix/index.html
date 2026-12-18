@@ -21,7 +21,7 @@ button,select{font:600 16px Barlow,system-ui,sans-serif;min-height:44px;border-r
 button:focus-visible,select:focus-visible,canvas:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
-<script src="../back.js" defer></script><script src="../net.js"></script>
+<script src="../back.js" defer></script><script src="../net.js"></script><script src="../lobby.js"></script>
 </head>
 <body>
 <style>
@@ -573,7 +573,7 @@ function say(ev){
 }
 function tryMove(p){
   if(anim||S.over)return;
-  if(O&&O.role==='guest'){if(O.wait)return;O.wait=true;clearAim();hover=null;O.room.send({t:'move',p});return}
+  if(O&&O.role==='guest'){if(O.wait)return;O.wait=true;clearAim();hover=null;lob.send({t:'move',p});return}
   const before=JSON.parse(JSON.stringify(S)),res=E.playerMove(S,p);
   if(!res.ok){if(res.reason==='reach')flash('Out of reach — pick a spot in the yellow fan');return}
   if(O)sendUpd(res);else hist.push(before);clearAim();hover=null;say(res.events);
@@ -611,7 +611,7 @@ function hud(){
   else if(O){$('hBestL').textContent='People';$('hBest').textContent=S.humans?S.humans.length:'–'}
   else{$('hBestL').textContent='Best';const b=getBest();$('hBest').textContent=b?fmt(b):'–'}
   $('undo').disabled=!hist.length||!!O;
-  if(O&&!S.over&&O.inRace){const h=S.queue[0];$('hint').textContent=S.cars[0].fin?'You have finished. Watching the rest of the race…':h===0?'Your move.':E.human(S,h)?`Waiting for ${S.cars[h].name}…`:'…'}
+  if(O&&!S.over&&O.inGame){const h=S.queue[0];$('hint').textContent=S.cars[0].fin?'You have finished. Watching the rest of the race…':h===0?'Your move.':E.human(S,h)?`Waiting for ${S.cars[h].name}…`:'…'}
 }
 function flash(t){const m=$('msg');m.textContent=t;m.classList.add('on');clearTimeout(msgT);msgT=setTimeout(()=>m.classList.remove('on'),2200)}
 
@@ -1039,10 +1039,10 @@ $('restart').onclick=()=>{if(O)return flash('Leave the online race first');if(!$
 $('begin').onclick=startRace;
 $('toSetup').onclick=()=>O?flash('Leave the online race first'):showSetup();
 const ghostBtn=()=>{$('ghostT').textContent='Next fan: '+(ghostOn?'on':'off');$('ghostT').setAttribute('aria-pressed',String(ghostOn))};
-$('ghostT').onclick=()=>{ghostOn=!ghostOn;store('vgp-ghost',ghostOn?'on':'off');ghostBtn();draw()};ghostBtn();$('cSetup').onclick=()=>O?leaveOnline():showSetup();
+$('ghostT').onclick=()=>{ghostOn=!ghostOn;store('vgp-ghost',ghostOn?'on':'off');ghostBtn();draw()};ghostBtn();$('cSetup').onclick=()=>O?lob.leave():showSetup();
 $('cTable').onclick=()=>$('season').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});
 $('again').onclick=()=>{
-  if(O)return again(O.me);
+  if(O)return lob.again();
   if(!champ())return startRace();
   if(cardMode==='pre')return startSeasonRace();
   if(cardMode==='final'){season=E.newSeason(settingsNow());saveSeason();seasonTable()}
@@ -1090,70 +1090,44 @@ $('runTests').onclick=()=>{
 // ---- Online: up to six people, each on their own device, plus any AI rivals from the host's setup. The host's
 // browser runs the race. On your turn your pick goes to the host, which plays it and sends every move that follows
 // to everyone. Each browser shows its own car as car 0 (the one with the fan) but keeps every car's colour.
+// The shared lobby (../lobby.js) handles the menu, codes, who's in, leaving and racing again.
 let O=null;
-const ocfg={name:load('vgp-name')||'',code:MGNet.codeFromURL()||''};
-const oesc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const clone=x=>JSON.parse(JSON.stringify(x));
 function onPanel(h){$('onBox').innerHTML=h;$('setup').classList.remove('on');$('online').classList.add('on')}
 const offPanel=()=>$('online').classList.remove('on');
-function onMenu(err){
-  const o=raceOpts(),lvn={1:'Easy',2:'Medium',3:'Hard',mixed:'Mixed'}[o.lv];
-  onPanel(`<h2>Race friends online</h2><p>Up to 6 people, each on their own phone or computer. One of you hosts and gets a code; the others join with it. The host's setup is used: <b>${tname(o.track)}</b>, ${o.laps} lap${o.laps>1?'s':''}, ${o.rivals?o.rivals+' '+lvn+' AI rival'+(o.rivals>1?'s':''):'no AI rivals'}. The grid is random.</p>
-  <input class="fld" id="oName" maxlength="14" placeholder="Your name" value="${oesc(ocfg.name)}" autocomplete="nickname" style="margin-bottom:10px">
-  ${err?`<p class="err">${oesc(err)}</p>`:''}
-  <div class="btns" style="margin-bottom:12px"><button data-o="host">Host a race</button></div>
-  <p style="margin-bottom:6px">Or join a friend's race:</p>
-  <div class="jr"><input class="fld code" id="oCode" maxlength="4" placeholder="CODE" value="${oesc(ocfg.code)}" autocomplete="off" autocapitalize="characters" spellcheck="false"><button data-o="join">Join</button></div>
-  <div class="btns"><button class="alt" data-o="back">Back to setup</button></div>`);
-}
-const whoList=()=>'<ul class="who">'+O.players.map((p,i)=>`<li><span class="sw" style="background:${col(i)}"></span>${oesc(p.name)}${p.id===O.me?' (you)':''}${p.id==='h0'?' · host':''}</li>`).join('')+'</ul>';
-function hostLobby(){
-  if(!O.code)return onPanel('<h2>Hosting</h2><p>Getting a code…</p><div class="btns"><button class="alt" data-o="leave">Cancel</button></div>');
-  const o=raceOpts(),n=O.players.length;
-  onPanel(`<h2>Your code</h2><div class="bigcode">${O.code}</div><p>Friends pick Race friends online and join with this code, or open the invite link.</p>
-  <div class="btns" style="margin-bottom:10px"><button class="alt" data-o="share">Share invite link</button></div><p id="oMsg" style="margin:0"></p>${whoList()}
-  <p>${tname(o.track)} · ${o.laps} lap${o.laps>1?'s':''} · ${n} ${n>1?'people':'person'}${o.rivals?' + '+o.rivals+' AI':''}</p>
-  <div class="btns">${n>1?'<button data-o="start">Start race</button>':''}<button class="alt" data-o="leave">${n>1?'Leave':'Cancel'}</button></div>${n>1?'':'<p style="margin:10px 0 0">Waiting for friends to join…</p>'}`);
-}
-function guestLobby(){const h=O.players.find(p=>p.id==='h0');onPanel(`<h2>${h?oesc(h.name)+'’s race':'Joined'}</h2><p>You’re in. Waiting for the host to start…</p>${whoList()}<div class="btns"><button class="alt" data-o="leave">Leave</button></div>`)}
-function goOnline(role){
-  const name=(ocfg.name.trim()||'Driver').slice(0,14),code=MGNet.clean(ocfg.code);
-  if(role==='guest'&&code.length!==4)return onMenu('Type the four-letter code your friend sees.');
-  store('vgp-name',ocfg.name);MGNet.clearURL();quiet();
-  O={role,name,me:role==='host'?'h0':null,players:role==='host'?[{id:'h0',name}]:[],pid:new Map(),room:null,ready:{},inRace:false,q:[],k:0};
-  const me=O,h={onMessage:(m,from)=>me===O&&onNet(m,from),onClose:r=>me===O&&netGone(r)};
-  if(role==='host'){h.max=6;h.onCode=(c,link)=>{if(me!==O)return;me.code=c;me.link=link;hostLobby()};h.onLeave=pid=>me===O&&dropPlayer(pid);hostLobby()}
-  else{onPanel(`<h2>Joining</h2><p>Connecting to race ${code}…</p><div class="btns"><button class="alt" data-o="leave">Cancel</button></div>`);h.onOpen=r=>{if(me===O){O.room=r;r.send({t:'hi',name})}}}
-  (role==='host'?MGNet.host('vgp',h):MGNet.join('vgp',code,h)).then(r=>{if(me===O)O.room=r;else r.close()},e=>{if(me===O){O=null;onMenu(e.message)}});
-}
-function leaveOnline(){if(O){const r=O.room;O=null;r&&r.close()}offPanel();$('dReady').hidden=true;$('oNow').hidden=true;$('cSetup').textContent='Setup';$('again').disabled=false;showSetup()}
-function netGone(r){
-  const h=O&&O.players.find(p=>p.id==='h0'),room=O&&O.room;O=null;if(room)room.close();quiet();
-  onPanel(`<h2>Race over</h2><p>${r==='lost'?'The connection dropped.':r==='full'?'That race is full.':oesc(h?h.name:'The host')+' left, so the race has ended.'}</p><div class="btns"><button data-o="back">Back to setup</button></div>`);
-}
-const sendLobby=()=>O.room.send({t:'lobby',players:O.players});
+const lob=MGLobby.create({
+  game:'vgp',max:6,nameKey:'vgp-name',defName:'Driver',show:onPanel,keepGoing:true,
+  text:{title:'Race friends online',host:'Host a race',join:"Or join a friend's race:",back:'Back to setup',thing:'race',start:()=>'Start race',share:'Race me on Vector Grand Prix.',
+    get intro(){const o=raceOpts(),lvn={1:'Easy',2:'Medium',3:'Hard',mixed:'Mixed'}[o.lv];return `Up to 6 people, each on their own phone or computer. One of you hosts and gets a code; the others join with it. The host's setup is used: <b>${tname(o.track)}</b>, ${o.laps} lap${o.laps>1?'s':''}, ${o.rivals?o.rivals+' '+lvn+' AI rival'+(o.rivals>1?'s':''):'no AI rivals'}. The grid is random.`}},
+  cls:{h:'h2',btn:'',ghost:'alt',field:'fld',code:'fld code',big:'bigcode',err:'err',row:'btns',who:'who',join:'jr'},
+  dot:(p,i)=>col(i),
+  note:n=>{const o=raceOpts();return `<p>${tname(o.track)} · ${o.laps} lap${o.laps>1?'s':''} · ${n} ${n>1?'people':'person'}${o.rivals?' + '+o.rivals+' AI':''}</p>`},
+  onSession:s=>{O=s;if(!s){$('dReady').hidden=true;$('oNow').hidden=true;$('cSetup').textContent='Setup';$('again').disabled=false}},
+  onStart:()=>hostRace(),onAgain:()=>hostRace(),
+  onMessage:(m,id)=>onNet(m,id),
+  onLeave:id=>{
+    aiTakesOver(O.role==='host'?carOf(id):Lk(carOf(id)));
+    if(O.role==='host'){O.q.push({adv:1});drain()}
+    if(S.over)readyCard();
+  },
+  onReady:()=>{if(S.over)readyCard()},
+  onEnd:()=>quiet(),
+  onBack:()=>{offPanel();showSetup()},
+});
 const carOf=hid=>O.players.findIndex(p=>p.id===hid);
-function dropPlayer(pid){
-  const hid=O.pid.get(pid);if(!hid)return;O.pid.delete(pid);delete O.ready[hid];
-  if(!O.inRace){O.players=O.players.filter(p=>p.id!==hid);sendLobby();return hostLobby()}
-  const p=O.players.find(x=>x.id===hid);if(p)p.gone=true;
-  const id=carOf(hid);O.room.send({t:'left',car:id,hid});aiTakesOver(id);
-  if(!S.over&&!anim){O.q.push({adv:1});drain()}else O.q.push({adv:1});
-  if(S.over)readyCard();
-}
 function aiTakesOver(id){const c=S.cars[id];if(!c||!S.humans)return;S.humans=S.humans.filter(x=>x!==id);c.lv=c.lv||2;if(!/\(AI\)$/.test(c.name))c.name+=' (AI)';flash(`${c.name.replace(' (AI)','')} left; the AI drives their car`);hud();draw()}
 const compact=S=>S.cars.map(c=>({pos:c.pos,hd:c.hd,sp:c.sp,prog:c.prog,idx:c.idx,fin:c.fin===Infinity?-1:c.fin,finSeq:c.finSeq,spins:c.spins,bumps:c.bumps,skip:c.skip}));
 // Host: tell everyone what happened since the last update.
-function sendUpd(log){O.room.send({t:'upd',hist:S.history.slice(O.sent),cars:compact(S),queue:S.queue,r:S.r,over:S.over,finSeq:S.finSeq,ev:log.events});O.sent=S.history.length}
+function sendUpd(log){lob.send({t:'upd',hist:S.history.slice(O.sent),cars:compact(S),queue:S.queue,r:S.r,over:S.over,finSeq:S.finSeq,ev:log.events});O.sent=S.history.length}
 function hostRace(){
   quiet();offPanel();$('setup').classList.remove('on');
-  O.players=O.players.filter(p=>!p.gone);O.room.lock(true);O.inRace=true;O.ready={};O.q=[];
+  lob.begin();O.q=[];
   const o=raceOpts(),h=O.players.length,ids=[...Array(h+o.rivals).keys()];
   for(let i=ids.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[ids[i],ids[j]]=[ids[j],ids[i]]}
   S=E.newRace({track:o.track,laps:o.laps,lv:o.lv,rivals:h-1+o.rivals,grid:ids});S.humans=[...Array(h).keys()];
   S.cars.forEach((c,i)=>{c.col=i;if(i&&i<h)c.name=O.players[i].name});
   const names=S.cars.map((c,i)=>i===0?O.name:c.name);
-  for(const [pid,hid] of O.pid)O.room.send({t:'race',S,names,k:carOf(hid)},pid);
+  lob.each(id=>lob.send({t:'race',S,names,k:carOf(id)},id));
   O.sent=S.history.length;
   const before=clone(S),log=E.advance(S);sendUpd(log);hud();play(before,log.moves);
 }
@@ -1175,64 +1149,35 @@ function applyUpd(m){
 }
 // Updates and moves wait until the current animation has finished, then play in order.
 function drain(){
-  if(!O||anim||!O.q.length)return;
+  if(!O||!O.q||anim||!O.q.length)return;
   const it=O.q.shift();
   if(O.role==='guest')return applyUpd(it);
   if(it.adv){if(S.over)return drain();const before=clone(S),log=E.advance(S);sendUpd(log);hud();return play(before,log.moves)}
   const before=clone(S),res=E.playerMove(S,it.p,it.id);
-  if(!res.ok){O.room.send({t:'bad',reason:res.reason},it.pid);return drain()}
+  if(!res.ok){lob.send({t:'bad',reason:res.reason},it.from);return drain()}
   sendUpd(res);say(res.events);play(before,res.moves);
 }
 function onNet(m,from){
   if(O.role==='host'){
-    if(m.t==='hi'&&!O.inRace&&!O.pid.has(from)){
-      const used=O.players.map(p=>p.id),id=['h1','h2','h3','h4','h5'].find(x=>!used.includes(x));if(!id)return;
-      O.pid.set(from,id);O.players.push({id,name:String(m.name||'Driver').slice(0,14)});O.room.send({t:'welcome',me:id},from);sendLobby();return hostLobby();
-    }
-    const hid=O.pid.get(from);if(!hid)return;
-    if(m.t==='again')return again(hid);
-    if(m.t==='move'&&O.inRace&&Array.isArray(m.p)&&m.p.length===2){O.q.push({id:carOf(hid),p:m.p.map(Number),pid:from});return drain()}
+    if(m.t==='move'&&O.inGame&&Array.isArray(m.p)&&m.p.length===2){O.q.push({id:carOf(from),p:m.p.map(Number),from});drain()}
     return;
   }
-  if(m.t==='welcome'){O.me=m.me;return}
-  if(m.t==='lobby'){O.players=m.players;if(!O.inRace)guestLobby();return}
-  if(m.t==='race'){quiet();offPanel();$('setup').classList.remove('on');O.k=m.k;O.inRace=true;O.ready={};O.q=[];O.wait=false;S=relabel(m.S,m.k,m.names);hud();draw();return}
+  if(m.t==='race'){quiet();offPanel();$('setup').classList.remove('on');O.k=m.k;O.q=[];O.wait=false;S=relabel(m.S,m.k,m.names);hud();draw();return}
   if(m.t==='upd'){O.q.push(m);return drain()}
   if(m.t==='bad'){O.wait=false;flash('That move was not allowed. Try again.');hud();return draw()}
-  if(m.t==='left'){const p=O.players.find(x=>x.id===m.hid);if(p)p.gone=true;delete O.ready[m.hid];aiTakesOver(Lk(m.car));if(S.over)readyCard();return}
-  if(m.t==='ready'){O.ready=Object.fromEntries(m.ids.map(i=>[i,1]));if(S.over)readyCard();return}
-}
-const present=()=>O.players.filter(p=>!p.gone).map(p=>p.id);
-function again(hid,now){
-  O.ready[hid]=1;
-  if(O.role==='guest'){if(hid===O.me)O.room.send({t:'again'});return readyCard()}
-  O.room.send({t:'ready',ids:Object.keys(O.ready)});
-  if(now||present().every(i=>O.ready[i]))return hostRace();
-  readyCard();
 }
 function readyCard(){
-  const nm=i=>{const p=O.players.find(x=>x.id===i);return p?p.name:''},wait=present().filter(i=>!O.ready[i]),mine=!!O.ready[O.me];
-  $('again').textContent=mine?'Ready':'Race again';$('again').disabled=mine;$('cSetup').textContent='Leave';$('cSetup').hidden=false;$('watch').hidden=false;
-  $('dReady').hidden=false;$('dReady').textContent=present().length<2?'Everyone else has left.':mine?`Waiting for ${wait.map(nm).join(', ')}…`:(wait.length<present().length?`Ready: ${present().filter(i=>O.ready[i]).map(nm).join(', ')}`:'');
-  $('oNow').hidden=!(O.role==='host'&&mine&&wait.length);
+  const r=lob.readyInfo();
+  $('again').textContent=r.mine?'Ready':'Race again';$('again').disabled=r.mine;$('cSetup').textContent='Leave';$('cSetup').hidden=false;$('watch').hidden=false;
+  $('dReady').hidden=false;$('dReady').textContent=r.alone?'Everyone else has left.':r.mine?`Waiting for ${r.waiting.join(', ')}…`:r.ready.length?`Ready: ${r.ready.join(', ')}`:'';
+  $('oNow').hidden=!r.force;
 }
-$('oNow').onclick=()=>O&&again(O.me,true);
-$('onl').onclick=()=>onMenu();
-$('online').addEventListener('click',e=>{
-  const b=e.target.closest('[data-o]');if(!b)return;const k=b.dataset.o;
-  if(k==='host')return goOnline('host');
-  if(k==='join')return goOnline('guest');
-  if(k==='back'){if(O)return leaveOnline();offPanel();return showSetup()}
-  if(k==='leave')return leaveOnline();
-  if(k==='start')return hostRace();
-  if(k==='share'&&O&&O.link)return MGNet.share(O.link,'Race me on Vector Grand Prix. Code: '+O.code).then(r=>{const m=$('oMsg');if(m&&r==='copied')m.textContent='Link copied.'});
-});
-$('online').addEventListener('input',e=>{if(e.target.id==='oName')ocfg.name=e.target.value;if(e.target.id==='oCode')ocfg.code=e.target.value=MGNet.clean(e.target.value).slice(0,4)});
-$('online').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='oCode')goOnline('guest')});
+$('oNow').onclick=()=>lob.again(true);
+$('onl').onclick=()=>lob.menu();
 window.__vgp={live:()=>({S,O,anim:!!anim}),tryMove:p=>tryMove(p)};
 
 season=loadSeason();
-showSetup();seasonTable();size();if(ocfg.code)onMenu();
+showSetup();seasonTable();size();if(lob.invited)lob.menu();
 }
 </script>
 </body>

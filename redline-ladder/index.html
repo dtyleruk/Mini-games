@@ -96,7 +96,7 @@ ol .lh{font:700 15px "Barlow Condensed",sans-serif;color:var(--muted);margin-top
 .err{color:var(--red);font-weight:600;margin:8px 0 0}
 .lbl{font:600 14px "Barlow Condensed",sans-serif;color:var(--muted);margin:12px 0 0}
 @media(max-width:640px){#online{position:fixed;z-index:1001;background:rgba(20,18,16,.6)}}
-</style><script src="../back.js" defer></script><script src="../net.js"></script>
+</style><script src="../back.js" defer></script><script src="../net.js"></script><script src="../lobby.js"></script>
 </head><body>
 <header class="top"><div class="wrap"><h1>Redline <b>Ladder</b></h1><p>Launch on green, shift on the light, climb the ladder.</p><span class="cash" id="cash">£0</span><button class="ghost" id="snd">Sound on</button></div></header>
 <main class="wrap">
@@ -232,7 +232,7 @@ if(state=='idle'){if(!$('#intro').hidden)startRace();return}
 if(state!='run')return;
 queue.push((performance.now()-clock0)/1000)}
 function handle(tp){
-if(dq)return;if(O&&O.race)O.room.send({t:'in',tp,at:t});if(!P.launched){launch(P,tp);if(P.foul){pop('Red light · DQ','#ff4b3e');beep(220,.5)}else pop('R/T '+P.react.toFixed(3),'#fff');setAct();return}
+if(dq)return;if(O&&O.race)lob.send({t:'in',tp,at:t});if(!P.launched){launch(P,tp);if(P.foul){pop('Red light · DQ','#ff4b3e');beep(220,.5)}else pop('R/T '+P.react.toFixed(3),'#fff');setAct();return}
 const q=shift(P);if(q)pop(q=='Golden'?'Golden!':q,q=='Golden'?'#ffd23f':q=='Perfect'?'#5df08a':q=='Good'?'#d6f56b':'#ffb020')}
 function pop(text,col){pops.push({text,col,a:0})}
 function setAct(){const b=$('#act');b.classList.toggle('on',state=='run');b.textContent=P&&P.launched?'Shift':'Launch'}
@@ -477,65 +477,46 @@ render();requestAnimationFrame(frame)}
 // ---- Online: a heads-up race against a friend. Each browser drives its own car on its own clock and sends the
 // moments of its launch and shifts; the other side replays them on the rival car. The physics is deterministic, so
 // the replay matches; each driver's own times are the official ones. The host picks the tree timing for both.
+// The shared lobby (../lobby.js) handles the menu, codes, leaving and racing again.
 let O=null;
-const NKEY='redline-ladder-name',TOP={eng:5,box:4,tyre:4,wt:3};
-const ocfg={name:'',code:MGNet.codeFromURL()||'',same:null,err:''};
-try{ocfg.name=localStorage.getItem(NKEY)||''}catch(e){}
+const TOP={eng:5,box:4,tyre:4,wt:3},ocfg={same:null};
 const oesc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const over=()=>O&&O.race?netFinish():finish();
 const mySpec=()=>({...(O&&O.same?specOf(carOf(O.same),TOP):pSpec()),name:'You'});
+const rival=()=>O&&O.players.find(p=>p.id!==O.me);
+const fname=()=>{const p=rival();return p?p.name:'Friend'};
 function onPanel(html){$('#intro').hidden=true;$('#result').hidden=true;$('#onBox').innerHTML=html;$('#online').hidden=false}
-function onMenu(){
-  if(state=='run')return;
-  const pill=(v,l)=>`<button data-same="${v}" class="${String(ocfg.same)==v?'on':''}">${l}</button>`;
-  onPanel(`<h2>Race a friend</h2><p class="sub">A heads-up race against someone on another phone or computer. Online races don't pay out or count towards the ladder.</p>
-  <input class="fld" id="oName" maxlength="14" placeholder="Your name" value="${oesc(ocfg.name)}" autocomplete="nickname">
-  <p class="lbl">Cars (the host decides)</p>
-  <div class="pills">${pill('null','Our own cars')}${CARS.map(c=>pill(c.id,'Both in '+(/^[AEIOU]/.test(c.name)?'an ':'a ')+c.name)).join('')}</div>
-  <p class="hint" style="margin:0">${ocfg.same?'You both drive a fully upgraded '+carOf(ocfg.same).name+', so it comes down to driving.':'Each of you brings the car and upgrades from your own garage.'}</p>
-  ${ocfg.err?`<p class="err">${oesc(ocfg.err)}</p>`:''}
-  <div class="row"><button data-o="host">Host a race</button></div>
-  <p class="lbl">Or join a friend's race</p>
-  <div class="row" style="margin-top:6px"><input class="fld code" id="oCode" maxlength="4" placeholder="CODE" value="${oesc(ocfg.code)}" autocomplete="off" autocapitalize="characters" spellcheck="false"><button data-o="join" style="flex:0 0 auto">Join</button></div>
-  <div class="row"><button class="ghost" data-o="back">Back to the ladder</button></div>`);
-}
-function goOnline(role){
-  const name=(ocfg.name.trim()||'Driver').slice(0,14),code=MGNet.clean(ocfg.code);
-  if(role==='guest'&&code.length!==4){ocfg.err='Type the four-letter code your friend sees.';return onMenu()}
-  ocfg.err='';try{localStorage.setItem(NKEY,ocfg.name)}catch(e){}MGNet.clearURL();
-  O={role,name,fname:'Friend',room:null,same:role==='host'?ocfg.same:null,race:null,ready:{},score:[0,0],oppSpec:null};
-  const me=O,h={onMessage:m=>me===O&&onNet(m),onClose:r=>me===O&&netGone(r)};
-  if(role==='host'){
-    onPanel('<h2>Hosting</h2><p class="sub">Getting a code…</p><div class="row"><button class="ghost" data-o="leave">Cancel</button></div>');
-    h.onCode=(c,link)=>{if(me!==O)return;me.link=link;me.code=c;onPanel(`<h2>Your code</h2><div class="bigcode">${c}</div><p class="sub">Your friend picks Race a friend online and joins with this code, or opens the invite link.</p><div class="row"><button data-o="share">Share invite link</button><button class="ghost" data-o="leave">Cancel</button></div><p class="hint" id="oMsg">Waiting for your friend…</p>`)};
-    h.onJoin=()=>{};
-    h.onLeave=()=>me===O&&netGone('left');
-  }else{
-    onPanel(`<h2>Joining</h2><p class="sub">Connecting to race ${code}…</p><div class="row"><button class="ghost" data-o="leave">Cancel</button></div>`);
-    h.onOpen=r=>{if(me===O){O.room=r;r.send({t:'hi',name,spec:mySpec()})}};
-  }
-  (role==='host'?MGNet.host('rl',h):MGNet.join('rl',code,h)).then(r=>{if(me===O)O.room=r;else r.close()},e=>{if(me===O){O=null;ocfg.err=e.message;onMenu()}});
-}
-function leaveOnline(){if(O){const r=O.room;O=null;r&&r.close()}state='idle';dq=null;setup();$('#online').hidden=true;toPits()}
-function netGone(r){
-  const who=O?O.fname:'Your friend';const r0=O&&O.room;O=null;if(r0)r0.close();
-  state=state=='run'?'done':state;setAct();
-  onPanel(`<h2>Race over</h2><p class="sub">${r==='lost'?'The connection dropped.':r==='full'?'That race already has two drivers.':oesc(who)+' left.'}</p><div class="row"><button data-o="back">Back to the ladder</button></div>`);
-}
+const lob=MGLobby.create({
+  game:'rl',max:2,nameKey:'redline-ladder-name',defName:'Driver',show:onPanel,auto:true,
+  text:{title:'Race a friend online',host:'Host a race',join:"Or join a friend's race",back:'Back to the ladder',thing:'race',share:'Race me on Redline Ladder.',
+    intro:"A heads-up race against someone on another phone or computer. Online races don't pay out or count towards the ladder."},
+  cls:{h:'h2',p:'sub',btn:'',ghost:'ghost',field:'fld',code:'fld code',big:'bigcode',err:'err',row:'row'},
+  extra:()=>{
+    const pill=(v,l)=>`<button data-same="${v}" class="${String(ocfg.same)==v?'on':''}">${l}</button>`;
+    return `<p class="lbl">Cars (the host decides)</p><div class="pills">${pill('null','Our own cars')}${CARS.map(c=>pill(c.id,'Both in '+(/^[AEIOU]/.test(c.name)?'an ':'a ')+c.name)).join('')}</div>
+    <p class="hint" style="margin:0 0 12px">${ocfg.same?'You both drive a fully upgraded '+carOf(ocfg.same).name+', so it comes down to driving.':'Each of you brings the car and upgrades from your own garage.'}</p>`},
+  hello:()=>({spec:{...pSpec(),name:'You'}}),
+  admit:(p,m)=>{p.spec=m.spec},
+  onSession:s=>{O=s;if(s){s.score=[0,0];s.same=s.role==='host'?ocfg.same:null;s.race=null}},
+  onStart:()=>hostGo(),onAgain:()=>hostGo(),
+  onMessage:m=>onNet(m),
+  onReady:()=>showNet(),
+  onEnd:()=>{state=state=='run'?'done':state;setAct()},
+  onBack:()=>{state='idle';dq=null;setup();$('#online').hidden=true;toPits()},
+});
 // The host starts each race once both drivers are ready, and picks the tree timing for both.
 function hostGo(){
+  lob.begin();
   const amb=1.1+1.0+rnd()*1.4,tree={pre:.35,stage:1.1,amb,green:amb+1.5+rnd()*.45};
-  O.room.send({t:'race',tree,same:O.same});begin(tree);
+  lob.send({t:'race',tree,same:O.same});begin(tree);
 }
 function begin(tree){
   O.ready={};
-  const opp=O.same?specOf(carOf(O.same),TOP):O.oppSpec;
-  O.race={me:{...mySpec()},opp:{...opp,name:O.fname,col:'#2f6fb3',stripe:true,num:''},oppIn:[],oppQ:[],mine:null,theirs:null};
+  const r=rival(),opp=O.same?specOf(carOf(O.same),TOP):r.spec;
+  O.race={me:{...mySpec()},opp:{...opp,name:fname(),col:'#2f6fb3',stripe:true,num:''},oppIn:[],oppQ:[],mine:null,theirs:null};
   startRace(tree);
 }
 function onNet(m){
-  if(m.t==='hi'){O.fname=String(m.name||'Friend').slice(0,14);O.oppSpec=m.spec;if(O.role==='host'){O.room.send({t:'hi',name:O.name,spec:mySpec(),same:O.same});hostGo()}else O.same=m.same;return}
-  if(m.t==='ready'){O.oppSpec=m.spec||O.oppSpec;O.ready.them=1;if(O.role==='host'&&O.ready.me)return hostGo();return showNet()}
   if(m.t==='race'){O.same=m.same;return begin(m.tree)}
   if(!O.race)return;
   if(m.t==='in'){
@@ -558,12 +539,13 @@ function replayOpp(until){
 }
 const report=c=>({launched:c.launched,foul:c.foul,react:c.react,et:c.et,finT:c.finT,t60:c.t60,trap:c.trap,shifts:c.shifts});
 function netFinish(){
-  state='done';setAct();O.race.mine=report(P);O.room.send({t:'fin',r:O.race.mine});showNet();
+  state='done';setAct();O.race.mine=report(P);lob.send({t:'fin',r:O.race.mine});showNet();
 }
 function judge(p,a){
-  if(p.foul&&a.foul)return p.react>a.react?[1,'You both red-lit, but '+O.fname+' went first.']:p.react<a.react?[0,'You both red-lit, and you went first.']:[.5,'You both red-lit at the same moment.'];
+  const f=fname();
+  if(p.foul&&a.foul)return p.react>a.react?[1,'You both red-lit, but '+f+' went first.']:p.react<a.react?[0,'You both red-lit, and you went first.']:[.5,'You both red-lit at the same moment.'];
   if(p.foul)return[0,'Red light: you left '+(-p.react).toFixed(3)+' s before green. Disqualified.'];
-  if(a.foul)return[1,O.fname+' left '+(-a.react).toFixed(3)+' s before green and was disqualified.'];
+  if(a.foul)return[1,f+' left '+(-a.react).toFixed(3)+' s before green and was disqualified.'];
   if(!p.launched&&!a.launched)return[.5,'Nobody left the line.'];
   if(!p.launched)return[0,'You never left the line.'];
   const pf=p.finT??Infinity,af=a.launched?a.finT??Infinity:Infinity;
@@ -572,39 +554,26 @@ function judge(p,a){
 }
 function showNet(){
   if(!O||!O.race||state!='done')return;
-  const p=O.race.mine,a=O.race.theirs;
-  if(!a){$('#rHead').textContent='Finished';$('#rHead').className='';$('#rWhy').textContent='Waiting for '+O.fname+'’s time…';$('#rBody').innerHTML='';$('#rShifts').textContent='';$('#rCash').textContent='';$('#rBtns').innerHTML='';$('#result').hidden=false;return}
+  const p=O.race.mine,a=O.race.theirs,f=fname();
+  if(!a){$('#rHead').textContent='Finished';$('#rHead').className='';$('#rWhy').textContent='Waiting for '+f+'’s time…';$('#rBody').innerHTML='';$('#rShifts').textContent='';$('#rCash').textContent='';$('#rBtns').innerHTML='';$('#result').hidden=false;return}
   if(!O.race.scored){O.race.scored=1;const [w]=judge(p,a);if(w===1)O.score[0]++;else if(w===0)O.score[1]++}
   const [w,why]=judge(p,a);
   $('#rHead').textContent=w===1?'You win':w===0?(p.foul?'Disqualified':'Beaten'):'Draw';$('#rHead').className=w===1?'win':w===0?'lose':'';
-  $('#rWhy').textContent=why;$('#rRival').textContent=O.fname;
-  const f=(v,d=3)=>v==null?'–':v.toFixed(d),tot=x=>x.et!=null&&!x.foul?f(x.react+x.et):'–',mph=x=>x.trap&&!x.foul?f(x.trap*2.23694,1)+' mph':'–';
-  const rows=[['Reaction',f(p.react),f(a.react)],['60 ft',f(p.t60),f(a.t60)],['Elapsed time',f(p.et),f(a.et)],['Total time',tot(p),tot(a)],['Trap speed',mph(p),mph(a)]];
+  $('#rWhy').textContent=why;$('#rRival').textContent=f;
+  const fx=(v,d=3)=>v==null?'–':v.toFixed(d),tot=x=>x.et!=null&&!x.foul?fx(x.react+x.et):'–',mph=x=>x.trap&&!x.foul?fx(x.trap*2.23694,1)+' mph':'–';
+  const rows=[['Reaction',fx(p.react),fx(a.react)],['60 ft',fx(p.t60),fx(a.t60)],['Elapsed time',fx(p.et),fx(a.et)],['Total time',tot(p),tot(a)],['Trap speed',mph(p),mph(a)]];
   $('#rBody').innerHTML=rows.map(r=>`<tr${r[0]=='Total time'?' style="font-weight:600"':''}><td>${r[0]}</td><td class="n">${r[1]}</td><td class="n">${r[2]}</td></tr>`).join('');
   $('#rShifts').textContent=p.shifts.length?'Your shifts: '+p.shifts.map((q,i)=>(i+1)+'→'+(i+2)+' '+q.toLowerCase()).join(', '):'';
-  $('#rCash').textContent='Series: you '+O.score[0]+' – '+O.score[1]+' '+O.fname;
-  $('#rBtns').innerHTML=O.ready.me?`<p class="hint" style="margin:0">Waiting for ${oesc(O.fname)}…</p><button class="ghost" data-o="leave">Leave</button>`:`<button data-o="again">Race again</button><button class="ghost" data-o="leave">Leave</button>${O.ready.them?`<p class="hint" style="flex-basis:100%;margin:0">${oesc(O.fname)} is ready.</p>`:''}`;
+  $('#rCash').textContent='Series: you '+O.score[0]+' – '+O.score[1]+' '+f;
+  const r=lob.readyInfo();
+  $('#rBtns').innerHTML=r.mine?`<p class="hint" style="margin:0">Waiting for ${oesc(f)}…</p><button class="ghost" data-lob="leave">Leave</button>`:`<button data-lob="again">Race again</button><button class="ghost" data-lob="leave">Leave</button>${r.ready.length?`<p class="hint" style="flex-basis:100%;margin:0">${oesc(f)} is ready.</p>`:''}`;
   $('#result').hidden=false;
 }
-function again(){
-  O.ready.me=1;
-  if(O.role==='host'){if(O.ready.them)return hostGo()}else O.room.send({t:'ready',spec:mySpec()});
-  showNet();
-}
-$('#onl').onclick=()=>onMenu();
+$('#onl').onclick=()=>{if(state!='run')lob.menu()};
 document.addEventListener('click',e=>{
-  const b=e.target.closest('[data-o],[data-same]');if(!b||!b.closest('#stage'))return;
-  if(b.dataset.same){ocfg.same=b.dataset.same==='null'?null:b.dataset.same;return onMenu()}
-  const k=b.dataset.o;
-  if(k==='host')return goOnline('host');
-  if(k==='join')return goOnline('guest');
-  if(k==='back'){ocfg.err='';$('#online').hidden=true;return toPits()}
-  if(k==='leave')return leaveOnline();
-  if(k==='again')return again();
-  if(k==='share'&&O&&O.link)return MGNet.share(O.link,'Race me on Redline Ladder. Code: '+O.code).then(r=>{const m=$('#oMsg');if(m&&r==='copied')m.textContent='Link copied. Waiting for your friend…'});
+  const b=e.target.closest('[data-same]');if(!b||!b.closest('#stage'))return;
+  ocfg.same=b.dataset.same==='null'?null:b.dataset.same;lob.menu();
 });
-document.addEventListener('input',e=>{if(e.target.id==='oName')ocfg.name=e.target.value;if(e.target.id==='oCode')ocfg.code=e.target.value=MGNet.clean(e.target.value).slice(0,4)});
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='oCode')goOnline('guest')});
 
 // input
 addEventListener('keydown',e=>{if(e.repeat)return;if(e.code=='Space'||e.code=='ArrowUp'||e.code=='Enter'){if(state=='run'){e.preventDefault();press()}else if(state=='idle'&&!$('#intro').hidden&&(e.code=='Space'||e.code=='ArrowUp')&&!(document.activeElement&&document.activeElement.tagName=='BUTTON')){e.preventDefault();press()}}});
@@ -615,7 +584,7 @@ document.addEventListener('visibilitychange',()=>{if(AC&&document.hidden)AC.susp
 
 $('#keep').onclick=()=>{$('#reset').open=false};
 $('#wipe').onclick=()=>{if(state=='run')return;S={cash:0,car:'fastback',cars:{fastback:fresh()},prog:0,best:null,sound:S.sound};sel=0;save();$('#reset').open=false;toPits();pop('Progress reset','#fff')};
-setup();renderPits();requestAnimationFrame(frame);if(ocfg.code)onMenu();
+setup();renderPits();requestAnimationFrame(frame);if(lob.invited)lob.menu();
 window.__rl={CARS,specOf,audio:()=>AC&&AC.state,simulate,RIVALS,UP,OPT,pSpec,live:()=>({state,t,T,P,A,O,dq}),replay:x=>replayOpp(x)};
 }
 </script>
