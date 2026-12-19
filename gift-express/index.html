@@ -95,7 +95,7 @@ kbd{font:700 13px system-ui,sans-serif;border:1px solid var(--line);border-botto
  <div class="card"><h3>Controls</h3><ul>
   <li><b>Touch:</b> press and drag to aim, let go to fire. Tap the cannon to swap.</li>
   <li><b>Mouse:</b> point to aim, click to fire. Click the cannon or right-click to swap.</li>
-  <li><b>Aim: pull back</b> (button under the board): press anywhere, drag backwards like a slingshot, and let go to fire. Your finger stays out of the way. A short drag cancels the shot.</li>
+  <li><b>Aim: from behind</b> (button under the board): the cannon faces directly away from your finger or mouse, so put your finger behind the cannon to aim and it never covers the target. Let go (or click) to fire.</li>
   <li><b>Keys:</b> <kbd>←</kbd> <kbd>→</kbd> aim, <kbd>Space</kbd> fire, <kbd>X</kbd> or <kbd>↓</kbd> swap, <kbd>P</kbd> pause.</li>
   <li>Each gift has a shape as well as a colour: hearts are red, stars blue, trees green, suns yellow, diamonds purple and squares orange.</li>
  </ul></div>
@@ -527,10 +527,10 @@ function drawCannon(){
  // aim guide
  if(G.phase==='run'||G.phase==='intro'){const r=E.rayHit(G,a,900);ctx.save();ctx.rotate(a);ctx.setLineDash([2,9]);ctx.lineCap='round';ctx.lineWidth=4;
   ctx.strokeStyle=G.cur===RB?'#ffffffcc':E.COLORS[G.cur].c+'bb';ctx.beginPath();ctx.moveTo(K.MUZZLE+6,0);ctx.lineTo(r.d,0);ctx.stroke();ctx.setLineDash([]);ctx.restore()}
- // slingshot band while pulling back
- if(aiming&&aiming.back&&aiming.pull>=4){const d=30+aiming.pull*.6,bx=-Math.cos(a)*d,by=-Math.sin(a)*d,nx=-Math.sin(a)*22,ny=Math.cos(a)*22,ok=aiming.pull>=PULL_MIN;
-  ctx.strokeStyle=ok?'#d62f35':'#8a94a0';ctx.lineWidth=4;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(nx,ny);ctx.lineTo(bx,by);ctx.lineTo(-nx,-ny);ctx.stroke();
-  ctx.fillStyle=ok?'#d62f35':'#8a94a0';ctx.beginPath();ctx.arc(bx,by,7,0,TAU);ctx.fill()}
+ // "from behind": an elastic band from the cannon back towards the finger
+ if(pullBack&&finger&&(aiming||G.phase==='run')){const d=Math.min(120,Math.hypot(finger.x-C.x,finger.y-C.y)),bx=-Math.cos(a)*d,by=-Math.sin(a)*d,nx=-Math.sin(a)*22,ny=Math.cos(a)*22;
+  if(d>26){ctx.strokeStyle='#d62f35';ctx.lineWidth=4;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(nx,ny);ctx.lineTo(bx,by);ctx.lineTo(-nx,-ny);ctx.stroke();
+   ctx.fillStyle='#d62f35';ctx.beginPath();ctx.arc(bx,by,7,0,TAU);ctx.fill()}}
  // next gift behind
  const nb=-30;gift(Math.cos(a)*nb,Math.sin(a)*nb,17,G.next,0);
  ctx.rotate(a);const k=-C.kick*7;
@@ -641,20 +641,20 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&G&&!paused
 // ---------- input ----------
 const toGame=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left-view.ox)/view.s,y:(e.clientY-r.top-view.oy)/view.s}};
 let aiming=null,pullBack=store.get('pullback',false);
-// Aim modes: "point" turns the cannon towards the pointer; "pull back" works like a slingshot: press anywhere,
-// drag backwards and the cannon points the opposite way, measured from where the press began.
-function aimLabel(){const b=$('#aimBtn');b.textContent=pullBack?'Aim: pull back':'Aim: point';b.setAttribute('aria-pressed',String(pullBack))}
+// Aim modes: "point" turns the cannon towards the pointer; "from behind" turns it to face directly away from
+// the pointer, so a finger behind the cannon never covers the target.
+function aimLabel(){const b=$('#aimBtn');b.textContent=pullBack?'Aim: from behind':'Aim: point';b.setAttribute('aria-pressed',String(pullBack))}
 $('#aimBtn').onclick=()=>{pullBack=!pullBack;store.set('pullback',pullBack);aimLabel()};aimLabel();
-const PULL_MIN=14,PULL_MAX=110;
-function pullTo(a,p){const dx=p.x-a.start.x,dy=p.y-a.start.y,d=Math.hypot(dx,dy);a.pull=Math.min(d,PULL_MAX);if(d>8)G.cannon.a=Math.atan2(-dy,-dx)}
-function aimTo(p){const C=G.cannon;if(Math.hypot(p.x-C.x,p.y-C.y)>8)C.a=Math.atan2(p.y-C.y,p.x-C.x)}
+let finger=null;
+function aimTo(p){const C=G.cannon,dx=p.x-C.x,dy=p.y-C.y;if(Math.hypot(dx,dy)>8)C.a=pullBack?Math.atan2(-dy,-dx):Math.atan2(dy,dx);finger=pullBack?p:null}
 const onCannon=p=>Math.hypot(p.x-G.cannon.x,p.y-G.cannon.y)<40;
 cv.addEventListener('pointerdown',e=>{audioOn();if(!G||paused||!ov.hidden)return;e.preventDefault();const p=toGame(e);
  if(e.button===2){E.swap(G);return}
  if(onCannon(p)){aiming={swap:true,id:e.pointerId};return}
- cv.setPointerCapture(e.pointerId);if(pullBack){aiming={id:e.pointerId,back:true,start:p,pull:0};return}aiming={id:e.pointerId};aimTo(p)});
-cv.addEventListener('pointermove',e=>{if(!G||paused)return;const p=toGame(e);if(aiming&&aiming.id===e.pointerId&&!aiming.swap){if(aiming.back)pullTo(aiming,p);else aimTo(p)}else if(!aiming&&!pullBack&&e.pointerType==='mouse'&&!onCannon(p))aimTo(p)});
-cv.addEventListener('pointerup',e=>{if(!aiming||aiming.id!==e.pointerId)return;const a=aiming;aiming=null;if(!G||paused)return;if(a.swap){if(onCannon(toGame(e)))E.swap(G);return}if(a.back&&a.pull<PULL_MIN)return;E.fire(G)});
+ cv.setPointerCapture(e.pointerId);aiming={id:e.pointerId};aimTo(p)});
+cv.addEventListener('pointermove',e=>{if(!G||paused)return;const p=toGame(e);if(aiming&&aiming.id===e.pointerId&&!aiming.swap)aimTo(p);else if(!aiming&&e.pointerType==='mouse'&&!onCannon(p))aimTo(p)});
+cv.addEventListener('pointerup',e=>{if(!aiming||aiming.id!==e.pointerId)return;const a=aiming;aiming=null;if(!G||paused)return;if(a.swap){if(onCannon(toGame(e)))E.swap(G);return}E.fire(G)});
+cv.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'&&!aiming)finger=null});
 cv.addEventListener('pointercancel',()=>{aiming=null});
 cv.addEventListener('contextmenu',e=>e.preventDefault());
 const held={};
