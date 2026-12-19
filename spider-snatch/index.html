@@ -107,13 +107,13 @@ const LEVELS={
 let level=LEVELS[store('level')]?store('level'):'medium';
 const L=()=>LEVELS[level];
 // medium keeps the original "best" key so earlier scores still count
-// (Endless started over when it changed to ending at 3 lost, so old times don't count)
-const bestKey=()=>level==='medium'?'best':level==='endless'?'best-endless3':'best-'+level;
+// (Endless started over when it changed to ending at 3 lost and ramping faster, so old times don't count)
+const bestKey=()=>level==='medium'?'best':level==='endless'?'best-endless4':'best-'+level;
 const mmss=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
 const lerp=(a,b,f)=>a+(b-a)*Math.max(0,Math.min(1,f));
 
 // the difficulty right now. Timed levels ramp from their start to end values over the 30 seconds.
-// Endless starts like Easy, is Medium by 30s and Hard by 60s, then keeps getting harder.
+// Endless starts like Easy, is Medium by 20s and Hard by 40s, then keeps getting harder.
 function D(){
   const lv=L();
   if(!lv.endless){
@@ -121,16 +121,16 @@ function D(){
     return {...lv,gapNow:lerp(lv.gap[0],lv.gap[1],k),maxNow:m0+Math.floor(k*(m1-m0+.99))};
   }
   const t=elapsed,E=LEVELS.easy,M=LEVELS.medium,H_=LEVELS.hard;
-  const st=(a,b,c)=>t<30?lerp(a,b,t/30):lerp(b,c,(t-30)/30);
-  const past=Math.max(0,t-60); // seconds beyond Hard
+  const st=(a,b,c)=>t<20?lerp(a,b,t/20):lerp(b,c,(t-20)/20);
+  const past=Math.max(0,t-40); // seconds beyond Hard
   return {
-    speed:Math.min(2.2,st(E.speed,M.speed,H_.speed)+past*.006),
-    gapNow:Math.max(.22,t<60?st(1.9,1.0,.45):.45-past*.003),
-    maxNow:Math.min(10,1+Math.floor(t/10)),
+    speed:Math.min(2.4,st(E.speed,M.speed,H_.speed)+past*.012),
+    gapNow:Math.max(.2,t<40?st(1.9,1.0,.45):.45-past*.005),
+    maxNow:Math.min(10,1+Math.floor(t/6)),
     reach:st(E.reach,M.reach,H_.reach),
     calm:6,
-    bugSpeed:Math.min(.2,st(E.bugSpeed,M.bugSpeed,H_.bugSpeed)+past*.0005),
-    weights:t<20?E.weights:t<50?M.weights:H_.weights,
+    bugSpeed:Math.min(.22,st(E.bugSpeed,M.bugSpeed,H_.bugSpeed)+past*.001),
+    weights:t<13?E.weights:t<33?M.weights:H_.weights,
   };
 }
 
@@ -274,8 +274,8 @@ function update(dt,realDt){
     const active=spiders.filter(s=>s.state!=='flee').length;
     if(nextSpawn<=0&&active<maxNow){spawn();nextSpawn=gapNow*(.75+Math.random()*.5)}
     if(endless){
-      // a beetle every 15s or so at first, every 6s later on
-      if(elapsed>=nextBug){if(spawnBug())nextBug=elapsed+Math.max(6,15-elapsed/12)*(.8+Math.random()*.4);else nextBug+=1}
+      // a beetle every 12s or so at first, every 5s later on
+      if(elapsed>=nextBug){if(spawnBug())nextBug=elapsed+Math.max(5,12-elapsed/8)*(.8+Math.random()*.4);else nextBug+=1}
     }else{
       while(bugTimes.length&&elapsed>=bugTimes[0]){if(spawnBug())bugTimes.shift();else{bugTimes[0]+=1;break}}
       if(tLeft<=0)pops.push({x:W/2,y:H*.4,txt:"Time's up!",t:0,big:true});
@@ -512,7 +512,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('.lvl button');if
   level=b.dataset.l;store('level',level);drawLevels();if(!running){elapsed=0;tLeft=GAME_TIME}if(soundOn)beep(520,.06)});
 function start(){
   $('startCover').classList.add('hidden');$('endCover').classList.add('hidden');
-  newItems();spiders=[];bugs=[];planBugs();pops=[];bits=[];bonks=0;tLeft=GAME_TIME;elapsed=0;nextBug=10;nextSpawn=.8;running=true;
+  newItems();spiders=[];bugs=[];planBugs();pops=[];bits=[];bonks=0;tLeft=GAME_TIME;elapsed=0;nextBug=7;nextSpawn=.8;running=true;
   if(soundOn)beep(660,.08);
 }
 function finish(allGone){
@@ -530,7 +530,7 @@ function finish(allGone){
     if(endless){
       $('endTitle').textContent='Three things gone!';
       $('loot').innerHTML=items.map(i=>`<span class="${i.state==='stolen'?'gone':''}">${i.e}</span>`).join('');
-      const stars=score>=90?3:score>=60?2:score>=30?1:0;
+      const stars=score>=60?3:score>=40?2:score>=20?1:0;
       $('stars').textContent='★'.repeat(stars)+'☆'.repeat(3-stars);
       $('saved').textContent=mmss(score);
       $('savedOf').textContent='you held them off';
