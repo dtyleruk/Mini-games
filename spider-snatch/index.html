@@ -55,6 +55,7 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
   <div class="loot">🍪⚙️🚗🧀🏎️🔑</div>
   <p>Sneaky spiders are crawling down the wall to steal the things on the floor!</p>
   <p><b style="color:var(--text)">Tap a spider</b> to bonk it and make it drop what it grabbed. Big hairy ones need two taps.</p>
+  <p>And watch out for the sneaky beetle creeping along the floor!</p>
   <p>Keep as many things safe as you can for 30 seconds.</p>
   <div class="opts lvl" role="group" aria-label="Difficulty"></div>
   <p class="lvl-note"></p>
@@ -94,11 +95,11 @@ const KINDS={
 // difficulty: speed scales every spider, gap is seconds between spiders (start→end),
 // maxSp is how many can be on the wall at once (start→end), reach is the tap radius in px
 const LEVELS={
-  easy:  {name:'Easy',  note:'Slow spiders, one or two at a time.',speed:.65,gap:[2.2,1.3],maxSp:[1,3],reach:46,calm:8,
+  easy:  {name:'Easy',  note:'Slow spiders, one or two at a time.',speed:.65,gap:[2.2,1.3],maxSp:[1,3],reach:46,calm:8,bugs:1,bugSpeed:.06,
           weights:{normal:6,quick:1,big:0,sneaky:1}},
-  medium:{name:'Medium',note:'Faster spiders and a few big hairy ones.',speed:1,gap:[1.5,.55],maxSp:[2,5],reach:36,calm:4,
+  medium:{name:'Medium',note:'Faster spiders and a few big hairy ones.',speed:1,gap:[1.5,.55],maxSp:[2,5],reach:36,calm:4,bugs:2,bugSpeed:.075,
           weights:{normal:5,quick:3,big:2,sneaky:2}},
-  hard:  {name:'Hard',  note:'Speedy spiders swarming down the wall!',speed:1.3,gap:[1.0,.35],maxSp:[3,7],reach:34,calm:1.5,
+  hard:  {name:'Hard',  note:'Speedy spiders swarming down the wall!',speed:1.3,gap:[1.0,.35],maxSp:[3,7],reach:34,calm:1.5,bugs:3,bugSpeed:.09,
           weights:{normal:4,quick:4,big:3,sneaky:3}},
 };
 let level=LEVELS[store('level')]?store('level'):'medium';
@@ -138,7 +139,7 @@ function resize(){
 window.addEventListener('resize',resize);
 
 // ---------- state ----------
-let items=[], spiders=[], pops=[], bits=[];
+let items=[], spiders=[], bugs=[], bugTimes=[], pops=[], bits=[];
 let running=false, tLeft=GAME_TIME, nextSpawn=0, lastT=0, bonks=0, elapsed=0;
 
 function placeItem(it){
@@ -174,6 +175,23 @@ function spawn(){
   it.claimed=sp;spiders.push(sp);
 }
 
+// a slow beetle walks in along the floor, grabs something and carries it off the nearest edge
+function planBugs(){
+  const n=L().bugs,span=GAME_TIME-10;
+  bugTimes=Array.from({length:n},(_,i)=>5+span*(i+.2+Math.random()*.6)/n);
+}
+function spawnBug(){
+  const free=items.filter(i=>i.state==='home'&&!i.claimed);
+  if(!free.length)return false;
+  const it=pick(free), from=Math.random()<.5?-1:1; // -1 = comes in from the left
+  const r=Math.max(16,Math.min(26,W/26));
+  const b={kind:'bug',item:it,x:from<0?-r*2:W+r*2,dir:-from,state:'walk',t:0,phase:Math.random()*6,flash:0,carry:false,r,
+    exit:it.hx<W/2?-1:1};
+  it.claimed=b;bugs.push(b);
+  return true;
+}
+const bugY=()=>floorY+itemSize*.95;
+
 // ---------- input ----------
 cv.addEventListener('pointerdown',e=>{
   if(!running)return;
@@ -187,8 +205,20 @@ cv.addEventListener('pointerdown',e=>{
     const d=Math.hypot(px-s.x,py-cy);
     if(d<reach&&d<bd){bd=d;best=s}
   }
-  if(best)hit(best,px,py);
+  for(const b of bugs){
+    if(b.state==='flee')continue;
+    const d=Math.hypot(px-b.x,py-(bugY()-b.r*.4));
+    if(d<Math.max(L().reach,b.r*2)&&d<bd){bd=d;best=b}
+  }
+  if(best)(best.kind==='bug'?hitBug:hit)(best,px,py);
 });
+function hitBug(b){
+  sBonk();bonks++;addBits(b.x,bugY()-b.r*.4,'#3a4fb0',8);
+  pops.push({x:b.x,y:bugY()-b.r*2,txt:pick(['Bonk!','Shoo, beetle!','Got it!']),t:0});
+  const it=b.item;
+  if(b.carry){it.state='fall';it.x=b.x;it.y=bugY()-b.r*1.3;it.vy=-420;it.claimed=null;sDrop()}else it.claimed=null;
+  b.carry=false;b.state='flee';b.dir=b.x<W/2?-1:1;b.flash=.18;
+}
 function hit(s,px,py){
   s.hits--;s.flash=.18;
   addBits(s.x,s.y,s.K.body,6);
@@ -213,8 +243,29 @@ function update(dt,realDt){
     const maxSp=m0+Math.floor(k*(m1-m0+.99));
     const active=spiders.filter(s=>s.state!=='flee').length;
     if(nextSpawn<=0&&active<maxSp){spawn();nextSpawn=gap[0]+(gap[1]-gap[0])*k+Math.random()*gap[1]}
+    while(bugTimes.length&&elapsed>=bugTimes[0]){if(spawnBug())bugTimes.shift();else{bugTimes[0]+=1;break}}
     if(tLeft<=0){tLeft=0;finish(false)}
   }
+  const bs=L().bugSpeed*W*L().speed**.5;
+  for(const b of bugs){
+    b.t+=dt;b.flash=Math.max(0,b.flash-dt);
+    const it=b.item;
+    if(b.state==='walk'){
+      b.x+=b.dir*bs*dt;
+      if((b.dir>0&&b.x>=it.hx)||(b.dir<0&&b.x<=it.hx)){b.x=it.hx;b.state='grab';b.t=0}
+    }else if(b.state==='grab'){
+      if(b.t>.7){b.state='carry';b.carry=true;it.state='carried';b.dir=b.exit;sGrab()}
+    }else if(b.state==='carry'){
+      b.x+=b.dir*bs*.85*dt;
+      it.x=b.x;it.y=bugY()-b.r*1.25-itemSize*.3;
+      if(b.x<-b.r*3||b.x>W+b.r*3){b.state='gone';b.carry=false;it.state='stolen';it.claimed=null;
+        if(running){sLost();pops.push({x:Math.min(W-50,Math.max(50,b.x)),y:floorY-30,txt:'Stolen!',t:0,bad:true});if(!safeCount())finish(true)}}
+    }else if(b.state==='flee'){
+      b.x+=b.dir*W*.7*dt;
+      if(b.x<-b.r*3||b.x>W+b.r*3)b.state='gone';
+    }
+  }
+  bugs=bugs.filter(b=>b.state!=='gone');
   const wallH=floorY-topY;
   for(const s of spiders){
     s.t+=dt;s.flash=Math.max(0,s.flash-dt);
@@ -346,6 +397,38 @@ function drawSpider(s){
     ctx.strokeText('×'+s.hits,s.x+r*1.9,s.y-r*1.2);ctx.fillText('×'+s.hits,s.x+r*1.9,s.y-r*1.2);
   }
 }
+function drawBug(b){
+  const r=b.r,y=bugY(),now=b.t;
+  ctx.save();ctx.translate(b.x,y);ctx.scale(b.dir,1); // faces +x after the scale
+  ctx.fillStyle='#0003';ctx.beginPath();ctx.ellipse(0,r*.15,r*1.3,r*.22,0,0,7);ctx.fill();
+  const moving=b.state!=='grab', sp=b.state==='flee'?30:10;
+  // six legs
+  ctx.strokeStyle='#1b1f3a';ctx.lineWidth=Math.max(2,r*.13);ctx.lineCap='round';
+  for(let i=0;i<3;i++)for(const near of [0,1]){
+    const sw=moving?Math.sin(now*sp+i*2.1+near*Math.PI)*r*.25:0;
+    const lx=(-.6+i*.6)*r;
+    ctx.globalAlpha=near?1:.6;
+    ctx.beginPath();ctx.moveTo(lx,-r*.25);ctx.lineTo(lx+sw+r*.15,-r*.05);ctx.lineTo(lx+sw*1.4,r*.12);ctx.stroke();
+  }
+  ctx.globalAlpha=1;
+  // head and antennae
+  ctx.fillStyle='#1b1f3a';ctx.beginPath();ctx.arc(r*1.05,-r*.35,r*.38,0,7);ctx.fill();
+  ctx.strokeStyle='#1b1f3a';ctx.lineWidth=1.6;
+  const aw=Math.sin(now*6)*r*.1;
+  ctx.beginPath();ctx.moveTo(r*1.25,-r*.6);ctx.quadraticCurveTo(r*1.5,-r*1.1,r*1.8+aw,-r*1.05);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(r*1.15,-r*.65);ctx.quadraticCurveTo(r*1.25,-r*1.2,r*1.5-aw,-r*1.3);ctx.stroke();
+  // eye
+  ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(r*1.18,-r*.42,r*.14,0,7);ctx.fill();
+  ctx.fillStyle='#111';ctx.beginPath();ctx.arc(r*1.22,-r*.42,r*.07,0,7);ctx.fill();
+  // shiny shell
+  const g=ctx.createLinearGradient(0,-r*1.1,0,0);g.addColorStop(0,'#6f86ff');g.addColorStop(1,'#2a3a8f');
+  ctx.fillStyle=b.flash>0?'#fff':g;
+  ctx.beginPath();ctx.ellipse(0,-r*.3,r*1.05,r*.8,0,Math.PI,0);ctx.closePath();ctx.fill();
+  ctx.strokeStyle='#1b1f3a55';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(0,-r*1.1);ctx.lineTo(0,-r*.3);ctx.stroke();
+  ctx.fillStyle='#ffffff55';ctx.beginPath();ctx.ellipse(-r*.35,-r*.75,r*.25,r*.12,-.4,0,7);ctx.fill();
+  if(b.state==='flee'){ctx.fillStyle='#fff';ctx.font=`700 ${r*.6}px Fredoka,sans-serif`;ctx.textAlign='center';ctx.fillText('✦',r*1.1,-r*1.2)}
+  ctx.restore();
+}
 function drawFx(){
   for(const b of bits){ctx.globalAlpha=1-b.t/.6;ctx.fillStyle=b.c;ctx.beginPath();ctx.arc(b.x,b.y,3,0,7);ctx.fill()}
   ctx.globalAlpha=1;
@@ -364,6 +447,7 @@ function draw(){
   // things on the floor first, then spiders (carried things after their spider)
   for(const it of items)if(it.state!=='carried')drawItem(it);
   for(const s of spiders){drawSpider(s);if(s.carry)drawItem(s.item)}
+  for(const b of bugs){drawBug(b);if(b.carry)drawItem(b.item)}
   drawFx();
 }
 function hud(){
@@ -389,13 +473,15 @@ document.addEventListener('click',e=>{const b=e.target.closest('.lvl button');if
   level=b.dataset.l;store('level',level);drawLevels();if(soundOn)beep(520,.06)});
 function start(){
   $('startCover').classList.add('hidden');$('endCover').classList.add('hidden');
-  newItems();spiders=[];pops=[];bits=[];bonks=0;tLeft=GAME_TIME;nextSpawn=.8;running=true;
+  newItems();spiders=[];bugs=[];planBugs();pops=[];bits=[];bonks=0;tLeft=GAME_TIME;nextSpawn=.8;running=true;
   if(soundOn)beep(660,.08);
 }
 function finish(allGone){
   if(!running)return;running=false;
   // spiders still on the wall run off without their loot
   for(const s of spiders){if(s.state==='gone')continue;if(s.carry)dropItem(s);else s.item.claimed=null;s.state='flee';s.carry=false}
+  for(const b of bugs){if(b.state==='gone'||b.state==='flee')continue;const it=b.item;
+    if(b.carry){it.state='fall';it.x=b.x;it.y=bugY()-b.r*1.3;it.vy=-420}it.claimed=null;b.carry=false;b.state='flee';b.dir=b.x<W/2?-1:1}
   const saved=safeCount(), prev=store(bestKey());
   const isBest=prev==null||saved>+prev;
   if(isBest)store(bestKey(),saved);
