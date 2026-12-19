@@ -59,7 +59,7 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 .food{width:40px;height:40px}
 
 .cover{position:fixed;inset:0;background:color-mix(in srgb,var(--bg) 88%,transparent);display:flex;align-items:center;justify-content:center;padding:20px;z-index:10}
-.card{background:var(--panel);border-radius:22px;padding:22px;max-width:380px;width:100%;display:flex;flex-direction:column;gap:14px;text-align:center}
+.card{background:var(--panel);border-radius:22px;padding:22px;max-height:calc(100vh - 40px);overflow:auto;max-width:380px;width:100%;display:flex;flex-direction:column;gap:14px;text-align:center}
 .card h2{margin:0;font:700 30px Fredoka,sans-serif;color:var(--accent)}
 .card p{margin:0;color:var(--muted)}
 .card .big{font:700 56px/1 Fredoka,sans-serif;color:var(--text)}
@@ -74,6 +74,18 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 .opts button.on{border-color:var(--accent);color:var(--accent)}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .new{color:var(--accent)!important;font-weight:700}
+.board{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;text-align:left}
+.board li{display:grid;grid-template-columns:2em minmax(0,1fr) auto;gap:8px;align-items:center;background:var(--bg);border-radius:12px;padding:7px 12px;font-weight:700}
+.board li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.board li i{font-style:normal;color:var(--muted)}
+.board li b{font-size:20px}
+.board li.me{outline:3px solid var(--accent);color:var(--accent)}
+.board li.empty{color:var(--muted);font-weight:500}
+.board h3{margin:0}
+.field{font:inherit;font-size:18px;color:var(--text);background:var(--bg);border:3px solid var(--accent);border-radius:14px;padding:10px 12px;width:100%;text-align:center}
+.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.tabs button{background:var(--bg);border:3px solid transparent;border-radius:12px;padding:6px 2px;font-weight:700;font-size:14px;min-height:44px}
+.tabs button.on{border-color:var(--accent);color:var(--accent)}
 @media(prefers-reduced-motion:reduce){#clock.low,.who.go,.shake,#score.bump{animation:none}}
 </style><script src="../back.js" defer></script>
 </head><body><div id="app">
@@ -366,17 +378,59 @@ async function timeUp(){
   if(g!==G)return;
   endCard("Time's up!",`You sent home <b>${G.score}</b> troll${G.score===1?'':'s'} in ${LENS[len]}.`);
 }
+// ---------- top 5 (kept in this browser) ----------
+const KINDS=[['60','1 min'],['120','2 mins'],['0','Endless'],['hurry','Hurry up!']];
+const kind=()=>mode==='hurry'?'hurry':String(len);
+const kindName=k=>KINDS.find(x=>x[0]===k)[1];
+const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+function getBoard(k){try{const b=JSON.parse(store('board-'+k)||'[]');return Array.isArray(b)?b.filter(e=>e&&typeof e.score==='number').slice(0,5):[]}catch(e){return[]}}
+// A new score must beat the 5th place; equal scores go below the ones already there.
+const makesBoard=(k,sc)=>{const b=getBoard(k);return sc>0&&(b.length<5||sc>b[4].score)};
+function addToBoard(k,name,sc){
+  const b=getBoard(k),e={name,score:sc,at:Date.now()};
+  let i=b.findIndex(x=>sc>x.score);if(i<0)i=b.length;
+  b.splice(i,0,e);store('board-'+k,JSON.stringify(b.slice(0,5)));return i;
+}
+function boardHTML(k,hi=-1){
+  const b=getBoard(k);
+  return `<ol class="board">${[0,1,2,3,4].map(i=>b[i]
+    ?`<li class="${i===hi?'me':''}"><i>${i+1}</i><span>${esc(b[i].name)}</span><b>${b[i].score}</b></li>`
+    :`<li class="empty"><i>${i+1}</i><span>Nobody yet</span><b></b></li>`).join('')}</ol>`;
+}
 function endCard(title,why){
   const old=getBest(),nb=G.score>old;
   if(nb){store(bestKey(),G.score);showBest()}
-  const what=mode==='hurry'?'Hurry up!':len?LENS[len]:'Endless';
-  showCard(`<h2>${title}</h2><p>${why}</p>
-    <div><p>Trolls sent home</p><div class="big">${G.score}</div></div>
-    <p class="${nb?'new':''}">${nb&&G.score>0?'New best score for '+what+'!':'Best for '+what+': '+getBest()}</p>
-    <button class="go-btn" id="again">Play again</button>
-    <button class="pill" id="menu">Change game</button>`);
-  $('again').onclick=()=>start(mode);$('menu').onclick=menu;
-  $('again').focus();
+  const k=kind(),sc=G.score,what=kindName(k);
+  const top=`<h2>${title}</h2><p>${why}</p><div><p>Trolls sent home</p><div class="big">${sc}</div></div>`;
+  const tail=`<button class="go-btn" id="again">Play again</button><button class="pill" id="menu">Change game</button>`;
+  const finish=hi=>{
+    showCard(`${top}<h3>Top 5: ${what}</h3>${boardHTML(k,hi)}${tail}`);
+    $('again').onclick=()=>start(mode);$('menu').onclick=menu;$('again').focus();
+  };
+  if(!makesBoard(k,sc))return finish(-1);
+  showCard(`${top}<p class="new">You made the top 5 for ${what}!</p>
+    <form id="nameForm" style="display:flex;flex-direction:column;gap:10px">
+      <label for="who" style="color:var(--muted)">Put your name in if you want to</label>
+      <input class="field" id="who" maxlength="14" autocomplete="off" placeholder="Your name" value="${esc(store('name')||'')}">
+      <button class="go-btn" type="submit">Add me to the top 5</button>
+      <button class="pill" type="button" id="skip">No thanks</button></form>`);
+  const inp=$('who');inp.focus();inp.select();
+  $('nameForm').onsubmit=e=>{
+    e.preventDefault();
+    const name=inp.value.trim().replace(/\s+/g,' ');
+    if(!name){inp.placeholder='Type a name first';inp.focus();return}
+    store('name',name);finish(addToBoard(k,name,sc));
+  };
+  $('skip').onclick=()=>finish(-1);
+}
+function boardsCard(k){
+  showCard(`<h2>Top 5</h2>
+    <div class="tabs" role="group" aria-label="Which game">${KINDS.map(([v,t])=>`<button data-k="${v}" class="${v===k?'on':''}" aria-pressed="${v===k}">${t}</button>`).join('')}</div>
+    ${boardHTML(k)}
+    <p style="font-size:14px">Scores are kept on this device.</p>
+    <button class="go-btn" id="back">Back</button>`);
+  document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>boardsCard(b.dataset.k));
+  $('back').onclick=menu;
 }
 
 function showCard(html){
@@ -392,13 +446,14 @@ function menu(){
     <div class="mode"><button class="go-btn" id="relax">Take your time</button>
       <div class="opts" role="group" aria-label="How long">${[[60,'1 min'],[120,'2 mins'],[0,'Endless']].map(([v,t])=>`<button data-len="${v}" class="${v===len?'on':''}" aria-pressed="${v===len}">${t}</button>`).join('')}</div></div>
     <button class="go-btn alt" id="hurry">Hurry up!</button>
+    <button class="pill" id="tops">Top 5 scores</button>
     <p style="font-size:14px">Endless has no clock. Hurry up! has no clock either, but gives you less time for every troll. You can tap the buttons or press 1, 2 and 3 on a keyboard.</p>`);
   document.querySelectorAll('.opts button').forEach(b=>b.onclick=()=>{
     len=+b.dataset.len;store('len',len);
     document.querySelectorAll('.opts button').forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-pressed',x===b)});
     mode='relaxed';showBest();
   });
-  $('relax').onclick=()=>start('relaxed');$('hurry').onclick=()=>start('hurry');
+  $('relax').onclick=()=>start('relaxed');$('hurry').onclick=()=>start('hurry');$('tops').onclick=()=>boardsCard(kind());
   (mode==='hurry'?$('hurry'):$('relax')).focus();
 }
 function stopTimerSafe(){timer.style.display='none'}
