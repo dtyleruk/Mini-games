@@ -177,13 +177,14 @@ function spawn(){
 
 // a slow beetle walks in along the floor, grabs something and carries it off the nearest edge
 function planBugs(){
-  const n=L().bugs,span=GAME_TIME-10;
-  bugTimes=Array.from({length:n},(_,i)=>5+span*(i+.2+Math.random()*.6)/n);
+  // all out by 16s, so the slow beetles are done near the end of the clock
+  const n=L().bugs,span=12;
+  bugTimes=Array.from({length:n},(_,i)=>4+span*(i+.2+Math.random()*.6)/n);
 }
 function spawnBug(){
   const free=items.filter(i=>i.state==='home'&&!i.claimed);
   if(!free.length)return false;
-  const it=pick(free), from=Math.random()<.5?-1:1; // -1 = comes in from the left
+  const it=pick(free), from=it.hx<W/2?-1:1; // comes in from the side nearest its target (-1 = left)
   const r=Math.max(16,Math.min(26,W/26));
   const b={kind:'bug',item:it,x:from<0?-r*2:W+r*2,dir:-from,state:'walk',t:0,phase:Math.random()*6,flash:0,carry:false,r,
     exit:it.hx<W/2?-1:1};
@@ -235,7 +236,7 @@ function dropItem(s){
 // ---------- update ----------
 function update(dt,realDt){
   elapsed=GAME_TIME-tLeft;
-  if(running){
+  if(running&&tLeft>0){
     tLeft-=realDt;
     nextSpawn-=dt;
     const k=elapsed/GAME_TIME; // 0..1 difficulty ramp
@@ -244,8 +245,11 @@ function update(dt,realDt){
     const active=spiders.filter(s=>s.state!=='flee').length;
     if(nextSpawn<=0&&active<maxSp){spawn();nextSpawn=gap[0]+(gap[1]-gap[0])*k+Math.random()*gap[1]}
     while(bugTimes.length&&elapsed>=bugTimes[0]){if(spawnBug())bugTimes.shift();else{bugTimes[0]+=1;break}}
-    if(tLeft<=0){tLeft=0;finish(false)}
+    if(tLeft<=0){tLeft=0;pops.push({x:W/2,y:H*.4,txt:"Time's up!",t:0,big:true})}
   }
+  // after the clock runs out no more come, but the ones already out finish what they were doing
+  // (and can still be tapped); the game ends once they have all gone
+  if(running&&tLeft<=0&&!spiders.some(s=>s.state!=='flee')&&!bugs.some(b=>b.state!=='flee'))finish(false);
   const bs=L().bugSpeed*W*L().speed**.5;
   for(const b of bugs){
     b.t+=dt;b.flash=Math.max(0,b.flash-dt);
@@ -296,7 +300,7 @@ function update(dt,realDt){
     }
     it.wob=Math.max(0,it.wob-dt*2.5);
   }
-  for(const p of pops)p.t+=dt;pops=pops.filter(p=>p.t<.9);
+  for(const p of pops)p.t+=dt*(p.big?.45:1);pops=pops.filter(p=>p.t<.9);
   for(const b of bits){b.t+=dt;b.vy+=900*dt;b.x+=b.vx*dt;b.y+=b.vy*dt}bits=bits.filter(b=>b.t<.6);
 }
 function addBits(x,y,c,n){for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,v=120+Math.random()*180;
@@ -435,7 +439,7 @@ function drawFx(){
   ctx.textAlign='center';ctx.textBaseline='middle';
   for(const p of pops){
     const a=1-p.t/.9;ctx.globalAlpha=a;
-    ctx.font=`700 ${22+p.t*10}px Fredoka,sans-serif`;
+    ctx.font=`700 ${(p.big?40:22)+p.t*10}px Fredoka,sans-serif`;
     ctx.lineWidth=4;ctx.strokeStyle='#fff';ctx.fillStyle=p.bad?'#c0392b':'#d9572b';
     ctx.strokeText(p.txt,p.x,p.y-p.t*40);ctx.fillText(p.txt,p.x,p.y-p.t*40);
   }
