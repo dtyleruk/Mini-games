@@ -32,6 +32,10 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 .loot .gone{opacity:.25;filter:grayscale(1)}
 .stars{font-size:38px;letter-spacing:4px;color:#f2b705}
 .go-btn{background:var(--accent);color:#fff;border:0;border-radius:16px;padding:14px;font:700 20px Fredoka,sans-serif;box-shadow:0 4px 0 #0003}
+.opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.opts button{background:var(--bg);border:3px solid transparent;border-radius:12px;padding:8px 4px;font-weight:700;min-height:44px}
+.opts button.on{border-color:var(--accent);color:var(--accent)}
+.lvl-note{font-size:14px}
 .go-btn:active{transform:translateY(3px);box-shadow:0 1px 0 #0003}
 .new{color:var(--accent)!important;font-weight:700}
 .hidden{display:none!important}
@@ -52,6 +56,8 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
   <p>Sneaky spiders are crawling down the wall to steal the things on the floor!</p>
   <p><b style="color:var(--text)">Tap a spider</b> to bonk it and make it drop what it grabbed. Big hairy ones need two taps.</p>
   <p>Keep as many things safe as you can for 30 seconds.</p>
+  <div class="opts lvl" role="group" aria-label="Difficulty"></div>
+  <p class="lvl-note"></p>
   <button class="go-btn" id="play">Play</button>
 </div></div>
 
@@ -61,6 +67,7 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
   <div><div class="big" id="saved">0</div><p id="savedOf">things saved</p></div>
   <div class="loot" id="loot"></div>
   <p id="endNote"></p>
+  <div class="opts lvl" role="group" aria-label="Difficulty"></div>
   <button class="go-btn" id="again">Play again</button>
 </div></div>
 
@@ -78,11 +85,26 @@ const TRINKETS=['🔑','💎','🧸','🪀','🎲','🪙','🔔','🧩'];
 
 // spider kinds: speeds are in fractions of the wall height per second
 const KINDS={
-  normal:{body:'#2b2b33',leg:'#1c1c22',size:1,   down:.36,up:.27,hits:1,weight:5},
-  quick: {body:'#c0392b',leg:'#7d2018',size:.8,  down:.6, up:.45,hits:1,weight:3},
-  big:   {body:'#7a5230',leg:'#4d321c',size:1.4, down:.24,up:.19,hits:2,weight:2,hairy:true},
-  sneaky:{body:'#3d6b4f',leg:'#27463a',size:.95, down:.42,up:.32,hits:1,weight:2,sneaky:true},
+  normal:{body:'#2b2b33',leg:'#1c1c22',size:1,   down:.36,up:.27,hits:1},
+  quick: {body:'#c0392b',leg:'#7d2018',size:.8,  down:.6, up:.45,hits:1},
+  big:   {body:'#7a5230',leg:'#4d321c',size:1.4, down:.24,up:.19,hits:2,hairy:true},
+  sneaky:{body:'#3d6b4f',leg:'#27463a',size:.95, down:.42,up:.32,hits:1,sneaky:true},
 };
+
+// difficulty: speed scales every spider, gap is seconds between spiders (start→end),
+// maxSp is how many can be on the wall at once (start→end), reach is the tap radius in px
+const LEVELS={
+  easy:  {name:'Easy',  note:'Slow spiders, one or two at a time.',speed:.65,gap:[2.2,1.3],maxSp:[1,3],reach:46,calm:8,
+          weights:{normal:6,quick:1,big:0,sneaky:1}},
+  medium:{name:'Medium',note:'Faster spiders and a few big hairy ones.',speed:1,gap:[1.5,.55],maxSp:[2,5],reach:36,calm:4,
+          weights:{normal:5,quick:3,big:2,sneaky:2}},
+  hard:  {name:'Hard',  note:'Speedy spiders swarming down the wall!',speed:1.3,gap:[1.0,.35],maxSp:[3,7],reach:34,calm:1.5,
+          weights:{normal:4,quick:4,big:3,sneaky:3}},
+};
+let level=LEVELS[store('level')]?store('level'):'medium';
+const L=()=>LEVELS[level];
+// medium keeps the original "best" key so earlier scores still count
+const bestKey=()=>level==='medium'?'best':'best-'+level;
 
 // ---------- sound ----------
 let AC=null, soundOn=store('sound')!=='off';
@@ -136,9 +158,10 @@ const safeCount=()=>items.filter(i=>i.state!=='stolen').length;
 
 function pickKind(){
   // only gentle spiders for the first few seconds
-  const opts=Object.entries(KINDS).filter(([k])=>elapsed>4||k==='normal');
-  let tot=opts.reduce((s,[,v])=>s+v.weight,0),r=Math.random()*tot;
-  for(const [k,v] of opts){if((r-=v.weight)<0)return k}
+  const w=L().weights;
+  const opts=Object.keys(KINDS).filter(k=>w[k]>0&&(elapsed>L().calm||k==='normal'));
+  let tot=opts.reduce((s,k)=>s+w[k],0),r=Math.random()*tot;
+  for(const k of opts){if((r-=w[k])<0)return k}
   return 'normal';
 }
 function spawn(){
@@ -159,7 +182,7 @@ cv.addEventListener('pointerdown',e=>{
   let best=null,bd=1e9;
   for(const s of spiders){
     if(s.state==='flee'||s.state==='gone')continue;
-    const reach=Math.max(34,s.r*2);
+    const reach=Math.max(L().reach,s.r*2);
     let cy=s.y; if(s.carry)cy+=s.r*.8; // the stolen thing hangs below
     const d=Math.hypot(px-s.x,py-cy);
     if(d<reach&&d<bd){bd=d;best=s}
@@ -186,9 +209,10 @@ function update(dt,realDt){
     tLeft-=realDt;
     nextSpawn-=dt;
     const k=elapsed/GAME_TIME; // 0..1 difficulty ramp
-    const maxSp=2+Math.floor(k*4);
+    const {gap,maxSp:[m0,m1]}=L();
+    const maxSp=m0+Math.floor(k*(m1-m0+.99));
     const active=spiders.filter(s=>s.state!=='flee').length;
-    if(nextSpawn<=0&&active<maxSp){spawn();nextSpawn=1.5-k*.95+Math.random()*.5}
+    if(nextSpawn<=0&&active<maxSp){spawn();nextSpawn=gap[0]+(gap[1]-gap[0])*k+Math.random()*gap[1]}
     if(tLeft<=0){tLeft=0;finish(false)}
   }
   const wallH=floorY-topY;
@@ -197,16 +221,16 @@ function update(dt,realDt){
     const it=s.item;
     if(s.state==='down'){
       if(s.K.sneaky&&s.paused<1&&s.y>topY+wallH*s.pause){s.paused+=dt; if(s.paused<.55){continue} s.paused=1}
-      s.y+=s.K.down*wallH*dt;
+      s.y+=s.K.down*L().speed*wallH*dt;
       s.x+=(it.hx-s.x)*Math.min(1,dt*2);
       const target=it.hy-itemSize*.55-s.r*.7;
       if(s.y>=target){s.y=target;s.state='grab';s.t=0}
     }else if(s.state==='grab'){
       if(s.t>.45){s.state='up';s.carry=true;it.state='carried';sGrab()}
     }else if(s.state==='up'){
-      s.y-=s.K.up*wallH*dt;
+      s.y-=s.K.up*L().speed*wallH*dt;
       it.x=s.x;it.y=s.y+s.r*1.35+itemSize*.35;
-      if(s.y<-s.r*2.5){s.state='gone';it.state='stolen';it.claimed=null;
+      if(s.y<-s.r*2.5){s.state='gone';s.carry=false;it.state='stolen';it.claimed=null;
         if(running){sLost();pops.push({x:s.x,y:topY+30,txt:'Stolen!',t:0,bad:true});if(!safeCount())finish(true)}}
     }else if(s.state==='flee'){
       s.y-=wallH*1.3*dt;s.x+=Math.sin(s.t*20)*60*dt;
@@ -354,7 +378,15 @@ function loop(ts){
 }
 
 // ---------- game flow ----------
-function showBest(){const b=store('best');$('best').textContent=b==null?'–':b+'/'+N_ITEMS}
+function showBest(){const b=store(bestKey());$('best').textContent=(b==null?'–':b+'/'+N_ITEMS)+' · '+L().name}
+function drawLevels(){
+  document.querySelectorAll('.lvl').forEach(g=>{g.innerHTML=Object.entries(LEVELS).map(([k,v])=>
+    `<button data-l="${k}" class="${k===level?'on':''}" aria-pressed="${k===level}">${v.name}</button>`).join('')});
+  document.querySelectorAll('.lvl-note').forEach(n=>n.textContent=L().note);
+  showBest();
+}
+document.addEventListener('click',e=>{const b=e.target.closest('.lvl button');if(!b)return;
+  level=b.dataset.l;store('level',level);drawLevels();if(soundOn)beep(520,.06)});
 function start(){
   $('startCover').classList.add('hidden');$('endCover').classList.add('hidden');
   newItems();spiders=[];pops=[];bits=[];bonks=0;tLeft=GAME_TIME;nextSpawn=.8;running=true;
@@ -363,10 +395,10 @@ function start(){
 function finish(allGone){
   if(!running)return;running=false;
   // spiders still on the wall run off without their loot
-  for(const s of spiders){if(s.carry)dropItem(s);else s.item.claimed=null;s.state='flee';s.carry=false}
-  const saved=safeCount(), prev=store('best');
+  for(const s of spiders){if(s.state==='gone')continue;if(s.carry)dropItem(s);else s.item.claimed=null;s.state='flee';s.carry=false}
+  const saved=safeCount(), prev=store(bestKey());
   const isBest=prev==null||saved>+prev;
-  if(isBest)store('best',saved);
+  if(isBest)store(bestKey(),saved);
   showBest();
   setTimeout(()=>{
     $('endTitle').textContent=allGone?'Oh no, they took everything!':saved===N_ITEMS?'Nothing stolen!':"Time's up!";
@@ -375,7 +407,7 @@ function finish(allGone){
     $('saved').textContent=saved+' / '+N_ITEMS;
     $('savedOf').textContent=saved===1?'thing saved':'things saved';
     $('loot').innerHTML=items.map(i=>`<span class="${i.state==='stolen'?'gone':''}">${i.e}</span>`).join('');
-    const note=`You bonked ${bonks} spider${bonks===1?'':'s'}.`;
+    const note=`You bonked ${bonks} spider${bonks===1?'':'s'} on ${L().name}.`;
     $('endNote').innerHTML=isBest&&prev!=null?note+' <span class="new">New best!</span>':note;
     $('endCover').classList.remove('hidden');
   },700);
@@ -383,6 +415,6 @@ function finish(allGone){
 $('play').onclick=start;$('again').onclick=start;
 addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&!running&&document.activeElement?.tagName!=='BUTTON'&&document.querySelector('.cover:not(.hidden)')){e.preventDefault();start()}});
 
-newItems();resize();showBest();hud();requestAnimationFrame(loop);
+newItems();resize();drawLevels();hud();requestAnimationFrame(loop);
 </script>
 </body></html>
