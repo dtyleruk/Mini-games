@@ -657,8 +657,15 @@ function frame(now){
  requestAnimationFrame(frame);
 }
 resize();
-{const lay=E.layout(cw||800,ch||500);G=E.createGame(firstOpen(),lay.W,lay.H);fitView();G.phase='preview';G.preview=true;G.trains.forEach(tr=>{tr.state='preview';tr.head=tr.T.L*(.62-.12*tr.idx);tr.cars.forEach((c,i)=>c.s=E.carTarget(tr,i))})}
-showMenu();paused=true;
+// When the page is reloaded by a new version (as a claude.ai artifact), come back to the level being played.
+const hot=self.claude&&self.claude.hot;
+if(hot)hot.snapshot(()=>({li:G&&!G.preview?G.li:null}));
+function boot(d){
+ const li=d&&Number.isInteger(d.li)&&E.LEVELS[d.li]&&unlocked(d.li)?d.li:firstOpen();
+ const lay=E.layout(cw||800,ch||500);G=E.createGame(li,lay.W,lay.H);fitView();G.phase='preview';G.preview=true;G.trains.forEach(tr=>{tr.state='preview';tr.head=tr.T.L*(.62-.12*tr.idx);tr.cars.forEach((c,i)=>c.s=E.carTarget(tr,i))});
+ showMenu();paused=true;
+}
+if(hot&&hot.ready)hot.ready(boot);else boot(hot&&hot.data||{});
 requestAnimationFrame(frame);
 }
 </script>
