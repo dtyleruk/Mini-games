@@ -95,11 +95,11 @@ const KINDS={
 // difficulty: speed scales every spider, gap is seconds between spiders (start→end),
 // maxSp is how many can be on the wall at once (start→end), reach is the tap radius in px
 const LEVELS={
-  easy:  {name:'Easy',  note:'Slow spiders, one or two at a time.',speed:.65,gap:[2.2,1.3],maxSp:[1,3],reach:46,calm:8,bugs:1,bugSpeed:.06,
+  easy:  {name:'Easy',  note:'Slow spiders, one or two at a time.',speed:.65,gap:[2.2,1.3],maxSp:[1,3],reach:46,calm:8,bugs:1,bugSpeed:.1,
           weights:{normal:6,quick:1,big:0,sneaky:1}},
-  medium:{name:'Medium',note:'Faster spiders and a few big hairy ones.',speed:1,gap:[1.5,.55],maxSp:[2,5],reach:36,calm:4,bugs:2,bugSpeed:.075,
+  medium:{name:'Medium',note:'Faster spiders and a few big hairy ones.',speed:1,gap:[1.5,.55],maxSp:[2,5],reach:36,calm:4,bugs:2,bugSpeed:.12,
           weights:{normal:5,quick:3,big:2,sneaky:2}},
-  hard:  {name:'Hard',  note:'Speedy spiders swarming down the wall!',speed:1.3,gap:[1.0,.35],maxSp:[3,7],reach:34,calm:1.5,bugs:3,bugSpeed:.09,
+  hard:  {name:'Hard',  note:'Speedy spiders swarming down the wall!',speed:1.3,gap:[1.0,.35],maxSp:[3,7],reach:34,calm:1.5,bugs:3,bugSpeed:.14,
           weights:{normal:4,quick:4,big:3,sneaky:3}},
 };
 let level=LEVELS[store('level')]?store('level'):'medium';
@@ -175,7 +175,7 @@ function spawn(){
   it.claimed=sp;spiders.push(sp);
 }
 
-// a slow beetle walks in along the floor, grabs something and carries it off the nearest edge
+// a slow beetle walks in along the floor, grabs something and carries it on across and off the far side
 function planBugs(){
   // all out by 16s, so the slow beetles are done near the end of the clock
   const n=L().bugs,span=12;
@@ -184,10 +184,10 @@ function planBugs(){
 function spawnBug(){
   const free=items.filter(i=>i.state==='home'&&!i.claimed);
   if(!free.length)return false;
-  const it=pick(free), from=it.hx<W/2?-1:1; // comes in from the side nearest its target (-1 = left)
+  // it comes in from the side nearest its target, so it has the whole floor to cross with it (-1 = left)
+  const it=pick(free), from=it.hx<W/2?-1:1;
   const r=Math.max(16,Math.min(26,W/26));
-  const b={kind:'bug',item:it,x:from<0?-r*2:W+r*2,dir:-from,state:'walk',t:0,phase:Math.random()*6,flash:0,carry:false,r,
-    exit:it.hx<W/2?-1:1};
+  const b={kind:'bug',item:it,x:from<0?-r*2:W+r*2,dir:-from,state:'walk',t:0,phase:Math.random()*6,flash:0,carry:false,r};
   it.claimed=b;bugs.push(b);
   return true;
 }
@@ -258,7 +258,7 @@ function update(dt,realDt){
       b.x+=b.dir*bs*dt;
       if((b.dir>0&&b.x>=it.hx)||(b.dir<0&&b.x<=it.hx)){b.x=it.hx;b.state='grab';b.t=0}
     }else if(b.state==='grab'){
-      if(b.t>.7){b.state='carry';b.carry=true;it.state='carried';b.dir=b.exit;sGrab()}
+      if(b.t>.7){b.state='carry';b.carry=true;it.state='carried';sGrab()}
     }else if(b.state==='carry'){
       b.x+=b.dir*bs*.85*dt;
       it.x=b.x;it.y=bugY()-b.r*1.25-itemSize*.3;
