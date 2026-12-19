@@ -10,11 +10,12 @@ const cannonOf=(L,W,H)=>L.cannon||E.buildTrack(L.trains[0].track,W,H).cannon;
 // A simple player: aims (leading the target) at the furthest-along wagon it can hit cleanly with the
 // gift in the cannon, swaps if only the next gift has a clean shot, otherwise dumps the gift into empty snow.
 function bot(G){
+ // targets are [wagon, empty slot]; the shot must reach that very slot first
  const clean=g=>E.allCars(G).filter(c=>E.visibleS(c.tr,c.s)&&(g===E.RAINBOW||c.c===g)).sort((a,b)=>(b.s/b.tr.T.L)-(a.s/a.tr.T.L))
-  .find(c=>{const a=E.leadAim(G,c),r=E.rayHit(G,a);return r.car===c});
+  .flatMap(c=>c.slots.map((f,i)=>f?null:[c,i]).filter(Boolean)).find(([c,i])=>{const r=E.rayHit(G,E.leadAim(G,c,i));return r.car===c&&r.slot===i});
  let t=clean(G.cur);
  if(!t&&clean(G.next)){E.swap(G);t=clean(G.cur)}
- if(t){G.cannon.a=E.leadAim(G,t)}
+ if(t){G.cannon.a=E.leadAim(G,t[0],t[1])}
  else{for(let i=0;i<72;i++){const a=i*E.TAU/72;if(E.rayHit(G,a).none){G.cannon.a=a;break}}}
  E.fire(G);
 }
@@ -56,19 +57,28 @@ test('a matching gift fills a wagon, the wrong one bounces and jolts the train',
  shoot(G,car,car.c);A.equal(E.carsLeft(G),n-1);
 });
 test('bonus wagons: freeze stops the trains, cracker pops its neighbours, rainbow loads rainbow gifts, back up reverses',()=>{
- const mk=(pw,wait=300)=>{const G=toRun(E.createGame(2,1260,720,E.rng(4)));for(const c of E.allCars(G)){c.pw=null;c.cap=1}for(let i=0;i<wait;i++)E.step(G,1/60);const car=clearShot(G);car.pw=pw;return{G,car,tr:car.tr}};
+ const mk=(pw,wait=300)=>{const G=toRun(E.createGame(2,1260,720,E.rng(4)));for(const c of E.allCars(G)){c.pw=null;c.cap=1;c.slots=[false]}for(let i=0;i<wait;i++)E.step(G,1/60);const car=clearShot(G);car.pw=pw;return{G,car,tr:car.tr}};
  {const {G,car,tr}=mk('freeze');shoot(G,car,car.c);const h=tr.head;for(let i=0;i<120;i++)E.step(G,1/60);A.equal(tr.head,h,'frozen');for(let i=0;i<300;i++)E.step(G,1/60);A.ok(tr.head>h,'moving again')}
  {const {G,car,tr}=mk('cracker');const i=tr.cars.indexOf(car),n=E.carsLeft(G),want=(i>0)+(i<tr.cars.length-1);shoot(G,car,car.c);A.equal(E.carsLeft(G),n-1-want)}
  {const {G,car}=mk('rainbow');shoot(G,car,car.c);A.equal(G.cur,E.RAINBOW);A.equal(G.next,E.RAINBOW);E.fire(G);A.equal(G.next,E.RAINBOW)}
  {const {G,car,tr}=mk('backup',360);const h=tr.head;shoot(G,car,car.c);A.ok(tr.head<h-K.PITCH*2,'rolled back')}
 });
 test('wagons that crash together pop if they match, and chain; wagons that do not match just couple up',()=>{
- const setup=cols=>{const G=toRun(E.createGame(0,1260,720,E.rng(3)));const tr=G.trains[0];for(let i=0;i<tr.cars.length;i++){tr.cars[i].c=cols[i]??2;tr.cars[i].cap=1;tr.cars[i].pw=null}return{G,tr}};
+ const setup=cols=>{const G=toRun(E.createGame(0,1260,720,E.rng(3)));const tr=G.trains[0];for(let i=0;i<tr.cars.length;i++){tr.cars[i].c=cols[i]??2;tr.cars[i].cap=1;tr.cars[i].slots=[false];tr.cars[i].pw=null}return{G,tr}};
  const settle=G=>{for(let i=0;i<360;i++)E.step(G,1/60)};
  {const {G,tr}=setup([0,1,0]);E.popCar(G,tr.cars[1]);settle(G);A.equal(G.popped,3,'the two reds crash and pop')}
  {const {G,tr}=setup([1,0,2,0,1]);E.popCar(G,tr.cars[2]);settle(G);A.equal(G.popped,5,'red pair pops, then the blue pair it brings together')}
  {const {G,tr}=setup([0,1,2,0]);const n=tr.cars.length;E.popCar(G,tr.cars[1]);settle(G);A.equal(G.popped,1);A.equal(tr.cars.length,n-1)}
  {const {G,tr}=setup([0,0,0,0]);G.trains[0].head+=K.JOLT;settle(G);A.equal(G.popped,0,'a lurch from a wrong shot is not a crash')}
+});
+test('a double wagon takes a gift in each half: hit the empty half, a full half bounces the gift off',()=>{
+ const G=toRun(E.createGame(4,1260,720,E.rng(2)));for(let i=0;i<300;i++)E.step(G,1/60);
+ const car=E.allCars(G).find(c=>c.cap===2&&!c.pw&&[0,1].every(i=>E.rayHit(G,E.leadAim(G,c,i)).car===c));A.ok(car,'a double wagon in clear view');
+ A.equal(car.len,2*K.CAR_L);
+ const at=i=>{G.cur=car.c;G.cool=0;G.cannon.a=E.leadAim(G,car,i);E.fire(G);for(let k=0;k<40;k++)E.step(G,1/60)};
+ const s=[0,1].find(i=>E.rayHit(G,E.leadAim(G,car,i)).slot===i);at(s);A.deepEqual(car.slots.map(Boolean),s===0?[true,false]:[false,true]);
+ const h=car.tr.head,w=G.wrong;at(s);A.equal(car.fill,1,'full half bounced');A.equal(G.wrong,w,'no penalty for hitting the full half');
+ at(1-s);A.ok(!E.allCars(G).includes(car),'both halves filled: popped');
 });
 test('if nobody shoots, the first train reaches its tunnel on time and the level is lost',()=>{
  for(let li=0;li<E.LEVELS.length;li++){const G=E.createGame(li,1260,720,E.rng(li));
