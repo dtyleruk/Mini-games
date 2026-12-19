@@ -64,7 +64,7 @@ test('bonus wagons: freeze stops the trains, cracker pops its neighbours, rainbo
 });
 test('wagons that crash together pop if they match, and chain; wagons that do not match just couple up',()=>{
  const setup=cols=>{const G=toRun(E.createGame(0,1260,720,E.rng(3)));const tr=G.trains[0];for(let i=0;i<tr.cars.length;i++){tr.cars[i].c=cols[i]??2;tr.cars[i].cap=1;tr.cars[i].pw=null}return{G,tr}};
- const settle=G=>{for(let i=0;i<120;i++)E.step(G,1/60)};
+ const settle=G=>{for(let i=0;i<360;i++)E.step(G,1/60)};
  {const {G,tr}=setup([0,1,0]);E.popCar(G,tr.cars[1]);settle(G);A.equal(G.popped,3,'the two reds crash and pop')}
  {const {G,tr}=setup([1,0,2,0,1]);E.popCar(G,tr.cars[2]);settle(G);A.equal(G.popped,5,'red pair pops, then the blue pair it brings together')}
  {const {G,tr}=setup([0,1,2,0]);const n=tr.cars.length;E.popCar(G,tr.cars[1]);settle(G);A.equal(G.popped,1);A.equal(tr.cars.length,n-1)}

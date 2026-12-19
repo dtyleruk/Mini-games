@@ -105,7 +105,7 @@ kbd{font:700 13px system-ui,sans-serif;border:1px solid var(--line);border-botto
 <script id="engine">
 (function(){
 const TAU=Math.PI*2;
-const K={CAR_L:46,SLOT_L:15,CAR_W:30,GAP:6,LOCO_L:60,LOCO_W:32,GIFT_R:13,GIFT_V:950,CATCH:300,INTRO_V:640,JOLT:12,COOLDOWN:.22,MARGIN:58,UNIT:720,STEP:2,MUZZLE:44,HIDE:22,FREEZE:5,BACKUP:3,BACK_V:320};
+const K={CAR_L:46,SLOT_L:15,CAR_W:30,GAP:6,LOCO_L:60,LOCO_W:32,GIFT_R:13,GIFT_V:950,ROLL_A:420,ROLL_MAX:280,SLOWMO:.45,INTRO_V:640,JOLT:12,COOLDOWN:.22,MARGIN:58,UNIT:720,STEP:2,MUZZLE:44,HIDE:22,FREEZE:5,BACKUP:3,BACK_V:320};
 K.PITCH=K.CAR_L+K.GAP;
 K.carLen=cap=>K.CAR_L+K.SLOT_L*(cap-1); // wagons with more slots are longer
 const RAINBOW=99;
@@ -248,14 +248,18 @@ function fire(G){
 }
 function swap(G){if(G.phase==='won'||G.phase==='lost')return;[G.cur,G.next]=[G.next,G.cur];G.ev.push({k:'swap'})}
 function trainLeft(tr){if(tr.state!=='run')return 1;return Math.max(0,(endS(tr)-tr.head)/(endS(tr)-tr.runStart))}
-function popCar(G,car){
+function popCar(G,car,big){
  const tr=car.tr,i=tr.cars.indexOf(car);if(i<0)return;
  const p=pos(tr.T,car.s),nb=[tr.cars[i-1],tr.cars[i+1]];tr.cars.splice(i,1);G.popped++;
  G.combo=G.t-G.lastPop<3?G.combo+1:1;G.lastPop=G.t;
  const pts=100*car.cap*G.combo;G.score+=pts;
- G.fx.push({k:'pop',x:p.x,y:p.y,c:car.c,t0:G.t,life:.7,parts:Array.from({length:16},()=>({a:G.rnd()*TAU,v:80+G.rnd()*170,r:3+G.rnd()*4,sp:(G.rnd()-.5)*12}))});
- G.fx.push({k:'txt',x:p.x,y:p.y-26,t0:G.t,life:1,txt:'+'+pts+(G.combo>1?'  Combo ×'+G.combo:'')});
+ G.fx.push({k:'pop',x:p.x,y:p.y,c:car.c,t0:G.t,life:big?1:.7,big,parts:Array.from({length:big?30:16},()=>({a:G.rnd()*TAU,v:(80+G.rnd()*170)*(big?1.3:1),r:3+G.rnd()*(big?6:4),sp:(G.rnd()-.5)*12}))});
+ if(!big){ // a crash shows its own banner instead
+  G.fx.push({k:'txt',x:p.x,y:p.y-26,t0:G.t,life:1,txt:'+'+pts});
+  if(G.combo>1){G.fx=G.fx.filter(f=>!f.combo);G.fx.push({k:'txt',x:p.x,y:p.y-54,t0:G.t,life:1.2,txt:'Combo ×'+G.combo,combo:G.combo})}
+ }
  G.ev.push({k:'pop',combo:G.combo});
+ const got=pts;
  if(car.pw){
   G.fx.push({k:'txt',x:p.x,y:p.y-52,t0:G.t,life:1.4,txt:POWERS[car.pw].name,power:true});G.ev.push({k:'power',pw:car.pw});
   if(car.pw==='freeze')G.freeze=K.FREEZE;
@@ -269,9 +273,10 @@ function popCar(G,car){
   G.phase='won';G.wonT=G.t;const left=Math.min(...G.trains.map(t=>t.left));
   G.left=left;G.stars=left>.45?3:left>.2?2:1;G.bonus=Math.round(left*50)*40;G.score+=G.bonus;G.ev.push({k:'won'});
  }
+ return got;
 }
 function landGift(G,g,car){
- car.fill++;car.hit=G.t;G.ev.push({k:'fill'});
+ G.chain=0;car.fill++;car.hit=G.t;G.ev.push({k:'fill'});
  if(car.fill>=car.cap)popCar(G,car);
 }
 function bounce(G,g,ref){
@@ -295,15 +300,23 @@ function stepTrain(G,tr,dt){
  // Wagons left behind by a pop roll up to close the gap. The front wagon of a rolling section slams into the
  // wagon ahead when it gets there: if the two are the same colour, both pop.
  const was=tr.cars.map(c=>!!c.lag),slams=[];
- tr.cars.forEach((c,i)=>{const tg=carTarget(tr,i);if(tr.state==='intro'||tr.state==='wait'||c.s>=tg)c.s=tg;else c.s=Math.min(tg,c.s+(Math.max(0,tr.hv)+K.CATCH)*dt);
-  c.lag=c.s<tg;if(was[i]&&!c.lag&&i>0&&!was[i-1])slams.push([tr.cars[i-1],c])});
+ tr.cars.forEach((c,i)=>{const tg=carTarget(tr,i);if(tr.state==='intro'||tr.state==='wait'||c.s>=tg)c.s=tg;else{c.rv=Math.min(K.ROLL_MAX,(c.rv||0)+K.ROLL_A*dt);c.s=Math.min(tg,c.s+(Math.max(0,tr.hv)+c.rv)*dt)}
+  c.lag=c.s<tg;if(!c.lag)c.rv=0;if(was[i]&&!c.lag&&i>0&&!was[i-1])slams.push([tr.cars[i-1],c])});
  for(const [a,b] of slams){
   if(G.phase!=='run'||a.c!==b.c||!tr.cars.includes(a)||!tr.cars.includes(b))continue;
-  const p=pos(tr.T,(a.s+b.s)/2);G.fx.push({k:'txt',x:p.x,y:p.y-60,t0:G.t,life:1.2,txt:'Crash!',power:true});G.ev.push({k:'slam'});
-  popCar(G,a);popCar(G,b);
+  // A crash is the big moment: a beat of slow motion, a shake, a growing chain banner and a bonus.
+  G.chain=(G.chain||0)+1;const n=G.chain,bonus=250*n,p=pos(tr.T,(a.s+b.s)/2);
+  G.slow=K.SLOWMO;G.shake=Math.min(1,.45+.15*n);G.score+=bonus;
+  G.fx.push({k:'flash',x:p.x,y:p.y,t0:G.t,life:.5});
+  G.ev.push({k:'slam',chain:n});
+  const got=bonus+(popCar(G,a,true)||0)+(popCar(G,b,true)||0);
+  G.fx=G.fx.filter(f=>!f.chain&&!f.combo);
+  G.fx.push({k:'txt',x:G.W/2,y:G.H*.3,t0:G.t,life:2,txt:n>1?`Chain ×${n}!`:'Crash!',chain:n});
+  G.fx.push({k:'txt',x:p.x,y:p.y-34,t0:G.t,life:1.4,txt:'+'+got});
  }
 }
 function step(G,dt){
+ if(G.slow>0){G.slow-=dt;dt*=.3} // slow motion after a crash
  G.t+=dt;G.cool=Math.max(0,G.cool-dt);G.cannon.kick=Math.max(0,G.cannon.kick-dt*6);if(G.phase==='run')G.freeze=Math.max(0,G.freeze-dt);
  for(const tr of G.trains)stepTrain(G,tr,dt);
  if(G.phase==='intro'&&G.trains.some(t=>t.state==='run'))G.phase='run';
@@ -366,7 +379,8 @@ const SFX={
  clunk:()=>tone(130,.18,{type:'square',vol:.1,to:70}),
  go:()=>whistle(.55),
  toot:()=>whistle(.3),
- slam:()=>{tone(70,.25,{type:'square',vol:.16,to:45});tone(900,.06,{type:'square',vol:.05})},
+ slam:e=>{tone(70,.35,{type:'square',vol:.18,to:40});tone(140,.2,{type:'triangle',vol:.12,to:60});
+  const b=1+Math.min(6,e.chain-1)*.16;[523,659,784,1047,1319].slice(0,2+Math.min(3,e.chain)).forEach((f,i)=>tone(f*b,.22,{type:'triangle',vol:.09,at:.12+i*.07}))},
  power:e=>{if(e.pw==='freeze')[1568,1319,1047,1319,1568].forEach((f,i)=>tone(f,.25,{vol:.06,at:i*.06}));else if(e.pw==='cracker'){tone(90,.3,{type:'sawtooth',vol:.12,to:40});tone(1800,.08,{type:'square',vol:.05})}
   else if(e.pw==='rainbow')[523,659,784,988,1175,1319].forEach((f,i)=>tone(f,.14,{type:'triangle',vol:.08,at:i*.05}));else tone(600,.4,{type:'triangle',vol:.1,to:200})},
  won:()=>{[523,659,784,1047,784,1047].forEach((f,i)=>tone(f,.2,{type:'triangle',vol:.12,at:i*.11}))},
@@ -543,11 +557,16 @@ function drawCannon(){
 }
 function drawFx(){
  for(const f of G.fx){const t=(G.t-f.t0)/f.life;
-  if(f.k==='pop'){const col=E.COLORS[f.c].c;ctx.globalAlpha=Math.max(0,1-t);ctx.strokeStyle=col;ctx.lineWidth=5*(1-t)+1;ctx.beginPath();ctx.arc(f.x,f.y,12+t*55,0,TAU);ctx.stroke();
+  if(f.k==='pop'){const col=E.COLORS[f.c].c;ctx.globalAlpha=Math.max(0,1-t);ctx.strokeStyle=col;ctx.lineWidth=(f.big?8:5)*(1-t)+1;ctx.beginPath();ctx.arc(f.x,f.y,12+t*(f.big?95:55),0,TAU);ctx.stroke();
    for(const p of f.parts){const d=p.v*(G.t-f.t0);ctx.save();ctx.translate(f.x+Math.cos(p.a)*d,f.y+Math.sin(p.a)*d);ctx.rotate(p.sp*t);ctx.fillStyle=[col,'#fff','#f4b400'][(p.r|0)%3];ctx.fillRect(-p.r,-p.r/2,p.r*2,p.r);ctx.restore()}
    ctx.globalAlpha=1}
-  else if(f.k==='txt'){ctx.globalAlpha=Math.max(0,1-t*t);ctx.font=`400 ${f.power?32:f.bad?28:24}px Chewy,sans-serif`;ctx.textAlign='center';ctx.lineWidth=4;ctx.strokeStyle='#15263a';ctx.fillStyle=f.power?'#8fe3ff':f.bad?'#ff6b6b':'#ffe066';
-   ctx.strokeText(f.txt,f.x,f.y-t*30);ctx.fillText(f.txt,f.x,f.y-t*30);ctx.globalAlpha=1}
+  else if(f.k==='flash'){ctx.globalAlpha=Math.max(0,.9*(1-t));ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(f.x,f.y,30+t*70,0,TAU);ctx.fill();ctx.globalAlpha=1}
+  else if(f.k==='txt'){
+   const big=f.chain||f.combo,size=f.chain?36+8*Math.min(f.chain,5):f.combo?24+3*Math.min(f.combo,6):f.power?32:f.bad?28:24,
+    sc=big?1+.9*Math.max(0,1-t*6)+(f.chain?.06*Math.sin(G.t*18):0):1,y=f.y-t*(big?18:30);
+   ctx.globalAlpha=Math.max(0,1-t**3);ctx.save();ctx.translate(f.x,y);ctx.scale(sc,sc);ctx.font=`400 ${size}px Chewy,sans-serif`;ctx.textAlign='center';ctx.lineWidth=big?6:4;ctx.lineJoin='round';ctx.strokeStyle='#15263a';
+   ctx.fillStyle=f.chain?['#ff7ac8','#ffd23f','#7dffb0','#8fe3ff'][(f.chain-1)%4]:f.combo?'#ffb347':f.power?'#8fe3ff':f.bad?'#ff6b6b':'#ffe066';
+   ctx.strokeText(f.txt,0,0);ctx.fillText(f.txt,0,0);ctx.restore();ctx.globalAlpha=1}
  }
 }
 function drawSmoke(dt){
@@ -563,7 +582,8 @@ function draw(dt){
  if(!G){ctx.fillStyle='#eef4f8';ctx.fillRect(0,0,cv.width,cv.height);return}
  if(!bg||bg.width!==cv.width||bg.height!==cv.height)buildBg();
  ctx.drawImage(bg,0,0);
- ctx.setTransform(dpr*view.s,0,0,dpr*view.s,dpr*view.ox,dpr*view.oy);
+ let sx=0,sy=0;if(G.shake>0){if(!calm){const m=G.shake*9;sx=(Math.random()-.5)*m;sy=(Math.random()-.5)*m}G.shake=Math.max(0,G.shake-dt*2.2)}
+ ctx.setTransform(dpr*view.s,0,0,dpr*view.s,dpr*(view.ox+sx),dpr*(view.oy+sy));
  for(const tr of G.trains){drawCouplings(tr);for(let i=tr.cars.length-1;i>=0;i--)drawCar(tr.cars[i]);drawLoco(tr)}
  for(const tr of G.trains){drawShed(tr);drawTunnel(tr)}
  drawSmoke(dt);
@@ -640,6 +660,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&G&&!paused
 
 // ---------- input ----------
 const toGame=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left-view.ox)/view.s,y:(e.clientY-r.top-view.oy)/view.s}};
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let aiming=null,pullBack=store.get('pullback',false);
 // Aim modes: "point" turns the cannon towards the pointer; "from behind" turns it to face directly away from
 // the pointer, so a finger behind the cannon never covers the target.
