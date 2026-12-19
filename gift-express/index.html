@@ -88,6 +88,7 @@ kbd{font:700 13px system-ui,sans-serif;border:1px solid var(--line);border-botto
   <li>The rainbow gift fits any wagon.</li>
   <li>Some levels have two trains, each heading for its own tunnel. Pop every wagon on both.</li>
   <li>Wagons with a glowing badge are bonus wagons. Pop one for a treat: <b>snowflake</b> freezes every train for a few seconds, <b>cracker</b> pops the wagons either side, <b>rainbow</b> gives you three rainbow gifts, and <b>back up</b> rolls that train back three wagons.</li>
+  <li>When a wagon pops, the wagons behind roll up to close the gap. If the two wagons that crash together are the same colour, they both pop, and that can set off a chain. Pop the odd one out between two matching wagons!</li>
   <li>Pop wagons quickly one after another for a combo. Clear the train early for more stars.</li>
  </ul></div>
  <div class="card"><h3>Controls</h3><ul>
@@ -135,19 +136,19 @@ const TRACKS={
 const T1=(track,cars,time)=>[{track,cars,time}];
 const LEVELS=[
  {name:'Frosty Bend',colors:3,caps:[1],trains:T1('bend',10,36)},
- {name:'Pine Loop',colors:3,caps:[1],trains:T1('loop',14,53)},
- {name:'Snowdrift Wave',colors:4,caps:[1],power:.15,trains:T1('wave',14,48)},
- {name:'Double Trouble',colors:3,caps:[1],power:.15,trains:[{track:'bend',cars:9,time:43},{track:'inner',cars:7,time:40,delay:6}]},
- {name:'Zigzag Hill',colors:4,caps:[1,1,2],power:.15,trains:T1('serpent',16,79)},
- {name:'Snowball Spiral',colors:4,caps:[1],power:.15,trains:T1('spiral',18,42)},
- {name:'Twin Loops',colors:4,caps:[1],power:.16,trains:[{track:'loopA',cars:10,time:52},{track:'loopB',cars:10,time:52,delay:4}]},
- {name:'Big Bend',colors:5,caps:[1,2],power:.16,trains:T1('bend',16,55)},
- {name:'Long Loop',colors:5,caps:[1,1,2],power:.16,trains:T1('loop',20,61)},
- {name:'Rolling Wave',colors:5,caps:[1,2,2],power:.16,trains:T1('wave',18,67)},
- {name:'Rush Hour',colors:5,caps:[1,1,2],power:.16,trains:[{track:'bend',cars:12,time:62},{track:'inner',cars:10,time:59,delay:5}]},
- {name:'Switchback',colors:5,caps:[1,2,3],power:.16,trains:T1('serpent',22,107)},
- {name:'Midnight Express',colors:5,caps:[1,2],power:.16,trains:[{track:'loopA',cars:12,time:74},{track:'loopB',cars:12,time:74,delay:3}]},
- {name:'Grand Spiral',colors:6,caps:[1,2,3],power:.16,trains:T1('spiral',22,65)}];
+ {name:'Pine Loop',colors:3,caps:[1],trains:T1('loop',14,46)},
+ {name:'Snowdrift Wave',colors:4,caps:[1],power:.15,trains:T1('wave',14,47)},
+ {name:'Double Trouble',colors:3,caps:[1],power:.15,trains:[{track:'bend',cars:9,time:40},{track:'inner',cars:7,time:37,delay:6}]},
+ {name:'Zigzag Hill',colors:4,caps:[1,1,2],power:.15,trains:T1('serpent',16,70)},
+ {name:'Snowball Spiral',colors:4,caps:[1],power:.15,trains:T1('spiral',18,37)},
+ {name:'Twin Loops',colors:4,caps:[1],power:.16,trains:[{track:'loopA',cars:10,time:48},{track:'loopB',cars:10,time:48,delay:4}]},
+ {name:'Big Bend',colors:5,caps:[1,2],power:.16,trains:T1('bend',16,51)},
+ {name:'Long Loop',colors:5,caps:[1,1,2],power:.16,trains:T1('loop',20,57)},
+ {name:'Rolling Wave',colors:5,caps:[1,2,2],power:.16,trains:T1('wave',18,64)},
+ {name:'Rush Hour',colors:5,caps:[1,1,2],power:.16,trains:[{track:'bend',cars:12,time:55},{track:'inner',cars:10,time:52,delay:5}]},
+ {name:'Switchback',colors:5,caps:[1,2,3],power:.16,trains:T1('serpent',22,98)},
+ {name:'Midnight Express',colors:5,caps:[1,2],power:.16,trains:[{track:'loopA',cars:12,time:68},{track:'loopB',cars:12,time:68,delay:3}]},
+ {name:'Grand Spiral',colors:6,caps:[1,2,3],power:.16,trains:T1('spiral',22,61)}];
 
 function catmull(pts){
  const out=[];
@@ -287,7 +288,16 @@ function stepTrain(G,tr,dt){
   if(tr.head>=endS(tr)&&G.phase!=='won'){tr.state='lost';if(G.phase!=='lost'){G.phase='lost';G.lostT=G.t;G.loser=tr;G.ev.push({k:'lost'})}}
  }else if(tr.state==='clear'){tr.hv=tr.v+(G.t-tr.clearT)*500;tr.head+=tr.hv*dt;if(tr.head>T.L+K.LOCO_L)tr.state='gone'}
  else if(tr.state==='lost'){tr.hv=Math.max(tr.v,170);tr.head+=tr.hv*dt}
- tr.cars.forEach((c,i)=>{const tg=carTarget(tr,i);if(tr.state==='intro'||tr.state==='wait'||c.s>=tg)c.s=tg;else c.s=Math.min(tg,c.s+(Math.max(0,tr.hv)+K.CATCH)*dt)});
+ // Wagons left behind by a pop roll up to close the gap. The front wagon of a rolling section slams into the
+ // wagon ahead when it gets there: if the two are the same colour, both pop.
+ const was=tr.cars.map(c=>!!c.lag),slams=[];
+ tr.cars.forEach((c,i)=>{const tg=carTarget(tr,i);if(tr.state==='intro'||tr.state==='wait'||c.s>=tg)c.s=tg;else c.s=Math.min(tg,c.s+(Math.max(0,tr.hv)+K.CATCH)*dt);
+  c.lag=c.s<tg;if(was[i]&&!c.lag&&i>0&&!was[i-1])slams.push([tr.cars[i-1],c])});
+ for(const [a,b] of slams){
+  if(G.phase!=='run'||a.c!==b.c||!tr.cars.includes(a)||!tr.cars.includes(b))continue;
+  const p=pos(tr.T,(a.s+b.s)/2);G.fx.push({k:'txt',x:p.x,y:p.y-60,t0:G.t,life:1.2,txt:'Crash!',power:true});G.ev.push({k:'slam'});
+  popCar(G,a);popCar(G,b);
+ }
 }
 function step(G,dt){
  G.t+=dt;G.cool=Math.max(0,G.cool-dt);G.cannon.kick=Math.max(0,G.cannon.kick-dt*6);if(G.phase==='run')G.freeze=Math.max(0,G.freeze-dt);
@@ -322,7 +332,7 @@ function rayHit(G,a,maxD=1600){
 }
 // How far along the most advanced train is, from 0 (just started) to 1 (at its tunnel).
 function danger(G){let f=0;for(const tr of G.trains)if(tr.state==='run'||tr.state==='lost')f=Math.max(f,Math.min(1,1-trainLeft(tr)));return f}
-const api={K,TAU,RAINBOW,COLORS,POWERS,TRACKS,LEVELS,layout,buildTrack,pos,rng,createGame,pick,step,fire,swap,hitTest,rayHit,leadAim,carTarget,visibleS,allCars,carsLeft,danger};
+const api={K,TAU,RAINBOW,COLORS,POWERS,TRACKS,LEVELS,layout,buildTrack,pos,rng,createGame,pick,step,fire,swap,popCar,hitTest,rayHit,leadAim,carTarget,visibleS,allCars,carsLeft,danger};
 if(typeof module!=='undefined')module.exports=api;else window.GE=api;
 })();
 </script>
@@ -352,6 +362,7 @@ const SFX={
  clunk:()=>tone(130,.18,{type:'square',vol:.1,to:70}),
  go:()=>whistle(.55),
  toot:()=>whistle(.3),
+ slam:()=>{tone(70,.25,{type:'square',vol:.16,to:45});tone(900,.06,{type:'square',vol:.05})},
  power:e=>{if(e.pw==='freeze')[1568,1319,1047,1319,1568].forEach((f,i)=>tone(f,.25,{vol:.06,at:i*.06}));else if(e.pw==='cracker'){tone(90,.3,{type:'sawtooth',vol:.12,to:40});tone(1800,.08,{type:'square',vol:.05})}
   else if(e.pw==='rainbow')[523,659,784,988,1175,1319].forEach((f,i)=>tone(f,.14,{type:'triangle',vol:.08,at:i*.05}));else tone(600,.4,{type:'triangle',vol:.1,to:200})},
  won:()=>{[523,659,784,1047,784,1047].forEach((f,i)=>tone(f,.2,{type:'triangle',vol:.12,at:i*.11}))},
