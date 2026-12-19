@@ -28,7 +28,7 @@ test('every track fits on every board shape and leaves room to play',()=>{
  for(const L of E.LEVELS)for(const [W,H] of BOARDS){const C=cannonOf(L,W,H);
   for(const {d,T} of tracksOf(L,W,H)){const tag=`${L.name} ${d.track} ${W}x${H}`;
    for(let i=0;i<T.n;i++){A.ok(T.x[i]>20&&T.x[i]<W-20&&T.y[i]>20&&T.y[i]<H-20,tag+' track off the board')}
-   const train=K.LOCO_L+d.cars*K.PITCH;A.ok(T.L>train*(W===H?1.3:1.5),`${tag}: track ${T.L|0} vs train ${train}`);
+   const avg=L.caps.reduce((n,c)=>n+K.carLen(c)+K.GAP,0)/L.caps.length,train=Math.round(K.LOCO_L+d.cars*avg);A.ok(T.L>train*(W===H?1.3:1.5),`${tag}: track ${T.L|0} vs train ${train}`);
    for(let i=0;i<T.n;i+=2){A.ok(Math.hypot(T.x[i]-C[0],T.y[i]-C[1])>75,tag+' track too close to the cannon')}
   }}
 });
