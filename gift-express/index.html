@@ -105,7 +105,7 @@ kbd{font:700 13px system-ui,sans-serif;border:1px solid var(--line);border-botto
 <script id="engine">
 (function(){
 const TAU=Math.PI*2;
-const K={CAR_L:46,SLOT_L:15,CAR_W:30,GAP:6,LOCO_L:60,LOCO_W:32,GIFT_R:13,GIFT_V:950,ROLL_A:420,ROLL_MAX:280,SLOWMO:.45,INTRO_V:640,JOLT:12,COOLDOWN:.22,MARGIN:58,UNIT:720,STEP:2,MUZZLE:44,HIDE:22,FREEZE:5,BACKUP:3,BACK_V:320};
+const K={CAR_L:46,SLOT_L:15,CAR_W:30,GAP:6,LOCO_L:60,LOCO_W:32,GIFT_R:13,GIFT_V:950,ROLL_A:420,ROLL_MAX:280,SLOWMO:.25,SLOW_K:.55,INTRO_V:640,JOLT:12,COOLDOWN:.22,MARGIN:58,UNIT:720,STEP:2,MUZZLE:44,HIDE:22,FREEZE:5,BACKUP:3,BACK_V:320};
 K.PITCH=K.CAR_L+K.GAP;
 K.carLen=cap=>K.CAR_L+K.SLOT_L*(cap-1); // wagons with more slots are longer
 const RAINBOW=99;
@@ -316,7 +316,7 @@ function stepTrain(G,tr,dt){
  }
 }
 function step(G,dt){
- if(G.slow>0){G.slow-=dt;dt*=.3} // slow motion after a crash
+ if(G.slow>0){G.slow-=dt;dt*=K.SLOW_K} // a short beat of slow motion after a crash
  G.t+=dt;G.cool=Math.max(0,G.cool-dt);G.cannon.kick=Math.max(0,G.cannon.kick-dt*6);if(G.phase==='run')G.freeze=Math.max(0,G.freeze-dt);
  for(const tr of G.trains)stepTrain(G,tr,dt);
  if(G.phase==='intro'&&G.trains.some(t=>t.state==='run'))G.phase='run';
