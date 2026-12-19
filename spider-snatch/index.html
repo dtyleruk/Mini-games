@@ -22,6 +22,7 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 #clock{left:12px}
 #clock.low{background:#e63946;color:#fff;animation:bump 1s infinite}
 #left{right:12px}
+#left .heart{color:#e63946}#left .lost{color:#0003}
 @keyframes bump{50%{transform:scale(1.15)}}
 .cover{position:fixed;inset:0;background:color-mix(in srgb,var(--bg) 85%,transparent);display:flex;align-items:center;justify-content:center;padding:20px;z-index:10}
 .card{background:var(--panel);border-radius:22px;padding:22px;max-height:calc(100vh - 40px);overflow:auto;max-width:380px;width:100%;display:flex;flex-direction:column;gap:14px;text-align:center}
@@ -32,8 +33,8 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 .loot .gone{opacity:.25;filter:grayscale(1)}
 .stars{font-size:38px;letter-spacing:4px;color:#f2b705}
 .go-btn{background:var(--accent);color:#fff;border:0;border-radius:16px;padding:14px;font:700 20px Fredoka,sans-serif;box-shadow:0 4px 0 #0003}
-.opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-.opts button{background:var(--bg);border:3px solid transparent;border-radius:12px;padding:8px 4px;font-weight:700;min-height:44px}
+.opts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.opts button{background:var(--bg);border:3px solid transparent;border-radius:12px;padding:8px 2px;font-weight:700;min-height:44px;font-size:15px}
 .opts button.on{border-color:var(--accent);color:var(--accent)}
 .lvl-note{font-size:14px}
 .go-btn:active{transform:translateY(3px);box-shadow:0 1px 0 #0003}
@@ -78,7 +79,7 @@ const rnd=n=>Math.floor(Math.random()*n);
 const pick=a=>a[rnd(a.length)];
 const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem('ss-'+k);localStorage.setItem('ss-'+k,v)}catch(e){}};
 
-const GAME_TIME=30, N_ITEMS=8;
+const GAME_TIME=30, N_ITEMS=8, ENDLESS_LIVES=3;
 const CARS=['🚗','🚙','🏎️','🚕','🚓','🚌'];
 const GEARS=['⚙️','🔩','🔧'];
 const FOOD=['🍪','🧀','🍎','🍓','🍩','🍌','🥕','🧁'];
@@ -95,17 +96,43 @@ const KINDS={
 // difficulty: speed scales every spider, gap is seconds between spiders (start→end),
 // maxSp is how many can be on the wall at once (start→end), reach is the tap radius in px
 const LEVELS={
-  easy:  {name:'Easy',  note:'Slow spiders, one or two at a time.',speed:.65,gap:[2.2,1.3],maxSp:[1,3],reach:46,calm:8,bugs:1,bugSpeed:.06,
+  easy:  {name:'Easy',  note:'Slow spiders, one or two at a time.',speed:.65,gap:[2.2,1.3],maxSp:[1,3],reach:46,calm:8,bugs:1,bugSpeed:.1,
           weights:{normal:6,quick:1,big:0,sneaky:1}},
-  medium:{name:'Medium',note:'Faster spiders and a few big hairy ones.',speed:1,gap:[1.5,.55],maxSp:[2,5],reach:36,calm:4,bugs:2,bugSpeed:.075,
+  medium:{name:'Medium',note:'Faster spiders and a few big hairy ones.',speed:1,gap:[1.5,.55],maxSp:[2,5],reach:36,calm:4,bugs:2,bugSpeed:.12,
           weights:{normal:5,quick:3,big:2,sneaky:2}},
-  hard:  {name:'Hard',  note:'Speedy spiders swarming down the wall!',speed:1.3,gap:[1.0,.35],maxSp:[3,7],reach:34,calm:1.5,bugs:3,bugSpeed:.09,
+  hard:  {name:'Hard',  note:'Speedy spiders swarming down the wall!',speed:1.3,gap:[1.0,.35],maxSp:[3,7],reach:34,calm:1.5,bugs:3,bugSpeed:.14,
           weights:{normal:4,quick:4,big:3,sneaky:3}},
+  endless:{name:'Endless',note:'No clock! It starts easy and keeps getting harder. Lose 3 things and it\'s over.',endless:true},
 };
 let level=LEVELS[store('level')]?store('level'):'medium';
 const L=()=>LEVELS[level];
 // medium keeps the original "best" key so earlier scores still count
-const bestKey=()=>level==='medium'?'best':'best-'+level;
+// (Endless started over when it changed to ending at 3 lost and ramping faster, so old times don't count)
+const bestKey=()=>level==='medium'?'best':level==='endless'?'best-endless4':'best-'+level;
+const mmss=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+const lerp=(a,b,f)=>a+(b-a)*Math.max(0,Math.min(1,f));
+
+// the difficulty right now. Timed levels ramp from their start to end values over the 30 seconds.
+// Endless starts like Easy, is Medium by 20s and Hard by 40s, then keeps getting harder.
+function D(){
+  const lv=L();
+  if(!lv.endless){
+    const k=Math.min(1,elapsed/GAME_TIME),[m0,m1]=lv.maxSp;
+    return {...lv,gapNow:lerp(lv.gap[0],lv.gap[1],k),maxNow:m0+Math.floor(k*(m1-m0+.99))};
+  }
+  const t=elapsed,E=LEVELS.easy,M=LEVELS.medium,H_=LEVELS.hard;
+  const st=(a,b,c)=>t<20?lerp(a,b,t/20):lerp(b,c,(t-20)/20);
+  const past=Math.max(0,t-40); // seconds beyond Hard
+  return {
+    speed:Math.min(2.4,st(E.speed,M.speed,H_.speed)+past*.012),
+    gapNow:Math.max(.2,t<40?st(1.9,1.0,.45):.45-past*.005),
+    maxNow:Math.min(10,1+Math.floor(t/6)),
+    reach:st(E.reach,M.reach,H_.reach),
+    calm:6,
+    bugSpeed:Math.min(.22,st(E.bugSpeed,M.bugSpeed,H_.bugSpeed)+past*.001),
+    weights:t<13?E.weights:t<33?M.weights:H_.weights,
+  };
+}
 
 // ---------- sound ----------
 let AC=null, soundOn=store('sound')!=='off';
@@ -140,7 +167,7 @@ window.addEventListener('resize',resize);
 
 // ---------- state ----------
 let items=[], spiders=[], bugs=[], bugTimes=[], pops=[], bits=[];
-let running=false, tLeft=GAME_TIME, nextSpawn=0, lastT=0, bonks=0, elapsed=0;
+let running=false, tLeft=GAME_TIME, nextSpawn=0, lastT=0, bonks=0, elapsed=0, nextBug=0;
 
 function placeItem(it){
   const gap=W/N_ITEMS;it.hx=gap*(it.i+.5);it.hy=floorY+itemSize*.15;
@@ -156,11 +183,14 @@ function newItems(){
   items.forEach(placeItem);
 }
 const safeCount=()=>items.filter(i=>i.state!=='stolen').length;
+// timed games end early if everything is stolen; Endless ends at the third thing lost
+const livesLeft=()=>ENDLESS_LIVES-(N_ITEMS-safeCount());
+const gameOver=()=>!safeCount()||(L().endless&&livesLeft()<=0);
 
 function pickKind(){
   // only gentle spiders for the first few seconds
-  const w=L().weights;
-  const opts=Object.keys(KINDS).filter(k=>w[k]>0&&(elapsed>L().calm||k==='normal'));
+  const {weights:w,calm}=D();
+  const opts=Object.keys(KINDS).filter(k=>w[k]>0&&(elapsed>calm||k==='normal'));
   let tot=opts.reduce((s,k)=>s+w[k],0),r=Math.random()*tot;
   for(const k of opts){if((r-=w[k])<0)return k}
   return 'normal';
@@ -175,18 +205,19 @@ function spawn(){
   it.claimed=sp;spiders.push(sp);
 }
 
-// a slow beetle walks in along the floor, grabs something and carries it off the nearest edge
+// a slow beetle walks in along the floor, grabs something and carries it on across and off the far side
 function planBugs(){
-  const n=L().bugs,span=GAME_TIME-10;
-  bugTimes=Array.from({length:n},(_,i)=>5+span*(i+.2+Math.random()*.6)/n);
+  // all out by 16s, so the slow beetles are done near the end of the clock
+  const n=L().bugs||0,span=12;
+  bugTimes=Array.from({length:n},(_,i)=>4+span*(i+.2+Math.random()*.6)/n);
 }
 function spawnBug(){
   const free=items.filter(i=>i.state==='home'&&!i.claimed);
   if(!free.length)return false;
-  const it=pick(free), from=Math.random()<.5?-1:1; // -1 = comes in from the left
+  // it comes in from the side nearest its target, so it has the whole floor to cross with it (-1 = left)
+  const it=pick(free), from=it.hx<W/2?-1:1;
   const r=Math.max(16,Math.min(26,W/26));
-  const b={kind:'bug',item:it,x:from<0?-r*2:W+r*2,dir:-from,state:'walk',t:0,phase:Math.random()*6,flash:0,carry:false,r,
-    exit:it.hx<W/2?-1:1};
+  const b={kind:'bug',item:it,x:from<0?-r*2:W+r*2,dir:-from,state:'walk',t:0,phase:Math.random()*6,flash:0,carry:false,r};
   it.claimed=b;bugs.push(b);
   return true;
 }
@@ -200,7 +231,7 @@ cv.addEventListener('pointerdown',e=>{
   let best=null,bd=1e9;
   for(const s of spiders){
     if(s.state==='flee'||s.state==='gone')continue;
-    const reach=Math.max(L().reach,s.r*2);
+    const reach=Math.max(D().reach,s.r*2);
     let cy=s.y; if(s.carry)cy+=s.r*.8; // the stolen thing hangs below
     const d=Math.hypot(px-s.x,py-cy);
     if(d<reach&&d<bd){bd=d;best=s}
@@ -208,7 +239,7 @@ cv.addEventListener('pointerdown',e=>{
   for(const b of bugs){
     if(b.state==='flee')continue;
     const d=Math.hypot(px-b.x,py-(bugY()-b.r*.4));
-    if(d<Math.max(L().reach,b.r*2)&&d<bd){bd=d;best=b}
+    if(d<Math.max(D().reach,b.r*2)&&d<bd){bd=d;best=b}
   }
   if(best)(best.kind==='bug'?hitBug:hit)(best,px,py);
 });
@@ -234,19 +265,26 @@ function dropItem(s){
 
 // ---------- update ----------
 function update(dt,realDt){
-  elapsed=GAME_TIME-tLeft;
-  if(running){
-    tLeft-=realDt;
+  const endless=!!L().endless;
+  if(running&&(endless||tLeft>0)){
+    elapsed+=realDt;
+    if(!endless)tLeft=Math.max(0,GAME_TIME-elapsed);
     nextSpawn-=dt;
-    const k=elapsed/GAME_TIME; // 0..1 difficulty ramp
-    const {gap,maxSp:[m0,m1]}=L();
-    const maxSp=m0+Math.floor(k*(m1-m0+.99));
+    const {gapNow,maxNow}=D();
     const active=spiders.filter(s=>s.state!=='flee').length;
-    if(nextSpawn<=0&&active<maxSp){spawn();nextSpawn=gap[0]+(gap[1]-gap[0])*k+Math.random()*gap[1]}
-    while(bugTimes.length&&elapsed>=bugTimes[0]){if(spawnBug())bugTimes.shift();else{bugTimes[0]+=1;break}}
-    if(tLeft<=0){tLeft=0;finish(false)}
+    if(nextSpawn<=0&&active<maxNow){spawn();nextSpawn=gapNow*(.75+Math.random()*.5)}
+    if(endless){
+      // a beetle every 12s or so at first, every 5s later on
+      if(elapsed>=nextBug){if(spawnBug())nextBug=elapsed+Math.max(5,12-elapsed/8)*(.8+Math.random()*.4);else nextBug+=1}
+    }else{
+      while(bugTimes.length&&elapsed>=bugTimes[0]){if(spawnBug())bugTimes.shift();else{bugTimes[0]+=1;break}}
+      if(tLeft<=0)pops.push({x:W/2,y:H*.4,txt:"Time's up!",t:0,big:true});
+    }
   }
-  const bs=L().bugSpeed*W*L().speed**.5;
+  // after the clock runs out no more come, but the ones already out finish what they were doing
+  // (and can still be tapped); the game ends once they have all gone
+  if(running&&!endless&&tLeft<=0&&!spiders.some(s=>s.state!=='flee')&&!bugs.some(b=>b.state!=='flee'))finish(false);
+  const Dn=D(),bs=Dn.bugSpeed*W*Dn.speed**.5;
   for(const b of bugs){
     b.t+=dt;b.flash=Math.max(0,b.flash-dt);
     const it=b.item;
@@ -254,12 +292,12 @@ function update(dt,realDt){
       b.x+=b.dir*bs*dt;
       if((b.dir>0&&b.x>=it.hx)||(b.dir<0&&b.x<=it.hx)){b.x=it.hx;b.state='grab';b.t=0}
     }else if(b.state==='grab'){
-      if(b.t>.7){b.state='carry';b.carry=true;it.state='carried';b.dir=b.exit;sGrab()}
+      if(b.t>.7){b.state='carry';b.carry=true;it.state='carried';sGrab()}
     }else if(b.state==='carry'){
       b.x+=b.dir*bs*.85*dt;
       it.x=b.x;it.y=bugY()-b.r*1.25-itemSize*.3;
       if(b.x<-b.r*3||b.x>W+b.r*3){b.state='gone';b.carry=false;it.state='stolen';it.claimed=null;
-        if(running){sLost();pops.push({x:Math.min(W-50,Math.max(50,b.x)),y:floorY-30,txt:'Stolen!',t:0,bad:true});if(!safeCount())finish(true)}}
+        if(running){sLost();pops.push({x:Math.min(W-50,Math.max(50,b.x)),y:floorY-30,txt:'Stolen!',t:0,bad:true});if(gameOver())finish(true)}}
     }else if(b.state==='flee'){
       b.x+=b.dir*W*.7*dt;
       if(b.x<-b.r*3||b.x>W+b.r*3)b.state='gone';
@@ -272,17 +310,17 @@ function update(dt,realDt){
     const it=s.item;
     if(s.state==='down'){
       if(s.K.sneaky&&s.paused<1&&s.y>topY+wallH*s.pause){s.paused+=dt; if(s.paused<.55){continue} s.paused=1}
-      s.y+=s.K.down*L().speed*wallH*dt;
+      s.y+=s.K.down*Dn.speed*wallH*dt;
       s.x+=(it.hx-s.x)*Math.min(1,dt*2);
       const target=it.hy-itemSize*.55-s.r*.7;
       if(s.y>=target){s.y=target;s.state='grab';s.t=0}
     }else if(s.state==='grab'){
       if(s.t>.45){s.state='up';s.carry=true;it.state='carried';sGrab()}
     }else if(s.state==='up'){
-      s.y-=s.K.up*L().speed*wallH*dt;
+      s.y-=s.K.up*Dn.speed*wallH*dt;
       it.x=s.x;it.y=s.y+s.r*1.35+itemSize*.35;
       if(s.y<-s.r*2.5){s.state='gone';s.carry=false;it.state='stolen';it.claimed=null;
-        if(running){sLost();pops.push({x:s.x,y:topY+30,txt:'Stolen!',t:0,bad:true});if(!safeCount())finish(true)}}
+        if(running){sLost();pops.push({x:s.x,y:topY+30,txt:'Stolen!',t:0,bad:true});if(gameOver())finish(true)}}
     }else if(s.state==='flee'){
       s.y-=wallH*1.3*dt;s.x+=Math.sin(s.t*20)*60*dt;
       if(s.y<-s.r*3)s.state='gone';
@@ -296,7 +334,7 @@ function update(dt,realDt){
     }
     it.wob=Math.max(0,it.wob-dt*2.5);
   }
-  for(const p of pops)p.t+=dt;pops=pops.filter(p=>p.t<.9);
+  for(const p of pops)p.t+=dt*(p.big?.45:1);pops=pops.filter(p=>p.t<.9);
   for(const b of bits){b.t+=dt;b.vy+=900*dt;b.x+=b.vx*dt;b.y+=b.vy*dt}bits=bits.filter(b=>b.t<.6);
 }
 function addBits(x,y,c,n){for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,v=120+Math.random()*180;
@@ -435,7 +473,7 @@ function drawFx(){
   ctx.textAlign='center';ctx.textBaseline='middle';
   for(const p of pops){
     const a=1-p.t/.9;ctx.globalAlpha=a;
-    ctx.font=`700 ${22+p.t*10}px Fredoka,sans-serif`;
+    ctx.font=`700 ${(p.big?40:22)+p.t*10}px Fredoka,sans-serif`;
     ctx.lineWidth=4;ctx.strokeStyle='#fff';ctx.fillStyle=p.bad?'#c0392b':'#d9572b';
     ctx.strokeText(p.txt,p.x,p.y-p.t*40);ctx.fillText(p.txt,p.x,p.y-p.t*40);
   }
@@ -451,9 +489,10 @@ function draw(){
   drawFx();
 }
 function hud(){
-  const t=Math.ceil(tLeft);$('clock').textContent='0:'+String(t).padStart(2,'0');
-  $('clock').classList.toggle('low',running&&tLeft<=5);
-  $('left').textContent=safeCount()+' / '+N_ITEMS;
+  $('clock').textContent=L().endless?mmss(elapsed):mmss(Math.ceil(tLeft));
+  $('clock').classList.toggle('low',running&&!L().endless&&tLeft<=5);
+  if(L().endless){const n=Math.max(0,livesLeft());$('left').innerHTML='<span class="heart">♥</span>'.repeat(n)+'<span class="lost">♥</span>'.repeat(ENDLESS_LIVES-n)}
+  else $('left').textContent=safeCount()+' / '+N_ITEMS;
 }
 function loop(ts){
   const real=Math.min(.25,(ts-(lastT||ts))/1000);lastT=ts;
@@ -462,7 +501,7 @@ function loop(ts){
 }
 
 // ---------- game flow ----------
-function showBest(){const b=store(bestKey());$('best').textContent=(b==null?'–':b+'/'+N_ITEMS)+' · '+L().name}
+function showBest(){const b=store(bestKey());$('best').textContent=(b==null?'–':L().endless?mmss(+b):b+'/'+N_ITEMS)+' · '+L().name}
 function drawLevels(){
   document.querySelectorAll('.lvl').forEach(g=>{g.innerHTML=Object.entries(LEVELS).map(([k,v])=>
     `<button data-l="${k}" class="${k===level?'on':''}" aria-pressed="${k===level}">${v.name}</button>`).join('')});
@@ -470,10 +509,10 @@ function drawLevels(){
   showBest();
 }
 document.addEventListener('click',e=>{const b=e.target.closest('.lvl button');if(!b)return;
-  level=b.dataset.l;store('level',level);drawLevels();if(soundOn)beep(520,.06)});
+  level=b.dataset.l;store('level',level);drawLevels();if(!running){elapsed=0;tLeft=GAME_TIME}if(soundOn)beep(520,.06)});
 function start(){
   $('startCover').classList.add('hidden');$('endCover').classList.add('hidden');
-  newItems();spiders=[];bugs=[];planBugs();pops=[];bits=[];bonks=0;tLeft=GAME_TIME;nextSpawn=.8;running=true;
+  newItems();spiders=[];bugs=[];planBugs();pops=[];bits=[];bonks=0;tLeft=GAME_TIME;elapsed=0;nextBug=7;nextSpawn=.8;running=true;
   if(soundOn)beep(660,.08);
 }
 function finish(allGone){
@@ -482,11 +521,24 @@ function finish(allGone){
   for(const s of spiders){if(s.state==='gone')continue;if(s.carry)dropItem(s);else s.item.claimed=null;s.state='flee';s.carry=false}
   for(const b of bugs){if(b.state==='gone'||b.state==='flee')continue;const it=b.item;
     if(b.carry){it.state='fall';it.x=b.x;it.y=bugY()-b.r*1.3;it.vy=-420}it.claimed=null;b.carry=false;b.state='flee';b.dir=b.x<W/2?-1:1}
-  const saved=safeCount(), prev=store(bestKey());
-  const isBest=prev==null||saved>+prev;
-  if(isBest)store(bestKey(),saved);
+  const endless=!!L().endless;
+  const saved=safeCount(), prev=store(bestKey()), score=endless?Math.floor(elapsed):saved;
+  const isBest=prev==null||score>+prev;
+  if(isBest)store(bestKey(),score);
   showBest();
   setTimeout(()=>{
+    if(endless){
+      $('endTitle').textContent='Three things gone!';
+      $('loot').innerHTML=items.map(i=>`<span class="${i.state==='stolen'?'gone':''}">${i.e}</span>`).join('');
+      const stars=score>=60?3:score>=40?2:score>=20?1:0;
+      $('stars').textContent='★'.repeat(stars)+'☆'.repeat(3-stars);
+      $('saved').textContent=mmss(score);
+      $('savedOf').textContent='you held them off';
+      const note=`You bonked ${bonks} spider${bonks===1?"":"s"} in Endless.`;
+      $('endNote').innerHTML=isBest&&prev!=null?note+' <span class="new">New best!</span>':note;
+      $('endCover').classList.remove('hidden');
+      return;
+    }
     $('endTitle').textContent=allGone?'Oh no, they took everything!':saved===N_ITEMS?'Nothing stolen!':"Time's up!";
     const stars=saved>=N_ITEMS?3:saved>=5?2:saved>=2?1:0;
     $('stars').textContent='★'.repeat(stars)+'☆'.repeat(3-stars);
