@@ -411,17 +411,29 @@ let G=null,paused=false,dpr=1,cw=0,ch=0,view={s:1,ox:0,oy:0},bg=null,smoke=[],sm
 
 // ---------- sound ----------
 let ac=null,sound=store.get('sound',true);
-function audioOn(){if(!sound||ac)return;try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch(e){ac=null}}
+let out=null,noise=null;
+function audioOn(){if(!sound||ac)return;try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch(e){ac=null;return}
+ // everything goes through a gentle low-pass so square-wave sounds don't sting
+ out=ac.createBiquadFilter();out.type='lowpass';out.frequency.value=3800;out.connect(ac.destination);
+ noise=ac.createBuffer(1,ac.sampleRate*.4|0,ac.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
+// One puff of steam: a short burst of filtered noise.
+function chuff(vol,f){
+ if(!ac||!sound)return;const t=ac.currentTime,src=ac.createBufferSource(),bp=ac.createBiquadFilter(),g=ac.createGain();
+ src.buffer=noise;bp.type='bandpass';bp.frequency.value=f;bp.Q.value=.9;
+ g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.008);g.gain.exponentialRampToValueAtTime(.001,t+.13);
+ src.connect(bp).connect(g).connect(out);src.start(t,Math.random()*.25);src.stop(t+.15);
+}
 function tone(f,len,{type='sine',vol=.12,to=0,at=0}={}){
  if(!ac||!sound)return;const t=ac.currentTime+at,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(to)o.frequency.exponentialRampToValueAtTime(to,t+len);
- g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+len);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+len+.02);
+ g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+len);o.connect(g).connect(out);o.start(t);o.stop(t+len+.02);
 }
 function whistle(len=.5){tone(587,len,{type:'triangle',vol:.1});tone(740,len,{type:'triangle',vol:.08});tone(880,len,{type:'sine',vol:.04})}
 const SFX={
  fire:()=>tone(220,.14,{type:'triangle',vol:.22,to:90}),
  swap:()=>tone(520,.06,{type:'square',vol:.05,to:700}),
  fill:()=>{tone(880,.12,{vol:.14});tone(1320,.14,{vol:.09,at:.05})},
- pop:e=>{const b=1+Math.min(5,e.combo-1)*.12;[660,880,1100,1320].forEach((f,i)=>tone(f*b,.12,{type:'square',vol:.05,at:i*.045}))},
+ // a soft rising chime: each step of a combo adds a note rather than shrieking higher
+ pop:e=>{const n=Math.min(6,2+e.combo);[523,659,784,1047,1175,1319,1568].slice(0,n).forEach((f,i)=>{tone(f,.22,{type:'triangle',vol:.07,at:i*.05});tone(f*2,.12,{vol:.015,at:i*.05})})},
  clunk:()=>tone(130,.18,{type:'square',vol:.1,to:70}),
  stick:()=>{tone(110,.22,{type:'square',vol:.12,to:60});tone(90,.25,{type:'sawtooth',vol:.05,at:.05,to:50})},
  arm:e=>tone(e.on?300:240,.08,{type:'square',vol:.06,to:e.on?420:160}),
@@ -430,8 +442,8 @@ const SFX={
  reload:()=>tone(660,.08,{type:'triangle',vol:.1,to:990}),
  go:()=>whistle(.55),
  toot:()=>whistle(.3),
- slam:e=>{tone(70,.35,{type:'square',vol:.18,to:40});tone(140,.2,{type:'triangle',vol:.12,to:60});
-  const b=1+Math.min(6,e.chain-1)*.16;[523,659,784,1047,1319].slice(0,2+Math.min(3,e.chain)).forEach((f,i)=>tone(f*b,.22,{type:'triangle',vol:.09,at:.12+i*.07}))},
+ slam:e=>{tone(110,.4,{vol:.3,to:38});chuff(.25,300);
+  const b=1+Math.min(4,e.chain-1)*.06;[392,523,659,784,1047].slice(0,2+Math.min(3,e.chain)).forEach((f,i)=>tone(f*b,.3,{type:'triangle',vol:.08,at:.12+i*.08}))},
  power:e=>{if(e.pw==='freeze')[1568,1319,1047,1319,1568].forEach((f,i)=>tone(f,.25,{vol:.06,at:i*.06}));else if(e.pw==='cracker'){tone(90,.3,{type:'sawtooth',vol:.12,to:40});tone(1800,.08,{type:'square',vol:.05})}
   else if(e.pw==='rainbow')[523,659,784,988,1175,1319].forEach((f,i)=>tone(f,.14,{type:'triangle',vol:.08,at:i*.05}));else tone(600,.4,{type:'triangle',vol:.1,to:200})},
  won:()=>{[523,659,784,1047,784,1047].forEach((f,i)=>tone(f,.2,{type:'triangle',vol:.12,at:i*.11}))},
@@ -779,6 +791,16 @@ addEventListener('keydown',e=>{
 });
 addEventListener('keyup',e=>{delete held[e.key]});
 
+// Each moving train chuffs: faster when it's moving faster, with the classic strong-weak beat.
+function chug(dt){
+ if(!ac||!sound||G.preview)return;const k=G.slow>0?E.K.SLOW_K:1;
+ for(const tr of G.trains){
+  if(!['intro','run','clear','lost'].includes(tr.state)||tr.hv<=0||tr.head>tr.T.L){tr.chug=0;continue}
+  tr.chug=(tr.chug||0)-dt*k;if(tr.chug>0)continue;
+  const rate=Math.min(9,2.2+tr.hv/45);tr.chug=1/rate;tr.beat=((tr.beat||0)+1)%4;
+  const v=(G.trains.length>1?.7:1)*[.11,.05,.08,.05][tr.beat];chuff(v,tr.beat%2?1100:700);
+ }
+}
 // ---------- loop ----------
 let lastT=performance.now();
 function frame(now){
@@ -787,6 +809,7 @@ function frame(now){
   const turn=(held.ArrowRight||held.d?1:0)-(held.ArrowLeft||held.a?1:0);if(turn)G.cannon.a+=turn*2.4*dt;
   E.step(G,dt);
   for(const ev of G.ev.splice(0))SFX[ev.k]&&SFX[ev.k](ev);
+  chug(dt);
   if(G.phase==='run'&&!warned&&E.danger(G)>.8){warned=true;whistle(.35)}
   if(G.done&&ov.hidden){G.done='shown';finish()}
  }
