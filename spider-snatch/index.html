@@ -22,6 +22,7 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 #clock{left:12px}
 #clock.low{background:#e63946;color:#fff;animation:bump 1s infinite}
 #left{right:12px}
+#left .heart{color:#e63946}#left .lost{color:#0003}
 @keyframes bump{50%{transform:scale(1.15)}}
 .cover{position:fixed;inset:0;background:color-mix(in srgb,var(--bg) 85%,transparent);display:flex;align-items:center;justify-content:center;padding:20px;z-index:10}
 .card{background:var(--panel);border-radius:22px;padding:22px;max-height:calc(100vh - 40px);overflow:auto;max-width:380px;width:100%;display:flex;flex-direction:column;gap:14px;text-align:center}
@@ -78,7 +79,7 @@ const rnd=n=>Math.floor(Math.random()*n);
 const pick=a=>a[rnd(a.length)];
 const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem('ss-'+k);localStorage.setItem('ss-'+k,v)}catch(e){}};
 
-const GAME_TIME=30, N_ITEMS=8;
+const GAME_TIME=30, N_ITEMS=8, ENDLESS_LIVES=3;
 const CARS=['🚗','🚙','🏎️','🚕','🚓','🚌'];
 const GEARS=['⚙️','🔩','🔧'];
 const FOOD=['🍪','🧀','🍎','🍓','🍩','🍌','🥕','🧁'];
@@ -101,12 +102,13 @@ const LEVELS={
           weights:{normal:5,quick:3,big:2,sneaky:2}},
   hard:  {name:'Hard',  note:'Speedy spiders swarming down the wall!',speed:1.3,gap:[1.0,.35],maxSp:[3,7],reach:34,calm:1.5,bugs:3,bugSpeed:.14,
           weights:{normal:4,quick:4,big:3,sneaky:3}},
-  endless:{name:'Endless',note:'No clock! It starts easy and keeps getting harder until everything is gone.',endless:true},
+  endless:{name:'Endless',note:'No clock! It starts easy and keeps getting harder. Lose 3 things and it\'s over.',endless:true},
 };
 let level=LEVELS[store('level')]?store('level'):'medium';
 const L=()=>LEVELS[level];
 // medium keeps the original "best" key so earlier scores still count
-const bestKey=()=>level==='medium'?'best':'best-'+level;
+// (Endless started over when it changed to ending at 3 lost, so old times don't count)
+const bestKey=()=>level==='medium'?'best':level==='endless'?'best-endless3':'best-'+level;
 const mmss=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
 const lerp=(a,b,f)=>a+(b-a)*Math.max(0,Math.min(1,f));
 
@@ -181,6 +183,9 @@ function newItems(){
   items.forEach(placeItem);
 }
 const safeCount=()=>items.filter(i=>i.state!=='stolen').length;
+// timed games end early if everything is stolen; Endless ends at the third thing lost
+const livesLeft=()=>ENDLESS_LIVES-(N_ITEMS-safeCount());
+const gameOver=()=>!safeCount()||(L().endless&&livesLeft()<=0);
 
 function pickKind(){
   // only gentle spiders for the first few seconds
@@ -292,7 +297,7 @@ function update(dt,realDt){
       b.x+=b.dir*bs*.85*dt;
       it.x=b.x;it.y=bugY()-b.r*1.25-itemSize*.3;
       if(b.x<-b.r*3||b.x>W+b.r*3){b.state='gone';b.carry=false;it.state='stolen';it.claimed=null;
-        if(running){sLost();pops.push({x:Math.min(W-50,Math.max(50,b.x)),y:floorY-30,txt:'Stolen!',t:0,bad:true});if(!safeCount())finish(true)}}
+        if(running){sLost();pops.push({x:Math.min(W-50,Math.max(50,b.x)),y:floorY-30,txt:'Stolen!',t:0,bad:true});if(gameOver())finish(true)}}
     }else if(b.state==='flee'){
       b.x+=b.dir*W*.7*dt;
       if(b.x<-b.r*3||b.x>W+b.r*3)b.state='gone';
@@ -315,7 +320,7 @@ function update(dt,realDt){
       s.y-=s.K.up*Dn.speed*wallH*dt;
       it.x=s.x;it.y=s.y+s.r*1.35+itemSize*.35;
       if(s.y<-s.r*2.5){s.state='gone';s.carry=false;it.state='stolen';it.claimed=null;
-        if(running){sLost();pops.push({x:s.x,y:topY+30,txt:'Stolen!',t:0,bad:true});if(!safeCount())finish(true)}}
+        if(running){sLost();pops.push({x:s.x,y:topY+30,txt:'Stolen!',t:0,bad:true});if(gameOver())finish(true)}}
     }else if(s.state==='flee'){
       s.y-=wallH*1.3*dt;s.x+=Math.sin(s.t*20)*60*dt;
       if(s.y<-s.r*3)s.state='gone';
@@ -486,7 +491,8 @@ function draw(){
 function hud(){
   $('clock').textContent=L().endless?mmss(elapsed):mmss(Math.ceil(tLeft));
   $('clock').classList.toggle('low',running&&!L().endless&&tLeft<=5);
-  $('left').textContent=safeCount()+' / '+N_ITEMS;
+  if(L().endless){const n=Math.max(0,livesLeft());$('left').innerHTML='<span class="heart">♥</span>'.repeat(n)+'<span class="lost">♥</span>'.repeat(ENDLESS_LIVES-n)}
+  else $('left').textContent=safeCount()+' / '+N_ITEMS;
 }
 function loop(ts){
   const real=Math.min(.25,(ts-(lastT||ts))/1000);lastT=ts;
@@ -521,9 +527,9 @@ function finish(allGone){
   if(isBest)store(bestKey(),score);
   showBest();
   setTimeout(()=>{
-    $('loot').classList.toggle('hidden',endless);
     if(endless){
-      $('endTitle').textContent='They took everything!';
+      $('endTitle').textContent='Three things gone!';
+      $('loot').innerHTML=items.map(i=>`<span class="${i.state==='stolen'?'gone':''}">${i.e}</span>`).join('');
       const stars=score>=90?3:score>=60?2:score>=30?1:0;
       $('stars').textContent='★'.repeat(stars)+'☆'.repeat(3-stars);
       $('saved').textContent=mmss(score);
