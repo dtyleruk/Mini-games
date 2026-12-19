@@ -26,6 +26,8 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 #score{position:absolute;left:0;right:0;top:8px;text-align:center;font:700 40px Fredoka,sans-serif;color:#fff;text-shadow:0 2px 0 #0003;z-index:3}
 #score.bump{animation:bump .3s}
 @keyframes bump{50%{transform:scale(1.3)}}
+#clock{position:absolute;left:12px;top:12px;z-index:3;background:#fffd;color:#3b1f4a;border-radius:99px;padding:3px 12px;font:700 22px Fredoka,sans-serif;font-variant-numeric:tabular-nums;display:none}
+#clock.low{background:#e63946;color:#fff;animation:bump 1s infinite}
 #timer{position:absolute;left:14px;right:14px;bottom:10px;height:10px;border-radius:9px;background:#0002;overflow:hidden;z-index:3;display:none}
 #timer i{display:block;height:100%;width:100%;background:#ffd23f;border-radius:9px;transform-origin:left}
 #trollBox{position:absolute;left:50%;bottom:6%;width:min(46%,200px);margin-left:calc(min(46%,200px) / -2);z-index:2}
@@ -66,15 +68,20 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 .keys b{display:block;font-size:24px}
 .go-btn{background:var(--accent);color:#fff;border:0;border-radius:16px;padding:14px;font:700 20px Fredoka,sans-serif;box-shadow:0 4px 0 #0003}
 .go-btn.alt{background:var(--c3)}
+.mode{display:flex;flex-direction:column;gap:8px}
+.opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.opts button{background:var(--bg);border:3px solid transparent;border-radius:12px;padding:8px 4px;font-weight:700;min-height:44px}
+.opts button.on{border-color:var(--accent);color:var(--accent)}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .new{color:var(--accent)!important;font-weight:700}
-@media(prefers-reduced-motion:reduce){.who.go,.shake,#score.bump{animation:none}}
+@media(prefers-reduced-motion:reduce){#clock.low,.who.go,.shake,#score.bump{animation:none}}
 </style><script src="../back.js" defer></script>
 </head><body><div id="app">
 <header><h1>Troll Trouble</h1><div class="hs">Best <b id="best">0</b><button class="pill" id="snd" aria-label="Sound on or off"></button></div></header>
 <div id="scene">
   <div class="cloud" style="left:8%;top:16%"></div><div class="cloud" style="left:72%;top:10%;transform:scale(.8)"></div>
   <div id="score">0</div>
+  <div id="clock" aria-live="off">1:00</div>
   <div id="trollBox"></div>
   <div id="timer"><i></i></div>
 </div>
@@ -197,8 +204,13 @@ const JOKES=[
 $('friends').innerHTML=FRIENDS.map(f=>`<div class="friend"><div class="who" id="who${f.n}">${f.svg}</div>
   <button class="act" data-n="${f.n}" aria-label="${f.n}: ${f.name}, ${f.verb}"><b>${f.n}</b><span>${f.verb}</span></button></div>`).join('');
 
-let G=null,sound=store('sound')!=='off',best=+(store('best')||0),bestHurry=+(store('best-hurry')||0),mode=store('mode')||'relaxed';
-const showBest=()=>{$('best').textContent=mode==='hurry'?bestHurry:best};
+let G=null,sound=store('sound')!=='off',mode=store('mode')||'relaxed',len=+(store('len')??60);
+if(![0,60,120].includes(len))len=60;
+// Endless keeps the original 'best' key so earlier scores still count.
+const bestKey=()=>mode==='hurry'?'best-hurry':len?'best-'+len:'best';
+const getBest=()=>+(store(bestKey())||0);
+const showBest=()=>{$('best').textContent=getBest()};
+const LENS={60:'1 minute',120:'2 minutes'};
 const sndBtn=()=>{$('snd').textContent=sound?'🔊':'🔇'};
 sndBtn();showBest();
 $('snd').onclick=()=>{sound=!sound;store('sound',sound?'on':'off');sndBtn()};
@@ -257,6 +269,19 @@ function start(m){
   $('score').textContent='0';
   document.querySelectorAll('.cover').forEach(c=>c.remove());
   fx.innerHTML='';
+  stopClock();
+  if(mode!=='hurry'&&len){
+    G.end=performance.now()+len*1000;
+    const c=$('clock'),g=G;c.style.display='block';
+    const tick=()=>{
+      if(g!==G||G.over)return;
+      const left=Math.max(0,G.end-performance.now()),s=Math.ceil(left/1000);
+      c.textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+      c.classList.toggle('low',s<=10);
+      if(left<=0)timeUp();
+    };
+    tick();G.clock=setInterval(tick,200);
+  }
   nextTroll();
 }
 async function nextTroll(){
@@ -278,6 +303,7 @@ async function nextTroll(){
     G.t=setTimeout(()=>{if(g===G&&G.ready)fail(0)},ms);
   }
 }
+function stopClock(){if(G)clearInterval(G.clock);const c=$('clock');c.style.display='none';c.classList.remove('low')}
 function stopTimer(){clearTimeout(G.t);if(G.timerAnim)G.timerAnim.cancel();G.timerAnim=null;timer.style.display='none'}
 
 async function press(n){
@@ -318,7 +344,7 @@ async function press(n){
 }
 
 async function fail(n){
-  G.over=true;G.ready=false;stopTimer();
+  G.over=true;G.ready=false;stopTimer();stopClock();
   const g=G;
   tb.classList.add('angry');SFX.lose();
   const top=center(tb,-.35);
@@ -327,13 +353,26 @@ async function fail(n){
   $('friends').classList.remove('shake');void $('friends').offsetWidth;$('friends').classList.add('shake');
   await wait(1500);
   if(g!==G)return;
-  const key=mode==='hurry'?'best-hurry':'best',old=mode==='hurry'?bestHurry:best,nb=G.score>old;
-  if(nb){if(mode==='hurry')bestHurry=G.score;else best=G.score;store(key,G.score);showBest()}
   const f=FRIENDS[G.n-1];
   const why=n===0?`Too slow! That troll had a <b>${G.n}</b> on its tummy.`:`Oh no! That troll had a <b>${G.n}</b> on its tummy. It wanted ${f.want} from the ${f.name}.`;
-  showCard(`<h2>Troll trouble!</h2><p>${why}</p>
+  endCard('Troll trouble!',why);
+}
+async function timeUp(){
+  G.over=true;G.ready=false;stopTimer();stopClock();
+  const g=G;SFX.win();setTimeout(SFX.win,180);
+  const top=center(tb,-.35);
+  say("Time's up!",'big',top[0],top[1]-tb.offsetHeight*.25,1400);
+  await wait(1400);
+  if(g!==G)return;
+  endCard("Time's up!",`You sent home <b>${G.score}</b> troll${G.score===1?'':'s'} in ${LENS[len]}.`);
+}
+function endCard(title,why){
+  const old=getBest(),nb=G.score>old;
+  if(nb){store(bestKey(),G.score);showBest()}
+  const what=mode==='hurry'?'Hurry up!':len?LENS[len]:'Endless';
+  showCard(`<h2>${title}</h2><p>${why}</p>
     <div><p>Trolls sent home</p><div class="big">${G.score}</div></div>
-    <p class="${nb?'new':''}">${nb&&G.score>0?'New best score!':'Best: '+(mode==='hurry'?bestHurry:best)}</p>
+    <p class="${nb?'new':''}">${nb&&G.score>0?'New best score for '+what+'!':'Best for '+what+': '+getBest()}</p>
     <button class="go-btn" id="again">Play again</button>
     <button class="pill" id="menu">Change game</button>`);
   $('again').onclick=()=>start(mode);$('menu').onclick=menu;
@@ -345,13 +384,20 @@ function showCard(html){
   const c=document.createElement('div');c.className='cover';c.innerHTML=`<div class="card">${html}</div>`;document.body.appendChild(c);
 }
 function menu(){
-  G=null;tb.className='';tb.innerHTML=trollSVG(1+rnd(3));stopTimerSafe();fx.innerHTML='';
+  stopClock();G=null;tb.className='';tb.innerHTML=trollSVG(1+rnd(3));stopTimerSafe();fx.innerHTML='';
   showCard(`<h2>Troll Trouble</h2>
     <p>Trolls are coming! Look at the number on each troll's tummy and press the friend with the same number.</p>
     <div class="keys"><div><b>1</b>Fairy<br>distracts</div><div><b>2</b>Princess<br>tells a joke</div><div><b>3</b>Mermaid<br>throws food</div></div>
-    <p>The trolls keep coming until you get one wrong.</p>
-    <div class="row2"><button class="go-btn" id="relax">Take your time</button><button class="go-btn alt" id="hurry">Hurry up!</button></div>
-    <p style="font-size:14px">Hurry up! gives you less time for every troll. You can tap the buttons or press 1, 2 and 3 on a keyboard.</p>`);
+    <p>Send home as many trolls as you can before the clock runs out. Get one wrong and the game ends.</p>
+    <div class="mode"><button class="go-btn" id="relax">Take your time</button>
+      <div class="opts" role="group" aria-label="How long">${[[60,'1 min'],[120,'2 mins'],[0,'Endless']].map(([v,t])=>`<button data-len="${v}" class="${v===len?'on':''}" aria-pressed="${v===len}">${t}</button>`).join('')}</div></div>
+    <button class="go-btn alt" id="hurry">Hurry up!</button>
+    <p style="font-size:14px">Endless has no clock. Hurry up! has no clock either, but gives you less time for every troll. You can tap the buttons or press 1, 2 and 3 on a keyboard.</p>`);
+  document.querySelectorAll('.opts button').forEach(b=>b.onclick=()=>{
+    len=+b.dataset.len;store('len',len);
+    document.querySelectorAll('.opts button').forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-pressed',x===b)});
+    mode='relaxed';showBest();
+  });
   $('relax').onclick=()=>start('relaxed');$('hurry').onclick=()=>start('hurry');
   (mode==='hurry'?$('hurry'):$('relax')).focus();
 }
