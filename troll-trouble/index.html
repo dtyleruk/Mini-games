@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Troll Trouble</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#fdf1fa;--panel:#f6dcef;--text:#3b1f4a;--muted:#7d5f8c;--accent:#d63f8c;--sky:#bfe6ff;--grass:#7cc96b;
+  --c1:#8e5bd6;--c2:#e0558f;--c3:#1fa3a0;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root{--bg:#241433;--panel:#3a2350;--text:#fbeefd;--muted:#c8a9d6;--accent:#ff6fb1;--sky:#4a5f9a;--grass:#3f8a4a}}
+*,*:before,*:after{box-sizing:inherit}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:500 16px/1.3 Fredoka,system-ui,sans-serif;display:flex;justify-content:center;overflow-x:hidden}
+#app{position:relative;width:100%;max-width:520px;padding:10px 12px 16px;display:flex;flex-direction:column;gap:10px;min-height:calc(100% - 32px)}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+h1{font:700 24px Fredoka,sans-serif;margin:0;color:var(--accent)}
+.hs{display:flex;align-items:center;gap:8px;color:var(--muted);font-weight:700}
+.hs b{color:var(--text)}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+.pill{background:var(--panel);border:0;border-radius:99px;padding:6px 12px;font-weight:700}
+
+#scene{position:relative;flex:1 1 auto;min-height:250px;max-height:400px;border-radius:22px;overflow:hidden;
+  background:linear-gradient(var(--sky) 0 62%,var(--grass) 62%)}
+#scene:before{content:"";position:absolute;left:-10%;right:-10%;top:52%;height:22%;border-radius:50%;background:color-mix(in srgb,var(--grass) 80%,#fff);opacity:.6}
+.cloud{position:absolute;width:70px;height:22px;border-radius:20px;background:#fff;opacity:.85}
+.cloud:before,.cloud:after{content:"";position:absolute;background:#fff;border-radius:50%}
+.cloud:before{width:30px;height:30px;left:10px;top:-14px}.cloud:after{width:24px;height:24px;left:34px;top:-10px}
+#score{position:absolute;left:0;right:0;top:8px;text-align:center;font:700 40px Fredoka,sans-serif;color:#fff;text-shadow:0 2px 0 #0003;z-index:3}
+#score.bump{animation:bump .3s}
+@keyframes bump{50%{transform:scale(1.3)}}
+#clock{position:absolute;left:12px;top:12px;z-index:3;background:#fffd;color:#3b1f4a;border-radius:99px;padding:3px 12px;font:700 22px Fredoka,sans-serif;font-variant-numeric:tabular-nums;display:none}
+#clock.low{background:#e63946;color:#fff;animation:bump 1s infinite}
+#trollBox{position:absolute;left:50%;bottom:6%;width:min(46%,200px);margin-left:calc(min(46%,200px) / -2);z-index:2}
+#trollBox svg{display:block;width:100%;height:auto;overflow:visible}
+#trollBox .mad,#trollBox.angry .calm{display:none}
+#trollBox.angry .mad{display:inline}
+.say{position:absolute;z-index:4;background:#fff;color:#3b1f4a;border-radius:16px;padding:6px 12px;font-weight:700;white-space:nowrap;box-shadow:0 2px 0 #0002;pointer-events:none}
+.say.big{font-size:26px}
+.say.grr{background:#c0392b;color:#fff;font-size:30px}
+
+#friends{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.friend{display:flex;flex-direction:column;align-items:center;gap:6px}
+.who{width:100%;max-width:120px}
+.who svg{display:block;width:100%;height:auto;overflow:visible}
+.who.go{animation:hop .45s}
+@keyframes hop{40%{transform:translateY(-14px) rotate(-4deg)}}
+.act{width:100%;border:0;border-radius:18px;padding:8px 4px 10px;color:#fff;display:flex;flex-direction:column;align-items:center;gap:0;box-shadow:0 5px 0 #0003;transition:transform .08s,box-shadow .08s}
+.act b{font:700 40px/1 Fredoka,sans-serif}
+.act span{font-weight:700;font-size:15px}
+.act:active,.act.press{transform:translateY(4px);box-shadow:0 1px 0 #0003}
+.act[data-n="1"]{background:var(--c1)}.act[data-n="2"]{background:var(--c2)}.act[data-n="3"]{background:var(--c3)}
+.act:disabled{cursor:default}
+.shake{animation:sh .3s 2}
+@keyframes sh{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+
+#fx{position:absolute;inset:0;pointer-events:none;z-index:6;overflow:hidden}
+#fx > *{position:absolute;left:0;top:0}
+.spark{width:22px;height:22px}
+.food{width:40px;height:40px}
+
+.cover{position:fixed;inset:0;background:color-mix(in srgb,var(--bg) 88%,transparent);display:flex;align-items:center;justify-content:center;padding:20px;z-index:10}
+.card{background:var(--panel);border-radius:22px;padding:22px;max-height:calc(100vh - 40px);overflow:auto;max-width:380px;width:100%;display:flex;flex-direction:column;gap:14px;text-align:center}
+.card h2{margin:0;font:700 30px Fredoka,sans-serif;color:var(--accent)}
+.card p{margin:0;color:var(--muted)}
+.card .big{font:700 56px/1 Fredoka,sans-serif;color:var(--text)}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;font-size:14px}
+.keys div{background:var(--bg);border-radius:12px;padding:6px 2px}
+.keys b{display:block;font-size:24px}
+.go-btn{background:var(--accent);color:#fff;border:0;border-radius:16px;padding:14px;font:700 20px Fredoka,sans-serif;box-shadow:0 4px 0 #0003}
+.mode{display:flex;flex-direction:column;gap:8px}
+.opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.opts button{background:var(--bg);border:3px solid transparent;border-radius:12px;padding:8px 4px;font-weight:700;min-height:44px}
+.opts button.on{border-color:var(--accent);color:var(--accent)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.new{color:var(--accent)!important;font-weight:700}
+.board{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;text-align:left}
+.board li{display:grid;grid-template-columns:2em minmax(0,1fr) auto;gap:8px;align-items:center;background:var(--bg);border-radius:12px;padding:7px 12px;font-weight:700}
+.board li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.board li i{font-style:normal;color:var(--muted)}
+.board li b{font-size:20px}
+.board li.me{outline:3px solid var(--accent);color:var(--accent)}
+.board li.empty{color:var(--muted);font-weight:500}
+.board h3{margin:0}
+.field{font:inherit;font-size:18px;color:var(--text);background:var(--bg);border:3px solid var(--accent);border-radius:14px;padding:10px 12px;width:100%;text-align:center}
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.tabs button{background:var(--bg);border:3px solid transparent;border-radius:12px;padding:6px 2px;font-weight:700;font-size:14px;min-height:44px}
+.tabs button.on{border-color:var(--accent);color:var(--accent)}
+@media(prefers-reduced-motion:reduce){#clock.low,.who.go,.shake,#score.bump{animation:none}}
+</style><script src="../back.js" defer></script>
+</head><body><div id="app">
+<header><h1>Troll Trouble</h1><div class="hs">Best <b id="best">0</b><button class="pill" id="snd" aria-label="Sound on or off"></button></div></header>
+<div id="scene">
+  <div class="cloud" style="left:8%;top:16%"></div><div class="cloud" style="left:72%;top:10%;transform:scale(.8)"></div>
+  <div id="score">0</div>
+  <div id="clock" aria-live="off">1:00</div>
+  <div id="trollBox"></div>
+</div>
+<div id="friends"></div>
+<div id="fx"></div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const rnd=n=>Math.floor(Math.random()*n);
+const pick=a=>a[rnd(a.length)];
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem('tt-'+k);localStorage.setItem('tt-'+k,v)}catch(e){}};
+
+// ---------- drawings ----------
+function face(x,y,skin,r=17){
+  return `<circle cx="${x}" cy="${y}" r="${r}" fill="${skin}"/>
+  <circle cx="${x-6}" cy="${y-1}" r="2.4" fill="#2b1a2e"/><circle cx="${x+6}" cy="${y-1}" r="2.4" fill="#2b1a2e"/>
+  <circle cx="${x-5.2}" cy="${y-1.8}" r=".8" fill="#fff"/><circle cx="${x+6.8}" cy="${y-1.8}" r=".8" fill="#fff"/>
+  <circle cx="${x-10}" cy="${y+5}" r="3" fill="#ff8fb0" opacity=".6"/><circle cx="${x+10}" cy="${y+5}" r="3" fill="#ff8fb0" opacity=".6"/>
+  <path d="M${x-5} ${y+6} q5 5 10 0" stroke="#7a2e3a" stroke-width="2" fill="none" stroke-linecap="round"/>`;
+}
+const FAIRY=`<svg viewBox="0 0 120 150" aria-label="Fairy">
+  <g fill="#c9ecff" stroke="#8fd0f5" stroke-width="2" opacity=".9">
+    <ellipse cx="38" cy="66" rx="24" ry="15" transform="rotate(-30 38 66)"/><ellipse cx="82" cy="66" rx="24" ry="15" transform="rotate(30 82 66)"/>
+    <ellipse cx="42" cy="92" rx="15" ry="10" transform="rotate(25 42 92)"/><ellipse cx="78" cy="92" rx="15" ry="10" transform="rotate(-25 78 92)"/></g>
+  <path d="M60 64 L84 124 Q60 132 36 124 Z" fill="#8e5bd6"/>
+  <path d="M40 116 Q60 124 80 116 L84 124 Q60 132 36 124Z" fill="#b48cf0"/>
+  <rect x="50" y="124" width="5" height="14" rx="2" fill="#f2c9a0"/><rect x="65" y="124" width="5" height="14" rx="2" fill="#f2c9a0"/>
+  <path d="M48 76 L30 92" stroke="#f2c9a0" stroke-width="5" stroke-linecap="round"/>
+  <path d="M72 76 L92 70" stroke="#f2c9a0" stroke-width="5" stroke-linecap="round"/>
+  <path d="M92 70 L104 40" stroke="#e8b923" stroke-width="3" stroke-linecap="round"/>
+  <path d="M104 28 l3.5 7 7.5 1-5.5 5 1.5 7.5-7-3.6-7 3.6 1.5-7.5-5.5-5 7.5-1z" fill="#ffd23f" stroke="#e8a823" stroke-width="1.5"/>
+  <path d="M40 44 Q42 18 60 18 Q78 18 80 44 Q78 30 60 28 Q42 30 40 44Z" fill="#7a4a2a"/>
+  ${face(60,44,'#f2c9a0')}
+  <path d="M43 38 Q46 22 60 24 Q74 22 77 38 Q68 30 60 32 Q52 30 43 38Z" fill="#7a4a2a"/>
+  <circle cx="72" cy="28" r="4" fill="#ff8fd0"/><circle cx="66" cy="25" r="3" fill="#ffd23f"/>
+</svg>`;
+const PRINCESS=`<svg viewBox="0 0 120 150" aria-label="Princess">
+  <path d="M38 40 Q34 80 30 96 L90 96 Q86 80 82 40Z" fill="#e6a23c"/>
+  <path d="M60 60 Q40 62 44 80 L22 138 Q60 148 98 138 L76 80 Q80 62 60 60Z" fill="#e0558f"/>
+  <path d="M30 120 Q60 130 90 120 L98 138 Q60 148 22 138Z" fill="#f48fbc"/>
+  <path d="M48 70 Q60 78 72 70" stroke="#ffd1e6" stroke-width="3" fill="none"/>
+  <path d="M46 74 L34 96" stroke="#8d5a3b" stroke-width="5" stroke-linecap="round"/>
+  <path d="M74 74 L86 96" stroke="#8d5a3b" stroke-width="5" stroke-linecap="round"/>
+  ${face(60,44,'#8d5a3b')}
+  <path d="M42 42 Q42 24 60 24 Q78 24 78 42 Q72 32 60 32 Q48 32 42 42Z" fill="#e6a23c"/>
+  <path d="M46 26 L48 12 L54 20 L60 8 L66 20 L72 12 L74 26Z" fill="#ffd23f" stroke="#e8a823" stroke-width="1.5" stroke-linejoin="round"/>
+  <circle cx="60" cy="19" r="2.5" fill="#e0558f"/><circle cx="50" cy="21" r="1.8" fill="#4fb3ff"/><circle cx="70" cy="21" r="1.8" fill="#4fb3ff"/>
+</svg>`;
+const MERMAID=`<svg viewBox="0 0 120 150" aria-label="Mermaid">
+  <path d="M38 38 Q30 80 34 100 L52 92 Q46 70 48 42Z M82 38 Q90 80 86 100 L68 92 Q74 70 72 42Z" fill="#e0482f"/>
+  <path d="M46 76 Q60 72 74 76 Q76 100 66 118 Q58 128 50 132 Q48 118 50 106 Q44 92 46 76Z" fill="#1fa3a0"/>
+  <path d="M50 88 q5 4 10 0 q5 4 10 0 M49 98 q5 4 10 0 q5 4 10 0 M52 108 q5 4 10 0" stroke="#5fd6cf" stroke-width="2" fill="none"/>
+  <path d="M50 130 Q30 128 24 144 Q40 140 50 136 Q56 146 72 146 Q64 134 56 128Z" fill="#30c2b5" stroke="#1a8f8a" stroke-width="1.5"/>
+  <path d="M48 64 L30 78" stroke="#c98f63" stroke-width="5" stroke-linecap="round"/>
+  <path d="M72 64 L90 76" stroke="#c98f63" stroke-width="5" stroke-linecap="round"/>
+  <rect x="48" y="58" width="24" height="20" rx="6" fill="#c98f63"/>
+  <ellipse cx="54" cy="64" rx="6" ry="5" fill="#b48cf0"/><ellipse cx="66" cy="64" rx="6" ry="5" fill="#b48cf0"/>
+  ${face(60,42,'#c98f63')}
+  <path d="M41 42 Q40 22 60 22 Q80 22 79 42 Q74 30 60 30 Q46 30 41 42Z" fill="#e0482f"/>
+  <path d="M70 26 l4 -6 2 7z" fill="#ffd23f"/><circle cx="74" cy="27" r="3" fill="#ffb3c9"/>
+</svg>`;
+const FOODS=[
+  `<svg viewBox="0 0 40 40"><circle cx="20" cy="23" r="14" fill="#e63946"/><path d="M20 10 q2-6 6-6" stroke="#6b3e1f" stroke-width="3" fill="none"/><ellipse cx="27" cy="8" rx="5" ry="3" fill="#59b84a"/><circle cx="14" cy="18" r="3" fill="#fff" opacity=".5"/></svg>`,
+  `<svg viewBox="0 0 40 40"><path d="M8 20 h24 l-4 16 h-16z" fill="#f2a65a"/><path d="M6 20 q2-14 14-14 q12 0 14 14z" fill="#ff8fd0"/><circle cx="20" cy="5" r="3" fill="#e63946"/><circle cx="13" cy="14" r="1.5" fill="#ffd23f"/><circle cx="24" cy="12" r="1.5" fill="#4fb3ff"/><circle cx="28" cy="17" r="1.5" fill="#fff"/></svg>`,
+  `<svg viewBox="0 0 40 40"><path d="M6 20 q14 -18 28 0 q-14 18 -28 0z" fill="#ffb347"/><path d="M34 20 l6 -7 v14z" fill="#ffb347"/><circle cx="13" cy="18" r="2" fill="#2b1a2e"/></svg>`,
+  `<svg viewBox="0 0 40 40"><path d="M4 30 L20 6 L36 30Z" fill="#ffd23f"/><path d="M4 30 L36 30 L34 35 L6 35Z" fill="#e8a823"/><circle cx="16" cy="22" r="3" fill="#e63946"/><circle cx="24" cy="25" r="3" fill="#e63946"/><circle cx="20" cy="16" r="2.5" fill="#e63946"/></svg>`
+];
+const SPARK=c=>`<svg class="spark" viewBox="0 0 24 24"><path d="M12 1 l2.6 8.4 8.4 2.6-8.4 2.6L12 23l-2.6-8.4L1 12l8.4-2.6z" fill="${c}"/></svg>`;
+const TROLL_COLS=[['#6aa84f','#a7d38b','#3f7a2d'],['#8f7ac9','#c9bdf0','#5b4a94'],['#5b9aa8','#a9d6df','#386b78'],['#c98a4b','#f0c99a','#8a5a2a'],['#8aa35a','#c8d99f','#5c7234']];
+function trollSVG(n){
+  const [b,l,d]=pick(TROLL_COLS),hair=pick(['#e0482f','#ffd23f','#3b1f4a','#ff8fd0','#7a4a2a']);
+  return `<svg viewBox="0 0 200 240" aria-label="Troll with a ${n} on its tummy">
+  <rect x="62" y="200" width="28" height="34" rx="10" fill="${d}"/><rect x="110" y="200" width="28" height="34" rx="10" fill="${d}"/>
+  <ellipse cx="72" cy="234" rx="22" ry="8" fill="${d}"/><ellipse cx="128" cy="234" rx="22" ry="8" fill="${d}"/>
+  <ellipse cx="28" cy="150" rx="18" ry="40" fill="${b}" transform="rotate(18 28 150)"/><ellipse cx="172" cy="150" rx="18" ry="40" fill="${b}" transform="rotate(-18 172 150)"/>
+  <circle cx="18" cy="186" r="14" fill="${b}"/><circle cx="182" cy="186" r="14" fill="${b}"/>
+  <ellipse cx="100" cy="150" rx="72" ry="66" fill="${b}"/>
+  <path d="M40 158 Q100 186 160 158 L164 186 Q100 214 36 186Z" fill="#8a5a2a"/>
+  <path d="M40 158 L52 174 L64 162 L76 180 L88 166 L100 182 L112 166 L124 180 L136 162 L148 174 L160 158" fill="none" stroke="#6b4420" stroke-width="3"/>
+  <ellipse cx="100" cy="140" rx="44" ry="40" fill="${l}"/>
+  <text x="100" y="140" text-anchor="middle" dominant-baseline="central" font-family="Fredoka,system-ui,sans-serif" font-weight="700" font-size="62" fill="#3b1f4a">${n}</text>
+  <path d="M46 46 L14 26 L42 70Z M154 46 L186 26 L158 70Z" fill="${b}"/>
+  <path d="M42 50 L24 36 L44 64Z M158 50 L176 36 L156 64Z" fill="${d}" opacity=".5"/>
+  <circle cx="100" cy="58" r="50" fill="${b}"/>
+  <path d="M74 14 Q80 -4 90 12 Q98 -8 106 10 Q116 -6 124 14 Q112 8 100 14 Q86 8 74 14Z" fill="${hair}"/>
+  <circle cx="80" cy="48" r="11" fill="#fff"/><circle cx="120" cy="48" r="11" fill="#fff"/>
+  <circle cx="82" cy="50" r="5" fill="#2b1a2e"/><circle cx="118" cy="50" r="5" fill="#2b1a2e"/>
+  <g class="calm"><path d="M68 34 q12 -6 22 0 M110 34 q10 -6 22 0" stroke="${d}" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <path d="M76 84 Q100 100 124 84" stroke="#3b1f4a" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <path d="M86 88 l4 9 4 -7z M106 90 l4 7 4 -9z" fill="#fff"/></g>
+  <g class="mad"><path d="M66 30 L92 40 M134 30 L108 40" stroke="${d}" stroke-width="6" fill="none" stroke-linecap="round"/>
+    <path d="M74 94 Q100 74 126 94 Q100 88 74 94Z" fill="#3b1f4a"/>
+    <path d="M84 90 l4 -8 4 6z M108 84 l4 8 4 -6z" fill="#fff"/></g>
+  <ellipse cx="100" cy="68" rx="15" ry="11" fill="${d}"/>
+  <circle cx="94" cy="70" r="2.5" fill="#2b1a2e" opacity=".5"/><circle cx="106" cy="70" r="2.5" fill="#2b1a2e" opacity=".5"/>
+</svg>`;
+}
+
+// ---------- setup ----------
+const FRIENDS=[
+  {n:1,name:'Fairy',verb:'Distract',svg:FAIRY,want:'distracting'},
+  {n:2,name:'Princess',verb:'Joke',svg:PRINCESS,want:'a joke'},
+  {n:3,name:'Mermaid',verb:'Throw food',svg:MERMAID,want:'some food'}
+];
+const JOKES=[
+  "Why did the troll sit on the clock? To be on time!",
+  "What do you call a bear with no teeth? A gummy bear!",
+  "Why are fish so clever? They live in schools!",
+  "What has ears but can't hear? A cornfield!",
+  "Why did the banana see the doctor? It wasn't peeling well!",
+  "What do you call a sleeping dinosaur? A dino-snore!",
+  "Why did the cookie go to bed? It felt crummy!",
+  "What do elves learn at school? The elf-abet!",
+  "Why can't a nose be 12 inches long? Then it'd be a foot!",
+  "What's orange and sounds like a parrot? A carrot!",
+  "Why did the cow cross the road? To get to the udder side!",
+  "What do you call a dog magician? A labracadabrador!"
+];
+$('friends').innerHTML=FRIENDS.map(f=>`<div class="friend"><div class="who" id="who${f.n}">${f.svg}</div>
+  <button class="act" data-n="${f.n}" aria-label="${f.n}: ${f.name}, ${f.verb}"><b>${f.n}</b><span>${f.verb}</span></button></div>`).join('');
+
+let G=null,sound=store('sound')!=='off',len=+(store('len')??60);
+if(![0,60,120].includes(len))len=60;
+// Endless keeps the original 'best' key so earlier scores still count.
+const bestKey=()=>len?'best-'+len:'best';
+const getBest=()=>+(store(bestKey())||0);
+const showBest=()=>{$('best').textContent=getBest()};
+const LENS={60:'1 minute',120:'2 minutes'};
+const sndBtn=()=>{$('snd').textContent=sound?'🔊':'🔇'};
+sndBtn();showBest();
+$('snd').onclick=()=>{sound=!sound;store('sound',sound?'on':'off');sndBtn()};
+
+// ---------- sound ----------
+let AC=null;
+function tone(f,ms,type='sine',vol=.15,at=0){
+  if(!sound)return;
+  try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();
+    const t=AC.currentTime+at,o=AC.createOscillator(),g=AC.createGain();
+    o.type=type;o.frequency.setValueAtTime(f,t);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+ms/1000);
+    o.connect(g).connect(AC.destination);o.start(t);o.stop(t+ms/1000);
+  }catch(e){}
+}
+const SFX={
+  1:()=>{[1047,1319,1568,2093].forEach((f,i)=>tone(f,180,'triangle',.1,i*.07))},
+  2:()=>{[523,659,523,784].forEach((f,i)=>tone(f,140,'square',.06,i*.11))},
+  3:()=>{tone(300,200,'sine',.2);tone(500,150,'sine',.15,.25)},
+  win:()=>{tone(880,120,'triangle',.12);tone(1320,160,'triangle',.12,.1)},
+  lose:()=>{tone(180,500,'sawtooth',.15);tone(120,600,'sawtooth',.15,.2)},
+  step:()=>tone(90,90,'sine',.12)
+};
+
+// ---------- effects ----------
+const fx=$('fx'),appEl=$('app');
+function center(el,dy=0){const a=appEl.getBoundingClientRect(),r=el.getBoundingClientRect();return [r.left-a.left+r.width/2,r.top-a.top+r.height/2+dy*r.height]}
+function fly(html,from,to,ms,arc=-80,spin=0){
+  const w=document.createElement('div');w.innerHTML=html;const el=w.firstElementChild;fx.appendChild(el);
+  const s=el.getBoundingClientRect().width/2;
+  const mx=(from[0]+to[0])/2,my=Math.min(from[1],to[1])+arc;
+  const an=el.animate([
+    {transform:`translate(${from[0]-s}px,${from[1]-s}px) rotate(0) scale(.6)`,opacity:1},
+    {transform:`translate(${mx-s}px,${my-s}px) rotate(${spin/2}deg) scale(1.1)`,opacity:1,offset:.5},
+    {transform:`translate(${to[0]-s}px,${to[1]-s}px) rotate(${spin}deg) scale(.8)`,opacity:.9}
+  ],{duration:ms,easing:'ease-in-out'});
+  return an.finished.then(()=>el.remove());
+}
+function say(text,cls,x,y,ms=1100){
+  const el=document.createElement('div');el.className='say '+(cls||'');el.textContent=text;fx.appendChild(el);
+  const w=el.offsetWidth,max=appEl.clientWidth-8;
+  if(w>max){el.style.whiteSpace='normal';el.style.width=max+'px'}
+  const ww=el.offsetWidth,h=el.offsetHeight;
+  el.style.left=Math.max(4,Math.min(max-ww+4,x-ww/2))+'px';el.style.top=(y-h)+'px';
+  el.animate([{transform:'scale(.3)',opacity:0},{transform:'scale(1.08)',opacity:1,offset:.15},{transform:'scale(1)',opacity:1,offset:.25},{transform:'scale(1)',opacity:1,offset:.85},{opacity:0}],{duration:ms});
+  setTimeout(()=>el.remove(),ms);
+}
+
+// ---------- game ----------
+const tb=$('trollBox');
+const btns=[...document.querySelectorAll('.act')];
+
+function start(){
+  showBest();
+  G={score:0,n:0,ready:false,over:false};
+  $('score').textContent='0';
+  document.querySelectorAll('.cover').forEach(c=>c.remove());
+  fx.innerHTML='';
+  stopClock();
+  if(len){
+    G.end=performance.now()+len*1000;
+    const c=$('clock'),g=G;c.style.display='block';
+    const tick=()=>{
+      if(g!==G||G.over)return;
+      const left=Math.max(0,G.end-performance.now()),s=Math.ceil(left/1000);
+      c.textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+      c.classList.toggle('low',s<=10);
+      if(left<=0)timeUp();
+    };
+    tick();G.clock=setInterval(tick,200);
+  }
+  nextTroll();
+}
+async function nextTroll(){
+  if(G.over)return;
+  let n=1+rnd(3);if(n===G.n&&Math.random()<.5)n=1+rnd(3);
+  G.n=n;tb.className='';tb.innerHTML=trollSVG(n);
+  const g=G;
+  const walk=tb.animate([
+    {transform:'translateX(140%)'},{transform:'translateX(100%) translateY(-6%)',offset:.2},{transform:'translateX(70%)',offset:.4},
+    {transform:'translateX(40%) translateY(-6%)',offset:.6},{transform:'translateX(15%)',offset:.8},{transform:'translateX(0)'}],{duration:700,easing:'linear'});
+  SFX.step();setTimeout(SFX.step,350);
+  await walk.finished;
+  if(g!==G||G.over)return;
+  G.ready=true;
+}
+function stopClock(){if(G)clearInterval(G.clock);const c=$('clock');c.style.display='none';c.classList.remove('low')}
+
+async function press(n){
+  const b=btns[n-1];b.classList.add('press');setTimeout(()=>b.classList.remove('press'),120);
+  if(!G||!G.ready||G.over)return;
+  G.ready=false;
+  const who=$('who'+n);who.classList.remove('go');void who.offsetWidth;who.classList.add('go');
+  if(n!==G.n)return fail(n);
+  const g=G;
+  G.score++;
+  SFX[n]();
+  const belly=center(tb,0),top=center(tb,-.35),from=center(who,-.2);
+  if(n===1){
+    const cols=['#ffd23f','#ff8fd0','#8fd0f5','#b48cf0','#fff'];
+    for(let i=0;i<6;i++)setTimeout(()=>fly(SPARK(cols[i%5]),from,[top[0]+(i-2.5)*22,top[1]-30-(i%2)*20],520,-60-i*8,180),i*50);
+    await wait(560);
+    say(pick(['Ooh, shiny!','Sparkly!','Wow, pretty!','What was that?']),'',top[0],top[1]-tb.offsetHeight*.25);
+  }else if(n===2){
+    say(pick(JOKES),'',center($('scene'))[0],$('scene').offsetTop+$('scene').offsetHeight-16,2600);
+    await wait(650);
+    say('HA HA HA!','big',top[0],top[1]-tb.offsetHeight*.25);
+    tb.animate([{transform:'rotate(0)'},{transform:'rotate(-6deg)'},{transform:'rotate(6deg)'},{transform:'rotate(-6deg)'},{transform:'rotate(0)'}],{duration:500});
+    await wait(350);
+  }else{
+    await fly(pick(FOODS),from,center(tb,-.3),600,-120,360);
+    say(pick(['Yum!','Mmm!','Tasty!','Munch munch!']),'big',top[0],top[1]-tb.offsetHeight*.25);
+  }
+  if(g!==G)return;
+  SFX.win();
+  const sc=$('score');sc.textContent=G.score;sc.classList.remove('bump');void sc.offsetWidth;sc.classList.add('bump');
+  const leave=tb.animate([
+    {transform:'translateX(0)'},{transform:'scaleX(-1)',offset:.15},{transform:'translateX(-50%) scaleX(-1) translateY(-6%)',offset:.5},
+    {transform:'translateX(-100%) scaleX(-1)',offset:.75},{transform:'translateX(-160%) scaleX(-1) translateY(-6%)'}],{duration:650,easing:'ease-in'});
+  await wait(n===1?250:200);await leave.finished;
+  if(g!==G)return;
+  tb.innerHTML='';
+  nextTroll();
+}
+
+async function fail(n){
+  G.over=true;G.ready=false;stopClock();
+  const g=G;
+  tb.classList.add('angry');SFX.lose();
+  const top=center(tb,-.35);
+  say('GRRRR!','grr',top[0],top[1]-tb.offsetHeight*.25,1400);
+  tb.animate([{transform:'scale(1)'},{transform:'scale(1.15) translateY(-4%)',offset:.3},{transform:'scale(1.12) rotate(-3deg)',offset:.5},{transform:'scale(1.12) rotate(3deg)',offset:.7},{transform:'scale(1.1)'}],{duration:900,fill:'forwards'});
+  $('friends').classList.remove('shake');void $('friends').offsetWidth;$('friends').classList.add('shake');
+  await wait(1500);
+  if(g!==G)return;
+  const f=FRIENDS[G.n-1];
+  const why=`Oh no! That troll had a <b>${G.n}</b> on its tummy. It wanted ${f.want} from the ${f.name}.`;
+  endCard('Troll trouble!',why);
+}
+async function timeUp(){
+  G.over=true;G.ready=false;stopClock();
+  const g=G;SFX.win();setTimeout(SFX.win,180);
+  const top=center(tb,-.35);
+  say("Time's up!",'big',top[0],top[1]-tb.offsetHeight*.25,1400);
+  await wait(1400);
+  if(g!==G)return;
+  endCard("Time's up!",`You sent home <b>${G.score}</b> troll${G.score===1?'':'s'} in ${LENS[len]}.`);
+}
+// ---------- top 5 (kept in this browser) ----------
+const KINDS=[['60','1 min'],['120','2 mins'],['0','Endless']];
+const kind=()=>String(len);
+const kindName=k=>KINDS.find(x=>x[0]===k)[1];
+const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+function getBoard(k){try{const b=JSON.parse(store('board-'+k)||'[]');return Array.isArray(b)?b.filter(e=>e&&typeof e.score==='number').slice(0,5):[]}catch(e){return[]}}
+// A new score must beat the 5th place; equal scores go below the ones already there.
+const makesBoard=(k,sc)=>{const b=getBoard(k);return sc>0&&(b.length<5||sc>b[4].score)};
+function addToBoard(k,name,sc){
+  const b=getBoard(k),e={name,score:sc,at:Date.now()};
+  let i=b.findIndex(x=>sc>x.score);if(i<0)i=b.length;
+  b.splice(i,0,e);store('board-'+k,JSON.stringify(b.slice(0,5)));return i;
+}
+function boardHTML(k,hi=-1){
+  const b=getBoard(k);
+  return `<ol class="board">${[0,1,2,3,4].map(i=>b[i]
+    ?`<li class="${i===hi?'me':''}"><i>${i+1}</i><span>${esc(b[i].name)}</span><b>${b[i].score}</b></li>`
+    :`<li class="empty"><i>${i+1}</i><span>Nobody yet</span><b></b></li>`).join('')}</ol>`;
+}
+function endCard(title,why){
+  const old=getBest(),nb=G.score>old;
+  if(nb){store(bestKey(),G.score);showBest()}
+  const k=kind(),sc=G.score,what=kindName(k);
+  const top=`<h2>${title}</h2><p>${why}</p><div><p>Trolls sent home</p><div class="big">${sc}</div></div>`;
+  const tail=`<button class="go-btn" id="again">Play again</button><button class="pill" id="menu">Change game</button>`;
+  const finish=hi=>{
+    showCard(`${top}<h3>Top 5: ${what}</h3>${boardHTML(k,hi)}${tail}`);
+    $('again').onclick=start;$('menu').onclick=menu;$('again').focus();
+  };
+  if(!makesBoard(k,sc))return finish(-1);
+  showCard(`${top}<p class="new">You made the top 5 for ${what}!</p>
+    <form id="nameForm" style="display:flex;flex-direction:column;gap:10px">
+      <label for="who" style="color:var(--muted)">Put your name in if you want to</label>
+      <input class="field" id="who" maxlength="14" autocomplete="off" placeholder="Your name" value="${esc(store('name')||'')}">
+      <button class="go-btn" type="submit">Add me to the top 5</button>
+      <button class="pill" type="button" id="skip">No thanks</button></form>`);
+  const inp=$('who');inp.focus();inp.select();
+  $('nameForm').onsubmit=e=>{
+    e.preventDefault();
+    const name=inp.value.trim().replace(/\s+/g,' ');
+    if(!name){inp.placeholder='Type a name first';inp.focus();return}
+    store('name',name);finish(addToBoard(k,name,sc));
+  };
+  $('skip').onclick=()=>finish(-1);
+}
+function boardsCard(k){
+  showCard(`<h2>Top 5</h2>
+    <div class="tabs" role="group" aria-label="Which game">${KINDS.map(([v,t])=>`<button data-k="${v}" class="${v===k?'on':''}" aria-pressed="${v===k}">${t}</button>`).join('')}</div>
+    ${boardHTML(k)}
+    <p style="font-size:14px">Scores are kept on this device.</p>
+    <button class="go-btn" id="back">Back</button>`);
+  document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>boardsCard(b.dataset.k));
+  $('back').onclick=menu;
+}
+
+function showCard(html){
+  document.querySelectorAll('.cover').forEach(c=>c.remove());
+  const c=document.createElement('div');c.className='cover';c.innerHTML=`<div class="card">${html}</div>`;document.body.appendChild(c);
+}
+function menu(){
+  stopClock();G=null;tb.className='';tb.innerHTML=trollSVG(1+rnd(3));fx.innerHTML='';
+  showCard(`<h2>Troll Trouble</h2>
+    <p>Trolls are coming! Look at the number on each troll's tummy and press the friend with the same number.</p>
+    <div class="keys"><div><b>1</b>Fairy<br>distracts</div><div><b>2</b>Princess<br>tells a joke</div><div><b>3</b>Mermaid<br>throws food</div></div>
+    <p>Send home as many trolls as you can before the clock runs out. Get one wrong and the game ends.</p>
+    <div class="mode"><button class="go-btn" id="relax">Play</button>
+      <div class="opts" role="group" aria-label="How long">${[[60,'1 min'],[120,'2 mins'],[0,'Endless']].map(([v,t])=>`<button data-len="${v}" class="${v===len?'on':''}" aria-pressed="${v===len}">${t}</button>`).join('')}</div></div>
+    <button class="pill" id="tops">Top 5 scores</button>
+    <p style="font-size:14px">Endless has no clock. You can tap the buttons or press 1, 2 and 3 on a keyboard.</p>`);
+  document.querySelectorAll('.opts button').forEach(b=>b.onclick=()=>{
+    len=+b.dataset.len;store('len',len);
+    document.querySelectorAll('.opts button').forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-pressed',x===b)});
+    showBest();
+  });
+  $('relax').onclick=start;$('tops').onclick=()=>boardsCard(kind());
+  $('relax').focus();
+}
+
+btns.forEach(b=>b.addEventListener('pointerdown',e=>{e.preventDefault();press(+b.dataset.n)}));
+btns.forEach(b=>b.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();press(+b.dataset.n)}}));
+addEventListener('keydown',e=>{
+  if(e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;
+  const k={'1':1,'2':2,'3':3}[e.key]||{Digit1:1,Digit2:2,Digit3:3,Numpad1:1,Numpad2:2,Numpad3:3}[e.code];
+  if(k&&!document.querySelector('.cover')){e.preventDefault();press(k)}
+  else if((e.key==='Enter'||e.key===' ')&&document.activeElement===document.body&&document.querySelector('.cover #again'))$('again').click();
+});
+menu();
+</script>
+</body></html>
