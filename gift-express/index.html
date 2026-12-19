@@ -86,7 +86,7 @@ kbd{font:700 13px system-ui,sans-serif;border:1px solid var(--line);border-botto
   <li>The little engine pulls a line of empty wagons slowly towards the tunnel.</li>
   <li>Each wagon has a coloured slot. Fire a gift of the same colour into it to fill it. Fill every slot and the wagon pops away.</li>
   <li>Double and triple wagons are two or three sections long, each with its own slot. A gift goes into the section it hits, so aim at an empty one: a full section just bounces it off.</li>
-  <li>Wrong colour? The gift bounces off and the train lurches forward a little.</li>
+  <li>Wrong colour? The gift jams in that slot, and the wagon can't pop until you pull it out. Tap the cannon to swap to the grappling hook, aim at the stuck gift and fire: the hook reels it back and it becomes your next shot. Tap the cannon again to put the hook away.</li>
   <li>The rainbow gift fits any wagon.</li>
   <li>Some levels have two trains, each heading for its own tunnel. Pop every wagon on both.</li>
   <li>Wagons with a glowing badge are bonus wagons. Pop one for a treat: <b>snowflake</b> freezes every train for a few seconds, <b>cracker</b> pops the wagons either side, <b>rainbow</b> gives you three rainbow gifts, and <b>back up</b> rolls that train back three wagons.</li>
@@ -94,10 +94,10 @@ kbd{font:700 13px system-ui,sans-serif;border:1px solid var(--line);border-botto
   <li>Pop wagons quickly one after another for a combo. Clear the train early for more stars.</li>
  </ul></div>
  <div class="card"><h3>Controls</h3><ul>
-  <li><b>Touch:</b> press and drag to aim, let go to fire. Tap the cannon to swap.</li>
-  <li><b>Mouse:</b> point to aim, click to fire. Click the cannon or right-click to swap.</li>
+  <li><b>Touch:</b> press and drag to aim, let go to fire. Tap the cannon to swap gifts, or to get the hook when a gift is stuck.</li>
+  <li><b>Mouse:</b> point to aim, click to fire. Right-click to swap. Click the cannon to swap, or to get the hook when a gift is stuck.</li>
   <li><b>Aim: from behind</b> (button under the board): the cannon faces directly away from your finger or mouse, so put your finger behind the cannon to aim and it never covers the target. Let go (or click) to fire.</li>
-  <li><b>Keys:</b> <kbd>←</kbd> <kbd>→</kbd> aim, <kbd>Space</kbd> fire, <kbd>X</kbd> or <kbd>↓</kbd> swap, <kbd>P</kbd> pause.</li>
+  <li><b>Keys:</b> <kbd>←</kbd> <kbd>→</kbd> aim, <kbd>Space</kbd> fire, <kbd>X</kbd> or <kbd>↓</kbd> swap, <kbd>H</kbd> hook, <kbd>P</kbd> pause.</li>
   <li>Each gift has a shape as well as a colour: hearts are red, stars blue, trees green, suns yellow, diamonds purple and squares orange.</li>
  </ul></div>
 </section>
@@ -106,11 +106,13 @@ kbd{font:700 13px system-ui,sans-serif;border:1px solid var(--line);border-botto
 <script id="engine">
 (function(){
 const TAU=Math.PI*2;
-const K={CAR_L:46,SLOT_L:15,CAR_W:30,GAP:6,LOCO_L:60,LOCO_W:32,GIFT_R:13,GIFT_V:950,ROLL_A:420,ROLL_MAX:280,SLOWMO:.25,SLOW_K:.55,INTRO_V:640,JOLT:12,COOLDOWN:.22,MARGIN:58,UNIT:720,STEP:2,MUZZLE:44,HIDE:22,FREEZE:5,BACKUP:3,BACK_V:320};
+const K={CAR_L:46,CAR_W:30,GAP:6,LOCO_L:60,LOCO_W:32,GIFT_R:13,GIFT_V:950,ROLL_A:420,ROLL_MAX:280,SLOWMO:.25,SLOW_K:.55,INTRO_V:640,COOLDOWN:.22,HOOK_V:1500,HOOK_BACK:1700,HOOK_R:12,HOOK_MAX:1100,MARGIN:58,UNIT:720,STEP:2,MUZZLE:44,HIDE:22,FREEZE:5,BACKUP:3,BACK_V:320};
 K.PITCH=K.CAR_L+K.GAP;
 K.carLen=cap=>K.CAR_L*cap; // a double wagon is two singles long, a triple three
 // Distance from a wagon's centre to the middle of slot i.
 const slotMid=(car,i)=>-car.len/2+(i+.5)*car.len/car.cap;
+// A slot is open if it holds neither a matching gift nor a stuck wrong one.
+const open=(car,i)=>!car.slots[i]&&car.stuck[i]==null;
 const RAINBOW=99;
 const COLORS=[
  {name:'Red',c:'#e5383b',d:'#9d1a1f',sym:'heart'},
@@ -204,7 +206,7 @@ const allCars=G=>G.trains.flatMap(t=>t.cars);
 const carsLeft=G=>G.trains.reduce((n,t)=>n+t.cars.length,0);
 function createGame(li,W,H,rnd=Math.random){
  const level=LEVELS[li];
- const G={li,level,W,H,rnd,trains:[],phase:'intro',t:0,gifts:[],fx:[],ev:[],score:0,combo:0,lastPop:-9,cool:0,shots:0,wrong:0,popped:0,total:0,stars:0,bonus:0,done:false,lastRainbow:false,rbQueue:0,freeze:0};
+ const G={li,level,W,H,rnd,trains:[],phase:'intro',t:0,gifts:[],fx:[],ev:[],score:0,combo:0,lastPop:-9,cool:0,shots:0,wrong:0,popped:0,total:0,stars:0,bonus:0,done:false,lastRainbow:false,rbQueue:0,freeze:0,hook:null,hookMode:false,hookTip:false};
  let id=0;
  level.trains.forEach((def,idx)=>{
   const T=buildTrack(def.track,W,H),tr={idx,def,T,head:0,v:0,hv:0,back:0,state:def.delay?'wait':'intro',wait:def.delay||0,runStart:0,left:1,cars:[]};
@@ -212,7 +214,7 @@ function createGame(li,W,H,rnd=Math.random){
   for(let i=0;i<def.cars;i++){
    const c=prev>=0&&rnd()<.3?prev:Math.floor(rnd()*level.colors);prev=c;
    const pw=level.power&&i>1&&i-lastPw>2&&rnd()<level.power?POWER_IDS[Math.floor(rnd()*POWER_IDS.length)]:null;if(pw)lastPw=i;
-   const cap=level.caps[Math.floor(rnd()*level.caps.length)];tr.cars.push({id:id++,tr,c,cap,len:K.carLen(cap),slots:Array(cap).fill(false),fill:0,s:0,hit:-9,pw});
+   const cap=level.caps[Math.floor(rnd()*level.caps.length)];tr.cars.push({id:id++,tr,c,cap,len:K.carLen(cap),slots:Array(cap).fill(false),stuck:Array(cap).fill(null),fill:0,s:0,hit:-9,pw});
   }
   tr.cars.forEach((c,i)=>c.s=carTarget(tr,i));G.total+=def.cars;G.trains.push(tr);
  });
@@ -226,8 +228,9 @@ function pick(G){
  if(!pool.length)return 0;
  if(!G.lastRainbow&&G.rnd()<1/22){G.lastRainbow=true;return RAINBOW}
  G.lastRainbow=false;
- let tot=0;for(const c of pool)tot+=c.cap-c.fill;let r=G.rnd()*tot;
- for(const c of pool){r-=c.cap-c.fill;if(r<0)return c.c}
+ const want=c=>c.slots.filter((f,i)=>open(c,i)).length;
+ let tot=0;for(const c of pool)tot+=want(c);let r=G.rnd()*tot;
+ for(const c of pool){r-=want(c);if(r<0)return c.c}
  return pool[pool.length-1].c;
 }
 const present=(G,c)=>c===RAINBOW||G.trains.some(t=>t.cars.some(x=>x.c===c));
@@ -244,9 +247,21 @@ function hitTest(G,x,y,r){
  }
  return null;
 }
+const stuckCount=G=>allCars(G).reduce((n,c)=>n+c.stuck.filter(x=>x!=null).length,0);
+// Tapping the cannon arms the grappling hook (only when a gift is stuck); tapping again puts it away.
+function toggleHook(G){
+ if(G.phase!=='run'||G.hook)return false;
+ if(G.hookMode)G.hookMode=false;else if(stuckCount(G))G.hookMode=true;else return false;
+ G.ev.push({k:'arm',on:G.hookMode});return true;
+}
 function fire(G){
- if(G.phase!=='run'||G.cool>0)return false;
+ if(G.phase!=='run'||G.hook)return false;
  const a=G.cannon.a,C=G.cannon;
+ if(G.hookMode){ // the hook flies out along the aim line and reels back whatever stuck gift it catches
+  G.hookMode=false;G.hook={x:C.x+Math.cos(a)*K.MUZZLE,y:C.y+Math.sin(a)*K.MUZZLE,vx:Math.cos(a)*K.HOOK_V,vy:Math.sin(a)*K.HOOK_V,a,st:'out',d:0,c:null};
+  C.kick=.6;G.ev.push({k:'hook'});return true;
+ }
+ if(G.cool>0)return false;
  G.gifts.push({x:C.x+Math.cos(a)*K.MUZZLE,y:C.y+Math.sin(a)*K.MUZZLE,vx:Math.cos(a)*K.GIFT_V,vy:Math.sin(a)*K.GIFT_V,c:G.cur,st:'fly',rot:a,life:0});
  G.cur=G.next;G.next=pick(G);G.cool=K.COOLDOWN;G.shots++;C.kick=1;G.ev.push({k:'fire'});return true;
 }
@@ -279,15 +294,36 @@ function popCar(G,car,big){
  }
  return got;
 }
+// A wrong-colour gift that hits an open slot jams in it: the wagon can't pop until the hook pulls it out.
+function stick(G,g,car,slot){
+ g.gone=true;car.stuck[slot]=g.c;car.hit=G.t;G.combo=0;G.wrong++;G.ev.push({k:'stick'});
+ const p=pos(car.tr.T,car.s+slotMid(car,slot));G.fx.push({k:'txt',x:p.x,y:p.y-22,t0:G.t,life:.9,txt:'Stuck!',bad:true});
+ if(!G.hookTip){G.hookTip=true;G.fx.push({k:'txt',x:G.cannon.x,y:G.cannon.y-58,t0:G.t,life:2.6,txt:'Tap the cannon for the hook',tip:true})}
+}
 function landGift(G,g,car,slot){
  G.chain=0;car.slots[slot]=true;car.fill++;car.hit=G.t;G.ev.push({k:'fill'});
  if(car.fill>=car.cap)popCar(G,car);
 }
+function stepHook(G,dt){
+ const h=G.hook,C=G.cannon;if(!h)return;
+ if(h.st==='out'){
+  for(let k=0;k<3&&h.st==='out';k++){h.x+=h.vx*dt/3;h.y+=h.vy*dt/3;h.d+=K.HOOK_V*dt/3;
+   const r=hitTest(G,h.x,h.y,K.HOOK_R);
+   if(r){h.st='back';
+    if(r.car&&r.car.stuck[r.slot]!=null){h.c=r.car.stuck[r.slot];r.car.stuck[r.slot]=null;r.car.hit=G.t;G.ev.push({k:'grab'});G.fx.push({k:'txt',x:h.x,y:h.y-22,t0:G.t,life:.8,txt:'Got it!'})}
+    else G.ev.push({k:'clunk'})}
+   else if(h.d>K.HOOK_MAX||h.x<-30||h.y<-30||h.x>G.W+30||h.y>G.H+30)h.st='back'}
+ }else{
+  const mx=C.x+Math.cos(h.a)*K.MUZZLE,my=C.y+Math.sin(h.a)*K.MUZZLE,dx=mx-h.x,dy=my-h.y,d=Math.hypot(dx,dy),m=K.HOOK_BACK*dt;
+  if(d<=m){G.hook=null;
+   if(h.c!=null&&present(G,h.c)){G.next=G.cur;G.cur=h.c;G.ev.push({k:'reload'})}} // back on the pile: it's your next shot
+  else{h.x+=dx/d*m;h.y+=dy/d*m}
+ }
+}
 function bounce(G,g,ref){
  const p=ref.loco?pos(ref.loco.T,ref.loco.head):pos(ref.car.tr.T,ref.car.s);let nx=g.x-p.x,ny=g.y-p.y;const d=Math.hypot(nx,ny)||1;nx/=d;ny/=d;
  const dot=g.vx*nx+g.vy*ny;g.vx=(g.vx-2*dot*nx)*.35;g.vy=(g.vy-2*dot*ny)*.35;g.st='bounce';g.life=0;
- if(ref.full)G.fx.push({k:'txt',x:g.x,y:g.y-14,t0:G.t,life:.8,txt:'Full!',bad:true}); // right colour, but that slot is taken: just bounces
- else if(ref.car&&G.phase==='run'){if(ref.car.tr.state==='run')ref.car.tr.head+=K.JOLT;G.combo=0;G.wrong++;G.fx.push({k:'txt',x:g.x,y:g.y-14,t0:G.t,life:.8,txt:'✕',bad:true})}
+ if(ref.why)G.fx.push({k:'txt',x:g.x,y:g.y-14,t0:G.t,life:.8,txt:ref.why,bad:true}); // that slot is taken: the gift just bounces off
  G.ev.push({k:'clunk'});
 }
 function stepTrain(G,tr,dt){
@@ -324,6 +360,7 @@ function step(G,dt){
  if(G.slow>0){G.slow-=dt;dt*=K.SLOW_K} // a short beat of slow motion after a crash
  G.t+=dt;G.cool=Math.max(0,G.cool-dt);G.cannon.kick=Math.max(0,G.cannon.kick-dt*6);if(G.phase==='run')G.freeze=Math.max(0,G.freeze-dt);
  for(const tr of G.trains)stepTrain(G,tr,dt);
+ stepHook(G,dt);if(G.hookMode&&(G.phase!=='run'||!stuckCount(G)))G.hookMode=false;
  if(G.phase==='intro'&&G.trains.some(t=>t.state==='run'))G.phase='run';
  if(G.phase==='won'&&G.trains.every(t=>t.state==='gone'||t.state==='wait'))G.done=true;
  if(G.phase==='lost'){const L=G.loser,last=L.cars[L.cars.length-1];if(!last||last.s>L.T.L+last.len)G.done=true}
@@ -332,8 +369,11 @@ function step(G,dt){
   for(let k=0;k<sub&&!g.gone;k++){
    g.x+=g.vx*h;g.y+=g.vy*h;g.life+=h;
    if(g.st==='fly'){g.rot+=h*7;const r=hitTest(G,g.x,g.y,K.GIFT_R);
-    if(r){const ok=r.car&&(g.c===RAINBOW||g.c===r.car.c);
-     if(ok&&!r.car.slots[r.slot]){g.gone=true;landGift(G,g,r.car,r.slot)}else{if(ok)r.full=true;bounce(G,g,r)}}}
+    if(r){
+     if(r.loco)bounce(G,g,r);
+     else if(!open(r.car,r.slot)){r.why=r.car.stuck[r.slot]!=null?'Blocked!':'Full!';bounce(G,g,r)}
+     else if(g.c===RAINBOW||g.c===r.car.c){g.gone=true;landGift(G,g,r.car,r.slot)}
+     else stick(G,g,r.car,r.slot)}}
    else{g.rot+=h*14;g.vx*=1-h*2;g.vy*=1-h*2;if(g.life>.6)g.gone=true}
   }
   if(g.x<-60||g.y<-60||g.x>G.W+60||g.y>G.H+60)g.gone=true;
@@ -342,9 +382,9 @@ function step(G,dt){
  G.fx=G.fx.filter(f=>G.t-f.t0<f.life);
 }
 // Where the cannon would have to aim to hit wagon `car` (in slot `slot`, if given), leading it a little.
-function leadAim(G,car,slot){
+function leadAim(G,car,slot,speed=K.GIFT_V){
  const C=G.cannon,tr=car.tr,v=tr.state==='run'&&!(G.freeze>0)&&!(tr.back>0)?tr.v:0,s0=car.s+(slot==null?0:slotMid(car,slot));let p=pos(tr.T,s0);
- for(let k=0;k<2;k++){const tt=(Math.hypot(p.x-C.x,p.y-C.y)-K.MUZZLE)/K.GIFT_V;p=pos(tr.T,s0+v*tt)}
+ for(let k=0;k<2;k++){const tt=(Math.hypot(p.x-C.x,p.y-C.y)-K.MUZZLE)/speed;p=pos(tr.T,s0+v*tt)}
  return Math.atan2(p.y-C.y,p.x-C.x);
 }
 // First thing a shot fired at angle a would touch (straight line, ignoring movement).
@@ -355,7 +395,7 @@ function rayHit(G,a,maxD=1600){
 }
 // How far along the most advanced train is, from 0 (just started) to 1 (at its tunnel).
 function danger(G){let f=0;for(const tr of G.trains)if(tr.state==='run'||tr.state==='lost')f=Math.max(f,Math.min(1,1-trainLeft(tr)));return f}
-const api={K,TAU,RAINBOW,COLORS,POWERS,TRACKS,LEVELS,layout,buildTrack,pos,rng,createGame,pick,step,fire,swap,popCar,hitTest,rayHit,leadAim,slotMid,carTarget,visibleS,allCars,carsLeft,danger};
+const api={K,TAU,RAINBOW,COLORS,POWERS,TRACKS,LEVELS,layout,buildTrack,pos,rng,createGame,pick,step,fire,swap,popCar,hitTest,rayHit,leadAim,slotMid,open,stick,toggleHook,stuckCount,carTarget,visibleS,allCars,carsLeft,danger};
 if(typeof module!=='undefined')module.exports=api;else window.GE=api;
 })();
 </script>
@@ -383,6 +423,11 @@ const SFX={
  fill:()=>{tone(880,.12,{vol:.14});tone(1320,.14,{vol:.09,at:.05})},
  pop:e=>{const b=1+Math.min(5,e.combo-1)*.12;[660,880,1100,1320].forEach((f,i)=>tone(f*b,.12,{type:'square',vol:.05,at:i*.045}))},
  clunk:()=>tone(130,.18,{type:'square',vol:.1,to:70}),
+ stick:()=>{tone(110,.22,{type:'square',vol:.12,to:60});tone(90,.25,{type:'sawtooth',vol:.05,at:.05,to:50})},
+ arm:e=>tone(e.on?300:240,.08,{type:'square',vol:.06,to:e.on?420:160}),
+ hook:()=>tone(900,.22,{type:'sawtooth',vol:.04,to:300}),
+ grab:()=>{tone(1200,.05,{type:'square',vol:.07});tone(300,.3,{type:'triangle',vol:.06,at:.04,to:700})},
+ reload:()=>tone(660,.08,{type:'triangle',vol:.1,to:990}),
  go:()=>whistle(.55),
  toot:()=>whistle(.3),
  slam:e=>{tone(70,.35,{type:'square',vol:.18,to:40});tone(140,.2,{type:'triangle',vol:.12,to:60});
@@ -537,6 +582,10 @@ function drawCar(c){
   ctx.fillStyle='#4b3727';rr(-L+4,-W+4,L*2-8,W*2-8,3);ctx.fill();
   const cw2=L*2-8,chh=W*2-8,x=-L+4,y=-W+4;
   if(c.slots[i])gift(0,0,Math.min(cw2,chh)-2,c.c,0);
+  else if(c.stuck[i]!=null){ // a wrong gift jammed in at an angle, with a red warning edge
+   ctx.fillStyle='#2a1d14';rr(x+1,y+1,cw2-2,chh-2,3);ctx.fill();
+   ctx.save();ctx.rotate(.4);gift(0,0,Math.min(cw2,chh)-5,c.stuck[i],0);ctx.restore();
+   ctx.strokeStyle=`rgba(255,80,80,${.6+.4*Math.sin(G.t*8)})`;ctx.lineWidth=2.5;rr(x,y,cw2,chh,3);ctx.stroke()}
   else{ctx.fillStyle=col.c+'55';rr(x+1,y+1,cw2-2,chh-2,3);ctx.fill();ctx.setLineDash([4,3]);ctx.lineWidth=2;ctx.strokeStyle=col.c;ctx.stroke();ctx.setLineDash([]);
    ctx.save();ctx.rotate(-p.a);ctx.fillStyle=col.c;symbol(col.sym,Math.min(cw2,chh)*.62);ctx.fill();ctx.restore()}
   if(glow){ctx.strokeStyle=`rgba(255,214,64,${glow})`;ctx.lineWidth=3;ctx.beginPath();
@@ -550,11 +599,30 @@ function drawCouplings(tr){
  const ends=[[tr.head-K.LOCO_L/2,cs[0]&&cs[0].s+cs[0].len/2]];for(let i=0;i<cs.length-1;i++)ends.push([cs[i].s-cs[i].len/2,cs[i+1].s+cs[i+1].len/2]);
  for(const [a,b] of ends){if(b==null||a-b>K.GAP+2||b<K.HIDE)continue;const p=E.pos(tr.T,a),q=E.pos(tr.T,b);ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);ctx.stroke()}
 }
+// The grappling hook's claw, pointing along +x, about s long.
+function claw(x,y,a,s){
+ ctx.save();ctx.translate(x,y);ctx.rotate(a);ctx.lineCap='round';ctx.lineJoin='round';
+ const path=()=>{ctx.beginPath();ctx.moveTo(-s*.5,0);ctx.lineTo(s*.15,0);ctx.moveTo(s*.15,0);ctx.quadraticCurveTo(s*.15,-s*.6,s*.6,-s*.5);ctx.moveTo(s*.15,0);ctx.quadraticCurveTo(s*.15,s*.6,s*.6,s*.5)};
+ path();ctx.strokeStyle='#15263a';ctx.lineWidth=7;ctx.stroke();path();ctx.strokeStyle='#d7dee5';ctx.lineWidth=3.5;ctx.stroke();
+ ctx.beginPath();ctx.arc(-s*.5,0,s*.16,0,TAU);ctx.fillStyle='#d7dee5';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#15263a';ctx.stroke();
+ ctx.restore();
+}
+function chain(x0,y0,x1,y1){
+ ctx.save();ctx.lineCap='round';ctx.setLineDash([7,5]);ctx.strokeStyle='#15263a';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);ctx.stroke();
+ ctx.strokeStyle='#c3ccd5';ctx.lineWidth=3;ctx.stroke();ctx.restore();
+}
+function drawHook(){
+ const h=G.hook;if(!h)return;const C=G.cannon;
+ chain(C.x+Math.cos(h.a)*K.MUZZLE,C.y+Math.sin(h.a)*K.MUZZLE,h.x,h.y);
+ if(h.c!=null)gift(h.x+Math.cos(h.a)*10,h.y+Math.sin(h.a)*10,22,h.c,.4);
+ claw(h.x,h.y,h.a,26);
+}
 function drawCannon(){
- const C=G.cannon,a=C.a;ctx.save();ctx.translate(C.x,C.y);
- // aim guide
- if(G.phase==='run'||G.phase==='intro'){const r=E.rayHit(G,a,900);ctx.save();ctx.rotate(a);ctx.setLineDash([2,9]);ctx.lineCap='round';ctx.lineWidth=4;
-  ctx.strokeStyle=G.cur===RB?'#ffffffcc':E.COLORS[G.cur].c+'bb';ctx.beginPath();ctx.moveTo(K.MUZZLE+6,0);ctx.lineTo(r.d,0);ctx.stroke();ctx.setLineDash([]);ctx.restore()}
+ const C=G.cannon,a=C.a,hookOn=G.hookMode;ctx.save();ctx.translate(C.x,C.y);
+ // aim guide: dotted in the gift's colour, or a grey chain line when the hook is ready
+ if(G.phase==='run'||G.phase==='intro'){const r=E.rayHit(G,a,hookOn?Math.min(900,K.HOOK_MAX):900);ctx.save();ctx.rotate(a);ctx.lineCap='round';
+  if(hookOn){ctx.setLineDash([7,5]);ctx.lineWidth=3.5;ctx.strokeStyle='#4f5d6bcc'}else{ctx.setLineDash([2,9]);ctx.lineWidth=4;ctx.strokeStyle=G.cur===RB?'#ffffffcc':E.COLORS[G.cur].c+'bb'}
+  ctx.beginPath();ctx.moveTo(K.MUZZLE+6,0);ctx.lineTo(r.d,0);ctx.stroke();ctx.setLineDash([]);ctx.restore()}
  // "from behind": an elastic band from the cannon back towards the finger
  if(pullBack&&finger&&(aiming||G.phase==='run')){const d=Math.min(120,Math.hypot(finger.x-C.x,finger.y-C.y)),bx=-Math.cos(a)*d,by=-Math.sin(a)*d,nx=-Math.sin(a)*22,ny=Math.cos(a)*22;
   if(d>26){ctx.strokeStyle='#d62f35';ctx.lineWidth=4;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(nx,ny);ctx.lineTo(bx,by);ctx.lineTo(-nx,-ny);ctx.stroke();
@@ -567,7 +635,12 @@ function drawCannon(){
  ctx.fillStyle='#f4b400';ctx.fillRect(k+40,-13,6,26);
  ctx.fillStyle='#3d454e';ctx.beginPath();ctx.arc(0,0,23,0,TAU);ctx.fill();ctx.strokeStyle='#f4b400';ctx.lineWidth=3;ctx.stroke();
  ctx.restore();
- gift(C.x,C.y,26,G.cur,0);
+ if(hookOn)claw(C.x+Math.cos(a)*6,C.y+Math.sin(a)*6,a,30);
+ else{if(G.hook)ctx.globalAlpha=.45;gift(C.x,C.y,26,G.cur,0);ctx.globalAlpha=1}
+ // a gift is stuck somewhere: a little pulsing hook badge on the cannon says "tap me"
+ if(!hookOn&&!G.hook&&G.phase==='run'&&E.stuckCount(G)){const bx=C.x+24,by=C.y-24,k=1+.12*Math.sin(G.t*7);
+  ctx.save();ctx.translate(bx,by);ctx.scale(k,k);ctx.fillStyle='#d62f35';ctx.beginPath();ctx.arc(0,0,12,0,TAU);ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke();ctx.restore();
+  claw(bx-1,by+1,-Math.PI/2,15)}
 }
 function drawFx(){
  for(const f of G.fx){const t=(G.t-f.t0)/f.life;
@@ -576,10 +649,10 @@ function drawFx(){
    ctx.globalAlpha=1}
   else if(f.k==='flash'){ctx.globalAlpha=Math.max(0,.9*(1-t));ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(f.x,f.y,30+t*70,0,TAU);ctx.fill();ctx.globalAlpha=1}
   else if(f.k==='txt'){
-   const big=f.chain||f.combo,size=f.chain?36+8*Math.min(f.chain,5):f.combo?24+3*Math.min(f.combo,6):f.power?32:f.bad?28:24,
+   const big=f.chain||f.combo,size=f.chain?36+8*Math.min(f.chain,5):f.combo?24+3*Math.min(f.combo,6):f.power?32:f.tip?22:f.bad?28:24,
     sc=big?1+.9*Math.max(0,1-t*6)+(f.chain?.06*Math.sin(G.t*18):0):1,y=f.y-t*(big?18:30);
    ctx.globalAlpha=Math.max(0,1-t**3);ctx.save();ctx.translate(f.x,y);ctx.scale(sc,sc);ctx.font=`400 ${size}px Chewy,sans-serif`;ctx.textAlign='center';ctx.lineWidth=big?6:4;ctx.lineJoin='round';ctx.strokeStyle='#15263a';
-   ctx.fillStyle=f.chain?['#ff7ac8','#ffd23f','#7dffb0','#8fe3ff'][(f.chain-1)%4]:f.combo?'#ffb347':f.power?'#8fe3ff':f.bad?'#ff6b6b':'#ffe066';
+   ctx.fillStyle=f.chain?['#ff7ac8','#ffd23f','#7dffb0','#8fe3ff'][(f.chain-1)%4]:f.combo?'#ffb347':f.power||f.tip?'#8fe3ff':f.bad?'#ff6b6b':'#ffe066';
    ctx.strokeText(f.txt,0,0);ctx.fillText(f.txt,0,0);ctx.restore();ctx.globalAlpha=1}
  }
 }
@@ -604,6 +677,7 @@ function draw(dt){
  if(G.freeze>0){const k=Math.min(1,G.freeze,1)*(G.freeze<1.2?.6+.4*Math.sin(G.t*12):1);ctx.fillStyle=`rgba(160,215,255,${.22*k})`;ctx.fillRect(-view.ox/view.s,-view.oy/view.s,cw/view.s,ch/view.s);
   ctx.save();ctx.translate(G.W/2,34);badge('freeze',14);ctx.font='400 24px Chewy,sans-serif';ctx.textAlign='left';ctx.lineWidth=4;ctx.strokeStyle='#15263a';ctx.fillStyle='#fff';const tx=Math.ceil(G.freeze)+'';ctx.strokeText(tx,22,8);ctx.fillText(tx,22,8);ctx.restore()}
  for(const g of G.gifts){ctx.globalAlpha=g.st==='bounce'?Math.max(0,1-g.life/.6):1;gift(g.x,g.y,K.GIFT_R*2,g.c,g.rot);ctx.globalAlpha=1}
+ drawHook();
  drawCannon();
  drawFx();
  if(G.phase==='intro'){banner(G.level.name,'Level '+(G.li+1)+(G.trains.length>1?' · Two trains!':''))}
@@ -683,12 +757,14 @@ $('#aimBtn').onclick=()=>{pullBack=!pullBack;store.set('pullback',pullBack);aimL
 let finger=null;
 function aimTo(p){const C=G.cannon,dx=p.x-C.x,dy=p.y-C.y;if(Math.hypot(dx,dy)>8)C.a=pullBack?Math.atan2(-dy,-dx):Math.atan2(dy,dx);finger=pullBack?p:null}
 const onCannon=p=>Math.hypot(p.x-G.cannon.x,p.y-G.cannon.y)<40;
+// Tapping the cannon reaches for the hook while a gift is stuck (or puts it away); otherwise it swaps gifts.
+function cannonTap(){if(G.hookMode||G.hook||E.stuckCount(G))E.toggleHook(G);else E.swap(G)}
 cv.addEventListener('pointerdown',e=>{audioOn();if(!G||paused||!ov.hidden)return;e.preventDefault();const p=toGame(e);
  if(e.button===2){E.swap(G);return}
  if(onCannon(p)){aiming={swap:true,id:e.pointerId};return}
  cv.setPointerCapture(e.pointerId);aiming={id:e.pointerId};aimTo(p)});
 cv.addEventListener('pointermove',e=>{if(!G||paused)return;const p=toGame(e);if(aiming&&aiming.id===e.pointerId&&!aiming.swap)aimTo(p);else if(!aiming&&e.pointerType==='mouse'&&!onCannon(p))aimTo(p)});
-cv.addEventListener('pointerup',e=>{if(!aiming||aiming.id!==e.pointerId)return;const a=aiming;aiming=null;if(!G||paused)return;if(a.swap){if(onCannon(toGame(e)))E.swap(G);return}E.fire(G)});
+cv.addEventListener('pointerup',e=>{if(!aiming||aiming.id!==e.pointerId)return;const a=aiming;aiming=null;if(!G||paused)return;if(a.swap){if(onCannon(toGame(e)))cannonTap();return}E.fire(G)});
 cv.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'&&!aiming)finger=null});
 cv.addEventListener('pointercancel',()=>{aiming=null});
 cv.addEventListener('contextmenu',e=>e.preventDefault());
@@ -699,6 +775,7 @@ addEventListener('keydown',e=>{
  if(e.key==='ArrowLeft'||e.key==='ArrowRight'||e.key==='a'||e.key==='d'){held[e.key]=true;e.preventDefault()}
  else if(e.key===' '||e.key==='ArrowUp'||e.key==='Enter'){if(!e.repeat){audioOn();E.fire(G)}e.preventDefault()}
  else if(e.key==='x'||e.key==='X'||e.key==='ArrowDown'||e.key==='s'){if(!e.repeat)E.swap(G);e.preventDefault()}
+ else if(e.key==='h'||e.key==='H'||e.key==='c'||e.key==='C'){if(!e.repeat)E.toggleHook(G);e.preventDefault()}
 });
 addEventListener('keyup',e=>{delete held[e.key]});
 

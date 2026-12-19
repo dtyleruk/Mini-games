@@ -10,9 +10,13 @@ const cannonOf=(L,W,H)=>L.cannon||E.buildTrack(L.trains[0].track,W,H).cannon;
 // A simple player: aims (leading the target) at the furthest-along wagon it can hit cleanly with the
 // gift in the cannon, swaps if only the next gift has a clean shot, otherwise dumps the gift into empty snow.
 function bot(G){
+ if(G.hook)return;
+ // a gift is stuck: get the hook out and pull it back if there's a clear line to it
+ const jam=E.allCars(G).flatMap(c=>c.stuck.map((x,i)=>x!=null&&E.visibleS(c.tr,c.s)?[c,i]:null).filter(Boolean)).find(([c,i])=>{const r=E.rayHit(G,E.leadAim(G,c,i,K.HOOK_V));return r.car===c&&r.slot===i});
+ if(jam){E.toggleHook(G);G.cannon.a=E.leadAim(G,jam[0],jam[1],K.HOOK_V);E.fire(G);return}
  // targets are [wagon, empty slot]; the shot must reach that very slot first
  const clean=g=>E.allCars(G).filter(c=>E.visibleS(c.tr,c.s)&&(g===E.RAINBOW||c.c===g)).sort((a,b)=>(b.s/b.tr.T.L)-(a.s/a.tr.T.L))
-  .flatMap(c=>c.slots.map((f,i)=>f?null:[c,i]).filter(Boolean)).find(([c,i])=>{const r=E.rayHit(G,E.leadAim(G,c,i));return r.car===c&&r.slot===i});
+  .flatMap(c=>c.slots.map((f,i)=>E.open(c,i)?[c,i]:null).filter(Boolean)).find(([c,i])=>{const r=E.rayHit(G,E.leadAim(G,c,i));return r.car===c&&r.slot===i});
  let t=clean(G.cur);
  if(!t&&clean(G.next)){E.swap(G);t=clean(G.cur)}
  if(t){G.cannon.a=E.leadAim(G,t[0],t[1])}
@@ -50,26 +54,36 @@ test('the cannon only offers colours still on the trains',()=>{
 const toRun=G=>{while(G.phase!=='run')E.step(G,1/60);return G};
 const clearShot=G=>E.allCars(G).find(c=>!c.pw&&c.cap===1&&E.rayHit(G,E.leadAim(G,c)).car===c);
 const shoot=(G,car,colour)=>{G.cur=colour;G.cool=0;G.cannon.a=E.leadAim(G,car);E.fire(G);for(let i=0;i<60;i++)E.step(G,1/60)};
-test('a matching gift fills a wagon, the wrong one bounces and jolts the train',()=>{
- const G=toRun(E.createGame(0,1260,720,E.rng(2)));const car=clearShot(G);A.ok(car);const tr=car.tr,n=E.carsLeft(G);
- const h0=tr.head;shoot(G,car,(car.c+1)%G.level.colors);
- A.equal(E.carsLeft(G),n);A.ok(tr.head-h0>tr.v+K.JOLT-1,'jolted');A.equal(G.wrong,1);
+test('a matching gift fills a wagon; a wrong one jams its slot until the hook pulls it back as the next shot',()=>{
+ const G=toRun(E.createGame(0,1260,720,E.rng(2)));const car=clearShot(G);A.ok(car);const n=E.carsLeft(G),wrong=(car.c+1)%G.level.colors;
+ A.equal(E.toggleHook(G),false,'nothing stuck: no hook');
+ shoot(G,car,wrong);A.equal(car.stuck[0],wrong);A.equal(G.wrong,1);A.equal(E.carsLeft(G),n);
+ shoot(G,car,car.c);A.equal(E.carsLeft(G),n,'blocked: the right gift bounces off');A.equal(car.fill,0);
+ G.cur=car.c;A.ok(E.toggleHook(G));A.ok(G.hookMode);G.cannon.a=E.leadAim(G,car,0,K.HOOK_V);A.ok(E.fire(G));A.ok(G.hook);A.equal(G.cur,car.c,'firing the hook keeps your gift');
+ for(let i=0;i<90&&G.hook;i++)E.step(G,1/60);
+ A.equal(G.hook,null,'hook is back');A.equal(car.stuck[0],null,'slot cleared');A.equal(G.cur,wrong,'the stuck gift is your next shot');A.equal(G.next,car.c);
  shoot(G,car,car.c);A.equal(E.carsLeft(G),n-1);
 });
+test('a hook that misses comes back empty, and tapping again puts the hook away',()=>{
+ const G=toRun(E.createGame(0,1260,720,E.rng(2)));const car=clearShot(G);shoot(G,car,(car.c+1)%G.level.colors);
+ A.ok(E.toggleHook(G));A.ok(E.toggleHook(G));A.equal(G.hookMode,false);
+ const cur=G.cur;E.toggleHook(G);for(let i=0;i<72;i++){const a=i*E.TAU/72;if(E.rayHit(G,a).none){G.cannon.a=a;break}}E.fire(G);
+ for(let i=0;i<120&&G.hook;i++)E.step(G,1/60);A.equal(G.hook,null);A.equal(G.cur,cur);A.notEqual(car.stuck[0],null);
+});
 test('bonus wagons: freeze stops the trains, cracker pops its neighbours, rainbow loads rainbow gifts, back up reverses',()=>{
- const mk=(pw,wait=300)=>{const G=toRun(E.createGame(2,1260,720,E.rng(4)));for(const c of E.allCars(G)){c.pw=null;c.cap=1;c.slots=[false]}for(let i=0;i<wait;i++)E.step(G,1/60);const car=clearShot(G);car.pw=pw;return{G,car,tr:car.tr}};
+ const mk=(pw,wait=300)=>{const G=toRun(E.createGame(2,1260,720,E.rng(4)));for(const c of E.allCars(G)){c.pw=null;c.cap=1;c.slots=[false];c.stuck=[null]}for(let i=0;i<wait;i++)E.step(G,1/60);const car=clearShot(G);car.pw=pw;return{G,car,tr:car.tr}};
  {const {G,car,tr}=mk('freeze');shoot(G,car,car.c);const h=tr.head;for(let i=0;i<120;i++)E.step(G,1/60);A.equal(tr.head,h,'frozen');for(let i=0;i<300;i++)E.step(G,1/60);A.ok(tr.head>h,'moving again')}
  {const {G,car,tr}=mk('cracker');const i=tr.cars.indexOf(car),n=E.carsLeft(G),want=(i>0)+(i<tr.cars.length-1);shoot(G,car,car.c);A.equal(E.carsLeft(G),n-1-want)}
  {const {G,car}=mk('rainbow');shoot(G,car,car.c);A.equal(G.cur,E.RAINBOW);A.equal(G.next,E.RAINBOW);E.fire(G);A.equal(G.next,E.RAINBOW)}
  {const {G,car,tr}=mk('backup',360);const h=tr.head;shoot(G,car,car.c);A.ok(tr.head<h-K.PITCH*2,'rolled back')}
 });
 test('wagons that crash together pop if they match, and chain; wagons that do not match just couple up',()=>{
- const setup=cols=>{const G=toRun(E.createGame(0,1260,720,E.rng(3)));const tr=G.trains[0];for(let i=0;i<tr.cars.length;i++){tr.cars[i].c=cols[i]??2;tr.cars[i].cap=1;tr.cars[i].slots=[false];tr.cars[i].pw=null}return{G,tr}};
+ const setup=cols=>{const G=toRun(E.createGame(0,1260,720,E.rng(3)));const tr=G.trains[0];for(let i=0;i<tr.cars.length;i++){tr.cars[i].c=cols[i]??2;tr.cars[i].cap=1;tr.cars[i].slots=[false];tr.cars[i].stuck=[null];tr.cars[i].pw=null}return{G,tr}};
  const settle=G=>{for(let i=0;i<360;i++)E.step(G,1/60)};
  {const {G,tr}=setup([0,1,0]);E.popCar(G,tr.cars[1]);settle(G);A.equal(G.popped,3,'the two reds crash and pop')}
  {const {G,tr}=setup([1,0,2,0,1]);E.popCar(G,tr.cars[2]);settle(G);A.equal(G.popped,5,'red pair pops, then the blue pair it brings together')}
  {const {G,tr}=setup([0,1,2,0]);const n=tr.cars.length;E.popCar(G,tr.cars[1]);settle(G);A.equal(G.popped,1);A.equal(tr.cars.length,n-1)}
- {const {G,tr}=setup([0,0,0,0]);G.trains[0].head+=K.JOLT;settle(G);A.equal(G.popped,0,'a lurch from a wrong shot is not a crash')}
+ {const {G,tr}=setup([1,0,1]);tr.cars[0].stuck[0]=3;E.popCar(G,tr.cars[1]);settle(G);A.equal(G.popped,3,'a wagon with a stuck gift still pops in a crash')}
 });
 test('a double wagon takes a gift in each half: hit the empty half, a full half bounces the gift off',()=>{
  const G=toRun(E.createGame(4,1260,720,E.rng(2)));for(let i=0;i<300;i++)E.step(G,1/60);
