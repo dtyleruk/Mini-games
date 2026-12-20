@@ -191,6 +191,11 @@ function startDay(G){
   S.push({at:(K.OPEN+G.R()*(K.LAST-K.OPEN))*K.DAY,c:{type:'dep',name:freshName(G),face:pick(G.R,FACES),amt,due:G.day+1+Math.floor(G.R()*4)}});
  }
  for(const a of G.accounts)if(a.due===G.day)S.push({at:(K.OPEN+G.R()*(K.LAST-K.OPEN))*K.DAY,c:{type:'wd',name:a.name,face:a.face,amt:a.amt,acct:a.id}});
+ // Shuffle who comes when. The first few are already queueing when the doors open; the rest arrive
+ // at roughly even intervals (with some jitter) so there are no long lulls.
+ for(let i=S.length-1;i>0;i--){const j=Math.floor(G.R()*(i+1));[S[i],S[j]]=[S[j],S[i]]}
+ const early=Math.min(S.length,G.day>=4?3:2),rest=S.length-early,gap=(K.LAST-K.OPEN)*K.DAY/Math.max(1,rest);
+ S.forEach((x,i)=>{x.at=i<early?0:K.OPEN*K.DAY+(i-early+.5+(G.R()-.5)*.8)*gap});
  S.sort((a,b)=>a.at-b.at);G.sched=S;
  if(G.pendingInterest>0){G.queue.unshift({type:'int',name:'Interest',face:'🏦',amt:G.pendingInterest});G.pendingInterest=0}
 }
