@@ -14,7 +14,7 @@ function play(seed,mergeAt){
  const G=E.createGame(seed);
  while(G.phase!=='done'&&G.phase!=='over'){
   if(G.phase==='idle'||G.phase==='closed')E.startDay(G);
-  E.step(G);
+  E.step(G);if(G.phase==='open'&&!G.queue.length)E.closeDay(G);
   let f;
   while(G.phase==='open'&&(f=E.front(G))){
    if(f.type==='wd'){const p=bestPay(G.cells,f.amt);if(!p)break;for(const i of p)if(E.front(G)===f)E.move(G,i,'counter')}

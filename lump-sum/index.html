@@ -122,6 +122,7 @@ h1 b{color:var(--gold);font-weight:700}
   <li>Every depositor tells you which day they'll be back. When they come, hand them lumps until they have at least what they put in. You can't split a lump, so anything over is lost.</li>
   <li>Your profit is everything in the vault minus everything you owe. Overpay so much that you can't pay someone back and the bank collapses.</li>
   <li>Each morning the whole day's customers are already in the queue, so you can see who's coming and plan ahead. Take as long as you like.</li>
+  <li>When everyone's been served you can rearrange the vault before you close for the day. Interest is worked out at closing time, on the lumps you have then.</li>
  </ul></div>
  <div class="panel"><h3>Controls</h3><ul>
   <li><b>Drag</b> a lump onto an empty space to move it, onto another lump to merge, or onto the counter to hand it over.</li>
@@ -152,7 +153,7 @@ function amountPool(d){
  if(d>=7)p.push(300,400,120);
  return p;
 }
-const depositsOn=d=>3+Math.floor(d*.7);
+const depositsOn=d=>6+Math.floor(d*.5);
 
 function createGame(seed){
  const R=rng(seed||Date.now());
@@ -171,6 +172,7 @@ const startCap=()=>K.START.reduce((a,b)=>a+b,0);
 const profit=G=>vaultSum(G)+traySum(G)+G.queue.filter(c=>c.type==='int').reduce((s,c)=>s+c.amt,0)-owed(G)-startCap();
 const dailyRate=G=>G.cells.reduce((s,c)=>s+(c?c.v*rate(c.v)/100:0),0);
 const front=G=>G.queue[0]||null;
+const tonight=G=>Math.floor(dailyRate(G)+G.carry); // what closing now would pay, in whole pounds
 
 function freshName(G){
  const used=new Set(G.accounts.map(a=>a.name).concat(G.queue.map(c=>c.name)));
@@ -190,13 +192,14 @@ function startDay(G){
  G.queue=S;
  if(G.pendingInterest>0){G.queue.unshift({type:'int',name:'Interest',face:'🏦',amt:G.pendingInterest});G.pendingInterest=0}
 }
-// Checks after each change: a collector the vault can't pay collapses the bank; an empty queue ends the day.
+// Checks after each change: a collector the vault can't pay collapses the bank.
+// Once the queue is empty the player can still rearrange the vault, and closes the day with closeDay.
 function step(G){
  if(G.phase!=='open')return;
  const f=front(G);
  if(f&&f.type==='wd'&&vaultSum(G)+traySum(G)<f.amt){G.phase='over';G.over='collapse';G.ev.push({k:'collapse',c:f});return}
- if(!G.queue.length)endDay(G);
 }
+function closeDay(G){if(G.phase==='open'&&!G.queue.length)endDay(G)}
 function endDay(G){
  const r=dailyRate(G)+G.carry,whole=Math.floor(r);
  G.carry=r-whole;G.today.interest=whole;G.total.interest+=whole;G.pendingInterest=whole;
@@ -243,7 +246,7 @@ function takeBack(G){
  }
  G.tray=[];
 }
-const E={K,TIERS,rate,tier,rng,createGame,startDay,step,move,canMove,takeBack,vaultSum,traySum,owed,profit,dailyRate,front,startCap};
+const E={K,TIERS,rate,tier,rng,createGame,startDay,step,closeDay,move,canMove,takeBack,vaultSum,traySum,owed,profit,dailyRate,tonight,front,startCap};
 if(typeof module!=='undefined')module.exports=E;else window.LSE=E;
 })();
 </script>
@@ -315,7 +318,11 @@ function render(){
  if(G.queue.length<2)Q.innerHTML='<span style="color:var(--muted);font-size:14px;align-self:center">'+(G.queue.length?'Nobody else waiting':'')+'</span>';
  // counter
  const C=$('counter');C.innerHTML='';C.className='counter';C.dataset.target='counter';
- if(!f){C.innerHTML='<div class="empty">'+'Next customer, please…'+'</div>'}
+ if(!f){
+  C.innerHTML='<div class="empty"><p style="margin:0 0 10px">Everyone\'s been served. Rearrange the vault for tomorrow, then close up.<br>Tonight\'s interest: <b>'+money(E.tonight(G))+'</b></p></div>';
+  const b=document.createElement('button');b.className='gold';b.textContent='Close for the day';b.onclick=e=>{e.stopPropagation();E.closeDay(G);settle()};
+  C.firstChild.appendChild(b);
+ }
  else{
   const top=document.createElement('div');top.className='cust';
   let say;
@@ -354,7 +361,7 @@ function render(){
 function hud(){
  $('hDay').textContent='Day '+Math.max(1,G.day)+' of '+K.DAYS;
  const p=E.profit(G);$('hProfit').textContent=money(p);$('hProfit').className=p<0?'neg':p>0?'pos':'';
- $('hRate').textContent=money(E.dailyRate(G));
+ $('hRate').textContent=money(E.tonight(G));
  $('qN').textContent=G.queue.length>1?'· '+(G.queue.length-1)+' waiting':'';
 }
 const rt=$('rates');E.TIERS.slice().reverse().forEach(([v,r])=>{const s=document.createElement('span');s.className='lump t'+E.tier(v);s.style.cssText='width:auto;height:auto;display:inline;font:800 12px Nunito,sans-serif;box-shadow:none;border-radius:6px;cursor:default';s.textContent=(v?'£'+v+'+':'Under £50')+': '+r+'%';rt.appendChild(s)});
@@ -460,7 +467,7 @@ function summary(){
   '<span>Overpaid</span><b style="color:var(--red)">'+(t.over?'−'+money(t.over):'£0')+'</b>'+
   '<span>Interest earned overnight</span><b style="color:var(--grn)">+'+money(t.interest)+'</b>'+
   '<span class="tot">Profit so far</span><b class="tot">'+money(E.profit(G)+t.interest)+'</b></div>'+
-  (done?'':'<p>The interest will be waiting at the counter in the morning. You can rearrange the vault before you serve anyone.</p>');
+  (done?'':'<p>The interest will be waiting at the counter in the morning.</p>');
  show(html,[[done?'See results':'Open day '+(G.day+1),done?finish:()=>{hide();E.startDay(G);settle()},'gold']]);
 }
 function finish(){
