@@ -85,10 +85,12 @@ test('wagons that crash together pop if they match, and chain; wagons that do no
  {const {G,tr}=setup([0,1,2,0]);const n=tr.cars.length;E.popCar(G,tr.cars[1]);settle(G);A.equal(G.popped,1);A.equal(tr.cars.length,n-1)}
  {const {G,tr}=setup([1,0,1]);tr.cars[0].stuck[0]=3;E.popCar(G,tr.cars[1]);settle(G);A.equal(G.popped,3,'a wagon with a stuck gift still pops in a crash')}
 });
-test('a double wagon takes a gift in each half: hit the empty half, a full half bounces the gift off',()=>{
- const G=toRun(E.createGame(4,1260,720,E.rng(2)));for(let i=0;i<300;i++)E.step(G,1/60);
- const car=E.allCars(G).find(c=>c.cap===2&&!c.pw&&[0,1].every(i=>E.rayHit(G,E.leadAim(G,c,i)).car===c));A.ok(car,'a double wagon in clear view');
- A.equal(car.len,2*K.CAR_L);
+test("a double wagon is a bit shorter than two singles and takes a gift in each half: hit the empty half, a full half bounces the gift off",()=>{
+ let G,car;
+ for(let seed=1;seed<20&&!car;seed++){G=toRun(E.createGame(4,1260,720,E.rng(seed)));for(let i=0;i<300;i++)E.step(G,1/60);
+  car=E.allCars(G).find(c=>c.cap===2&&!c.pw&&[0,1].every(i=>E.rayHit(G,E.leadAim(G,c,i)).car===c))}
+ A.ok(car,'a double wagon in clear view');
+ A.equal(car.len,K.carLen(2));A.ok(car.len<2*K.CAR_L&&car.len>K.CAR_L*1.5);
  const at=i=>{G.cur=car.c;G.cool=0;G.cannon.a=E.leadAim(G,car,i);E.fire(G);for(let k=0;k<40;k++)E.step(G,1/60)};
  const s=[0,1].find(i=>E.rayHit(G,E.leadAim(G,car,i)).slot===i);at(s);A.deepEqual(car.slots.map(Boolean),s===0?[true,false]:[false,true]);
  const h=car.tr.head,w=G.wrong;at(s);A.equal(car.fill,1,'full half bounced');A.equal(G.wrong,w,'no penalty for hitting the full half');

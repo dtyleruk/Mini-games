@@ -108,7 +108,7 @@ kbd{font:700 13px system-ui,sans-serif;border:1px solid var(--line);border-botto
 const TAU=Math.PI*2;
 const K={CAR_L:46,CAR_W:30,GAP:6,LOCO_L:60,LOCO_W:32,GIFT_R:13,GIFT_V:950,ROLL_A:420,ROLL_MAX:280,SLOWMO:.25,SLOW_K:.55,INTRO_V:640,COOLDOWN:.22,HOOK_V:1500,HOOK_BACK:1700,HOOK_R:12,HOOK_MAX:1100,MARGIN:58,UNIT:720,STEP:2,MUZZLE:44,HIDE:22,FREEZE:5,BACKUP:3,BACK_V:320};
 K.PITCH=K.CAR_L+K.GAP;
-K.carLen=cap=>K.CAR_L*cap; // a double wagon is two singles long, a triple three
+K.carLen=cap=>cap>1?K.CAR_L*cap*.85:K.CAR_L; // a double wagon is a bit shorter than two singles, a triple than three
 // Distance from a wagon's centre to the middle of slot i.
 const slotMid=(car,i)=>-car.len/2+(i+.5)*car.len/car.cap;
 // A slot is open if it holds neither a matching gift nor a stuck wrong one.
