@@ -26,6 +26,7 @@ h1 b{color:var(--gold);font-weight:700}
 .hud{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline;margin:12px 0 10px;font-variant-numeric:tabular-nums}
 .hud .big{font:700 22px/1 Fredoka,sans-serif}
 .hud span{color:var(--muted)}.hud b{color:var(--ink)}
+#hRep{color:var(--gold);letter-spacing:1px}#hRep i{color:var(--line);font-style:normal}
 .hud .neg{color:var(--red)}.hud .pos{color:var(--grn)}
 .game{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);grid-template-areas:"desk vault" "ledger vault";grid-template-rows:auto 1fr;gap:14px;align-items:start}
 .desk{grid-area:desk}.vaultp{grid-area:vault}.ledger{grid-area:ledger}
@@ -70,7 +71,7 @@ h1 b{color:var(--gold);font-weight:700}
 .due em{font-style:normal;background:#efe6d2;border-radius:6px;padding:1px 6px;font-variant-numeric:tabular-nums}
 .rates{display:flex;flex-wrap:wrap;gap:4px;margin-top:10px;font-size:12px}
 .rates span{border-radius:6px;padding:2px 6px}
-.float{position:fixed;z-index:60;pointer-events:none;font:700 22px/1 Fredoka,sans-serif;transform:translate(-50%,-50%);animation:rise 1.3s forwards;text-shadow:0 2px 0 #fff}
+.float{white-space:nowrap;position:fixed;z-index:60;pointer-events:none;font:700 22px/1 Fredoka,sans-serif;transform:translate(-50%,-50%);animation:rise 1.3s forwards;text-shadow:0 2px 0 #fff}
 @keyframes rise{to{transform:translate(-50%,-160%);opacity:0}}
 /* overlay */
 .ov{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;padding:14px;background:#0d1626a0}
@@ -103,6 +104,7 @@ h1 b{color:var(--gold);font-weight:700}
  <span>Profit <b id="hProfit">£0</b></span>
  <span id="hRateW">Earning <b id="hRate">£0</b>/day</span>
  <span id="hTargetW" hidden>Target <b id="hTarget"></b></span>
+ <span>Reputation <b id="hRep"></b></span>
  <span id="hVar"></span>
 </div>
 <div class="game">
@@ -123,6 +125,7 @@ h1 b{color:var(--gold);font-weight:700}
   <li>Customers queue at your counter. Depositors hand you a lump of money: put it in an empty vault space, or drop it on another lump to merge them.</li>
   <li>Bigger lumps earn more interest each day (the rates are under the vault). Interest is the bank's own money, and arrives each morning as a new lump.</li>
   <li>Every depositor tells you which day they'll be back (it's under them in the queue). On the last day nobody deposits and no interest is paid at the end: it's just the collections due that day. When they come, hand them lumps until they have at least what they put in. You can't split a lump, so anything over is lost.</li>
+  <li>Don't want a deposit? <b>Turn it away</b>, but it costs a reputation star. Get through a day without turning anyone away and you win a star back. Lose all five and the bank is shut down.</li>
   <li>Your profit is everything in the vault minus everything you owe. Overpay so much that you can't pay someone back and the bank collapses.</li>
   <li>Each morning the whole day's customers are already in the queue, so you can see who's coming and plan ahead. Take as long as you like.</li>
   <li>When everyone's been served you can rearrange the vault before you close for the day. Interest is worked out at closing time, on the lumps you have then.</li>
@@ -140,7 +143,7 @@ h1 b{color:var(--gold);font-weight:700}
 <script id="engine">
 (function(){
 // ---- rules ----
-const K={COLS:4,ROWS:4,DAYS:5,START:[20,10,10,10]};
+const K={COLS:4,ROWS:4,DAYS:5,START:[20,10,10,10],REP:5};
 const BASE_TIERS=[[1000,20],[500,15],[200,10],[100,5],[50,2],[0,0]]; // lump of at least £x earns y% a day
 const GENTLE_TIERS=[[1000,10],[500,8],[200,6],[100,4],[50,2],[0,0]];
 const TIERS=BASE_TIERS.slice(); // the game in play swaps these
@@ -174,7 +177,7 @@ function createGame(seed,variant){
  const cells=Array(size*size).fill(null);
  start.forEach((v,i)=>cells[i]={v});
  const G={R,variant:VARIANTS[variant]?variant:'base',V,cols:size,start,day:0,phase:'idle',cells,accounts:[],queue:[],tray:[],carry:0,ev:[],
-  total:{interest:0,over:0,bonus:0,hits:0},today:null,nextId:1,over:null,pendingInterest:0,target:0};
+  rep:K.REP,total:{interest:0,over:0,bonus:0,hits:0,rejected:0},today:null,nextId:1,over:null,pendingInterest:0,target:0};
  return G;
 }
 const vaultSum=G=>G.cells.reduce((s,c)=>s+(c?c.v:0),0);
@@ -194,7 +197,7 @@ function freshName(G){
  return pick(G.R,NAMES)+' '+G.nextId;
 }
 function startDay(G){
- G.day++;G.phase='open';G.today={interest:0,over:0,served:0};
+ G.day++;G.phase='open';G.today={interest:0,over:0,served:0,rejected:0,regained:false};
  const S=[];
  // The last day is for collections only (just the people due that day). Anyone due later stays owed.
  for(let i=0,n=G.day<K.DAYS?depositsOn(G.day):0;i<n;i++){
@@ -220,6 +223,13 @@ function step(G){
  if(f&&f.type==='wd'&&vaultSum(G)+traySum(G)<f.amt){G.phase='over';G.over='collapse';G.ev.push({k:'collapse',c:f});return}
 }
 function closeDay(G){if(G.phase==='open'&&!G.queue.length)endDay(G)}
+// Turn away the depositor at the counter: costs a reputation star. No stars left and the bank is shut down.
+function reject(G){
+ const f=front(G);if(G.phase!=='open'||!f||f.type!=='dep')return false;
+ G.queue.shift();G.rep--;G.today.rejected++;G.total.rejected++;G.ev.push({k:'reject',c:f});
+ if(G.rep<=0){G.phase='over';G.over='rep'}
+ return true;
+}
 function endDay(G){
  // No interest after the last day: the run ends when its queue is served, so a final merge-everything earns nothing.
  if(G.day>=K.DAYS){G.phase='done';G.ev.push({k:'close'});return}
@@ -227,6 +237,7 @@ function endDay(G){
  G.carry=r-whole;G.today.interest=whole;G.total.interest+=whole;G.pendingInterest=whole;
  if(G.V.target){G.today.target=G.target;G.today.bonus=whole>=G.target?G.target:0;
   if(G.today.bonus){G.total.bonus+=G.today.bonus;G.total.hits++;G.pendingInterest+=G.today.bonus}}
+ if(!G.today.rejected&&G.rep<K.REP){G.rep++;G.today.regained=true} // a day with nobody turned away wins a star back
  G.phase=G.day>=K.DAYS?'done':'closed';
  G.ev.push({k:'close'});
 }
@@ -270,7 +281,7 @@ function takeBack(G){
  }
  G.tray=[];
 }
-const E={K,TIERS,VARIANTS,rate,tier,rng,createGame,startDay,step,closeDay,move,canMove,takeBack,vaultSum,traySum,owed,profit,dailyRate,tonight,front,startCap};
+const E={K,TIERS,VARIANTS,rate,tier,rng,createGame,startDay,step,closeDay,reject,move,canMove,takeBack,vaultSum,traySum,owed,profit,dailyRate,tonight,front,startCap};
 if(typeof module!=='undefined')module.exports=E;else window.LSE=E;
 })();
 </script>
@@ -368,6 +379,8 @@ function render(){
   }else{
    const l=lumpEl(f.amt,{cls:(f.type==='int'?'int ':'')+(cur==='counter'?'sel':'')});l.dataset.src='counter';l.setAttribute('role','button');
    C.appendChild(l);
+   if(f.type==='dep'){const b=document.createElement('button');b.className='ghost';b.style.cssText='min-height:36px;align-self:center;font-size:14px';
+    b.textContent='Turn away (−1 ★)';b.onclick=e=>{e.stopPropagation();if(E.reject(G)){sel=null;settle()}};C.appendChild(b)}
   }
  }
  // ledger: what's due back and when
@@ -389,6 +402,7 @@ function hud(){
  $('hRate').textContent=money(E.tonight(G));$('hRateW').hidden=G.day>=K.DAYS;
  $('hTargetW').hidden=!G.V.target||!G.day||G.day>=K.DAYS;
  if(G.V.target){const ok=E.tonight(G)>=G.target;$('hTarget').textContent=money(G.target)+(ok?' ✓':'');$('hTarget').className=ok?'pos':''}
+ $('hRep').innerHTML='★'.repeat(Math.max(0,G.rep))+'<i>'+'★'.repeat(K.REP-Math.max(0,G.rep))+'</i>';
  $('hVar').textContent=G.variant==='base'?'':'· '+G.V.name;
  $('qN').textContent=G.queue.length>1?'· '+(G.queue.length-1)+' waiting':'';
 }
@@ -409,6 +423,7 @@ function drain(){
   }
   if(e.k==='close'){SFX.bell();setTimeout(G.phase==='done'?finish:summary,400)}
   if(e.k==='collapse')setTimeout(gameOver,300);
+  if(e.k==='reject'){tone(220,.25,'sawtooth',.07);floatAt($('hRep'),'Turned away: −1 ★','#c8323a');if(G.phase==='over')setTimeout(gameOver,500)}
  }
  return changed;
 }
@@ -505,6 +520,8 @@ function summary(){
  const t=G.today,done=G.phase==='done';
  const html='<h2>Day '+G.day+' closed</h2><div class="score">'+
   '<span>Customers served</span><b>'+t.served+'</b>'+
+  (t.rejected?'<span>Depositors turned away</span><b style="color:var(--red)">'+t.rejected+' (−'+t.rejected+' ★)</b>':'')+
+  (t.regained?'<span>Nobody turned away: reputation</span><b style="color:var(--grn)">+1 ★</b>':'')+
   '<span>Overpaid</span><b style="color:var(--red)">'+(t.over?'−'+money(t.over):'£0')+'</b>'+
   '<span>Interest earned overnight</span><b style="color:var(--grn)">+'+money(t.interest)+'</b>'+
   (G.V.target?(t.bonus?'<span>Target of '+money(t.target)+' hit! Bonus</span><b style="color:var(--grn)">+'+money(t.bonus)+'</b>':'<span>Target of '+money(t.target)+' missed</span><b>£0</b>'):'')+
@@ -527,7 +544,7 @@ function gameOver(){
  if($('ov').dataset.shown)return;
  const f=E.front(G);
  const why=G.over==='collapse'?'<h2>The bank collapsed!</h2><p>'+f.name+' came to collect '+money(f.amt)+', but the whole vault only holds '+money(E.vaultSum(G)+E.traySum(G))+'. Too much was handed out in overpayments.</p>'
-  :'';
+  :'<h2>Shut down!</h2><p>You turned away so many customers that the bank lost its reputation, and its licence.</p>';
  show(why+'<p>You lasted until day '+G.day+'.</p>',[['Try again',newGame,'gold'],['Change version',intro,'ghost']]);
 }
 

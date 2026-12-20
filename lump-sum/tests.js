@@ -57,3 +57,13 @@ test('a bot plays a whole game without breaking the books',()=>{
   console.log('merge when more than',m,'lumps:',out.join(' '));
  }
 });
+test('turning a depositor away costs a star, five and the bank is shut; a clean day wins one back',()=>{
+ const G=E.createGame(5);E.startDay(G);
+ while(E.front(G)&&E.front(G).type!=='dep')G.queue.shift();
+ const n=G.queue.length;A.ok(E.reject(G));A.strictEqual(G.rep,K.REP-1);A.strictEqual(G.queue.length,n-1);A.strictEqual(G.accounts.length,0);
+ G.queue=[];E.closeDay(G);A.strictEqual(G.rep,K.REP-1); // turned someone away today: no star back
+ E.startDay(G);G.queue=[];E.closeDay(G);A.strictEqual(G.rep,K.REP);
+ E.startDay(G);G.queue=Array.from({length:5},()=>({type:'dep',name:'X',amt:10,due:9}));
+ for(let i=0;i<5;i++)E.reject(G);A.strictEqual(G.phase,'over');A.strictEqual(G.over,'rep');
+ G.phase='open';G.queue=[{type:'int',amt:5}];A.ok(!E.reject(G),'interest cannot be turned away');
+});
