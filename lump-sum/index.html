@@ -132,7 +132,7 @@ h1 b{color:var(--gold);font-weight:700}
  </ul></div>
  <div class="panel"><h3>Controls</h3><ul>
   <li><b>Drag</b> a lump onto an empty space to move it, onto another lump to merge, or onto the counter to hand it over.</li>
-  <li><b>Or tap:</b> a new deposit is already picked up, so one tap on an empty space places it, or a tap on a lump merges it in. When someone is collecting, tapping a lump hands it straight over.</li>
+  <li><b>Or tap:</b> tap the deposit itself to drop it in the first empty space. A new deposit is also already picked up, so a tap on any empty space puts it there, or a tap on a lump merges it in. When someone is collecting, tapping a lump hands it straight over.</li>
   <li>To merge two lumps in the vault by tapping, tap one to pick it up while nobody is collecting, then tap the other.</li>
   <li>Handed over the wrong lump? Press <b>Take back</b> before the total is reached.</li>
  </ul></div>
@@ -480,6 +480,12 @@ function endDrag(e,cancel){
  if(cur!=null&&cur!==d.src&&E.canMove(G,cur,d.src)&&typeof d.src==='number'){act(cur,d.src);return}
  // while someone is collecting, a tap hands the lump straight over (drag to merge)
  if(cur==null&&f&&f.type==='wd'&&typeof d.src==='number'){act(d.src,'counter');return}
+ // a tap on the deposit (or interest) at the counter puts it in the first empty space
+ if(d.src==='counter'){
+  const e=G.cells.indexOf(null);
+  if(e>=0)act('counter',e);else{floatAt($('vault'),'Vault full: drop it on a lump to merge','#c8323a');sel='counter';render()}
+  return;
+ }
  sel=cur===d.src&&sel!=null?null:d.src;render();
 }
 window.addEventListener('pointerup',e=>endDrag(e));
