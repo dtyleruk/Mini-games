@@ -27,19 +27,15 @@ h1 b{color:var(--gold);font-weight:700}
 .hud .big{font:700 22px/1 Fredoka,sans-serif}
 .hud span{color:var(--muted)}.hud b{color:var(--ink)}
 .hud .neg{color:var(--red)}.hud .pos{color:var(--grn)}
-#hRep{color:var(--gold);letter-spacing:2px}#hRep i{color:var(--line);font-style:normal}
 .game{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);grid-template-areas:"desk vault" "ledger vault";grid-template-rows:auto 1fr;gap:14px;align-items:start}
 .desk{grid-area:desk}.vaultp{grid-area:vault}.ledger{grid-area:ledger}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px}
 .panel h2{font:700 18px/1.2 Fredoka,sans-serif;margin:0 0 8px;color:var(--muted)}
 /* queue */
-.queue{display:flex;gap:6px;min-height:58px;align-items:flex-end;overflow:hidden}
+.queue{display:flex;flex-wrap:wrap;gap:6px 4px;min-height:58px;align-items:flex-end}
 .qc{flex:0 0 52px;text-align:center;font-size:12px;line-height:1.1}
 .qc .f{font-size:28px;line-height:1.1}
 .qc .k{font-weight:800}.qc .k.wd{color:var(--red)}.qc .k.dep{color:var(--grn)}
-.pbar{height:5px;border-radius:3px;background:var(--line);overflow:hidden;margin-top:3px}
-.pbar i{display:block;height:100%;background:var(--grn);width:100%}
-.pbar i.low{background:var(--red)}
 /* counter */
 .counter{margin-top:10px;border-radius:14px;background:#efe6d2;border:3px dashed transparent;min-height:190px;padding:12px;display:flex;flex-direction:column;gap:8px;transition:border-color .15s,background .15s}
 .counter.target{border-color:var(--gold);background:#f8edc9;cursor:pointer}
@@ -103,14 +99,12 @@ h1 b{color:var(--gold);font-weight:700}
 <main class="wrap">
 <div class="hud">
  <span class="big" id="hDay">Day 1</span>
- <span id="hClock">9:00</span>
  <span>Profit <b id="hProfit">£0</b></span>
  <span>Earning <b id="hRate">£0</b>/day</span>
- <span>Reputation <b id="hRep"></b></span>
 </div>
 <div class="game">
  <div class="panel desk">
-   <h2>Queue</h2>
+   <h2>Queue <small id="qN" style="font:600 14px Nunito,sans-serif"></small></h2>
    <div class="queue" id="queue"></div>
    <div class="counter" id="counter"></div>
  </div>
@@ -127,7 +121,7 @@ h1 b{color:var(--gold);font-weight:700}
   <li>Bigger lumps earn more interest each day (the rates are under the vault). Interest is the bank's own money, and arrives each morning as a new lump.</li>
   <li>Every depositor tells you which day they'll be back. When they come, hand them lumps until they have at least what they put in. You can't split a lump, so anything over is lost.</li>
   <li>Your profit is everything in the vault minus everything you owe. Overpay so much that you can't pay someone back and the bank collapses.</li>
-  <li>Keep customers waiting too long and they storm off: you lose a reputation star. Lose all five and the bank is shut down. A collector who storms off comes back later.</li>
+  <li>Each morning the whole day's customers are already in the queue, so you can see who's coming and plan ahead. Take as long as you like.</li>
  </ul></div>
  <div class="panel"><h3>Controls</h3><ul>
   <li><b>Drag</b> a lump onto an empty space to move it, onto another lump to merge, or onto the counter to hand it over.</li>
@@ -142,7 +136,7 @@ h1 b{color:var(--gold);font-weight:700}
 <script id="engine">
 (function(){
 // ---- rules ----
-const K={COLS:4,ROWS:4,DAYS:10,DAY:60,START:[20,10,10,10],PAT_DEP:15,PAT_WD:20,QMAX:6,REP:5,OPEN:.02,LAST:.85};
+const K={COLS:4,ROWS:4,DAYS:10,START:[20,10,10,10]};
 const TIERS=[[1000,10],[500,8],[200,6],[100,4],[50,2],[0,0]]; // lump of at least £x earns y% a day
 const rate=v=>TIERS.find(t=>v>=t[0])[1];
 const tier=v=>TIERS.length-1-TIERS.findIndex(t=>v>=t[0]); // 0 (smallest) to 5, for colours
@@ -164,8 +158,8 @@ function createGame(seed){
  const R=rng(seed||Date.now());
  const cells=Array(K.COLS*K.ROWS).fill(null);
  K.START.forEach((v,i)=>cells[i]={v});
- const G={R,day:0,t:0,phase:'idle',cells,accounts:[],queue:[],sched:[],tray:[],rep:K.REP,carry:0,ev:[],
-  total:{interest:0,over:0,complaints:0,lost:0},today:null,nextId:1,over:null,pendingInterest:0};
+ const G={R,day:0,phase:'idle',cells,accounts:[],queue:[],tray:[],carry:0,ev:[],
+  total:{interest:0,over:0},today:null,nextId:1,over:null,pendingInterest:0};
  return G;
 }
 const vaultSum=G=>G.cells.reduce((s,c)=>s+(c?c.v:0),0);
@@ -184,48 +178,24 @@ function freshName(G){
  return pick(G.R,NAMES)+' '+G.nextId;
 }
 function startDay(G){
- G.day++;G.t=0;G.phase='open';G.today={interest:0,over:0,complaints:0,lost:0,served:0};
+ G.day++;G.phase='open';G.today={interest:0,over:0,served:0};
  const S=[];
  for(let i=0,n=depositsOn(G.day);i<n;i++){
   const amt=pick(G.R,amountPool(G.day));
-  S.push({at:(K.OPEN+G.R()*(K.LAST-K.OPEN))*K.DAY,c:{type:'dep',name:freshName(G),face:pick(G.R,FACES),amt,due:G.day+1+Math.floor(G.R()*4)}});
+  S.push({type:'dep',name:freshName(G),face:pick(G.R,FACES),amt,due:G.day+1+Math.floor(G.R()*4)});
  }
- for(const a of G.accounts)if(a.due===G.day)S.push({at:(K.OPEN+G.R()*(K.LAST-K.OPEN))*K.DAY,c:{type:'wd',name:a.name,face:a.face,amt:a.amt,acct:a.id}});
- // Shuffle who comes when. The first few are already queueing when the doors open; the rest arrive
- // at roughly even intervals (with some jitter) so there are no long lulls.
+ for(const a of G.accounts)if(a.due===G.day)S.push({type:'wd',name:a.name,face:a.face,amt:a.amt,acct:a.id});
+ // The whole day's customers are queueing when the doors open, in a random order, behind the interest.
  for(let i=S.length-1;i>0;i--){const j=Math.floor(G.R()*(i+1));[S[i],S[j]]=[S[j],S[i]]}
- const early=Math.min(S.length,G.day>=4?3:2),rest=S.length-early,gap=(K.LAST-K.OPEN)*K.DAY/Math.max(1,rest);
- S.forEach((x,i)=>{x.at=i<early?0:K.OPEN*K.DAY+(i-early+.5+(G.R()-.5)*.8)*gap});
- S.sort((a,b)=>a.at-b.at);G.sched=S;
+ G.queue=S;
  if(G.pendingInterest>0){G.queue.unshift({type:'int',name:'Interest',face:'🏦',amt:G.pendingInterest});G.pendingInterest=0}
 }
-function arrive(G,c){
- if(c.type==='dep'&&G.queue.length>=K.QMAX){G.today.lost++;G.total.lost++;G.ev.push({k:'lost',c});return}
- c.patMax=c.pat=c.type==='wd'?K.PAT_WD:K.PAT_DEP;
- G.queue.push(c);
-}
-function step(G,dt){
+// Checks after each change: a collector the vault can't pay collapses the bank; an empty queue ends the day.
+function step(G){
  if(G.phase!=='open')return;
- G.t+=dt;
- while(G.sched.length&&G.sched[0].at<=G.t)arrive(G,G.sched.shift().c);
- for(const c of G.queue.slice()){
-  if(c.type==='int')continue;
-  // people further back are a little more patient
-  c.pat-=dt*(c===G.queue[0]?1:.7);
-  if(c.pat<=0)storm(G,c);
-  if(G.phase!=='open')return;
- }
  const f=front(G);
  if(f&&f.type==='wd'&&vaultSum(G)+traySum(G)<f.amt){G.phase='over';G.over='collapse';G.ev.push({k:'collapse',c:f});return}
- if(G.t>=K.DAY&&!G.sched.length&&!G.queue.length)endDay(G);
-}
-function storm(G,c){
- if(c===G.queue[0]&&G.tray.length)takeBack(G);
- G.queue.splice(G.queue.indexOf(c),1);
- G.rep--;G.today.complaints++;G.total.complaints++;
- G.ev.push({k:'storm',c});
- if(c.type==='wd'){c.pat=c.patMax;G.queue.push(c)} // they still want their money
- if(G.rep<=0){G.phase='over';G.over='rep'}
+ if(!G.queue.length)endDay(G);
 }
 function endDay(G){
  const r=dailyRate(G)+G.carry,whole=Math.floor(r);
@@ -284,7 +254,7 @@ const E=window.LSE,K=E.K;
 const $=id=>document.getElementById(id);
 const store={get(k,d){try{const v=localStorage.getItem('ls-'+k);return v===null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('ls-'+k,JSON.stringify(v))}catch(e){}}};
 const money=v=>(v<0?'−£':'£')+Math.abs(Math.round(v)).toLocaleString('en-GB');
-let G=null,sel=null,last=0,raf=0;
+let G=null,sel=null;
 
 // ---- sound ----
 let ac=null,soundOn=store.get('sound',true);
@@ -300,7 +270,6 @@ const SFX={
  merge:()=>{tone(880,.07,'triangle',.12);tone(1320,.1,'triangle',.1,.06)},
  paid:()=>{tone(1046,.08,'square',.06);tone(1568,.18,'triangle',.1,.08)},
  over:()=>{tone(500,.12,'sawtooth',.06);tone(380,.2,'sawtooth',.06,.1)},
- storm:()=>tone(140,.35,'sawtooth',.1),
  bell:()=>{tone(1200,.4,'sine',.1);tone(1800,.3,'sine',.05)}
 };
 function setSnd(){$('snd').textContent=soundOn?'Sound on':'Sound off';$('snd').setAttribute('aria-pressed',soundOn)}
@@ -324,7 +293,6 @@ function selectable(){ // what the player is holding, falling back to the deposi
  if(sel!=null&&(sel==='counter'?f&&f.type!=='wd':G.cells[sel]))return sel;
  return f&&f.type!=='wd'?'counter':null;
 }
-const barRefs=[];
 function render(){
  const cur=selectable(),f=E.front(G);
  // vault
@@ -338,16 +306,16 @@ function render(){
  });
  $('vSum').textContent='· '+money(E.vaultSum(G))+' held, '+money(E.owed(G))+' owed';
  // queue (everyone behind the counter)
- const Q=$('queue');Q.innerHTML='';barRefs.length=0;
+ const Q=$('queue');Q.innerHTML='';
  G.queue.slice(1).forEach(c=>{
   const d=document.createElement('div');d.className='qc';
-  d.innerHTML='<div class="f">'+c.face+'</div><div class="k '+(c.type==='wd'?'wd':'dep')+'">'+(c.type==='wd'?'↑ ':'↓ ')+money(c.amt)+'</div>'+(c.patMax?'<div class="pbar"><i></i></div>':'');
-  Q.appendChild(d);if(c.patMax)barRefs.push([c,d.querySelector('i')]);
+  d.innerHTML='<div class="f">'+c.face+'</div><div class="k '+(c.type==='wd'?'wd':'dep')+'">'+(c.type==='wd'?'↑ ':'↓ ')+money(c.amt)+'</div>';
+  Q.appendChild(d);
  });
  if(G.queue.length<2)Q.innerHTML='<span style="color:var(--muted);font-size:14px;align-self:center">'+(G.queue.length?'Nobody else waiting':'')+'</span>';
  // counter
  const C=$('counter');C.innerHTML='';C.className='counter';C.dataset.target='counter';
- if(!f){C.innerHTML='<div class="empty">'+(G.t>=K.DAY?'Doors closed. Finishing up…':'Next customer, please…')+'</div>'}
+ if(!f){C.innerHTML='<div class="empty">'+'Next customer, please…'+'</div>'}
  else{
   const top=document.createElement('div');top.className='cust';
   let say;
@@ -362,14 +330,13 @@ function render(){
    const h=document.createElement('span');h.className='hint';
    h.textContent=G.tray.length?'Handed '+money(E.traySum(G))+' of '+money(f.amt):'Drag or tap lumps onto the counter';
    tr.appendChild(h);
-   if(G.tray.length){const b=document.createElement('button');b.className='ghost';b.textContent='Take back';b.style.minHeight='36px';b.onclick=e=>{e.stopPropagation();E.takeBack(G);render()};tr.appendChild(b)}
+   if(G.tray.length){const b=document.createElement('button');b.className='ghost';b.textContent='Take back';b.style.minHeight='36px';b.onclick=e=>{e.stopPropagation();E.takeBack(G);settle()};tr.appendChild(b)}
    C.appendChild(tr);
    if(cur!=null&&E.canMove(G,cur,'counter'))C.classList.add('target');
   }else{
    const l=lumpEl(f.amt,{cls:(f.type==='int'?'int ':'')+(cur==='counter'?'sel':'')});l.dataset.src='counter';l.setAttribute('role','button');
    C.appendChild(l);
   }
-  if(f.patMax){const p=document.createElement('div');p.className='pbar';p.innerHTML='<i></i>';C.appendChild(p);barRefs.push([f,p.firstChild])}
  }
  // ledger: what's due back and when
  const L=$('ledger');L.innerHTML='';
@@ -382,17 +349,14 @@ function render(){
   r.innerHTML='<span>'+lab+'</span>'+by[d].sort((a,b)=>b.amt-a.amt).map(a=>'<em title="'+a.name+'">'+money(a.amt)+'</em>').join('');
   L.appendChild(r);
  });
- hud();bars();
+ hud();
 }
 function hud(){
  $('hDay').textContent='Day '+Math.max(1,G.day)+' of '+K.DAYS;
  const p=E.profit(G);$('hProfit').textContent=money(p);$('hProfit').className=p<0?'neg':p>0?'pos':'';
  $('hRate').textContent=money(E.dailyRate(G));
- $('hRep').innerHTML='★'.repeat(Math.max(0,G.rep))+'<i>'+'★'.repeat(K.REP-Math.max(0,G.rep))+'</i>';
- const mins=Math.min(480,Math.floor(G.t/K.DAY*480)),h=9+Math.floor(mins/60),m=mins%60;
- $('hClock').textContent=h+':'+String(m).padStart(2,'0')+(G.t>=K.DAY?' · closed':'');
+ $('qN').textContent=G.queue.length>1?'· '+(G.queue.length-1)+' waiting':'';
 }
-function bars(){for(const [c,i] of barRefs){const f=Math.max(0,c.pat/c.patMax);i.style.width=(f*100)+'%';i.classList.toggle('low',f<.35)}}
 const rt=$('rates');E.TIERS.slice().reverse().forEach(([v,r])=>{const s=document.createElement('span');s.className='lump t'+E.tier(v);s.style.cssText='width:auto;height:auto;display:inline;font:800 12px Nunito,sans-serif;box-shadow:none;border-radius:6px;cursor:default';s.textContent=(v?'£'+v+'+':'Under £50')+': '+r+'%';rt.appendChild(s)});
 
 // ---- events from the engine ----
@@ -408,12 +372,9 @@ function drain(){
    if(e.over>0){SFX.over();floatAt($('counter'),'−'+money(e.over)+' overpaid','#c8323a')}
    else{SFX.paid();floatAt($('counter'),'Exact!','#1f8a55')}
   }
-  if(e.k==='storm'){SFX.storm();floatAt($('hRep'),e.c.name+' stormed off!','#c8323a')}
-  if(e.k==='lost')floatAt($('queue'),'Queue full: a depositor left','#6b6455');
   if(e.k==='close'){SFX.bell();setTimeout(summary,400)}
   if(e.k==='collapse')setTimeout(gameOver,300);
  }
- if(G.phase==='over'&&G.over==='rep'&&!$('ov').dataset.shown)setTimeout(gameOver,300);
  return changed;
 }
 
@@ -427,7 +388,7 @@ function dstAt(x,y){
  return null;
 }
 function act(src,dst){
- if(E.move(G,src,dst)){sel=null;drain();render();return true}
+ if(E.move(G,src,dst)){sel=null;settle();return true}
  return false;
 }
 document.addEventListener('pointerdown',e=>{
@@ -477,18 +438,8 @@ $('counter').addEventListener('click',e=>{
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sel!=null){sel=null;render()}});
 
-// ---- loop ----
-let lastQ='';
-function frame(ts){
- raf=requestAnimationFrame(frame);
- const dt=Math.min(.1,(ts-(last||ts))/1000);last=ts;
- if(!G||G.phase!=='open'||document.hidden)return;
- const before=G.queue.length+'/'+G.queue.map(c=>c.name).join();
- E.step(G,dt);
- const changed=drain();
- const now=G.queue.length+'/'+G.queue.map(c=>c.name).join();
- if(changed||now!==before)render();else{bars();hud()}
-}
+// After every change: let the engine check for a collapse or the end of the day, then redraw.
+function settle(){E.step(G);drain();render()}
 
 // ---- overlays ----
 function show(html,buttons){
@@ -501,18 +452,16 @@ function intro(){
  const best=store.get('best',null);
  show('<h2>Welcome to the bank</h2><p>Customers will bring you lumps of money. Store them in the vault and make the bank as much profit as you can in '+K.DAYS+' days.</p><ul><li><b>Merge</b> lumps so they earn more interest.</li><li>But when people come back, you <b>can\'t split a lump</b>: hand over too much and you lose the difference.</li><li>Check <b>Due back</b> to see who\'s coming, and keep the right change ready.</li></ul>'+(best!=null?'<p>Your best: <b>'+money(best)+'</b></p>':''),[['Open the bank',newGame,'gold']]);
 }
-function newGame(){G=E.createGame();sel=null;hide();E.startDay(G);render()}
+function newGame(){G=E.createGame();sel=null;hide();E.startDay(G);settle()}
 function summary(){
  const t=G.today,done=G.phase==='done';
  const html='<h2>Day '+G.day+' closed</h2><div class="score">'+
   '<span>Customers served</span><b>'+t.served+'</b>'+
   '<span>Overpaid</span><b style="color:var(--red)">'+(t.over?'−'+money(t.over):'£0')+'</b>'+
   '<span>Interest earned overnight</span><b style="color:var(--grn)">+'+money(t.interest)+'</b>'+
-  (t.complaints?'<span>Customers who stormed off</span><b>'+t.complaints+'</b>':'')+
-  (t.lost?'<span>Depositors who gave up on the queue</span><b>'+t.lost+'</b>':'')+
   '<span class="tot">Profit so far</span><b class="tot">'+money(E.profit(G)+t.interest)+'</b></div>'+
-  (done?'':'<p>The interest will be waiting at the counter in the morning. You can rearrange the vault before the first customer arrives.</p>');
- show(html,[[done?'See results':'Open day '+(G.day+1),done?finish:()=>{hide();E.startDay(G);render()},'gold']]);
+  (done?'':'<p>The interest will be waiting at the counter in the morning. You can rearrange the vault before you serve anyone.</p>');
+ show(html,[[done?'See results':'Open day '+(G.day+1),done?finish:()=>{hide();E.startDay(G);settle()},'gold']]);
 }
 function finish(){
  const p=E.profit(G)+G.pendingInterest,best=store.get('best',null),rec=best==null||p>best;
@@ -527,12 +476,11 @@ function gameOver(){
  if($('ov').dataset.shown)return;
  const f=E.front(G);
  const why=G.over==='collapse'?'<h2>The bank collapsed!</h2><p>'+f.name+' came to collect '+money(f.amt)+', but the whole vault only holds '+money(E.vaultSum(G)+E.traySum(G))+'. Too much was handed out in overpayments.</p>'
-  :'<h2>Shut down!</h2><p>Too many customers stormed off and the bank lost its licence.</p>';
+  :'';
  show(why+'<p>You lasted until day '+G.day+'.</p>',[['Try again',newGame,'gold']]);
 }
 
 G=E.createGame(1);render();intro();
-raf=requestAnimationFrame(frame);
 })();
 </script>
 </body>
