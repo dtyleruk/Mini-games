@@ -30,7 +30,7 @@ function play(seed,mergeAt){
 }
 
 test('rates step up with lump size',()=>{
- A.strictEqual(E.rate(40),0);A.strictEqual(E.rate(50),2);A.strictEqual(E.rate(199),4);A.strictEqual(E.rate(500),8);A.strictEqual(E.rate(5000),10);
+ A.strictEqual(E.rate(40),0);A.strictEqual(E.rate(50),2);A.strictEqual(E.rate(199),5);A.strictEqual(E.rate(500),15);A.strictEqual(E.rate(5000),20);
 });
 test('a deposit can merge into a lump, and creates an account',()=>{
  const G=E.createGame(3);G.phase='open';G.today={over:0,served:0,complaints:0,lost:0};

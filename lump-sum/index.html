@@ -35,7 +35,7 @@ h1 b{color:var(--gold);font-weight:700}
 .queue{display:flex;flex-wrap:wrap;gap:6px 4px;min-height:58px;align-items:flex-end}
 .qc{flex:0 0 52px;text-align:center;font-size:12px;line-height:1.1}
 .qc .f{font-size:28px;line-height:1.1}
-.qc .k{font-weight:800}.qc .k.wd{color:var(--red)}.qc .k.dep{color:var(--grn)}
+.qc .k{font-weight:800}.qc .bk{color:var(--muted);font-size:11px}.qc .k.wd{color:var(--red)}.qc .k.dep{color:var(--grn)}
 /* counter */
 .counter{margin-top:10px;border-radius:14px;background:#efe6d2;border:3px dashed transparent;min-height:190px;padding:12px;display:flex;flex-direction:column;gap:8px;transition:border-color .15s,background .15s}
 .counter.target{border-color:var(--gold);background:#f8edc9;cursor:pointer}
@@ -101,7 +101,7 @@ h1 b{color:var(--gold);font-weight:700}
 <div class="hud">
  <span class="big" id="hDay">Day 1</span>
  <span>Profit <b id="hProfit">£0</b></span>
- <span>Earning <b id="hRate">£0</b>/day</span>
+ <span id="hRateW">Earning <b id="hRate">£0</b>/day</span>
  <span id="hTargetW" hidden>Target <b id="hTarget"></b></span>
  <span id="hVar"></span>
 </div>
@@ -122,7 +122,7 @@ h1 b{color:var(--gold);font-weight:700}
  <div class="panel"><h3>How to play</h3><ul>
   <li>Customers queue at your counter. Depositors hand you a lump of money: put it in an empty vault space, or drop it on another lump to merge them.</li>
   <li>Bigger lumps earn more interest each day (the rates are under the vault). Interest is the bank's own money, and arrives each morning as a new lump.</li>
-  <li>Every depositor tells you which day they'll be back. When they come, hand them lumps until they have at least what they put in. You can't split a lump, so anything over is lost.</li>
+  <li>Every depositor tells you which day they'll be back (it's under them in the queue). On the last day nobody deposits and no interest is paid at the end: it's just the collections due that day. When they come, hand them lumps until they have at least what they put in. You can't split a lump, so anything over is lost.</li>
   <li>Your profit is everything in the vault minus everything you owe. Overpay so much that you can't pay someone back and the bank collapses.</li>
   <li>Each morning the whole day's customers are already in the queue, so you can see who's coming and plan ahead. Take as long as you like.</li>
   <li>When everyone's been served you can rearrange the vault before you close for the day. Interest is worked out at closing time, on the lumps you have then.</li>
@@ -141,16 +141,16 @@ h1 b{color:var(--gold);font-weight:700}
 (function(){
 // ---- rules ----
 const K={COLS:4,ROWS:4,DAYS:5,START:[20,10,10,10]};
-const BASE_TIERS=[[1000,10],[500,8],[200,6],[100,4],[50,2],[0,0]]; // lump of at least £x earns y% a day
-const BIG_TIERS=[[1000,20],[500,15],[200,10],[100,5],[50,2],[0,0]];
+const BASE_TIERS=[[1000,20],[500,15],[200,10],[100,5],[50,2],[0,0]]; // lump of at least £x earns y% a day
+const GENTLE_TIERS=[[1000,10],[500,8],[200,6],[100,4],[50,2],[0,0]];
 const TIERS=BASE_TIERS.slice(); // the game in play swaps these
 // Versions being tried out. size: vault is size×size. target: a goal for each night's interest, with a bonus for hitting it.
 const VARIANTS={
- base:{name:'Standard',info:'4×4 vault, normal rates'},
+ base:{name:'Standard',info:'4×4 vault'},
  small:{name:'Small vault',info:'3×3 vault: nearly every deposit is a choice',size:3,start:[30,20]},
  target:{name:'Daily target',info:'hit each night\'s interest target for a bonus',target:true},
- rates:{name:'Big rates',info:'interest jumps much more for big lumps',tiers:BIG_TIERS},
- all:{name:'All three',info:'small vault, daily targets and big rates',size:3,start:[30,20],target:true,tiers:BIG_TIERS}};
+ rates:{name:'Gentle rates',info:'the old, smaller interest rates (up to 10%)',tiers:GENTLE_TIERS},
+ all:{name:'Small vault + target',info:'3×3 vault and daily targets',size:3,start:[30,20],target:true}};
 const rate=v=>TIERS.find(t=>v>=t[0])[1];
 const tier=v=>TIERS.length-1-TIERS.findIndex(t=>v>=t[0]); // 0 (smallest) to 5, for colours
 const NAMES=['Ada','Bilal','Chloe','Dev','Elsie','Femi','Grace','Hamish','Isla','Jin','Kofi','Lena','Milo','Nia','Omar','Priya','Quinn','Rosa','Sami','Tom','Uma','Vik','Wren','Yusuf','Zara','Alfie','Bea','Cal','Dina','Ezra'];
@@ -196,9 +196,10 @@ function freshName(G){
 function startDay(G){
  G.day++;G.phase='open';G.today={interest:0,over:0,served:0};
  const S=[];
- for(let i=0,n=depositsOn(G.day);i<n;i++){
+ // The last day is for collections only (just the people due that day). Anyone due later stays owed.
+ for(let i=0,n=G.day<K.DAYS?depositsOn(G.day):0;i<n;i++){
   const amt=pick(G.R,amountPool(G.day));
-  S.push({type:'dep',name:freshName(G),face:pick(G.R,FACES),amt,due:G.day+1+Math.floor(G.R()*2)});
+  S.push({type:'dep',name:freshName(G),face:pick(G.R,FACES),amt,due:G.day+1+Math.floor(G.R()*4)});
  }
  for(const a of G.accounts)if(a.due===G.day)S.push({type:'wd',name:a.name,face:a.face,amt:a.amt,acct:a.id});
  // The whole day's customers are queueing when the doors open, in a random order, behind the interest.
@@ -220,6 +221,8 @@ function step(G){
 }
 function closeDay(G){if(G.phase==='open'&&!G.queue.length)endDay(G)}
 function endDay(G){
+ // No interest after the last day: the run ends when its queue is served, so a final merge-everything earns nothing.
+ if(G.day>=K.DAYS){G.phase='done';G.ev.push({k:'close'});return}
  const r=dailyRate(G)+G.carry,whole=Math.floor(r);
  G.carry=r-whole;G.today.interest=whole;G.total.interest+=whole;G.pendingInterest=whole;
  if(G.V.target){G.today.target=G.target;G.today.bonus=whole>=G.target?G.target:0;
@@ -333,22 +336,23 @@ function render(){
  const Q=$('queue');Q.innerHTML='';
  G.queue.slice(1).forEach(c=>{
   const d=document.createElement('div');d.className='qc';
-  d.innerHTML='<div class="f">'+c.face+'</div><div class="k '+(c.type==='wd'?'wd':'dep')+'">'+(c.type==='wd'?'↑ ':'↓ ')+money(c.amt)+'</div>';
+  d.innerHTML='<div class="f">'+c.face+'</div><div class="k '+(c.type==='wd'?'wd':'dep')+'">'+(c.type==='wd'?'↑ ':'↓ ')+money(c.amt)+'</div>'+(c.type==='dep'?'<div class="bk">'+(c.due>K.DAYS?'later':'day '+c.due)+'</div>':'');
   Q.appendChild(d);
  });
  if(G.queue.length<2)Q.innerHTML='<span style="color:var(--muted);font-size:14px;align-self:center">'+(G.queue.length?'Nobody else waiting':'')+'</span>';
  // counter
  const C=$('counter');C.innerHTML='';C.className='counter';C.dataset.target='counter';
  if(!f){
-  C.innerHTML='<div class="empty"><p style="margin:0 0 10px">Everyone\'s been served. Rearrange the vault for tomorrow, then close up.<br>Tonight\'s interest: <b>'+money(E.tonight(G))+'</b>'+(G.V.target?' (target '+money(G.target)+(E.tonight(G)>=G.target?' ✓':'')+')':'')+'</p></div>';
-  const b=document.createElement('button');b.className='gold';b.textContent='Close for the day';b.onclick=e=>{e.stopPropagation();E.closeDay(G);settle()};
+  const last=G.day>=K.DAYS;
+  C.innerHTML=last?'<div class="empty"><p style="margin:0 0 10px">That\'s the last customer served. Time to count up.</p></div>':'<div class="empty"><p style="margin:0 0 10px">Everyone\'s been served. Rearrange the vault for tomorrow, then close up.<br>Tonight\'s interest: <b>'+money(E.tonight(G))+'</b>'+(G.V.target?' (target '+money(G.target)+(E.tonight(G)>=G.target?' ✓':'')+')':'')+'</p></div>';
+  const b=document.createElement('button');b.className='gold';b.textContent=last?'See results':'Close for the day';b.onclick=e=>{e.stopPropagation();E.closeDay(G);settle()};
   C.firstChild.appendChild(b);
  }
  else{
   const top=document.createElement('div');top.className='cust';
   let say;
   if(f.type==='int')say='<b class="dep">Interest from yesterday</b><small>The bank\'s own money. Put it in the vault.</small>';
-  else if(f.type==='dep')say=f.name+' wants to <b class="dep">deposit '+money(f.amt)+'</b><small>Back on day '+f.due+(f.due>K.DAYS?' (after you finish)':'')+'</small>';
+  else if(f.type==='dep')say=f.name+' wants to <b class="dep">deposit '+money(f.amt)+'</b><small>Back on day '+f.due+(f.due===K.DAYS?' (the last day)':f.due>K.DAYS?' (after the run ends)':'')+'</small>';
   else say=f.name+' is <b class="wd">collecting '+money(f.amt)+'</b><small>Hand over lumps worth at least that.</small>';
   top.innerHTML='<div class="f">'+f.face+'</div><div class="say">'+say+'</div>';
   C.appendChild(top);
@@ -382,8 +386,8 @@ function render(){
 function hud(){
  $('hDay').textContent='Day '+Math.max(1,G.day)+' of '+K.DAYS;
  const p=E.profit(G);$('hProfit').textContent=money(p);$('hProfit').className=p<0?'neg':p>0?'pos':'';
- $('hRate').textContent=money(E.tonight(G));
- $('hTargetW').hidden=!G.V.target||!G.day;
+ $('hRate').textContent=money(E.tonight(G));$('hRateW').hidden=G.day>=K.DAYS;
+ $('hTargetW').hidden=!G.V.target||!G.day||G.day>=K.DAYS;
  if(G.V.target){const ok=E.tonight(G)>=G.target;$('hTarget').textContent=money(G.target)+(ok?' ✓':'');$('hTarget').className=ok?'pos':''}
  $('hVar').textContent=G.variant==='base'?'':'· '+G.V.name;
  $('qN').textContent=G.queue.length>1?'· '+(G.queue.length-1)+' waiting':'';
@@ -403,7 +407,7 @@ function drain(){
    if(e.over>0){SFX.over();floatAt($('counter'),'−'+money(e.over)+' overpaid','#c8323a')}
    else{SFX.paid();floatAt($('counter'),'Exact!','#1f8a55')}
   }
-  if(e.k==='close'){SFX.bell();setTimeout(summary,400)}
+  if(e.k==='close'){SFX.bell();setTimeout(G.phase==='done'?finish:summary,400)}
   if(e.k==='collapse')setTimeout(gameOver,300);
  }
  return changed;
@@ -498,7 +502,8 @@ function summary(){
   '<span>Interest earned overnight</span><b style="color:var(--grn)">+'+money(t.interest)+'</b>'+
   (G.V.target?(t.bonus?'<span>Target of '+money(t.target)+' hit! Bonus</span><b style="color:var(--grn)">+'+money(t.bonus)+'</b>':'<span>Target of '+money(t.target)+' missed</span><b>£0</b>'):'')+
   '<span class="tot">Profit so far</span><b class="tot">'+money(E.profit(G)+t.interest+(t.bonus||0))+'</b></div>'+
-  (done?'':'<p>The interest will be waiting at the counter in the morning.</p>');
+  (done?'':'<p>The interest will be waiting at the counter in the morning.</p>')+
+  (G.day===K.DAYS-1?'<p><b>Tomorrow is the last day.</b> Nobody deposits, there\'s no interest at the end, and the people due back come to collect. Have the right change ready.</p>':'');
  show(html,[[done?'See results':'Open day '+(G.day+1),done?finish:()=>{hide();E.startDay(G);settle()},'gold']]);
 }
 function finish(){
