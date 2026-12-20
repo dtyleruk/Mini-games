@@ -85,7 +85,7 @@ kbd{font:700 13px system-ui,sans-serif;border:1px solid var(--line);border-botto
  <div class="card"><h3>How to play</h3><ul>
   <li>The little engine pulls a line of empty wagons slowly towards the tunnel.</li>
   <li>Each wagon has a coloured slot. Fire a gift of the same colour into it to fill it. Fill every slot and the wagon pops away.</li>
-  <li>Double and triple wagons are two or three sections long, each with its own slot. A gift goes into the section it hits, so aim at an empty one: a full section just bounces it off.</li>
+  <li>Double and triple wagons are painted in their colour with a white outline, and are two or three sections long, each with its own slot. A gift goes into the section it hits, so aim at an empty one: a full section just bounces it off.</li>
   <li>Wrong colour? The gift jams in that slot, and the wagon can't pop until you pull it out. Tap the cannon to swap to the grappling hook, aim at the stuck gift and fire: the hook reels it back and it becomes your next shot. Tap the cannon again to put the hook away.</li>
   <li>The rainbow gift fits any wagon.</li>
   <li>Some levels have two trains, each heading for its own tunnel. Pop every wagon on both.</li>
@@ -580,6 +580,11 @@ function drawCar(c){
  const tr=c.tr;if(tr.state==='wait'||c.s<K.HIDE-30-c.len/2||c.s>tr.T.L+40+c.len/2)return;
  const col=E.COLORS[c.c],sl=c.len/c.cap,L=sl/2,W=K.CAR_W/2,bump=1+.18*Math.exp(-(G.t-c.hit)*10),glow=c.pw?.55+.45*Math.sin(G.t*6):0;
  const secs=[];for(let i=0;i<c.cap;i++){const s=c.s+E.slotMid(c,i);if(s>K.HIDE-30&&s<tr.T.L+40)secs.push([i,E.pos(tr.T,s)])}
+ // A double or triple wagon stands out: one white outline round the whole wagon and a body painted in its colour.
+ const multi=c.cap>1,body=multi?shade(col.c,-.38):'#8d6a4a',seam=multi?shade(col.c,-.55):'#6e5038';
+ if(multi&&secs.length){const a=Math.max(K.HIDE-30,c.s-c.len/2-2.5),b=Math.min(tr.T.L+40,c.s+c.len/2+2.5);
+  ctx.beginPath();for(let s=a;s<=b+.1;s+=4){const q=E.pos(tr.T,Math.min(s,b));s===a?ctx.moveTo(q.x,q.y):ctx.lineTo(q.x,q.y)}
+  ctx.lineJoin='round';ctx.lineCap='butt';ctx.strokeStyle='#15263a';ctx.lineWidth=K.CAR_W+11;ctx.stroke();ctx.strokeStyle='#fff';ctx.lineWidth=K.CAR_W+7;ctx.stroke()}
  // couplers between the sections
  ctx.strokeStyle='#4b3727';ctx.lineWidth=8;ctx.lineCap='butt';
  for(let k=1;k<secs.length;k++){const a=secs[k-1][1],b=secs[k][1];ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke()}
@@ -588,9 +593,9 @@ function drawCar(c){
   ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.a);ctx.scale(bump,bump);
   ctx.fillStyle='#0003';rr(-L+3,-W+4,L*2,W*2,[r0,r1,r1,r0]);ctx.fill();
   ctx.fillStyle='#22272d';for(const x of[-L+10,L-10])for(const y of[-W-2,W-2])ctx.fillRect(x-5,y,10,4);
-  ctx.fillStyle='#8d6a4a';rr(-L-(first?0:1),-W,L*2+(first?0:1)+(last?0:1),W*2,[r0,r1,r1,r0]);ctx.fill();
+  ctx.fillStyle=body;rr(-L-(first?0:1),-W,L*2+(first?0:1)+(last?0:1),W*2,[r0,r1,r1,r0]);ctx.fill();
   ctx.fillStyle=col.c;ctx.fillRect(-L+(first?3:0),-W,L*2-(first?3:0)-(last?3:0),3);ctx.fillRect(-L+(first?3:0),W-3,L*2-(first?3:0)-(last?3:0),3);
-  if(!first){ctx.fillStyle='#6e5038';ctx.fillRect(-L-1,-W+3,2,W*2-6)}
+  if(!first){ctx.fillStyle=seam;ctx.fillRect(-L-1,-W+3,2,W*2-6)}
   ctx.fillStyle='#4b3727';rr(-L+4,-W+4,L*2-8,W*2-8,3);ctx.fill();
   const cw2=L*2-8,chh=W*2-8,x=-L+4,y=-W+4;
   if(c.slots[i])gift(0,0,Math.min(cw2,chh)-2,c.c,0);
