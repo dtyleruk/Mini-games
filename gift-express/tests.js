@@ -93,8 +93,15 @@ test("a double wagon is a bit shorter than two singles and takes a gift in each 
  A.equal(car.len,K.carLen(2));A.ok(car.len<2*K.CAR_L&&car.len>K.CAR_L*1.5);
  const at=i=>{G.cur=car.c;G.cool=0;G.cannon.a=E.leadAim(G,car,i);E.fire(G);for(let k=0;k<40;k++)E.step(G,1/60)};
  const s=[0,1].find(i=>E.rayHit(G,E.leadAim(G,car,i)).slot===i);at(s);A.deepEqual(car.slots.map(Boolean),s===0?[true,false]:[false,true]);
- const h=car.tr.head,w=G.wrong;at(s);A.equal(car.fill,1,'full half bounced');A.equal(G.wrong,w,'no penalty for hitting the full half');
- at(1-s);A.ok(!E.allCars(G).includes(car),'both halves filled: popped');
+ // aim at the far end of the full half: it bounces off with no penalty
+ const far=(G2,i)=>{const tr=car.tr,v=tr.state==='run'&&!(G2.freeze>0)?tr.v:0,C=G2.cannon,o=car.s+E.slotMid(car,i)+(i===0?-1:1)*car.len/car.cap*.35;let p=E.pos(tr.T,o);for(let k=0;k<2;k++){p=E.pos(tr.T,o+v*(Math.hypot(p.x-C.x,p.y-C.y)-K.MUZZLE)/K.GIFT_V)}return Math.atan2(p.y-C.y,p.x-C.x)};
+ const w=G.wrong;G.cur=car.c;G.cool=0;G.cannon.a=far(G,s);E.fire(G);for(let k=0;k<40;k++)E.step(G,1/60);
+ A.equal(car.fill,1,'full half bounced');A.equal(G.wrong,w,'no penalty for hitting the full half');
+ // a near miss on the full half, next to the open one, drops in
+ const near=(i)=>{const tr=car.tr,C=G.cannon,o=car.s+E.slotMid(car,i)+(i===0?1:-1)*car.len/car.cap*.3;let p=E.pos(tr.T,o);for(let k=0;k<2;k++){p=E.pos(tr.T,o+tr.v*(Math.hypot(p.x-C.x,p.y-C.y)-K.MUZZLE)/K.GIFT_V)}return Math.atan2(p.y-C.y,p.x-C.x)};
+ G.cur=car.c;G.cool=0;G.cannon.a=near(s);const r=E.rayHit(G,G.cannon.a);E.fire(G);for(let k=0;k<40;k++)E.step(G,1/60);
+ if(r.car===car&&r.slot===s)A.ok(!E.allCars(G).includes(car),'near miss went into the open half: popped');
+ else{at(1-s);A.ok(!E.allCars(G).includes(car),'both halves filled: popped')}
 });
 test('if nobody shoots, the first train reaches its tunnel on time and the level is lost',()=>{
  for(let li=0;li<E.LEVELS.length;li++){const G=E.createGame(li,1260,720,E.rng(li));

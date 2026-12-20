@@ -85,7 +85,7 @@ kbd{font:700 13px system-ui,sans-serif;border:1px solid var(--line);border-botto
  <div class="card"><h3>How to play</h3><ul>
   <li>The little engine pulls a line of empty wagons slowly towards the tunnel.</li>
   <li>Each wagon has a coloured slot. Fire a gift of the same colour into it to fill it. Fill every slot and the wagon pops away.</li>
-  <li>Double and triple wagons are painted in their colour, and are two or three sections long, each with its own slot. A gift goes into the section it hits, so aim at an empty one: a full section just bounces it off.</li>
+  <li>Double and triple wagons are painted in their colour, and are two or three sections long, each with its own slot. A gift goes into the section it hits, so aim at an empty one. A gift that only just misses, landing on the full section's edge next to an empty one, still drops in; anything further off bounces away.</li>
   <li>Wrong colour? The gift jams in that slot, and the wagon can't pop until you pull it out. Tap the cannon to swap to the grappling hook, aim at the stuck gift and fire: the hook reels it back and it becomes your next shot. Tap the cannon again to put the hook away.</li>
   <li>The rainbow gift fits any wagon.</li>
   <li>Some levels have two trains, each heading for its own tunnel. Pop every wagon on both.</li>
@@ -112,7 +112,7 @@ K.carLen=cap=>cap>1?K.CAR_L*cap*.85:K.CAR_L; // a double wagon is a bit shorter 
 // Distance from a wagon's centre to the middle of slot i.
 const slotMid=(car,i)=>-car.len/2+(i+.5)*car.len/car.cap;
 // A slot is open if it holds neither a matching gift nor a stuck wrong one.
-const open=(car,i)=>!car.slots[i]&&car.stuck[i]==null;
+const open=(car,i)=>i>=0&&i<car.cap&&!car.slots[i]&&car.stuck[i]==null;
 const RAINBOW=99;
 const COLORS=[
  {name:'Red',c:'#e5383b',d:'#9d1a1f',sym:'heart'},
@@ -243,7 +243,7 @@ function hitTest(G,x,y,r){
   const T=tr.T,chk=(s,hl,hw)=>{if(!visibleS(tr,s))return null;const p=pos(T,s),dx=x-p.x,dy=y-p.y,c=Math.cos(p.a),sn=Math.sin(p.a),al=dx*c+dy*sn;
    return Math.abs(al)<hl+r*.7&&Math.abs(-dx*sn+dy*c)<hw+r*.7?al:null};
   if(chk(tr.head,K.LOCO_L/2,K.LOCO_W/2)!=null)return{loco:tr};
-  for(const c of tr.cars)for(let i=0;i<c.cap;i++){if(chk(c.s+slotMid(c,i),c.len/c.cap/2,K.CAR_W/2)!=null)return{car:c,slot:i}} // each section of a wagon follows the track
+  for(const c of tr.cars)for(let i=0;i<c.cap;i++){const al=chk(c.s+slotMid(c,i),c.len/c.cap/2,K.CAR_W/2);if(al!=null)return{car:c,slot:i,al}} // each section of a wagon follows the track
  }
  return null;
 }
@@ -371,6 +371,7 @@ function step(G,dt){
    if(g.st==='fly'){g.rot+=h*7;const r=hitTest(G,g.x,g.y,K.GIFT_R);
     if(r){
      if(r.loco)bounce(G,g,r);
+     else if(!open(r.car,r.slot)&&(g.c===RAINBOW||g.c===r.car.c)&&open(r.car,r.slot+(r.al>0?1:-1))){g.gone=true;landGift(G,g,r.car,r.slot+(r.al>0?1:-1))} // forgiving: a near miss on the taken half drops into the open one beside it
      else if(!open(r.car,r.slot)){r.why=r.car.stuck[r.slot]!=null?'Blocked!':'Full!';bounce(G,g,r)}
      else if(g.c===RAINBOW||g.c===r.car.c){g.gone=true;landGift(G,g,r.car,r.slot)}
      else stick(G,g,r.car,r.slot)}}
