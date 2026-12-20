@@ -429,10 +429,16 @@ function act(src,dst){
 document.addEventListener('pointerdown',e=>{
  if(!G||G.phase!=='open')return;
  const l=e.target.closest('[data-src]');if(!l)return;
- drag={src:srcOf(l),x:e.clientX,y:e.clientY,el:l,moved:false,ghost:null,over:null};
+ if(drag){
+  // One lump at a time: a second finger is ignored until the first lets go. A new first finger
+  // (isPrimary) means the old drag's release went missing, so clear it.
+  if(!e.isPrimary)return;
+  if(drag.ghost)drag.ghost.remove();drag.el.style.opacity='';drag=null;
+ }
+ drag={id:e.pointerId,src:srcOf(l),x:e.clientX,y:e.clientY,el:l,moved:false,ghost:null,over:null};
 });
 window.addEventListener('pointermove',e=>{
- if(!drag)return;
+ if(!drag||e.pointerId!==drag.id)return;
  if(!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>8){
   drag.moved=true;const g=drag.el.cloneNode(true);g.classList.remove('sel','pop');g.classList.add('ghost');document.body.appendChild(g);drag.ghost=g;drag.el.style.opacity=.3;
   sel=drag.src;markTargets(drag.src);
@@ -449,7 +455,8 @@ function markTargets(src){
  $('counter').classList.toggle('target',E.canMove(G,src,'counter'));
 }
 function endDrag(e,cancel){
- if(!drag)return;const d=drag;drag=null;
+ if(!drag||e.pointerId!==drag.id)return;const d=drag;drag=null;
+ document.querySelectorAll('.lump.ghost').forEach(g=>g.remove());document.querySelectorAll('.over').forEach(x=>x.classList.remove('over'));
  if(d.ghost)d.ghost.remove();d.el.style.opacity='';
  if(cancel){render();return}
  if(d.moved){const t=dstAt(e.clientX,e.clientY);if(t==null||!act(d.src,t)){sel=null;render()}return}
