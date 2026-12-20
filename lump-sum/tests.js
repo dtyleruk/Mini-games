@@ -67,3 +67,18 @@ test('turning a depositor away costs a star, five and the bank is shut; a clean 
  for(let i=0;i<5;i++)E.reject(G);A.strictEqual(G.phase,'over');A.strictEqual(G.over,'rep');
  G.phase='open';G.queue=[{type:'int',amt:5}];A.ok(!E.reject(G),'interest cannot be turned away');
 });
+test('the end-of-day plan pays tomorrow\'s collectors with the least overpaying',()=>{
+ const G=E.createGame(5);E.startDay(G);G.queue=[];
+ G.cells=Array(16).fill(null);[[0,50],[1,30],[2,20],[3,100]].forEach(([i,v])=>G.cells[i]={v});
+ G.accounts=[{id:1,name:'A',amt:50,due:2},{id:2,name:'B',amt:40,due:2},{id:3,name:'C',amt:100,due:4}];
+ let p=E.plan(G);
+ A.strictEqual(p.byCell[0].acct.id,1);A.deepStrictEqual(p.who.find(w=>w.acct.id===2).cells.sort(),[1,2]);A.strictEqual(p.over,10);A.ok(!p.byCell[3],'day-4 money is left alone');
+ G.cells[1].v=40;G.cells[2]=null;p=E.plan(G);A.strictEqual(p.over,0);
+ G.cells=Array(16).fill(null);G.cells[0]={v:60};p=E.plan(G);A.strictEqual(p.short,1);
+});
+test('the plan prefers one lump to two when both are exact',()=>{
+ const G=E.createGame(5);E.startDay(G);G.queue=[];
+ G.cells=Array(16).fill(null);[[0,10],[1,10],[2,20]].forEach(([i,v])=>G.cells[i]={v});
+ G.accounts=[{id:1,name:'A',amt:20,due:2}];
+ A.deepStrictEqual(E.plan(G).who[0].cells,[2]);
+});

@@ -57,6 +57,8 @@ h1 b{color:var(--gold);font-weight:700}
 .lump{width:88%;height:88%;border-radius:40% 40% 30% 30%/30% 30% 40% 40%;display:flex;flex-direction:column;align-items:center;justify-content:center;font:700 clamp(15px,3.2vw,22px)/1 Fredoka,sans-serif;color:#2a1d07;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;box-shadow:inset 0 -6px 0 #0002,0 3px 0 #0004;position:relative}
 .lump small{font:800 11px/1.2 Nunito,sans-serif;opacity:.8;margin-top:2px}
 .lump.t0{background:#c9b79a}.lump.t1{background:#d99150}.lump.t2{background:#cfd6de}.lump.t3{background:#f4c84a}.lump.t4{background:#43c08a}.lump.t5{background:#9a6af2;color:#fff}
+.lump .tag{position:absolute;top:-7px;left:50%;transform:translateX(-50%);white-space:nowrap;font:800 10px/1 Nunito,sans-serif;padding:3px 5px;border-radius:6px;color:#fff;background:var(--grn);box-shadow:0 1px 2px #0005;max-width:110%;overflow:hidden;text-overflow:ellipsis}
+.lump.need{box-shadow:0 0 0 3px var(--grn),inset 0 -6px 0 #0002}.lump.need-over{box-shadow:0 0 0 3px var(--red),inset 0 -6px 0 #0002}.lump.need-over .tag{background:var(--red)}
 .lump.int{outline:3px dotted #fff8;outline-offset:-6px}
 .lump.sel{box-shadow:0 0 0 4px var(--gold),0 6px 14px #0006;transform:scale(1.06)}
 .lump.ghost{position:fixed;z-index:50;pointer-events:none;width:70px;height:70px;transform:translate(-50%,-50%) scale(1.1);opacity:.92}
@@ -128,7 +130,7 @@ h1 b{color:var(--gold);font-weight:700}
   <li>Don't want a deposit? <b>Turn it away</b>, but it costs a reputation star. Get through a day without turning anyone away and you win a star back. Lose all five and the bank is shut down.</li>
   <li>Your profit is everything in the vault minus everything you owe. Overpay so much that you can't pay someone back and the bank collapses.</li>
   <li>Each morning the whole day's customers are already in the queue, so you can see who's coming and plan ahead. Take as long as you like.</li>
-  <li>When everyone's been served you can rearrange the vault before you close for the day. Interest is worked out at closing time, on the lumps you have then.</li>
+  <li>When everyone's been served you can rearrange the vault before you close for the day. Interest is worked out at closing time, on the lumps you have then. Tags show which lumps would go to tomorrow's collectors as the vault stands: green is exact, red means you'd overpay.</li>
  </ul></div>
  <div class="panel"><h3>Controls</h3><ul>
   <li><b>Drag</b> a lump onto an empty space to move it, onto another lump to merge, or onto the counter to hand it over.</li>
@@ -190,6 +192,23 @@ const profit=G=>vaultSum(G)+traySum(G)+G.queue.filter(c=>c.type==='int').reduce(
 const dailyRate=G=>G.cells.reduce((s,c)=>s+(c?c.v*rate(c.v)/100:0),0);
 const front=G=>G.queue[0]||null;
 const tonight=G=>Math.floor(dailyRate(G)+G.carry); // what closing now would pay, in whole pounds
+// How the vault as it stands would pay the people due back tomorrow. Biggest collector first, each
+// gets the set of remaining lumps with the smallest total that covers them. A good guess, not a promise:
+// tomorrow's interest and deposits aren't counted. Returns {who:[{acct,amt,cells,paid}], byCell, over, short}.
+function plan(G){
+ const due=G.accounts.filter(a=>a.due===G.day+1).sort((a,b)=>b.amt-a.amt);
+ let free=G.cells.map((c,i)=>c?i:-1).filter(i=>i>=0);
+ const who=[],byCell={};let over=0,short=0;
+ for(const a of due){
+  let best=null,bs=Infinity;const n=free.length;
+  let bc=0; // ties go to the fewest lumps
+  for(let m=1;m<1<<n;m++){let t=0,c=0;for(let b=0;b<n;b++)if(m>>b&1){t+=G.cells[free[b]].v;c++}if(t>=a.amt&&(t<bs||t===bs&&c<bc)){bs=t;best=m;bc=c}}
+  if(best==null){short++;who.push({acct:a,amt:a.amt,cells:[],paid:0});continue}
+  const cells=free.filter((_,b)=>best>>b&1);free=free.filter((_,b)=>!(best>>b&1));
+  const w={acct:a,amt:a.amt,cells,paid:bs};who.push(w);over+=bs-a.amt;cells.forEach(i=>byCell[i]=w);
+ }
+ return {who,byCell,over,short};
+}
 
 function freshName(G){
  const used=new Set(G.accounts.map(a=>a.name).concat(G.queue.map(c=>c.name)));
@@ -281,7 +300,7 @@ function takeBack(G){
  }
  G.tray=[];
 }
-const E={K,TIERS,VARIANTS,rate,tier,rng,createGame,startDay,step,closeDay,reject,move,canMove,takeBack,vaultSum,traySum,owed,profit,dailyRate,tonight,front,startCap};
+const E={K,TIERS,VARIANTS,rate,tier,rng,createGame,startDay,step,closeDay,reject,move,canMove,takeBack,vaultSum,traySum,owed,profit,dailyRate,tonight,plan,front,startCap};
 if(typeof module!=='undefined')module.exports=E;else window.LSE=E;
 })();
 </script>
@@ -335,10 +354,14 @@ function render(){
  const cur=selectable(),f=E.front(G);
  // vault
  const V=$('vault');V.innerHTML='';V.style.gridTemplateColumns='repeat('+G.cols+',minmax(0,1fr))';
+ // once everyone's served, show which lumps tomorrow's collectors would take
+ const pl=G.phase==='open'&&!f&&G.day<K.DAYS?E.plan(G):null;
  G.cells.forEach((c,i)=>{
   const cell=document.createElement('div');cell.className='cell';cell.dataset.cell=i;
   if(cur!=null&&E.canMove(G,cur,i))cell.classList.add('target');
-  if(c){const l=lumpEl(c.v,{cls:cur===i?'sel':''});l.dataset.src=i;l.setAttribute('role','button');l.setAttribute('aria-label','£'+c.v+' lump');cell.appendChild(l)}
+  if(c){const l=lumpEl(c.v,{cls:cur===i?'sel':''});l.dataset.src=i;l.setAttribute('role','button');l.setAttribute('aria-label','£'+c.v+' lump');cell.appendChild(l);
+   const w=pl&&pl.byCell[i];
+   if(w){l.classList.add(w.paid>w.amt?'need-over':'need');const t=document.createElement('span');t.className='tag';t.textContent=w.paid>w.amt?'↑ £'+w.amt+' (+£'+(w.paid-w.amt)+')':'↑ £'+w.amt;t.title='For '+w.acct.name+', collecting £'+w.amt;l.appendChild(t)}}
   else cell.setAttribute('aria-label','Empty space');
   V.appendChild(cell);
  });
@@ -355,7 +378,7 @@ function render(){
  const C=$('counter');C.innerHTML='';C.className='counter';C.dataset.target='counter';
  if(!f){
   const last=G.day>=K.DAYS;
-  C.innerHTML=last?'<div class="empty"><p style="margin:0 0 10px">That\'s the last customer served. Time to count up.</p></div>':'<div class="empty"><p style="margin:0 0 10px">Everyone\'s been served. Rearrange the vault for tomorrow, then close up.<br>Tonight\'s interest: <b>'+money(E.tonight(G))+'</b>'+(G.V.target?' (target '+money(G.target)+(E.tonight(G)>=G.target?' ✓':'')+')':'')+'</p></div>';
+  C.innerHTML=last?'<div class="empty"><p style="margin:0 0 10px">That\'s the last customer served. Time to count up.</p></div>':'<div class="empty"><p style="margin:0 0 10px">Everyone\'s been served. Rearrange the vault for tomorrow, then close up.<br>'+planLine(pl)+'<br>Tonight\'s interest: <b>'+money(E.tonight(G))+'</b>'+(G.V.target?' (target '+money(G.target)+(E.tonight(G)>=G.target?' ✓':'')+')':'')+'</p></div>';
   const b=document.createElement('button');b.className='gold';b.textContent=last?'See results':'Close for the day';b.onclick=e=>{e.stopPropagation();E.closeDay(G);settle()};
   C.firstChild.appendChild(b);
  }
@@ -395,6 +418,14 @@ function render(){
   L.appendChild(r);
  });
  hud();
+}
+function planLine(pl){
+ if(!pl||!pl.who.length)return 'Nobody is due back tomorrow.';
+ const n=pl.who.length,tot=pl.who.reduce((t,w)=>t+w.amt,0);
+ let r='Tomorrow '+n+(n>1?' people collect ':' person collects ')+money(tot)+'. ';
+ if(pl.short)r+='<b style="color:var(--red)">The vault couldn\'t pay '+pl.short+' of them!</b>';
+ else r+=pl.over?'As it stands you\'d overpay <b style="color:var(--red)">'+money(pl.over)+'</b> (red tags).':'<b style="color:var(--grn)">You could pay everyone exactly.</b>';
+ return r+' <small>(Before tomorrow\'s interest and deposits.)</small>';
 }
 function hud(){
  $('hDay').textContent='Day '+Math.max(1,G.day)+' of '+K.DAYS;
