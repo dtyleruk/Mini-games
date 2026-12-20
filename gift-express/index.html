@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Gift Express</title>
-<meta name="claude:search" content="Gift Express is a browser puzzle shooter. A little steam train winds slowly round a snowy track towards a tunnel, pulling empty wagons that each have a coloured slot. Aim the gift cannon and fire matching coloured presents into the wagons to fill them and pop them away before the train reaches the tunnel. Fourteen levels with spirals, loops and switchbacks, some with two trains at once, and bonus wagons that freeze the trains, set off crackers, load rainbow gifts or roll a train back.">
+<meta name="claude:search" content="Gift Express is a browser puzzle shooter. A little steam train winds slowly round a snowy track towards a tunnel, pulling empty wagons that each have a coloured slot. Aim the gift cannon and fire matching coloured presents into the wagons to fill them and pop them away before the train reaches the tunnel. Twenty levels with spirals, loops and switchbacks, some with two trains at once, and bonus wagons that freeze the trains, set off crackers, load rainbow gifts or roll a train back.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chewy&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
 <style>
@@ -139,7 +139,11 @@ const TRACKS={
  loop:{gen:'loop',turns:.86,a0:.34},
  spiral:{gen:'spiral',turns:1.75,a0:0,inner:.37},
  loopA:{gen:'loop',turns:.86,a0:.34,box:[0,0,.36,1],cannon:[.5,.5]},
- loopB:{gen:'loop',turns:.86,a0:.34,a0p:.34+Math.PI,box:[.64,0,1,1],cannon:[.5,.5]}
+ loopB:{gen:'loop',turns:.86,a0:.34,a0p:.34+Math.PI,box:[.64,0,1,1],cannon:[.5,.5]},
+ hump:{pts:[[.03,.03],[.03,.6],[.06,.86],[.12,.96],[.22,.96],[.28,.86],[.31,.6],[.37,.32],[.45,.23],[.55,.23],[.63,.32],[.69,.6],[.72,.86],[.78,.96],[.88,.96],[.94,.86],[.97,.6],[.97,.03]],cannon:[.5,.72]},
+ stairs:{pts:[[.02,.04],[.18,.04],[.3,.12],[.33,.27],[.42,.35],[.55,.37],[.66,.45],[.69,.6],[.77,.68],[.89,.7],[.97,.8],[.98,.97]],cannon:[.24,.68]},
+ topRun:{pts:[[.02,.12],[.26,.26],[.5,.12],[.74,.26],[.98,.12]],cannon:[.5,.5]},
+ botRun:{pts:[[.98,.88],[.74,.74],[.5,.88],[.26,.74],[.02,.88]],cannon:[.5,.5]}
 };
 const T1=(track,cars,time)=>[{track,cars,time}];
 const LEVELS=[
@@ -156,7 +160,13 @@ const LEVELS=[
  {name:'Rush Hour',colors:5,caps:[1,1,2],power:.16,trains:[{track:'bend',cars:12,time:55},{track:'inner',cars:10,time:52,delay:5}]},
  {name:'Switchback',colors:5,caps:[1,2,3],power:.16,trains:T1('serpent',13,75)},
  {name:'Midnight Express',colors:5,caps:[1,2],power:.16,trains:[{track:'loopA',cars:9,time:70},{track:'loopB',cars:9,time:70,delay:3}]},
- {name:'Grand Spiral',colors:6,caps:[1,2,3],power:.16,trains:T1('spiral',16,50)}];
+ {name:'Grand Spiral',colors:6,caps:[1,2,3],power:.16,trains:T1('spiral',16,50)},
+ {name:'Camel Humps',colors:5,caps:[1,1,2],power:.16,trains:T1('hump',15,28)},
+ {name:'Two Ways',colors:5,caps:[1,2],power:.17,trains:[{track:"topRun",cars:6,time:46},{track:"botRun",cars:6,time:46,delay:2}]},
+ {name:'Hillside Wiggle',colors:5,caps:[1,1,2],power:.17,trains:T1('stairs',9,19)},
+ {name:'Blizzard Wave',colors:6,caps:[1,2,3],power:.17,trains:T1('wave',15,50)},
+ {name:'Hump Rush',colors:6,caps:[1,2,3],power:.18,trains:T1('hump',13,41)},
+ {name:'Last Train Home',colors:6,caps:[1,2],power:.18,trains:[{track:'bend',cars:10,time:45},{track:'inner',cars:8,time:43,delay:4}]}];
 
 function catmull(pts){
  const out=[];
