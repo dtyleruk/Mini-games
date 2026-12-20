@@ -50,7 +50,7 @@ test('handing over is refused during a deposit, and the counter only takes depos
  const G=E.createGame(3);G.phase='open';G.queue=[{type:'dep',amt:10,due:2,pat:9,patMax:9}];
  A.ok(!E.canMove(G,0,'counter'));A.ok(!E.canMove(G,'counter','counter'));
 });
-test('a bot plays ten days without breaking the books',()=>{
+test('a bot plays a whole game without breaking the books',()=>{
  for(const m of [16,12]){
   const out=[];
   for(let s=1;s<=10;s++){const G=play(s,m);out.push(G.phase==='done'?E.profit(G)+G.pendingInterest:'X'+G.day)}

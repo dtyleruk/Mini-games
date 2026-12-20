@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Lump Sum</title>
-<meta name="claude:search" content="Lump Sum is a browser banking puzzle. Customers queue at your counter to deposit lumps of money, and you store them in a small vault grid. Merge lumps together so they earn a higher interest rate, but when customers come back to collect you can't split a lump, so you may have to hand over more than they're owed. Run the bank for ten days and make as much profit as you can.">
+<meta name="claude:search" content="Lump Sum is a browser banking puzzle. Customers queue at your counter to deposit lumps of money, and you store them in a small vault grid. Merge lumps together so they earn a higher interest rate, but when customers come back to collect you can't split a lump, so you may have to hand over more than they're owed. Run the bank for five days and make as much profit as you can.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
 <style>
@@ -137,7 +137,7 @@ h1 b{color:var(--gold);font-weight:700}
 <script id="engine">
 (function(){
 // ---- rules ----
-const K={COLS:4,ROWS:4,DAYS:10,START:[20,10,10,10]};
+const K={COLS:4,ROWS:4,DAYS:5,START:[20,10,10,10]};
 const TIERS=[[1000,10],[500,8],[200,6],[100,4],[50,2],[0,0]]; // lump of at least £x earns y% a day
 const rate=v=>TIERS.find(t=>v>=t[0])[1];
 const tier=v=>TIERS.length-1-TIERS.findIndex(t=>v>=t[0]); // 0 (smallest) to 5, for colours
@@ -148,12 +148,12 @@ const pick=(R,a)=>a[Math.floor(R()*a.length)];
 // Deposit sizes widen as the days go on.
 function amountPool(d){
  const p=[10,10,20,20,20,30,30,40,50,50,60,80,100];
- if(d>=3)p.push(70,120,150);
- if(d>=5)p.push(150,200,250);
- if(d>=7)p.push(300,400,120);
+ if(d>=2)p.push(70,120,150);
+ if(d>=3)p.push(150,200,250);
+ if(d>=4)p.push(300,400,120);
  return p;
 }
-const depositsOn=d=>6+Math.floor(d*.5);
+const depositsOn=d=>5+d;
 
 function createGame(seed){
  const R=rng(seed||Date.now());
@@ -184,7 +184,7 @@ function startDay(G){
  const S=[];
  for(let i=0,n=depositsOn(G.day);i<n;i++){
   const amt=pick(G.R,amountPool(G.day));
-  S.push({type:'dep',name:freshName(G),face:pick(G.R,FACES),amt,due:G.day+1+Math.floor(G.R()*4)});
+  S.push({type:'dep',name:freshName(G),face:pick(G.R,FACES),amt,due:G.day+1+Math.floor(G.R()*2)});
  }
  for(const a of G.accounts)if(a.due===G.day)S.push({type:'wd',name:a.name,face:a.face,amt:a.amt,acct:a.id});
  // The whole day's customers are queueing when the doors open, in a random order, behind the interest.
