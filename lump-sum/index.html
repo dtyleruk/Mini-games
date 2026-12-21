@@ -85,7 +85,6 @@ h1 b{color:var(--gold);font-weight:700}
 .score{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;margin:10px 0;font-variant-numeric:tabular-nums}
 .score b{text-align:right}
 .score .tot{border-top:2px solid var(--line);padding-top:4px;font-size:18px}
-.vars{display:grid;gap:4px}.var{display:flex;gap:8px;align-items:baseline;cursor:pointer;padding:4px 6px;border-radius:8px}.var:hover{background:#efe6d2}.var small{display:block;color:var(--muted);font-size:13px;line-height:1.25}
 .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}.row button{flex:1 1 auto}
 .info{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;margin:18px 0 30px}
 .info h3{font:700 20px/1.2 Fredoka,sans-serif;margin:0 0 6px}
@@ -105,9 +104,7 @@ h1 b{color:var(--gold);font-weight:700}
  <span class="big" id="hDay">Day 1</span>
  <span>Profit <b id="hProfit">£0</b></span>
  <span id="hRateW">Earning <b id="hRate">£0</b>/day</span>
- <span id="hTargetW" hidden>Target <b id="hTarget"></b></span>
  <span>Reputation <b id="hRep"></b></span>
- <span id="hVar"></span>
 </div>
 <div class="game">
  <div class="panel desk">
@@ -146,16 +143,7 @@ h1 b{color:var(--gold);font-weight:700}
 (function(){
 // ---- rules ----
 const K={COLS:4,ROWS:4,DAYS:5,START:[20,10,10,10],REP:5};
-const BASE_TIERS=[[1000,20],[500,15],[200,10],[100,5],[50,2],[0,0]]; // lump of at least £x earns y% a day
-const GENTLE_TIERS=[[1000,10],[500,8],[200,6],[100,4],[50,2],[0,0]];
-const TIERS=BASE_TIERS.slice(); // the game in play swaps these
-// Versions being tried out. size: vault is size×size. target: a goal for each night's interest, with a bonus for hitting it.
-const VARIANTS={
- base:{name:'Standard',info:'4×4 vault'},
- small:{name:'Small vault',info:'3×3 vault: nearly every deposit is a choice',size:3,start:[30,20]},
- target:{name:'Daily target',info:'hit each night\'s interest target for a bonus',target:true},
- rates:{name:'Gentle rates',info:'the old, smaller interest rates (up to 10%)',tiers:GENTLE_TIERS},
- all:{name:'Small vault + target',info:'3×3 vault and daily targets',size:3,start:[30,20],target:true}};
+const TIERS=[[1000,20],[500,15],[200,10],[100,5],[50,2],[0,0]]; // lump of at least £x earns y% a day
 const rate=v=>TIERS.find(t=>v>=t[0])[1];
 const tier=v=>TIERS.length-1-TIERS.findIndex(t=>v>=t[0]); // 0 (smallest) to 5, for colours
 const NAMES=['Ada','Bilal','Chloe','Dev','Elsie','Femi','Grace','Hamish','Isla','Jin','Kofi','Lena','Milo','Nia','Omar','Priya','Quinn','Rosa','Sami','Tom','Uma','Vik','Wren','Yusuf','Zara','Alfie','Bea','Cal','Dina','Ezra'];
@@ -172,23 +160,21 @@ function amountPool(d){
 }
 const depositsOn=d=>5+d;
 
-function createGame(seed,variant){
- const R=rng(seed||Date.now()),V=VARIANTS[variant]||VARIANTS.base;
- TIERS.splice(0,TIERS.length,...(V.tiers||BASE_TIERS));
- const size=V.size||K.COLS,start=V.start||K.START;
- const cells=Array(size*size).fill(null);
- start.forEach((v,i)=>cells[i]={v});
- const G={R,variant:VARIANTS[variant]?variant:'base',V,cols:size,start,day:0,phase:'idle',cells,accounts:[],queue:[],tray:[],carry:0,ev:[],
-  rep:K.REP,total:{interest:0,over:0,bonus:0,hits:0,rejected:0},today:null,nextId:1,over:null,pendingInterest:0,target:0};
+function createGame(seed){
+ const R=rng(seed||Date.now());
+ const cells=Array(K.COLS*K.ROWS).fill(null);
+ K.START.forEach((v,i)=>cells[i]={v});
+ const G={R,cols:K.COLS,day:0,phase:'idle',cells,accounts:[],queue:[],tray:[],carry:0,ev:[],
+  rep:K.REP,total:{interest:0,over:0,rejected:0},today:null,nextId:1,over:null,pendingInterest:0};
  return G;
 }
 const vaultSum=G=>G.cells.reduce((s,c)=>s+(c?c.v:0),0);
 const traySum=G=>G.tray.reduce((s,x)=>s+x.v,0);
 const owed=G=>G.accounts.reduce((s,a)=>s+a.amt,0);
-const startCap=G=>(G?G.start:K.START).reduce((a,b)=>a+b,0);
+const startCap=()=>K.START.reduce((a,b)=>a+b,0);
 // Money the bank holds that isn't in the vault yet: interest and deposits waiting at the counter don't count
 // (a waiting deposit isn't owed yet either), only interest lumps.
-const profit=G=>vaultSum(G)+traySum(G)+G.queue.filter(c=>c.type==='int').reduce((s,c)=>s+c.amt,0)-owed(G)-startCap(G);
+const profit=G=>vaultSum(G)+traySum(G)+G.queue.filter(c=>c.type==='int').reduce((s,c)=>s+c.amt,0)-owed(G)-startCap();
 const dailyRate=G=>G.cells.reduce((s,c)=>s+(c?c.v*rate(c.v)/100:0),0);
 const front=G=>G.queue[0]||null;
 const tonight=G=>Math.floor(dailyRate(G)+G.carry); // what closing now would pay, in whole pounds
@@ -227,11 +213,6 @@ function startDay(G){
  // The whole day's customers are queueing when the doors open, in a random order, behind the interest.
  for(let i=S.length-1;i>0;i--){const j=Math.floor(G.R()*(i+1));[S[i],S[j]]=[S[j],S[i]]}
  G.queue=S;
- if(G.V.target){
-  // Aim: about what the day's money would earn if most of it sat in £100+ lumps.
-  const held=vaultSum(G)+G.pendingInterest+S.reduce((t,c)=>t+(c.type==='dep'?c.amt:-c.amt),0);
-  G.target=Math.max(2,Math.round(held*.75*rate(100)/100));
- }
  if(G.pendingInterest>0){G.queue.unshift({type:'int',name:'Interest',face:'🏦',amt:G.pendingInterest});G.pendingInterest=0}
 }
 // Checks after each change: a collector the vault can't pay collapses the bank.
@@ -254,8 +235,6 @@ function endDay(G){
  if(G.day>=K.DAYS){G.phase='done';G.ev.push({k:'close'});return}
  const r=dailyRate(G)+G.carry,whole=Math.floor(r);
  G.carry=r-whole;G.today.interest=whole;G.total.interest+=whole;G.pendingInterest=whole;
- if(G.V.target){G.today.target=G.target;G.today.bonus=whole>=G.target?G.target:0;
-  if(G.today.bonus){G.total.bonus+=G.today.bonus;G.total.hits++;G.pendingInterest+=G.today.bonus}}
  if(!G.today.rejected&&G.rep<K.REP){G.rep++;G.today.regained=true} // a day with nobody turned away wins a star back
  G.phase=G.day>=K.DAYS?'done':'closed';
  G.ev.push({k:'close'});
@@ -300,7 +279,7 @@ function takeBack(G){
  }
  G.tray=[];
 }
-const E={K,TIERS,VARIANTS,rate,tier,rng,createGame,startDay,step,closeDay,reject,move,canMove,takeBack,vaultSum,traySum,owed,profit,dailyRate,tonight,plan,front,startCap};
+const E={K,TIERS,rate,tier,rng,createGame,startDay,step,closeDay,reject,move,canMove,takeBack,vaultSum,traySum,owed,profit,dailyRate,tonight,plan,front,startCap};
 if(typeof module!=='undefined')module.exports=E;else window.LSE=E;
 })();
 </script>
@@ -378,7 +357,7 @@ function render(){
  const C=$('counter');C.innerHTML='';C.className='counter';C.dataset.target='counter';
  if(!f){
   const last=G.day>=K.DAYS;
-  C.innerHTML=last?'<div class="empty"><p style="margin:0 0 10px">That\'s the last customer served. Time to count up.</p></div>':'<div class="empty"><p style="margin:0 0 10px">Everyone\'s been served. Rearrange the vault for tomorrow, then close up.<br>'+planLine(pl)+'<br>Tonight\'s interest: <b>'+money(E.tonight(G))+'</b>'+(G.V.target?' (target '+money(G.target)+(E.tonight(G)>=G.target?' ✓':'')+')':'')+'</p></div>';
+  C.innerHTML=last?'<div class="empty"><p style="margin:0 0 10px">That\'s the last customer served. Time to count up.</p></div>':'<div class="empty"><p style="margin:0 0 10px">Everyone\'s been served. Rearrange the vault for tomorrow, then close up.<br>'+planLine(pl)+'<br>Tonight\'s interest: <b>'+money(E.tonight(G))+'</b>'+'</p></div>';
   const b=document.createElement('button');b.className='gold';b.textContent=last?'See results':'Close for the day';b.onclick=e=>{e.stopPropagation();E.closeDay(G);settle()};
   C.firstChild.appendChild(b);
  }
@@ -431,10 +410,7 @@ function hud(){
  $('hDay').textContent='Day '+Math.max(1,G.day)+' of '+K.DAYS;
  const p=E.profit(G);$('hProfit').textContent=money(p);$('hProfit').className=p<0?'neg':p>0?'pos':'';
  $('hRate').textContent=money(E.tonight(G));$('hRateW').hidden=G.day>=K.DAYS;
- $('hTargetW').hidden=!G.V.target||!G.day||G.day>=K.DAYS;
- if(G.V.target){const ok=E.tonight(G)>=G.target;$('hTarget').textContent=money(G.target)+(ok?' ✓':'');$('hTarget').className=ok?'pos':''}
  $('hRep').innerHTML='★'.repeat(Math.max(0,G.rep))+'<i>'+'★'.repeat(K.REP-Math.max(0,G.rep))+'</i>';
- $('hVar').textContent=G.variant==='base'?'':'· '+G.V.name;
  $('qN').textContent=G.queue.length>1?'· '+(G.queue.length-1)+' waiting':'';
 }
 function buildRates(){const rt=$('rates');rt.innerHTML='';E.TIERS.slice().reverse().forEach(([v,r])=>{const s=document.createElement('span');s.className='lump t'+E.tier(v);s.style.cssText='width:auto;height:auto;display:inline;font:800 12px Nunito,sans-serif;box-shadow:none;border-radius:6px;cursor:default';s.textContent=(v?'£'+v+'+':'Under £50')+': '+r+'%';rt.appendChild(s)});}
@@ -542,17 +518,12 @@ function show(html,buttons){
  b.appendChild(row);$('ov').hidden=false;$('ov').dataset.shown=1;row.querySelector('button').focus();
 }
 function hide(){$('ov').hidden=true;delete $('ov').dataset.shown}
-// Which version to play: ?v=small etc. in the address picks one, otherwise the last one played.
-let variant=new URLSearchParams(location.search).get('v');
-if(!E.VARIANTS[variant])variant=store.get('variant','base');if(!E.VARIANTS[variant])variant='base';
-const bestKey=()=>'best-'+variant;
+const BEST='best5'; // five-day game (older saves were from the ten-day version)
 function intro(){
- const opts=Object.entries(E.VARIANTS).map(([k,v])=>'<label class="var"><input type="radio" name="var" value="'+k+'"'+(k===variant?' checked':'')+'><span><b>'+v.name+'</b><small>'+v.info+'</small></span></label>').join('');
- show('<h2>Welcome to the bank</h2><p>Customers will bring you lumps of money. Store them in the vault and make the bank as much profit as you can in '+K.DAYS+' days.</p><ul><li><b>Merge</b> lumps so they earn more interest.</li><li>But when people come back, you <b>can\'t split a lump</b>: hand over too much and you lose the difference.</li><li>Check <b>Due back</b> to see who\'s coming, and keep the right change ready.</li></ul><p style="margin-top:12px"><b>Test version</b></p><div class="vars">'+opts+'</div><p id="bestLine"></p>',[['Open the bank',newGame,'gold']]);
- const upd=()=>{const b=store.get(bestKey(),null);$('bestLine').innerHTML=b!=null?'Your best on this version: <b>'+money(b)+'</b>':''};
- $('box').querySelectorAll('input[name=var]').forEach(r=>r.onchange=()=>{variant=r.value;store.set('variant',variant);upd()});upd();
+ const best=store.get(BEST,null);
+ show('<h2>Welcome to the bank</h2><p>Customers will bring you lumps of money. Store them in the vault and make the bank as much profit as you can in '+K.DAYS+' days.</p><ul><li><b>Merge</b> lumps so they earn more interest.</li><li>But when people come back, you <b>can\'t split a lump</b>: hand over too much and you lose the difference.</li><li>Check <b>Due back</b> to see who\'s coming, and keep the right change ready.</li></ul>'+(best!=null?'<p>Your best: <b>'+money(best)+'</b></p>':''),[['Open the bank',newGame,'gold']]);
 }
-function newGame(){G=E.createGame(0,variant);buildRates();sel=null;hide();E.startDay(G);settle()}
+function newGame(){G=E.createGame();sel=null;hide();E.startDay(G);settle()}
 function summary(){
  const t=G.today,done=G.phase==='done';
  const html='<h2>Day '+G.day+' closed</h2><div class="score">'+
@@ -561,28 +532,26 @@ function summary(){
   (t.regained?'<span>Nobody turned away: reputation</span><b style="color:var(--grn)">+1 ★</b>':'')+
   '<span>Overpaid</span><b style="color:var(--red)">'+(t.over?'−'+money(t.over):'£0')+'</b>'+
   '<span>Interest earned overnight</span><b style="color:var(--grn)">+'+money(t.interest)+'</b>'+
-  (G.V.target?(t.bonus?'<span>Target of '+money(t.target)+' hit! Bonus</span><b style="color:var(--grn)">+'+money(t.bonus)+'</b>':'<span>Target of '+money(t.target)+' missed</span><b>£0</b>'):'')+
-  '<span class="tot">Profit so far</span><b class="tot">'+money(E.profit(G)+t.interest+(t.bonus||0))+'</b></div>'+
+  '<span class="tot">Profit so far</span><b class="tot">'+money(E.profit(G)+t.interest)+'</b></div>'+
   (done?'':'<p>The interest will be waiting at the counter in the morning.</p>')+
   (G.day===K.DAYS-1?'<p><b>Tomorrow is the last day.</b> Nobody deposits, there\'s no interest at the end, and the people due back come to collect. Have the right change ready.</p>':'');
  show(html,[[done?'See results':'Open day '+(G.day+1),done?finish:()=>{hide();E.startDay(G);settle()},'gold']]);
 }
 function finish(){
- const p=E.profit(G)+G.pendingInterest,best=store.get(bestKey(),null),rec=best==null||p>best;
- if(rec)store.set(bestKey(),p);
+ const p=E.profit(G)+G.pendingInterest,best=store.get(BEST,null),rec=best==null||p>best;
+ if(rec)store.set(BEST,p);
  show('<h2>'+(p>0?'The bank made a profit!':'The bank lost money')+'</h2><div class="score">'+
   '<span>Interest earned</span><b style="color:var(--grn)">+'+money(G.total.interest)+'</b>'+
-  (G.V.target?'<span>Target bonuses ('+G.total.hits+' of '+K.DAYS+' hit)</span><b style="color:var(--grn)">+'+money(G.total.bonus)+'</b>':'')+
   '<span>Overpaid</span><b style="color:var(--red)">−'+money(G.total.over)+'</b>'+
   '<span class="tot">Final profit</span><b class="tot">'+money(p)+'</b></div>'+
-  '<p>'+(rec?'A new best for '+G.V.name+'!':'Your best on '+G.V.name+': '+money(best))+'</p>',[['Play again',newGame,'gold'],['Change version',intro,'ghost']]);
+  '<p>'+(rec?'A new best!':'Your best: '+money(best))+'</p>',[['Play again',newGame,'gold']]);
 }
 function gameOver(){
  if($('ov').dataset.shown)return;
  const f=E.front(G);
  const why=G.over==='collapse'?'<h2>The bank collapsed!</h2><p>'+f.name+' came to collect '+money(f.amt)+', but the whole vault only holds '+money(E.vaultSum(G)+E.traySum(G))+'. Too much was handed out in overpayments.</p>'
   :'<h2>Shut down!</h2><p>You turned away so many customers that the bank lost its reputation, and its licence.</p>';
- show(why+'<p>You lasted until day '+G.day+'.</p>',[['Try again',newGame,'gold'],['Change version',intro,'ghost']]);
+ show(why+'<p>You lasted until day '+G.day+'.</p>',[['Try again',newGame,'gold']]);
 }
 
 G=E.createGame(1);buildRates();render();intro();
