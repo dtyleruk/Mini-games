@@ -106,3 +106,66 @@ test('tracks without an X: each car keeps its lane, and side by side they never 
     A.ok(R.over,T.def.id);R.cars.forEach((c,n)=>{A.equal(c.lane,n);A.equal(c.crashes,0,T.def.id)});
     A.ok(Math.abs(R.cars[0].fin-R.cars[1].fin)<.05,T.def.id+': level cars finish level')}
 });
+
+// ---------- track builder ----------
+const same=(a,b)=>a.t===b.t&&a.x===b.x&&a.y===b.y&&a.r===b.r;
+const P=(t,x,y,r=0)=>({t,x,y,r});
+// a plain ring, a figure eight over a bridge, the same with an X, and one with a bit of everything
+const BOARDS={
+  smallest:[P('start',1,0),P('tight',2,0,0),P('tight',2,1,1),P('straight',1,1),P('tight',0,1,2),P('tight',0,0,3)],
+  sweepers:[P('sweep',0,0,3),P('start',3,0),P('sweep',4,0,0),P('sweep',4,3,1),P('straight',3,5),P('sweep',0,3,2)],
+  eight:[P('start',1,0),P('tight',0,0,3),P('tight',0,1,2),P('straight',1,1),P('tight',2,0,0),P('cross',2,1),P('straight',2,2,1),P('tight',2,3,2),P('tight',3,1,0),P('straight',3,2,1),P('tight',3,3,1)],
+};
+BOARDS.eightX=BOARDS.eight.map(q=>q.t==='straight'&&q.y===2&&q.x===2?P('x',2,2,1):q);
+BOARDS.mix=[P('start',4,0),P('chicane',5,0),P('wide',7,0),P('straight',8,2,1),P('wide',7,3,1),P('long',5,4),P('x',4,4),P('chicane',2,4,2),P('wide',0,3,2),P('straight',0,2,1),P('wide',0,0,3),P('long',2,0)];
+test('builder: whole boards make tracks that race cleanly',()=>{
+  for(const [n,b] of Object.entries(BOARDS)){
+    const code=E.encode(b),d=E.mapDef(code,n);A.ok(d,n+' is a loop: '+JSON.stringify(E.trace(b).loose));
+    const T=E.buildTrack(d);A.equal(T.bridges.length,b.filter(q=>q.t==='cross').length,n);
+    A.ok(1/Math.max(...T.cl.k.map(Math.abs))>K.LANE*2.5,n+' bends');A.ok(Math.abs(T.cl.k[0])<1/500,n+' start is straight');A.ok(!E.onBridge(T,0));
+    A.ok(Math.hypot(T.c[0][0]-(b.find(q=>q.t==='start').x+.5)*E.G,T.c[0][1]-(b.find(q=>q.t==='start').y+.5)*E.G)<K.STEP*1.5,n+' line in the middle of the start piece');
+    for(const s of [.8,.88,.94])A.equal(run(T,[cpu(s)],4).cars[0].crashes,0,n+' computer '+s);
+    A.ok(run(T,[{lane:0}],2,[1],60).cars[0].crashes>0||n==='sweepers',n+' flat out');
+    const [a,c]=T.lanes.map(l=>l.L);if(d.noX)A.equal(d.fair,Math.abs(a-c)/a<.005,n+' fairness');
+    if(!d.noX){A.ok(Math.hypot(T.c[T.x.c][0]-d.xAt[0],T.c[T.x.c][1]-d.xAt[1])<K.STEP,n);A.ok(!E.onBridge(T,T.x.c))}}
+});
+test('builder: the bridge goes over the way its piece says',()=>{
+  for(const r of [0,1]){const T=E.buildTrack(E.mapDef(E.encode(BOARDS.eight.map(q=>q.t==='cross'?{...q,r}:q)),'e')),b=T.bridges[0],m=(b.a+b.b)/2;
+    A.equal(Math.abs(T.c[m+3][0]-T.c[m-3][0])>12,r===0)}
+});
+test('builder: codes round-trip, one per layout, and bad ones are refused',()=>{
+  for(const b of Object.values(BOARDS)){const c=E.encode(b),d=E.decode(c);A.equal(d.length,b.length);A.equal(E.encode(d.reverse()),c);A.ok(b.every(q=>d.some(p=>same(p,q))))}
+  const ok=E.encode(BOARDS.smallest);
+  for(const bad of [null,'','1','2'+ok.slice(1),ok+'0',ok+'00',ok+ok.slice(1),'1zz','1ZZ','1<b',E.encode([P('straight',0,0)]),E.encode([P('start',0,0),P('sweep',9,5)]),E.encode([P('start',0,0),P('x',1,0),P('x',2,0)])])A.equal(E.decode(bad),null,String(bad));
+  A.ok(E.decode(E.encode([P('start',0,0)])),'unfinished boards decode');A.equal(E.mapDef(E.encode([P('start',0,0)]),'u'),null,'but make no track');
+});
+test('builder: loose ends and separate loops are not a track',()=>{
+  A.equal(E.trace(BOARDS.smallest.slice(0,-1)).loose.length,2);
+  const two=BOARDS.smallest.concat(BOARDS.smallest.map(q=>({...q,x:q.x+4,t:q.t==='start'?'straight':q.t,r:q.t==='start'?0:q.r}))),R=E.trace(two);
+  A.equal(R.loose.length,0);A.ok(R.closed);A.ok(!R.ok);
+});
+test('builder: every piece, every way round, keeps its road inside its squares and meets the middle of a side',()=>{
+  for(const t of E.TYPES)for(let r=0;r<E.PIECES[t].rot;r++){const S=E.shape(t,r);A.equal(S.cells.length,new Set(S.cells.map(String)).size);
+    for(const w of S.ways){let len=0,prev=w.p(0);
+      for(const [e,q] of [[w.a,w.p(0)],[w.b,w.p(1)]]){const m=[(e[0]+.5+[.5,0,-.5,0][e[2]])*E.G,(e[1]+.5+[0,.5,0,-.5][e[2]])*E.G];A.ok(Math.hypot(q[0]-m[0],q[1]-m[1])<1e-6,t+r)}
+      for(let k=1;k<=400;k++){const q=w.p(k/400);len+=Math.hypot(q[0]-prev[0],q[1]-prev[1]);prev=q;A.ok(S.cells.some(c=>q[0]>=c[0]*E.G-1e-6&&q[0]<=(c[0]+1)*E.G+1e-6&&q[1]>=c[1]*E.G-1e-6&&q[1]<=(c[1]+1)*E.G+1e-6),t+r)}
+      A.ok(Math.abs(len-w.len)<w.len*.03,`${t}: ${len} against ${w.len}`)}}
+});
+test('builder: a tapped piece snaps to the road, and tapping again turns it',()=>{
+  const b=[P('start',4,2)];
+  for(const t of E.TYPES.slice(1)){const [q]=E.placements(b,t,5,2);A.equal(q.joins,1,t);A.equal(E.trace(b.concat(q)).loose.length,t==='cross'?4:2,t);
+    const turns=E.turnings(b,t,5,2);A.ok(turns.length>1,t);A.ok(turns.every(p=>E.occupy(b.concat(p))),t)}
+  // the last gap fills itself the right way round
+  for(const q of BOARDS.smallest.slice(1))A.ok(same(E.placements(BOARDS.smallest.filter(p=>p!==q),q.t,q.x,q.y)[0],q));
+});
+test('builder: random boards that close always make a track the computer can finish',()=>{
+  const rnd=seeded(11);let made=0;
+  for(let n=0;n<4000&&made<60;n++){let b=[P('start',2+Math.floor(rnd()*6),Math.floor(rnd()*6))];
+    for(let k=0;k<34;k++){const R=E.trace(b);if(!R.loose.length)break;const e=R.loose[0],x=e[0]+[1,0,-1,0][e[2]],y=e[1]+[0,1,0,-1][e[2]];
+      const c=E.TYPES.slice(1).filter(t=>t!=='x'||!b.some(q=>q.t==='x')).flatMap(t=>E.placements(b,t,x,y)).filter(q=>q.joins&&q.score>0);if(!c.length)break;
+      c.sort((p,q)=>q.joins-p.joins);b.push(c[0].joins>1?c[0]:c[Math.floor(rnd()*c.length)])}
+    const d=E.mapDef(E.encode(b),'r');if(!d)continue;made++;const T=E.buildTrack(d);
+    A.equal(T.bridges.length,b.filter(q=>q.t==='cross').length,d.map);
+    const R=run(T,[cpu(.94)],2);A.ok(R.over,d.map);A.equal(R.cars[0].crashes,0,d.map)}
+  A.ok(made>=30,made+' boards closed');
+});
