@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Slot Racer</title>
-<meta name="claude:search" content="A top-down slot car racing game on a two-lane model track with a crossover bridge. The only control is the throttle: squeeze it to go faster, ease off before the bends, and push too hard and the car flies out of its slot. Race the computer, a friend on the same screen, or practise for your best lap on toy-table tracks.">
+<meta name="claude:search" content="A top-down slot car racing game on a two-lane model track with a crossover bridge. The only control is the throttle: squeeze it to go faster, ease off before the bends, and push too hard and the car flies out of its slot. Race the computer, a friend on the same screen, or practise for your best lap on toy-table tracks. A track builder lets you lay straights, turns, bridges and a lane-swapping X on a grid, then race on what you made.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Russo+One&family=Barlow:wght@400;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
 <style>
@@ -71,7 +71,7 @@ kbd{font:600 13px system-ui,sans-serif;border:1px solid var(--line);border-botto
 .err{color:var(--red);font-weight:600}
 .box .mgl-who{margin:8px 0}
 .seg#oMaps{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,128px),1fr))}
-.seg button{overflow-wrap:anywhere}
+.seg button,#mMsg,#bStat{overflow-wrap:anywhere}
 .mapRow{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .mapRow button{flex:1 1 auto;font-size:15px;min-height:40px;padding:0 10px}
 [hidden]{display:none!important}
@@ -421,8 +421,9 @@ function seg(el,items,key,after){
  const sync=()=>el.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===String(opt[key]))));
  el.onclick=e=>{const b=e.target.closest('button');if(!b)return;opt[key]=typeof opt[key]==='number'?+b.dataset.v:b.dataset.v;sync();after&&after()};sync();return sync;
 }
+let delArmed=false; // Delete needs a second tap
 function menuSync(){
- $('#oLapsW').hidden=opt.mode==='prac';const def=getDef(opt.track);$('#tBlurb').textContent=about(def);$('#mEdit').hidden=$('#mShare').hidden=$('#mDel').hidden=!def.map;$('#mMsg').hidden=true;syncTracks();$('#oCpuW').hidden=opt.mode!=='cpu';
+ $('#oLapsW').hidden=opt.mode==='prac';const def=getDef(opt.track);$('#tBlurb').textContent=about(def);$('#mEdit').hidden=$('#mShare').hidden=$('#mDel').hidden=!def.map;$('#mMsg').hidden=true;delArmed=false;$('#mDel').textContent='Delete';syncTracks();$('#oCpuW').hidden=opt.mode!=='cpu';
  const me=opt.hand==='left'?'left':'right',you=me==='left'?'right':'left';
  $('#stage').classList.toggle('lefty',me==='left');store.set('opts',opt);
  $('#keys').innerHTML=opt.mode==='two'?`Red: slide the ${me}-hand bar or hold <kbd>↑</kbd>. Yellow: the ${you}-hand bar or hold <kbd>W</kbd>.`:`Slide the bar on the ${me}, or hold <kbd>↑</kbd> or <kbd>Space</kbd>.`;
@@ -882,13 +883,13 @@ $('#bShare').onclick=()=>{const d=bDef();if(d)shareMap(d,say)};
 // sharing: the whole track is in the link, after the #, so there is nothing to store anywhere
 const mapLink=d=>{const u=new URL(location.href);u.search='';u.hash='map='+d.map+'&name='+encodeURIComponent(d.name);return u.toString()};
 function shareMap(d,tell){const link=mapLink(d);MGNet.share(link,'Race on my Slot Racer track: '+d.name).then(r=>{
- if(r==='copied')tell('Link copied. Anyone who opens it can race on this track.');else if(r==='failed'&&!navigator.share)window.prompt('Copy this link to share the track:',link)})}
+ if(r==='copied')tell('Link copied. Anyone who opens it can race on this track.');else if(r==='failed'&&!navigator.share)tell('Copy this link to share the track: '+link)})}
 function mapMsg(t){const m=$('#mMsg');m.textContent=t;m.hidden=!t}
 $('#mNew').onclick=()=>openBuilder();
 const picked=()=>maps.find(m=>m.id===opt.track);
 $('#mEdit').onclick=()=>{const m=picked();if(m)openBuilder(m)};
 $('#mShare').onclick=()=>{const m=picked();if(m)shareMap(getDef(m.id),mapMsg)};
-$('#mDel').onclick=()=>{const m=picked();if(!m||!window.confirm(`Delete ${m.name}? This can’t be undone.`))return;maps=maps.filter(q=>q!==m);store.set('maps',maps);const d=drafts();delete d[m.id];store.set('drafts',d);opt.track='eight';listMaps();recs();menuSync()};
+$('#mDel').onclick=()=>{const m=picked();if(!m)return;if(!delArmed){delArmed=true;$('#mDel').textContent='Tap again to delete';return}maps=maps.filter(q=>q!==m);store.set('maps',maps);const d=drafts();delete d[m.id];store.set('drafts',d);opt.track='eight';listMaps();recs();menuSync()};
 let gift=null;
 function openLink(){
  const h=new URLSearchParams(location.hash.slice(1));if(!h.has('map')||race||O||!$('#builder').hidden)return;
