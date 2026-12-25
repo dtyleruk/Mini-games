@@ -26,7 +26,7 @@ test('the same seed makes the same hill, and the parts differ',()=>{
  A.deepEqual(E.makeHill(20261225,0),E.makeHill(20261225,0));A.notDeepEqual(E.makeHill(20261225,0),E.makeHill(20261225,1));
 });
 test('every hill offers each thing to wear, four penguins and room to get past',()=>{
- for(const s of SEEDS)for(let p=0;p<3;p++){const h=E.makeHill(s,p);
+ for(const d of Object.keys(E.DIFF))for(const s of SEEDS)for(let p=0;p<3;p++){const h=E.makeHill(s,p,d);
   for(const k of E.PARTS[p].items)A.equal(h.things.filter(o=>o.k===k).length,E.PARTS[p].copies,k);
   A.equal(h.things.filter(o=>o.t==='pen').length,4);
   for(const o of h.things)A.ok(Math.abs(o.x)<K.HW&&o.z>600&&o.z<K.LEN-200);
@@ -50,7 +50,8 @@ test('a bigger ball on top squashes the one below and scores nothing for balance
 });
 test('the balance of the game: good play earns stars, doing nothing does not',()=>{
  const res={};
- for(const [n,mk,d] of [['good',good,'normal'],['good easy',good,'easy'],['idle',idle,'normal']]){const M=SEEDS.map(s=>build(s,d,mk)),J=M.map(E.judge);res[n]=J;
+ for(const [n,mk,d] of [['good',good,'normal'],['good easy',good,'easy'],['good hard',good,'hard'],['idle',idle,'normal']]){const M=SEEDS.map(s=>build(s,d,mk)),J=M.map(E.judge);res[n]=J;
   console.log(n.padEnd(10),'radii',[0,1,2].map(i=>avg(M.map(m=>m.r[i])).toFixed(0)).join('/'),'score',avg(J.map(j=>j.score)).toFixed(0),'min',Math.min(...J.map(j=>j.score)),'max',Math.max(...J.map(j=>j.score)),'stars',[0,1,2,3].map(k=>J.filter(j=>j.stars===k).length).join('/'),'secs',roll(5,0,d,mk(0,{r:[]})).t.toFixed(1))}
- A.ok(avg(res.good.map(j=>j.stars))>=2);A.ok(res.good.some(j=>j.stars===3));A.ok(avg(res.idle.map(j=>j.stars))<1.3);
+ A.ok(avg(res.good.map(j=>j.stars))>=2);A.ok(res.good.some(j=>j.stars===3));
+ const mean=n=>avg(res[n].map(j=>j.score));A.ok(mean('good easy')>mean('good')&&mean('good')>mean('good hard')+150);A.ok(res['good hard'].some(j=>j.stars===3),'three stars can be won on hard');A.ok(avg(res.idle.map(j=>j.stars))<1.3);
 });

@@ -36,8 +36,8 @@ h1,h2{font:400 clamp(32px,4.4vw,46px)/1 'Titan One',system-ui,sans-serif;margin:
 h2{font-size:clamp(26px,3.4vw,34px)}
 .box p{margin:0 0 10px;color:var(--mute)}.box p b{color:var(--ink)}
 .box ul{margin:0 0 12px;padding-left:20px;color:var(--mute)}.box li{margin:3px 0}.box li b{color:var(--ink)}
-.modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 10px}
-.modes button{padding:0 4px;font-size:15px}
+.modes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0 0 10px}
+.modes button{padding:0 2px;font-size:15px}
 .modes button[aria-pressed=true]{background:var(--ink);color:#fff}
 .row{display:flex;gap:10px;flex-wrap:wrap;position:sticky;bottom:-22px;margin:0 -22px -22px;padding:6px 22px 22px;background:var(--card)}.row button{flex:1 1 130px}.row .go{flex:1 1 100%}
 .stars{font-size:42px;line-height:1;letter-spacing:5px;color:#eda11a}.stars s{color:var(--line);text-decoration:none}
@@ -79,7 +79,7 @@ const PARTS=[
  {name:'Middle',items:['arms','buttons','scarf'],copies:2},
  {name:'Head',items:['coal','carrot','hat'],copies:2}];
 const DRESS=['lights','arms','buttons','scarf','coal','carrot','hat'];
-const DIFF={easy:{speed:.78,crowd:.6,hurt:.9},normal:{speed:1,crowd:1,hurt:.84}};
+const DIFF={easy:{speed:.78,crowd:.6,hurt:.9},normal:{speed:1,crowd:1,hurt:.84},hard:{speed:1.28,crowd:1.5,hurt:.74}};
 function rng(seed){let s=seed|0;return()=>{s=(s+0x6D2B79F5)|0;let t=Math.imul(s^(s>>>15),1|s);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296}}
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
@@ -301,7 +301,7 @@ function drawMan(g,x,y,s,m,t=0,drop=0){ // drop: how far above its place the new
 
 // ---------- state ----------
 let screen='title',kept=null,mode=store('mode')||'normal',seed=1,man=null,part=0,run=null,paused=false,clock=0,placeT=0,acc=0,shake=0,village=store('village')||[],parts=[],texts=[],trail=[],specks=[],stuck=[],count=0;
-if(!['easy','normal','daily'].includes(mode))mode='normal';if(!Array.isArray(village))village=[];
+if(!['easy','normal','hard','daily'].includes(mode))mode='normal';if(!Array.isArray(village))village=[];
 const SAMPLE={r:[62,45,31],got:{lights:1,arms:1,buttons:1,scarf:1,coal:1,carrot:1,hat:1},pens:3,smashed:0};
 const flakes=Array.from({length:90},()=>({x:Math.random(),y:Math.random(),d:.4+Math.random()*.9,p:Math.random()*TAU}));
 const dateKey=()=>{const d=new Date();return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate()};
@@ -434,8 +434,8 @@ function drawClearing(dt){
 // ---------- flow ----------
 const show=h=>{$('box').innerHTML=h;$('ov').hidden=false;$('box').scrollTop=0;const b=$('box').querySelector('.go');if(b)b.focus({preventScroll:true})};
 const cm=r=>Math.round(r*2)+' cm';
-function modeRow(){return`<div class="modes" role="group" aria-label="Hill">${[['easy','Easy'],['normal','Normal'],['daily',"Today's hill"]].map(([k,n])=>`<button type="button" data-mode="${k}" aria-pressed="${k===mode}">${n}</button>`).join('')}</div><p id="note"></p>`}
-function note(){const b=store(bestKey()),t={easy:'A slower hill with less in the way.',normal:'Full speed, and a new hill each time.',daily:'The same hill for everyone, all day. Compare snowmen!'}[mode];$('note').innerHTML=t+(b?` <b>Best: ${Number(b)}</b>`:'')}
+function modeRow(){return`<div class="modes" role="group" aria-label="Hill">${[['easy','Easy'],['normal','Normal'],['hard','Hard'],['daily','Daily']].map(([k,n])=>`<button type="button" data-mode="${k}" aria-pressed="${k===mode}">${n}</button>`).join('')}</div><p id="note"></p>`}
+function note(){const b=store(bestKey()),t={easy:'A slower hill with less in the way.',normal:'Full speed, and a new hill each time.',hard:'Faster and more crowded, and every bump costs more snow.',daily:'Today\'s hill, the same for everyone. Compare snowmen!'}[mode];$('note').innerHTML=t+(b?` <b>Best: ${Number(b)}</b>`:'')}
 function wireModes(){document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;store('mode',mode);document.querySelectorAll('[data-mode]').forEach(c=>c.setAttribute('aria-pressed',c===b));note()});note()}
 function title(){
  screen='title';man=null;run=null;hudOff();
@@ -446,10 +446,10 @@ function title(){
 }
 function begin(){ac();seed=mode==='daily'?dateKey():1+Math.floor(Math.random()*1e9);man=E.newMan();part=0;startRun()}
 function startRun(){
- run=E.createRun(seed,part,mode==='easy'?'easy':'normal');screen='run';paused=false;acc=0;count=2.4;cam.r=K.R0;trail=[];parts=[];texts=[];stuck=[];specks=Array.from({length:46},rndVec);steer.p=null;
+ run=E.createRun(seed,part,mode==='daily'?'normal':mode);screen='run';paused=false;acc=0;count=2.4;cam.r=K.R0;trail=[];parts=[];texts=[];stuck=[];specks=Array.from({length:46},rndVec);steer.p=null;
  $('ov').hidden=true;$('gauge').hidden=$('pauseBtn').hidden=false;$('pauseBtn').textContent='Pause';if(document.activeElement)document.activeElement.blur();
  const b=man.r[part-1],max=part?b*1.25:85;run.max=max;
- $('gName').textContent=part?`${PARTS[part].name}: stay in the green`:'Bottom: as big as you can!';
+ $('gName').textContent=part?`${PARTS[part].name}: stay in the green`:'Bottom: grow it big!';
  $('zOk').style.cssText=part?`left:${K.OK_LO*b/max*100}%;width:${(K.OK_HI-K.OK_LO)*b/max*100}%`:'display:none';$('zBad').style.cssText=part?`left:${b/max*100}%`:'display:none';
 }
 function hudOff(){$('gauge').hidden=$('pauseBtn').hidden=true;rumble(0,0)}
