@@ -57,11 +57,11 @@ const Engine=(()=>{
 const LEAD=.05;                      // seconds from the end of the swipe to the bat meeting the ball
 const BOUND={x:0,y:9,r:62},OVER=6,CHASE={overs:5,wkts:3},LONG={wkts:3},STEP=5;
 const LEVELS={
-  easy:  {name:'Easy',  pace:1.6, win:.23, drop:.18,chase:4, edge:.25,turn:.12,swing:.15,mark:.3,ring:true, hint:true, plug:false,target:30},
-  medium:{name:'Medium',pace:1.3, win:.17, drop:.1, chase:5,edge:.45,turn:.25,swing:.3, mark:.7,ring:true, hint:false,plug:true, target:48},
-  hard:  {name:'Hard',  pace:1.02,win:.135,drop:.04,chase:6,edge:.6, turn:.36,swing:.45,mark:1.6,ring:false,hint:false,plug:true,target:60},
+  easy:  {name:'Easy',  pace:1.25, win:.23, drop:.18,chase:4, edge:.25,turn:.12,swing:.15,mark:.3,ring:true, hint:true, plug:false,target:30},
+  medium:{name:'Medium',pace:1.02,win:.17, drop:.1, chase:5,edge:.45,turn:.25,swing:.3, mark:.7,ring:true, hint:false,plug:true, target:48},
+  hard:  {name:'Hard',  pace:.82, win:.135,drop:.04,chase:6,edge:.6, turn:.36,swing:.45,mark:1.3,ring:false,hint:false,plug:true,target:60},
 };
-const BOWLERS={pace:{name:'Pace bowler',t:.92},swing:{name:'Swing bowler',t:1},spin:{name:'Spin bowler',t:1.25}};
+const BOWLERS={pace:{name:'Pace bowler',t:.92},swing:{name:'Swing bowler',t:1},spin:{name:'Spin bowler',t:1.18}};
 const FIELDS=[   // nine fielders each: [angle, distance]
   [[15,32],[-15,32],[50,28],[88,28],[-55,28],[-100,28],[150,55],[-140,55],[-35,58]],
   [[166,12],[128,15],[20,30],[-20,30],[60,27],[95,26],[-62,27],[-135,52],[110,54]],
@@ -174,7 +174,7 @@ function score(g,r){
   return g;
 }
 // In a long innings the bowling gets a little quicker, and the timing tighter, every over.
-const speedUp=g=>g.mode==='long'?Math.max(.6,1-.03*Math.floor(g.balls/OVER)):1;
+const speedUp=g=>g.mode==='long'?Math.max(.65,1-.03*Math.floor(g.balls/OVER)):1;
 return{LEAD,BOUND,OVER,CHASE,LONG,STEP,LEVELS,BOWLERS,setField,plug,bowl,ballAt,hitsStumps,lengthName,lineName,natural,fit,flight,fieldBall,play,leave,innings,score,speedUp,wrap,at,outside,clamp,lerp};
 })();
 if(typeof module!=='undefined')module.exports=Engine;
@@ -212,7 +212,7 @@ const proj=(x,y,z)=>{const s=F/(y-CAM.y);return{x:W/2+x*s,y:HZ+(CAM.z-z)*s,s}};
 // ---------- match ----------
 // Phases of a ball: run (run-up), flight, live (ball in the field), done (a pause to read the result).
 let G=null,phase='menu',t0=0,now=0,paused=0,field=E.setField(Math.random),kind='pace',ball=null,sw=null,res=null,said='',sub='',bits=[],bounced=false,mapG=0,contact=null,batAt=-9,plugged=-1,ended=false;
-const RUN=1.7,SPEED=1.7;
+const RUN=1.4,SPEED=1.7;
 const T=()=>(now-t0)/1000,to=p=>{phase=p;t0=now};
 const kinds=['pace','swing','spin'];
 function start(){

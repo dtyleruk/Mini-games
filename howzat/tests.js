@@ -48,6 +48,6 @@ test('chases end on the target, the last ball, a tie or the last wicket',()=>{
   A.equal(play(E.innings('chase','easy'),Array(30).fill(run(0))),'lost');
 });
 test('a long innings ends after three wickets and speeds up over by over',()=>{
-  const g=E.innings('long','medium');A.equal(E.speedUp(g),1);g.balls=12;A.ok(E.speedUp(g)<1);g.balls=6000;A.equal(E.speedUp(g),.6);
+  const g=E.innings('long','medium');A.equal(E.speedUp(g),1);g.balls=12;A.ok(E.speedUp(g)<1);g.balls=6000;A.equal(E.speedUp(g),.65);
   const out={type:'caught',runs:0,wicket:true};E.score(g,out);E.score(g,out);A.equal(g.done,null);E.score(g,out);A.equal(g.done,'out');
 });
