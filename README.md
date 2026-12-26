@@ -17,9 +17,9 @@ A collection of small browser games made with Claude. Each one is a single page 
 
 ## How it fits together
 
-- `index.html` is the home page. It builds the grid of game cards from `games.json`.
+- `index.html` is the home page. It builds the grid of game cards from `games.json`, with a search box (title, description and tags) and a choice of order.
 - Each game lives in its own folder as `index.html`, with a `thumb.jpg` for its card.
-- `back.js` adds the "← All games" link to the top of every game page. Each game loads it with `<script src="../back.js" defer></script>`.
+- `back.js` adds the "← All games" link to the top of every game page, and notes when the game was opened for the home page's "Recently played" order. Each game loads it with `<script src="../back.js" defer></script>`.
 - `net.js` lets browsers play each other online with a four-letter room code, and `lobby.js` is the online menu and waiting room built on it (Claw Snatch, Redline Ladder, Bubble Drop, Vector Grand Prix and Slot Racer use both). See below.
 - Every game saves to the browser under its own key prefix (`vgp-`, `bd-`, `redline-ladder-`, `st-`, `cs-`, `sr-`, `tt-`, `ss-`, `ge-`, `sm-`), so they don't overwrite each other.
 
@@ -32,7 +32,7 @@ Players lay pieces (straights, turns, S-bends, a bridge, an X) on a 10 by 6 grid
 1. Make a folder named after the game and put its page in it as `index.html`.
 2. Add `<script src="../back.js" defer></script>` before `</head>`.
 3. Add a `thumb.jpg` screenshot, about 16:10.
-4. Add an entry to `games.json`.
+4. Add an entry to the end of `games.json`. The order there is the order the games were added, which "Newest first" relies on.
 5. If the game saves anything in `localStorage`, give its keys a prefix of its own.
 
 ## Running it locally
