@@ -37,7 +37,7 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .go{background:var(--accent);color:var(--onacc);border:0;border-radius:14px;min-height:52px;font-weight:700;font-size:20px}
 .three{grid-template-columns:repeat(3,1fr)}
 .seg.menu button{min-height:44px}
-@media(max-height:520px){#scene{min-height:120px}#balls{min-height:22px}#balls span{height:22px;min-width:22px}.card{padding:14px 18px}.go{position:sticky;bottom:0;flex:none}h1{font-size:18px}#app{gap:5px;padding-top:4px;padding-bottom:6px}.seg button{min-height:42px}.pill{min-height:34px}#score{font-size:22px}}
+@media(max-height:520px){#scene{min-height:120px}#balls{min-height:22px}#balls span{height:22px;min-width:22px}.card{padding:14px 18px}.go{position:sticky;bottom:0;flex:none}h1{font-size:18px}#app{gap:5px;padding-top:4px;padding-bottom:6px}.pill{min-height:34px}#score{font-size:22px}}
 </style><script src="../back.js" defer></script>
 </head><body><div id="app">
 <header><h1>Howzat!</h1><div style="display:flex;gap:6px"><button class="pill" id="pause" hidden>Pause</button><button class="pill" id="snd"></button></div></header>
@@ -46,7 +46,6 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
   <div id="hud" hidden><div id="score"></div><div id="need"></div><div id="overs"></div><div id="bowler"></div></div>
 </div>
 <div class="bar"><div id="balls" aria-label="This over"></div><div id="timing" role="status"></div></div>
-<div class="seg" role="group" aria-label="Shot height"><button id="low">Along the ground</button><button id="high">Big hit</button></div>
 </div>
 <div class="cover" id="cover"><div class="card" id="card"></div></div>
 
@@ -185,7 +184,7 @@ if(typeof module!=='undefined')module.exports=Engine;
 const E=Engine,{lerp,clamp}=E,$=id=>document.getElementById(id),TAU=Math.PI*2;
 const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem('hz-'+k);localStorage.setItem('hz-'+k,v)}catch(e){return null}};
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
-let level=E.LEVELS[store('level')]?store('level'):'easy',mode=store('mode')==='long'?'long':'chase',loft=false;
+let level=E.LEVELS[store('level')]?store('level'):'easy',mode=store('mode')==='long'?'long':'chase';
 
 // ---------- sound ----------
 let AC=null,soundOn=store('sound')!=='off';
@@ -223,7 +222,7 @@ function start(){
 function next(){
   if(G.balls&&G.balls%E.OVER===0&&G.over.length===E.OVER){G.over=[];kind=kinds[(kinds.indexOf(kind)+1+Math.floor(Math.random()*2))%3];field=E.setField(Math.random,field.k);plugged=-1;said='New over';sub=E.BOWLERS[kind].name+', new field'}
   else if(plugged>=0){said='';sub='Fielder moved to cover that shot'}else{said='';sub=''}
-  ball=E.bowl(level,kind,Math.random,E.speedUp(G));sw=null;res=null;bounced=false;contact=null;$('timing').textContent='';hud();to('run');
+  ball=E.bowl(level,kind,Math.random,E.speedUp(G));sw=null;res=null;bounced=false;contact=null;$('timing').textContent=G.balls<4?'Little swipe: ground. Big swipe: air':'';hud();to('run');
 }
 function hud(){
   $('score').textContent=G.runs+'/'+G.wkts;const left=E.CHASE.overs*E.OVER-G.balls;
@@ -233,10 +232,9 @@ function hud(){
   $('balls').innerHTML=G.over.map(b=>`<span class="b${b}">${b===0?'•':b}</span>`).join('');
 }
 function resolve(){
-  const t=T();
-  if(sw){res=E.play(ball,sw.t+E.LEAD-ball.T,sw.aim,loft,field,level,Math.random)}else res=E.leave(ball);
-  $('timing').textContent=res.grade;
-  contact=E.ballAt(ball,Math.min(t,ball.T+.04));
+  if(sw){res=E.play(ball,sw.t+E.LEAD-ball.T,sw.aim,isBig(),field,level,Math.random)}else res=E.leave(ball);
+  $('timing').textContent=sw?(sw.aim===null?'Push':isBig()?'Big hit':'Along the ground')+', '+res.grade.toLowerCase():'';
+  contact=E.ballAt(ball,Math.min(flightT,ball.T+.04));
   if(res.path){snd.bat(clamp(1.1-res.eff,.1,1));if(res.type==='six'||res.type==='four')snd.cheer(res.type==='six'?1.6:.9)}
   else if(res.type==='behind')snd.edge();
   to('live');
@@ -267,12 +265,12 @@ function show(html){$('card').innerHTML=html;$('cover').hidden=false;$('card').q
 function menu(){
   phase='menu';G=null;$('pause').hidden=true;$('hud').hidden=true;$('balls').innerHTML='';$('timing').textContent='';
   const btn=(k,v,l,on)=>`<button data-${k}="${v}" aria-pressed="${on}">${l}</button>`,s=+store('streak-'+level)||0,L=E.LEVELS[level];
-  show(`<h2>Howzat!</h2><p><b>Swipe where you want to hit</b> just as the ball reaches your bat. Up is back past the bowler, left and right are the sides, down is behind you.</p>
-  <p>The map shows the fielders, so <b>aim for the gaps</b>. Short balls go best to the side, full ones straight. Big hits can go for six, or get you caught.</p>
+  show(`<h2>Howzat!</h2><p><b>Swipe where you want to hit</b> just as the ball reaches your bat. A <b>little swipe</b> goes along the ground, a <b>big swipe</b> goes in the air. Up is back past the bowler, left and right are the sides, down is behind you.</p>
+  <p>The map shows the fielders, so <b>aim for the gaps</b>. Short balls go best to the side, full ones straight. Balls in the air can go for six, or get you caught.</p>
   <div class="seg menu" role="group" aria-label="Game">${btn('mode','chase','Run chase',mode==='chase')}${btn('mode','long','Long innings',mode==='long')}</div>
   <div class="seg menu three" role="group" aria-label="Difficulty">${Object.entries(E.LEVELS).map(([k,v])=>btn('level',k,v.name,k===level)).join('')}</div>
   <p>${mode==='chase'?`Score <b>${L.target+E.STEP*s}</b> in ${E.CHASE.overs} overs with ${E.CHASE.wkts} wickets. Every win raises the next target.${+store('top-'+level)?` Best run: ${store('top-'+level)} in a row.`:''}`:`Bat until you lose ${E.LONG.wkts} wickets. The bowling gets quicker every over. Best: <b>${store('best-'+level)||0}</b>.`}</p>
-  <button class="go" data-go="start">Play</button><p style="font-size:14px">Keyboard: arrow keys to hit (two together for a diagonal), S to push, Space for big hits, P to pause.</p>`);
+  <button class="go" data-go="start">Play</button><p style="font-size:14px">Keyboard: arrow keys to hit (two together for a diagonal), S to push, hold Space for a big hit, P to pause.</p>`);
 }
 $('card').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.mode||d.level){if(d.mode)store('mode',mode=d.mode);else store('level',level=d.level);menu();$('card').querySelector(d.mode?`[data-mode=${mode}]`:`[data-level=${level}]`).focus();return}
@@ -282,32 +280,33 @@ function resume(){const d=performance.now()-paused;t0+=d;batAt+=d;paused=0;$('co
   if(phase==='flight'){sw=null;bounced=false;to('run')}}   // never resume into a ball already on its way: it is bowled again
 $('pause').onclick=()=>{$('pause').blur();pause()};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
-function setLoft(v){if(sw)return;loft=v;$('low').setAttribute('aria-pressed',!v);$('high').setAttribute('aria-pressed',v)}
-$('low').onclick=()=>{setLoft(false);$('low').blur()};$('high').onclick=()=>{setLoft(true);$('high').blur()};setLoft(false);
 
 // ---------- input ----------
 function swing(aim,stamp){
   if(paused||phase!=='flight'||sw)return false;const t=(stamp-t0)/1000;if(t<ball.T*.35)return false;
-  sw={t,aim};batAt=stamp;snd.swish();return true;
+  sw={t,aim,len:0,up:aim===null,hit:Math.max(t,Math.min(t+E.LEAD,ball.T+.045))};batAt=stamp;snd.swish();return true;
 }
+// How far the swipe goes sets the height: past bigAt() pixels it is a big hit. A swipe still growing when the bat
+// meets the ball gets a moment longer (GRACE), with the ball held on the bat, so big swipes aren't cut short.
+const GRACE=.14,bigAt=()=>clamp(Math.min(W,H)*.2,60,110),isBig=()=>!!sw&&sw.aim!==null&&(sw.key?sw.big:sw.len>=bigAt());
 let drag=null;
 const dirOf=(dx,dy)=>Math.atan2(dx,-dy)*180/Math.PI;
 cv.addEventListener('pointerdown',e=>{audio();if(drag)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY,done:false,ball};try{cv.setPointerCapture(e.pointerId)}catch(_){}});
-cv.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.hypot(dx,dy)<16)return;
-  if(drag.done){if(sw&&phase==='flight'&&drag.ball===ball)sw.aim=dirOf(dx,dy);return}    // the aim keeps settling until the bat arrives
-  if(swing(dirOf(dx,dy),e.timeStamp)){drag.done=true;drag.ball=ball}else{drag.x=e.clientX;drag.y=e.clientY}});
-cv.addEventListener('pointerup',e=>{if(!drag||e.pointerId!==drag.id)return;if(!drag.done&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<16)swing(null,e.timeStamp);drag=null});
+cv.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y,len=Math.hypot(dx,dy);if(len<16)return;
+  if(drag.done){if(sw&&phase==='flight'&&drag.ball===ball&&len>=sw.len){sw.aim=dirOf(dx,dy);sw.len=len;sw.dx=dx;sw.dy=dy}return}    // the aim keeps settling until the bat arrives
+  if(swing(dirOf(dx,dy),e.timeStamp)){drag.done=true;drag.ball=ball;const b=cv.getBoundingClientRect();Object.assign(sw,{len,dx,dy,x:drag.x-b.left,y:drag.y-b.top})}else{drag.x=e.clientX;drag.y=e.clientY}});
+cv.addEventListener('pointerup',e=>{if(!drag||e.pointerId!==drag.id)return;if(!drag.done&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<16)swing(null,e.timeStamp);else if(drag.done&&sw&&drag.ball===ball)sw.up=true;drag=null});
 cv.addEventListener('pointercancel',()=>drag=null);
-const held=new Set(),ARW={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]};
+let space=false;const held=new Set(),ARW={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]};
 addEventListener('keydown',e=>{
   if(!$('cover').hidden){if(e.code==='KeyP'&&paused)resume();return}
   if(ARW[e.code]){e.preventDefault();if(e.repeat)return;held.add(e.code);let x=0,y=0;held.forEach(k=>{x+=ARW[k][0];y+=ARW[k][1]});if(!x&&!y)return;
-    if(sw&&sw.key&&phase==='flight')sw.aim=dirOf(x,y);else if(swing(dirOf(x,y),e.timeStamp))sw.key=true}
+    if(sw&&sw.key&&phase==='flight')sw.aim=dirOf(x,y);else if(swing(dirOf(x,y),e.timeStamp)){sw.key=sw.up=true;sw.big=space}}
   else if(e.code==='KeyS'&&!e.repeat)swing(null,e.timeStamp);
-  else if(e.code==='Space'){e.preventDefault();if(!e.repeat)setLoft(!loft)}
+  else if(e.code==='Space'){e.preventDefault();space=true;if(sw&&sw.key&&phase==='flight')sw.big=true}
   else if(e.code==='KeyP')pause();
 });
-addEventListener('keyup',e=>held.delete(e.code));addEventListener('blur',()=>held.clear());
+addEventListener('keyup',e=>{held.delete(e.code);if(e.code==='Space')space=false});addEventListener('blur',()=>{held.clear();space=false});
 
 // ---------- drawing: the view from behind the batter ----------
 const rr=(x,y,w,h,r)=>{ctx.beginPath();ctx.roundRect(x,y,w,h,r)};
@@ -372,7 +371,7 @@ function drawPitchView(){
   // where it will pitch
   if(ball&&(phase==='flight'&&!bounced||phase==='run'&&t>L.mark)){const p=proj(ball.line-ball.turn,ball.len,0),k=1+.12*Math.sin(now/90);ctx.lineWidth=3;ctx.strokeStyle='#c4161c';ctx.fillStyle='#ffd447cc';ctx.beginPath();ctx.ellipse(p.x,p.y,p.s*.2*k,p.s*.085*k,0,0,TAU);ctx.fill();ctx.stroke()}
   const hitT=ball?ball.T*19/18:0;
-  const wentOn=res&&(res.type==='bowled'||res.type==='beaten'||res.type==='behind'),bt=phase==='flight'?t:phase==='live'&&wentOn?flightT+t:null;
+  const wentOn=res&&(res.type==='bowled'||res.type==='beaten'||res.type==='behind'),bt=phase==='flight'?(sw?Math.min(t,sw.hit):t):phase==='live'&&wentOn?flightT+t:null;
   const bp=ball&&bt!==null?E.ballAt(ball,bt):null;
   const broke=res&&res.type==='bowled'?(phase==='live'?Math.max(0,flightT+t-hitT):t+.4):0;
   if(bp&&bp.y>1)drawBall(bp);
@@ -413,6 +412,11 @@ function drawMap(g){
   ctx.restore();
 }
 let liveMen=[],liveEnd=0;
+// The swipe itself, drawn as it's made: white along the ground, gold once it's long enough for a big hit.
+function swipeTrail(){
+  if(!sw||!sw.dx||phase!=='flight'&&!(phase==='live'&&T()<.25))return;const c=isBig()?'#ffd447':'#fff';
+  ctx.globalAlpha=phase==='live'?1-T()/.25:1;limb([[sw.x,sw.y],[sw.x+sw.dx,sw.y+sw.dy]],isBig()?16:11,'#10241a88');limb([[sw.x,sw.y],[sw.x+sw.dx,sw.y+sw.dy]],isBig()?10:6,c);ctx.globalAlpha=1;
+}
 function words(){
   let a='',b='',al=1;const t=T();
   if(phase==='run'){a=t<1.1?said:'';b=t<1.3?sub:''}
@@ -431,13 +435,13 @@ function frame(n){
   if(phase==='run'&&t>=RUN)to('flight');
   else if(phase==='flight'){
     if(!bounced&&E.ballAt(ball,t).bounced){bounced=true;snd.bounce()}
-    if(sw?t>=Math.min(sw.t+E.LEAD,ball.T+.045):t>=ball.T+.045){flightT=t;liveMen=field.men;resolve();liveEnd=res.path?(res.type==='field'?Math.max(res.t+.5,res.home):res.t+.1):0}
+    if(sw?t>=sw.hit+(sw.up||isBig()?0:GRACE):t>=ball.T+.045){flightT=sw?sw.hit:t;liveMen=field.men;resolve();liveEnd=res.path?(res.type==='field'?Math.max(res.t+.5,res.home):res.t+.1):0}
   }else if(phase==='live'){if(t>=(res.path?liveEnd/SPEED:.4))finish()}
   else if(phase==='done'&&t>(res.wicket||res.runs>3?1.5:1)){if(G.done)end();else next()}
   const open=res&&res.path&&(phase==='live'&&T()>.12||phase==='done');mapG=calm?(open?1:0):clamp(mapG+(open?dt*5:-dt*5),0,1);
   ctx.clearRect(0,0,W,H);if(mapG<1)drawPitchView();if(phase!=='menu')drawMap(ease(mapG));
   bits=bits.filter(b=>(b.t+=dt)<1.8);for(const b of bits){b.vy+=H*1.1*dt;b.x+=b.vx*dt;b.y+=b.vy*dt;ctx.save();ctx.translate(b.x,b.y);ctx.rotate(b.r+b.t*7);ctx.fillStyle=b.c;ctx.fillRect(-4,-2.5,8,5);ctx.restore()}
-  if(G)words();
+  if(G){swipeTrail();words()}
 }
 menu();requestAnimationFrame(frame);
 </script>
