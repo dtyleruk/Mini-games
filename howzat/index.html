@@ -54,7 +54,7 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 // Metres, batter at the origin, bowler up the +y axis. The batter is right-handed, so +x is the off side.
 // Angles are in degrees from straight: 90 is square on the off side, -90 square on the leg side, 180 behind.
 const Engine=(()=>{
-const LEAD=.08;                      // seconds from the swipe to the bat meeting the ball
+const LEAD=.05;                      // seconds from the end of the swipe to the bat meeting the ball
 const BOUND={x:0,y:9,r:62},OVER=6,CHASE={overs:5,wkts:3},LONG={wkts:3},STEP=5;
 const LEVELS={
   easy:  {name:'Easy',  pace:1.6, win:.23, drop:.4, edge:.25,turn:.12,swing:.15,mark:.3,ring:true, hint:true, plug:false,target:30},
@@ -265,7 +265,7 @@ function show(html){$('card').innerHTML=html;$('cover').hidden=false;$('card').q
 function menu(){
   phase='menu';G=null;$('pause').hidden=true;$('hud').hidden=true;$('balls').innerHTML='';$('timing').textContent='';
   const btn=(k,v,l,on)=>`<button data-${k}="${v}" aria-pressed="${on}">${l}</button>`,s=+store('streak-'+level)||0,L=E.LEVELS[level];
-  show(`<h2>Howzat!</h2><p><b>Swipe where you want to hit</b> just as the ball reaches your bat. A <b>little swipe</b> goes along the ground, a <b>big swipe</b> goes in the air. Up is back past the bowler, left and right are the sides, down is behind you.</p>
+  show(`<h2>Howzat!</h2><p><b>Swipe where you want to hit</b>, finishing just as the ball reaches your bat. A <b>little swipe</b> goes along the ground, a <b>big swipe</b> goes in the air. Up is back past the bowler, left and right are the sides, down is behind you.</p>
   <p>The map shows the fielders, so <b>aim for the gaps</b>. Short balls go best to the side, full ones straight. Balls in the air can go for six, or get you caught.</p>
   <div class="seg menu" role="group" aria-label="Game">${btn('mode','chase','Run chase',mode==='chase')}${btn('mode','long','Long innings',mode==='long')}</div>
   <div class="seg menu three" role="group" aria-label="Difficulty">${Object.entries(E.LEVELS).map(([k,v])=>btn('level',k,v.name,k===level)).join('')}</div>
@@ -284,24 +284,33 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 // ---------- input ----------
 function swing(aim,stamp){
   if(paused||phase!=='flight'||sw)return false;const t=(stamp-t0)/1000;if(t<ball.T*.35)return false;
-  sw={t,aim,len:0,up:aim===null,hit:Math.max(t,Math.min(t+E.LEAD,ball.T+.045))};batAt=stamp;snd.swish();return true;
+  sw={t,aim,len:0,hit:Math.max(t,Math.min(t+E.LEAD,ball.T+.045))};batAt=stamp;snd.swish();return true;
 }
-// How far the swipe goes sets the height: past bigAt() pixels it is a big hit. A swipe still growing when the bat
-// meets the ball gets a moment longer (GRACE), with the ball held on the bat, so big swipes aren't cut short.
-const GRACE=.18,bigAt=()=>clamp(Math.min(W,H)*.31,85,160),isBig=()=>!!sw&&sw.aim!==null&&(sw.key?sw.big:sw.len>=bigAt());
+// The shot is timed from the end of the swipe: when the finger lifts, or stops moving for STILL ms.
+// How far the swipe went sets the height: past bigAt() pixels it is a big hit.
+const STILL=90,LATE=.075,bigAt=()=>clamp(Math.min(W,H)*.31,85,160),isBig=()=>!!sw&&sw.aim!==null&&(sw.key?sw.big:sw.len>=bigAt());
 let drag=null;
 const dirOf=(dx,dy)=>Math.atan2(dx,-dy)*180/Math.PI;
-cv.addEventListener('pointerdown',e=>{audio();if(drag)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY,done:false,ball};try{cv.setPointerCapture(e.pointerId)}catch(_){}});
-cv.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y,len=Math.hypot(dx,dy);if(len<16)return;
-  if(drag.done){if(sw&&phase==='flight'&&drag.ball===ball&&len>=sw.len){sw.aim=dirOf(dx,dy);sw.len=len;sw.dx=dx;sw.dy=dy}return}    // the aim keeps settling until the bat arrives
-  if(swing(dirOf(dx,dy),e.timeStamp)){drag.done=true;drag.ball=ball;const b=cv.getBoundingClientRect();Object.assign(sw,{len,dx,dy,x:drag.x-b.left,y:drag.y-b.top})}else{drag.x=e.clientX;drag.y=e.clientY}});
-cv.addEventListener('pointerup',e=>{if(!drag||e.pointerId!==drag.id)return;if(!drag.done&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<16)swing(null,e.timeStamp);else if(drag.done&&sw&&drag.ball===ball)sw.up=true;drag=null});
+const from=e=>Object.assign(drag,{x:e.clientX,y:e.clientY,lx:e.clientX,ly:e.clientY,dx:0,dy:0,len:0,last:e.timeStamp,ball});
+// When the finger really stopped: now if it was still moving, or its last move if it had come to rest.
+const endOf=t=>t-drag.last>35?drag.last:t;
+const swiping=()=>!!drag&&!drag.done&&drag.ball===ball&&drag.len>=16;
+function endSwipe(stamp){
+  const d=drag;d.done=true;if(!swing(dirOf(d.dx,d.dy),stamp))return;
+  const b=cv.getBoundingClientRect();Object.assign(sw,{len:d.len,dx:d.dx,dy:d.dy,x:d.x-b.left,y:d.y-b.top});
+}
+cv.addEventListener('pointerdown',e=>{audio();if(drag)return;drag={id:e.pointerId,done:false};from(e);try{cv.setPointerCapture(e.pointerId)}catch(_){}});
+cv.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id||drag.done)return;
+  if(phase!=='flight'||drag.ball!==ball)return void from(e);      // a swipe only counts once the ball is on its way
+  if(Math.hypot(e.clientX-drag.lx,e.clientY-drag.ly)<3)return;    // a resting finger wobbles a little
+  drag.lx=e.clientX;drag.ly=e.clientY;drag.last=e.timeStamp;drag.dx=e.clientX-drag.x;drag.dy=e.clientY-drag.y;drag.len=Math.hypot(drag.dx,drag.dy)});
+cv.addEventListener('pointerup',e=>{if(!drag||e.pointerId!==drag.id)return;if(!drag.done&&drag.ball===ball){if(swiping())endSwipe(endOf(e.timeStamp));else swing(null,e.timeStamp)}drag=null});
 cv.addEventListener('pointercancel',()=>drag=null);
 let space=false;const held=new Set(),ARW={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]};
 addEventListener('keydown',e=>{
   if(!$('cover').hidden){if(e.code==='KeyP'&&paused)resume();return}
   if(ARW[e.code]){e.preventDefault();if(e.repeat)return;held.add(e.code);let x=0,y=0;held.forEach(k=>{x+=ARW[k][0];y+=ARW[k][1]});if(!x&&!y)return;
-    if(sw&&sw.key&&phase==='flight')sw.aim=dirOf(x,y);else if(swing(dirOf(x,y),e.timeStamp)){sw.key=sw.up=true;sw.big=space}}
+    if(sw&&sw.key&&phase==='flight')sw.aim=dirOf(x,y);else if(swing(dirOf(x,y),e.timeStamp)){sw.key=true;sw.big=space}}
   else if(e.code==='KeyS'&&!e.repeat)swing(null,e.timeStamp);
   else if(e.code==='Space'){e.preventDefault();space=true;if(sw&&sw.key&&phase==='flight')sw.big=true}
   else if(e.code==='KeyP')pause();
@@ -371,7 +380,7 @@ function drawPitchView(){
   // where it will pitch
   if(ball&&(phase==='flight'&&!bounced||phase==='run'&&t>L.mark)){const p=proj(ball.line-ball.turn,ball.len,0),k=1+.12*Math.sin(now/90);ctx.lineWidth=3;ctx.strokeStyle='#c4161c';ctx.fillStyle='#ffd447cc';ctx.beginPath();ctx.ellipse(p.x,p.y,p.s*.2*k,p.s*.085*k,0,0,TAU);ctx.fill();ctx.stroke()}
   const hitT=ball?ball.T*19/18:0;
-  const wentOn=res&&(res.type==='bowled'||res.type==='beaten'||res.type==='behind'),bt=phase==='flight'?(sw?Math.min(t,sw.hit):t):phase==='live'&&wentOn?flightT+t:null;
+  const wentOn=res&&(res.type==='bowled'||res.type==='beaten'||res.type==='behind'),bt=phase==='flight'?Math.min(t,sw?sw.hit:swiping()?ball.T+.045:t):phase==='live'&&wentOn?flightT+t:null;
   const bp=ball&&bt!==null?E.ballAt(ball,bt):null;
   const broke=res&&res.type==='bowled'?(phase==='live'?Math.max(0,flightT+t-hitT):t+.4):0;
   if(bp&&bp.y>1)drawBall(bp);
@@ -414,8 +423,9 @@ function drawMap(g){
 let liveMen=[],liveEnd=0;
 // The swipe itself, drawn as it's made: white along the ground, gold once it's long enough for a big hit.
 function swipeTrail(){
-  if(!sw||!sw.dx||phase!=='flight'&&!(phase==='live'&&T()<.25))return;const c=isBig()?'#ffd447':'#fff';
-  ctx.globalAlpha=phase==='live'?1-T()/.25:1;limb([[sw.x,sw.y],[sw.x+sw.dx,sw.y+sw.dy]],isBig()?16:11,'#10241a88');limb([[sw.x,sw.y],[sw.x+sw.dx,sw.y+sw.dy]],isBig()?10:6,c);ctx.globalAlpha=1;
+  const now=swiping()&&!sw&&phase==='flight',fade=sw&&sw.dx!==undefined&&(phase==='flight'||phase==='live'&&T()<.25);if(!now&&!fade)return;
+  let d=sw,big=isBig();if(now){const b=cv.getBoundingClientRect();d={x:drag.x-b.left,y:drag.y-b.top,dx:drag.dx,dy:drag.dy};big=drag.len>=bigAt()}
+  const l=[[d.x,d.y],[d.x+d.dx,d.y+d.dy]];ctx.globalAlpha=phase==='live'?1-T()/.25:1;limb(l,big?16:11,'#10241a88');limb(l,big?10:6,big?'#ffd447':'#fff');ctx.globalAlpha=1;
 }
 function words(){
   let a='',b='',al=1;const t=T();
@@ -435,7 +445,8 @@ function frame(n){
   if(phase==='run'&&t>=RUN)to('flight');
   else if(phase==='flight'){
     if(!bounced&&E.ballAt(ball,t).bounced){bounced=true;snd.bounce()}
-    if(sw?t>=sw.hit+(sw.up||isBig()?0:GRACE):t>=ball.T+.045){flightT=sw?sw.hit:t;liveMen=field.men;resolve();liveEnd=res.path?(res.type==='field'?Math.max(res.t+.5,res.home):res.t+.1):0}
+    if(!sw&&swiping()){if(n-drag.last>STILL)endSwipe(drag.last);else if(t>=ball.T+LATE)endSwipe(endOf(n))}
+    if(sw?t>=sw.hit:t>=ball.T+(swiping()?LATE:.045)){flightT=sw?sw.hit:t;liveMen=field.men;resolve();liveEnd=res.path?(res.type==='field'?Math.max(res.t+.5,res.home):res.t+.1):0}
   }else if(phase==='live'){if(t>=(res.path?liveEnd/SPEED:.4))finish()}
   else if(phase==='done'&&t>(res.wicket||res.runs>3?1.5:1)){if(G.done)end();else next()}
   const open=res&&res.path&&(phase==='live'&&T()>.12||phase==='done');mapG=calm?(open?1:0):clamp(mapG+(open?dt*5:-dt*5),0,1);
