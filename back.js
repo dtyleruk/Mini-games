@@ -1,4 +1,5 @@
 // Adds a slim "All games" link to the top of a game page. Each game loads it with <script src="../back.js" defer>.
+// It also notes when the game was opened, so the home page can sort by recently played.
 (function(){
   var a=document.createElement('a');
   a.href='../';a.className='mg-back';a.textContent='← All games';
@@ -9,4 +10,8 @@
   document.head.appendChild(s);
   if(getComputedStyle(document.body).display.indexOf('flex')>=0)document.body.style.flexWrap='wrap';
   document.body.insertBefore(a,document.body.firstChild);
+  try{
+    var game=location.pathname.replace(/\/(index\.html)?$/,'').split('/').pop(),played=JSON.parse(localStorage.getItem('mg-played'))||{};
+    played[game]=Date.now();localStorage.setItem('mg-played',JSON.stringify(played));
+  }catch(e){}
 })();
