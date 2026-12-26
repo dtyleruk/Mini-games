@@ -50,6 +50,14 @@ h1 b{color:var(--gold);font-weight:700}
 .tray .hint{color:var(--muted);font-size:14px}
 .empty{color:var(--muted);text-align:center;margin:auto}
 /* vault */
+.vrow{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch}.vrow .vault{flex:1 1 auto}
+.reserve{flex:0 0 104px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;padding:10px 6px;border-radius:14px;background:#efe6d2;border:2px solid var(--line);text-align:center;min-height:150px}
+.reserve .lab{font:700 15px/1 Fredoka,sans-serif;color:var(--muted)}
+.reserve .amt{font:700 26px/1 Fredoka,sans-serif;color:var(--grn);font-variant-numeric:tabular-nums}.reserve .amt.neg{color:var(--red)}
+.reserve .sub{font-size:12px;line-height:1.2;color:var(--muted)}
+.coins{display:flex;flex-direction:column-reverse;align-items:center;flex:1;justify-content:flex-start;min-height:20px}
+.coins i{display:block;width:54px;height:9px;border-radius:50%;background:#f4c84a;box-shadow:inset 0 -2px 0 #b8860b,0 1px 0 #7a5a06;margin-top:-3px}
+.coins i:nth-child(odd){transform:translateX(2px)}
 .vault{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;background:#5b6577;padding:10px;border-radius:14px;box-shadow:inset 0 3px 8px #0006}
 .cell{aspect-ratio:1;border-radius:10px;background:#47505f;box-shadow:inset 0 2px 5px #0005;display:flex;align-items:center;justify-content:center;position:relative}
 .cell.target{background:#6d7890;cursor:pointer}
@@ -105,7 +113,6 @@ h1 b{color:var(--gold);font-weight:700}
 <main class="wrap">
 <div class="hud">
  <span class="big" id="hDay">Day 1</span>
- <span>Reserve <b id="hProfit">£0</b></span>
  <span id="hRateW">Earning <b id="hRate">£0</b>/day</span>
  <span>Reputation <b id="hRep"></b></span>
 </div>
@@ -118,7 +125,7 @@ h1 b{color:var(--gold);font-weight:700}
  <div class="panel ledger"><h2>Due back</h2><div id="ledger"></div></div>
  <div class="panel vaultp">
   <h2>Vault <small id="vSum" style="font:600 14px Nunito,sans-serif"></small></h2>
-  <div class="vault" id="vault"></div>
+  <div class="vrow"><div class="vault" id="vault"></div><aside class="reserve" id="reserve" aria-live="polite"></aside></div>
   <div class="tools" id="tools"></div>
   <div class="rates" id="rates"></div>
  </div>
@@ -384,7 +391,7 @@ function selectable(){ // what the player is holding, falling back to the deposi
 function render(){
  const cur=selectable(),f=E.front(G);
  // vault
- const V=$('vault');V.innerHTML='';V.style.gridTemplateColumns='repeat('+G.cols+',minmax(0,1fr))';V.style.maxWidth=(G.cols*120)+'px';
+ const V=$('vault');V.innerHTML='';V.style.gridTemplateColumns='repeat('+G.cols+',minmax(0,1fr))';V.style.maxWidth=(G.cols*120)+'px';V.style.minWidth=(G.cols*52)+'px';
  // once everyone's served, show which lumps tomorrow's collectors would take
  const pl=(G.phase==='open'&&!f||G.phase==='shop')&&!E.isLast(G)?E.plan(G):null;
  G.cells.forEach((c,i)=>{
@@ -495,7 +502,10 @@ function planLine(pl,when){
 }
 function hud(){
  const d=Math.max(1,G.day);$('hDay').textContent='Week '+E.weekOf(d)+' of '+K.WEEKS+' · '+(G.phase==='shop'?'weekend':E.dayName(d));
- const p=E.profit(G);$('hProfit').textContent=money(p);$('hProfit').className=p<0?'neg':p>0?'pos':'';
+ // the reserve, beside the vault: a coin for every £20 (up to a stack of 16)
+ const p=E.profit(G),R=$('reserve');
+ R.innerHTML='<div class="coins">'+'<i></i>'.repeat(Math.max(0,Math.min(16,Math.round(p/20))))+'</div><div class="lab">Reserve</div><div class="amt'+(p<0?' neg':'')+'">'+money(p)+'</div>'+
+  (G.phase==='open'&&!E.isLast(G)?'<div class="sub">+'+money(E.tonight(G))+' interest tonight</div>':'')+'<div class="sub">the bank\'s own money</div>';
  $('hRate').textContent=money(E.tonight(G));$('hRateW').hidden=E.isLast(G)||G.phase==='shop';
  $('hRep').innerHTML='★'.repeat(Math.max(0,G.rep))+'<i>'+'★'.repeat(K.REP-Math.max(0,G.rep))+'</i>';
  $('qN').textContent=G.queue.length>1?'· '+(G.queue.length-1)+' waiting':'';
@@ -507,7 +517,7 @@ function drain(){
  let changed=false;
  for(const e of G.ev.splice(0)){
   changed=true;
-  if(e.k==='deposit')floatAt($('hProfit'),'+'+money(e.fee)+' fee','#1f8a55');
+  if(e.k==='deposit')floatAt($('reserve'),'+'+money(e.fee)+' fee','#1f8a55');
   if(e.k==='deposit'||e.k==='merge'||e.k==='move'||e.k==='split'){
    (e.merged?SFX.merge:SFX.place)();
    if(e.merged)requestAnimationFrame(()=>{const l=$('vault').children[e.dst]?.firstChild;if(l){l.classList.add('pop')}});
@@ -519,7 +529,7 @@ function drain(){
    else{SFX.paid();floatAt($('counter'),'Exact!','#1f8a55')}
   }
   if(e.k==='close'){SFX.bell();setTimeout(G.phase==='done'?finish:summary,400)}
-  if(e.k==='bought'){SFX.paid();floatAt($('hProfit'),'−'+money(e.price),'#c8323a')}
+  if(e.k==='bought'){SFX.paid();floatAt($('reserve'),'−'+money(e.price),'#c8323a')}
   if(e.k==='reject'){tone(220,.25,'sawtooth',.07);floatAt($('hRep'),'Turned away: −1 ★','#c8323a');if(G.phase==='over')setTimeout(gameOver,500)}
  }
  return changed;
