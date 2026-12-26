@@ -19,7 +19,7 @@ function play(seed,keep){
   if(!f){E.closeDay(G);continue}
   if(f.type==='wd'){for(const i of bestPay(G.cells,f.amt))if(E.front(G)===f)E.move(G,i,'counter')}
   else{const e=G.cells.indexOf(null);if(e>=0)E.move(G,'counter',e);else{const s=G.cells.map((c,i)=>i).sort((a,b)=>G.cells[a].v-G.cells[b].v);E.move(G,'counter',s[0])}}
-  A.strictEqual(E.vaultSum(G)+E.traySum(G),E.owed(G),'the vault always holds exactly what is owed');
+  A.strictEqual(E.vaultSum(G)+E.traySum(G)-(G.tray.some(x=>x.from==='reserve')?G.tray.find(x=>x.from==='reserve').v:0),E.owed(G)+G.held,'the vault holds what is owed plus the bank\'s own');
  }
  return G;
 }
@@ -44,6 +44,22 @@ test('overpaying takes the difference from the reserve and leaves it in the vaul
  E.move(G,0,'counter');
  A.strictEqual(G.cash,30);A.strictEqual(E.vaultSum(G),30);A.strictEqual(E.owed(G),10+0+20-20); // change lump £20 + the £10
  A.deepStrictEqual(G.cells.filter(Boolean).map(c=>c.v).sort((a,b)=>a-b),[10,20]);
+});
+test('once a day the reserve pays a collector exactly what is still owed, leaving the bank money in the vault',()=>{
+ const G=E.createGame(3);E.startDay(G);G.cells=[{v:20},{v:50},null,null];G.accounts=[{id:1,name:'A',amt:30,due:1},{id:2,name:'B',amt:40,due:4}];
+ G.queue=[{type:'wd',name:'A',amt:30,acct:1},{type:'wd',name:'B',amt:40,acct:2}];
+ E.move(G,0,'counter');A.ok(E.canMove(G,'reserve','counter'));
+ E.move(G,'reserve','counter');A.strictEqual(G.cash,40);A.strictEqual(G.held,10);A.strictEqual(G.today.over,0);A.strictEqual(E.profit(G),50);
+ A.ok(!E.canMove(G,'reserve','counter'),'only once a day');
+ E.move(G,1,'counter'); // £50 for £40: the bank's £10 in the vault covers it
+ A.strictEqual(G.held,0);A.strictEqual(G.cash,40);A.strictEqual(E.vaultSum(G),0);
+ E.startDay(G);A.strictEqual(G.pulls,1);
+});
+test('taking back a reserve payment refunds it',()=>{
+ const G=E.createGame(3);E.startDay(G);G.cells=[{v:20},null,null,null];G.accounts=[{id:1,name:'A',amt:20,due:1}];
+ G.queue=[{type:'wd',name:'A',amt:20,acct:1}];G.queue[0].amt=20;
+ // a pull that doesn't finish the payment can't happen (it always pays the rest), so check takeBack directly
+ G.tray=[{v:5,from:'reserve'}];G.cash-=5;G.held+=5;G.pulls=0;E.takeBack(G);A.strictEqual(G.cash,50);A.strictEqual(G.held,0);A.strictEqual(G.pulls,1);
 });
 test('a reserve below zero is bust',()=>{
  const G=E.createGame(3);E.startDay(G);G.cash=5;G.cells=[{v:50},null,null,null];G.accounts=[{id:1,name:'A',amt:10,due:1}];
