@@ -43,7 +43,7 @@ test('fields have eleven players inside the rope, and plugging moves just one',(
 test('chases end on the target, the last ball, a tie or the last wicket',()=>{
   const play=(g,list)=>{list.forEach(x=>E.score(g,x));return g.done},run=n=>({type:'field',runs:n}),out={type:'bowled',runs:0,wicket:true};
   let g=E.innings('chase','easy',2);A.equal(g.target,40);g.target=6;A.equal(play(g,[{type:'six',runs:6}]),'won');E.score(g,run(1));A.equal(g.runs,6);
-  A.equal(play(E.innings('chase','easy'),[out,out,out]),'lost');
+  g=E.innings('chase','easy');A.equal(play(g,[out,out,out,out]),null);A.equal(play(g,[out]),'lost');
   g=E.innings('chase','easy');A.equal(play(g,Array(29).fill(run(1))),null);A.equal(play(g,[run(0)]),'tied');A.equal(g.balls,30);
   A.equal(play(E.innings('chase','easy'),Array(30).fill(run(0))),'lost');
 });
