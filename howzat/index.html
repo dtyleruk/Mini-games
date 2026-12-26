@@ -288,7 +288,7 @@ function swing(aim,stamp){
 }
 // How far the swipe goes sets the height: past bigAt() pixels it is a big hit. A swipe still growing when the bat
 // meets the ball gets a moment longer (GRACE), with the ball held on the bat, so big swipes aren't cut short.
-const GRACE=.14,bigAt=()=>clamp(Math.min(W,H)*.2,60,110),isBig=()=>!!sw&&sw.aim!==null&&(sw.key?sw.big:sw.len>=bigAt());
+const GRACE=.18,bigAt=()=>clamp(Math.min(W,H)*.31,85,160),isBig=()=>!!sw&&sw.aim!==null&&(sw.key?sw.big:sw.len>=bigAt());
 let drag=null;
 const dirOf=(dx,dy)=>Math.atan2(dx,-dy)*180/Math.PI;
 cv.addEventListener('pointerdown',e=>{audio();if(drag)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY,done:false,ball};try{cv.setPointerCapture(e.pointerId)}catch(_){}});
