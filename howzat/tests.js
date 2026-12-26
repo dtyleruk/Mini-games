@@ -24,6 +24,11 @@ test('a fielder in the way stops the ball along the ground and catches it in the
   const men=[E.at(0,50)],shot={loft:true,angle:0,carry:50,hang:3};
   A.equal(E.fieldBall(shot,men,'hard',never).type,'caught');const d=E.fieldBall(shot,men,'hard',()=>0);A.equal(d.dropped,true);A.equal(d.wicket,false);
 });
+test('a drop only happens to a fielder who got to the ball, and never goes on to the rope',()=>{
+  const r=seeded(9);let n=0;for(let i=0;i<3000;i++){const f=E.setField(r),d=E.play(E.bowl('easy','pace',r),(r()-.5)*.2,r()*360-180,true,f,'easy',r);if(!d.dropped)continue;n++;
+    const m=f.men[d.who];A.ok(Math.hypot(d.at.x-m.x,d.at.y-m.y)<=1+E.LEVELS.easy.chase*d.t);A.ok(d.path(d.t).air);A.ok(d.runs<4);A.ok(!E.outside(d.loose))}
+  A.ok(n>20);
+});
 test('early swings drag the ball to the leg side and late ones to the off side',()=>{
   const a=e=>E.play(ball(),e,0,false,nobody,'easy',()=>.5).shot.angle;A.ok(a(-.12)<-5);A.ok(Math.abs(a(0))<1);A.ok(a(.07)>5);
 });

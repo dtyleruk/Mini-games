@@ -57,9 +57,9 @@ const Engine=(()=>{
 const LEAD=.05;                      // seconds from the end of the swipe to the bat meeting the ball
 const BOUND={x:0,y:9,r:62},OVER=6,CHASE={overs:5,wkts:3},LONG={wkts:3},STEP=5;
 const LEVELS={
-  easy:  {name:'Easy',  pace:1.6, win:.23, drop:.4, edge:.25,turn:.12,swing:.15,mark:.3,ring:true, hint:true, plug:false,target:30},
-  medium:{name:'Medium',pace:1.3, win:.17, drop:.2, edge:.45,turn:.25,swing:.3, mark:.7,ring:true, hint:false,plug:true, target:48},
-  hard:  {name:'Hard',  pace:1.02,win:.135,drop:.08,edge:.6, turn:.36,swing:.45,mark:1.6,ring:false,hint:false,plug:true,target:60},
+  easy:  {name:'Easy',  pace:1.6, win:.23, drop:.18,chase:4, edge:.25,turn:.12,swing:.15,mark:.3,ring:true, hint:true, plug:false,target:30},
+  medium:{name:'Medium',pace:1.3, win:.17, drop:.1, chase:5,edge:.45,turn:.25,swing:.3, mark:.7,ring:true, hint:false,plug:true, target:48},
+  hard:  {name:'Hard',  pace:1.02,win:.135,drop:.04,chase:6,edge:.6, turn:.36,swing:.45,mark:1.6,ring:false,hint:false,plug:true,target:60},
 };
 const BOWLERS={pace:{name:'Pace bowler',t:.92},swing:{name:'Swing bowler',t:1},spin:{name:'Spin bowler',t:1.25}};
 const FIELDS=[   // nine fielders each: [angle, distance]
@@ -119,18 +119,18 @@ function flight(shot){
 // Let the ball run and find out who gets to it first: a fielder or the rope.
 function fieldBall(shot,men,level,rnd){
   const path=flight(shot),res={shot,path,runs:0,type:'field',who:-1,t:0,wicket:false,dropped:false};
-  let blocked=-1;
   for(let t=.05;t<14;t+=1/60){
     const p=path(t);
-    if(outside(p)){res.t=t;res.type=p.air?'six':'four';res.runs=p.air?6:4;res.at=p;if(blocked>=0)res.dropper=blocked;return res}
+    if(outside(p)){res.t=t;res.type=p.air?'six':'four';res.runs=p.air?6:4;res.at=p;return res}
     if(p.z>2.3)continue;
     for(let i=0;i<men.length;i++){
-      if(i===blocked&&t<res.dropT+1.2)continue;
-      const m=men[i],react=m.keeper||m.bowler?.5:.4,run=m.bowler?4:6.3,reach=m.bowler||m.keeper?1:1.5;
+      const m=men[i],react=m.keeper||m.bowler?.5:.4,run=m.bowler?4:p.air?LEVELS[level].chase:6.3,reach=m.bowler||m.keeper||p.air?1:1.5;   // chase: how fast they get under a catch
       if(Math.hypot(p.x-m.x,p.y-m.y)>reach+run*Math.max(0,t-react))continue;
       if(p.air){
-        if(blocked>=0)continue;
-        if(rnd()<LEVELS[level].drop){res.dropped=true;blocked=i;res.dropT=t;continue}
+        if(rnd()<LEVELS[level].drop){   // spilled: it rolls a few steps on and the same fielder has to fetch it
+          const loose=inside({x:p.x+at(shot.angle,3).x,y:p.y+at(shot.angle,3).y}),home=t+1.7+Math.min(Math.hypot(loose.x,loose.y),Math.hypot(loose.x,loose.y-20))/27;
+          return Object.assign(res,{t,who:i,at:p,loose,dropped:true,home,runs:clamp(Math.floor((home+.35)/2.6),0,3)});
+        }
         return Object.assign(res,{t,type:'caught',who:i,wicket:true,at:p});
       }
       const home=t+.75+Math.min(Math.hypot(p.x,p.y),Math.hypot(p.x,p.y-20))/27;
@@ -409,13 +409,15 @@ function drawMap(g){
   const R=lerp(3.4,Math.max(5,c.r*.03),g),live=res&&res.path&&(phase==='live'||phase==='done'),tt=live?(phase==='live'?T()*SPEED:liveEnd):0,ft=live?Math.min(tt,res.t):0;
   (live?liveMen:field.men).forEach((m,i)=>{let x=m.x,y=m.y;
     const go=live&&i===res.who&&res.at;
-    if(go){const u=clamp((tt-.3)/Math.max(.1,res.t-.3),0,1);x=lerp(x,go.x,u);y=lerp(y,go.y,u)}
+    if(go){const u=clamp((tt-.3)/Math.max(.1,res.t-.3),0,1);x=lerp(x,go.x,u);y=lerp(y,go.y,u);if(res.dropped){const v=clamp((tt-res.t-.6)/.7,0,1);x=lerp(x,res.loose.x,v);y=lerp(y,res.loose.y,v)}}
     const q=P(x,y);dot(q[0],q[1],R+1.5,'#fff');dot(q[0],q[1],R,i===plugged&&!live?'#e8801a':'#123f6b')});
   if(live){
     ctx.strokeStyle='#fffb';ctx.lineWidth=2.5;ctx.beginPath();for(let i=0;i<=24;i++){const q=res.path(ft*i/24),s=P(q.x,q.y);i?ctx.lineTo(s[0],s[1]):ctx.moveTo(s[0],s[1])}ctx.stroke();
     // the two batters run between the wickets
     if(res.type==='field'){const n=res.runs?clamp(tt/res.home,0,1)*res.runs:0,v=n%2<1?n%2:2-n%2;[[-1.8,v],[1.8,1-v]].forEach(([x,w])=>{const q=P(x,w*20);dot(q[0],q[1],R+1,'#5a3b00');dot(q[0],q[1],R*.85,'#ffc62b')})}
-    let q=res.path(ft);if(res.type==='field'&&tt>res.t+.6){const u=clamp((tt-res.t-.6)/Math.max(.1,res.home-res.t-.6),0,1),e=res.at.y>10?20:0;q={x:lerp(res.at.x,0,u),y:lerp(res.at.y,e,u),z:0}}
+    let q=res.path(ft);const L=res.loose,hold=L?1.4:.6,A=L||res.at;
+    if(L&&tt>res.t){const v=clamp((tt-res.t)/.6,0,1);q={x:lerp(res.at.x,L.x,v),y:lerp(res.at.y,L.y,v),z:1.6*Math.abs(Math.cos(v*4.7))*(1-v)}}
+    if(res.type==='field'&&tt>res.t+hold){const u=clamp((tt-res.t-hold)/Math.max(.1,res.home-res.t-hold),0,1),e=A.y>10?20:0;q={x:lerp(A.x,0,u),y:lerp(A.y,e,u),z:0}}
     const s=P(q.x,q.y),lift=Math.min(q.z,16)*k*.9;dot(s[0]+lift*.35,s[1]+2,R*.7,'#0005');dot(s[0],s[1]-lift,R*(.85+q.z*.035)+1.5,'#fff');dot(s[0],s[1]-lift,R*(.85+q.z*.035),'#c4161c');
   }
   ctx.restore();
@@ -431,7 +433,7 @@ function words(){
   let a='',b='',al=1;const t=T();
   if(phase==='run'){a=t<1.1?said:'';b=t<1.3?sub:''}
   else if(phase==='done'){a=said;b=sub}
-  else if(phase==='live'&&res.dropped&&T()*SPEED>res.dropT)a='Dropped!';
+  else if(phase==='live'&&res.dropped&&T()*SPEED>res.t)a='Dropped!';
   if(!a&&!b)return;ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
   const put=(s,y,sz,c)=>{ctx.font=`700 ${sz}px Fredoka,sans-serif`;while(ctx.measureText(s).width>W-24&&sz>12)ctx.font=`700 ${--sz}px Fredoka,sans-serif`;ctx.lineWidth=sz*.22;ctx.strokeStyle='#10241a';ctx.strokeText(s,W/2,y);ctx.fillStyle=c;ctx.fillText(s,W/2,y)};
   const big=Math.min(W*.13,64),hot=res&&(res.type==='six'||res.type==='four'),pop=phase==='done'&&!calm?1+.35*Math.max(0,1-t*6):1;
