@@ -66,3 +66,17 @@ test('the other side bats a legal innings, scores more on harder levels and stop
   for(let i=0;i<100;i++){const t=E.theirInnings('hard',r,120);A.ok(t.runs<=125);if(t.runs>=120)A.ok(t.runs-t.list.at(-1)<120)}
   A.deepEqual([99,100,101].map(n=>E.result({runs:100},{runs:n})),['won','tied','lost']);
 });
+test('batters keep their own scores, and swap ends on odd runs and at the end of an over',()=>{
+  const g=E.innings('t20','easy',0);bat(g,[run(1)]);A.equal(g.on,1);bat(g,[run(2)]);A.equal(g.on,1);
+  bat(g,[out]);A.equal(g.bats[1].out,'bowled');A.equal(g.on,2);A.equal(g.off,0);
+  bat(g,[{type:'four',runs:4},run(0)]);A.equal(g.on,2);bat(g,[run(0)]);A.equal(g.on,0);   // over: ends swap
+  bat(g,many(5,run(0)));bat(g,[run(1)]);A.equal(g.on,0);                                 // a single off the last ball keeps the strike
+  A.deepEqual(g.bats.map(b=>[b.r,b.b]),[[2,7],[2,2],[4,3]]);A.equal(g.bats[2].f,1);
+});
+test('the scorecard always adds up to the total, with two in until the last wicket',()=>{
+  const r=seeded(8);for(const mode of ['chase','t20'])for(let i=0;i<60;i++){const g=E.innings(mode,'hard',mode==='chase'?60:0);
+    while(!g.done){const q=r();E.score(g,q<.1?out:q<.2?{type:'four',runs:4}:q<.25?{type:'six',runs:6}:run(Math.floor(r()*4)));
+      const sum=k=>g.bats.reduce((a,b)=>a+b[k],0);A.equal(sum('r'),g.runs);A.equal(sum('b'),g.balls);A.equal(sum('f'),g.fours);A.equal(sum('s'),g.sixes);
+      A.equal(g.bats.filter(b=>b.out).length,g.wkts);A.ok(g.bats.length<=11);
+      if(!g.done){A.notEqual(g.on,g.off);A.ok(!g.bats[g.on].out&&!g.bats[g.off].out);A.equal(g.bats.length,g.wkts+2)}}}
+});
