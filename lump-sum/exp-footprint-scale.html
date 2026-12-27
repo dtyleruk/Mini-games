@@ -174,7 +174,7 @@ h1 b{color:var(--gold);font-weight:700}
   <li><b>Or tap:</b> tap the deposit itself to drop it in the first empty space. A new deposit is also already picked up, so a tap on any empty space puts it there, or a tap on a lump merges it in. When someone is collecting, tapping a lump hands it straight over.</li>
   <li>To merge two lumps in the vault by tapping, tap one to pick it up while nobody is collecting, then tap the other.</li>
   <li>Got a change machine? Press <b>✂ Split a lump</b> (under the vault, or on the counter while someone's collecting), then tap the lump to split. If the vault is full while someone's collecting, the second half goes straight to them.</li>
-  <li>Bought the waiting area? <b>🪑 Ask them to wait</b> sends the customer at the counter to the back of the queue. With level 2 of Split interest, set an amount and press <b>✂ Cut</b> to cut the interest lump wherever you like.</li>
+  <li>Once a day, <b>🪑 Ask them to wait</b> sends the customer at the counter to the back of the queue (the waiting area upgrade lets you do it more). With level 2 of Split interest, set an amount and press <b>✂ Cut</b> to cut the interest lump wherever you like.</li>
   <li>Handed over the wrong lump? Press <b>Take back</b> before the total is reached, or <b>↶ Undo</b> (under the vault, or Ctrl+Z) to step back through anything you've done today, even a payment.</li>
  </ul></div>
 </section>
@@ -258,7 +258,7 @@ const UPGRADES={
  ads:{name:'Advertising',face:'📣',prices:[60,150,300],info:L=>'+2 depositors a day ('+'+'+2*(L+1)+' in all)'},
  change:{name:'Change machine',face:'🪙',prices:[60,200],info:L=>'Split a lump in half, '+(L+1)+(L?' times':' time')+' a day'},
  payout:{name:'Split interest',face:'💰',prices:[80,150],info:L=>L?'Cut the night\'s interest wherever you like: choose how much to cut off, as often as you like':'Each night\'s interest comes as 2 lumps, half each, so some can go in the reserve and some in the vault'},
- wait:{name:'Waiting area',face:'🪑',prices:[50,120,250],info:L=>'Ask the customer at the counter to go to the back of the queue, '+(L?(L+1)+' times':'once')+' a day'}};
+ wait:{name:'Waiting area',face:'🪑',prices:[50,120,250],info:L=>'Ask '+(L+2)+' customers a day to go to the back of the queue (instead of '+(L+1)+')'}};
 const NAMES=['Ada','Bilal','Chloe','Dev','Elsie','Femi','Grace','Hamish','Isla','Jin','Kofi','Lena','Milo','Nia','Omar','Priya','Quinn','Rosa','Sami','Tom','Uma','Vik','Wren','Yusuf','Zara','Alfie','Bea','Cal','Dina','Ezra'];
 const FACES=['👩','👨','👵','👴','🧔','👱‍♀️','🧑‍🦱','👩‍🦳','🧑‍🦰','👨‍🦲','👱','🧕','👩‍🦱','🧓'];
 // The generator's position is kept on the function (R.st.s), so a saved game can carry on exactly where it was.
@@ -341,7 +341,7 @@ function freshName(G){
  return pick(G.R,NAMES)+' '+G.nextId;
 }
 function startDay(G){
- G.day++;G.phase='open';G.closing=false;G.splits=G.up.change;G.waits=G.up.wait||0;G.pulls=isLast(G)?K.LAST_PULLS:K.PULLS;/* everyone collects on the last day, so the reserve can help more */G.today={interest:0,over:0,served:0,rejected:0,regained:false,fees:0};
+ G.day++;G.phase='open';G.closing=false;G.splits=G.up.change;G.waits=1+(G.up.wait||0);/* one customer a day can be asked to wait; the upgrade adds more */G.pulls=isLast(G)?K.LAST_PULLS:K.PULLS;/* everyone collects on the last day, so the reserve can help more */G.today={interest:0,over:0,served:0,rejected:0,regained:false,fees:0};
  const S=[],w=weekOf(G.day);
  // The very last day is for collections only: everyone still owed comes back for their money.
  // The final week is the run-up to a bank run: deposits dry up as the news spreads.
@@ -707,7 +707,7 @@ function render(){
    if(E.canMove(G,'reserve','counter')&&!(bp&&!bp.over)){const b=document.createElement('button');b.className='ghost';b.style.cssText='min-height:36px';
     const need=f.amt-E.traySum(G);b.textContent='Pay '+money(need)+' from the reserve ('+money(resFee(need))+' fee)';b.onclick=e=>{e.stopPropagation();act('reserve','counter')};tr.appendChild(b)}
    if(G.up.change&&(G.splits||splitMode)&&G.cells.some((c,i)=>E.canSplit(G,i)))tr.appendChild(splitBtn('min-height:36px'));
-   if(G.up.wait)tr.appendChild(waitBtn());
+   tr.appendChild(waitBtn());
    if(G.tray.length){const b=document.createElement('button');b.className='ghost';b.textContent='Take back';b.style.minHeight='36px';b.onclick=e=>{e.stopPropagation();doing(()=>{E.takeBack(G)})};tr.appendChild(b)}
    C.appendChild(tr);
    if(cur!=null&&E.canMove(G,cur,'counter'))C.classList.add('target');
@@ -716,7 +716,7 @@ function render(){
    C.appendChild(l);
    if(f.type==='dep'){const b=document.createElement('button');b.className='ghost';b.style.cssText='min-height:36px;align-self:center;font-size:14px';
     const rc=E.rejectCost(G,f);b.textContent='Turn away (−1 ★, '+(rc?'−'+money(rc)+' goodwill':'no fee')+')';b.disabled=rc>G.cash;b.onclick=e=>{e.stopPropagation();doing(()=>E.reject(G))};C.appendChild(b)}
-   if(f.type==='dep'&&G.up.wait)C.appendChild(waitBtn());
+   if(f.type==='dep')C.appendChild(waitBtn());
    if(f.type==='int'&&G.up.payout>=2&&f.amt>=2)C.appendChild(cutRow(f));
   }
  }

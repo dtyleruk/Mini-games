@@ -140,10 +140,11 @@ test('turning someone away in the run week costs 20% of their deposit',()=>{
  A.ok(E.reject(G));A.strictEqual(G.cash,30);
  G.cash=5;G.queue=[{type:'dep',name:'B',amt:100,due:20}];A.ok(!E.reject(G),'can\'t afford it');
 });
-test('the waiting area sends the customer at the counter to the back, so many times a day',()=>{
- const G=E.createGame(1);G.up.wait=1;E.startDay(G);A.strictEqual(G.waits,1);
+test('one customer a day can be sent to the back of the queue, more with the waiting area',()=>{
+ const G=E.createGame(1);E.startDay(G);A.strictEqual(G.waits,1,'one a day to start');
  G.queue=[{type:'dep',name:'A',amt:10,due:3},{type:'dep',name:'B',amt:20,due:3}];
  A.ok(E.sendBack(G));A.deepStrictEqual(G.queue.map(q=>q.name),['B','A']);A.ok(!E.sendBack(G),'used up');
+ G.up.wait=1;G.phase='idle';E.startDay(G);A.strictEqual(G.waits,2,'the upgrade adds one');
 });
 test('Split interest level 2: cut the interest lump wherever you like',()=>{
  const G=E.createGame(1);E.startDay(G);G.queue=[];G.up.payout=2;G.cells=[{v:200},null,null,null,null,null];G.accounts=[];G.carry=0;
