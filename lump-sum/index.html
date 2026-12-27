@@ -35,6 +35,9 @@ h1 b{color:var(--gold);font-weight:700}
 .hud .neg{color:var(--red)}.hud .pos{color:var(--grn)}
 .game{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);grid-template-areas:"desk vault" "ledger vault";grid-template-rows:auto 1fr;gap:14px;align-items:start}
 .desk{grid-area:desk}.vaultp{grid-area:vault}.ledger{grid-area:ledger}
+.help>summary{font:700 16px/1.2 Fredoka,sans-serif;cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px}.help>summary::-webkit-details-marker{display:none}
+.help>summary::before{content:"▸";transition:transform .15s}.help[open]>summary::before{transform:rotate(90deg)}.help>summary::after{content:"tap to open";font:600 12px Nunito,sans-serif;color:var(--muted)}.help[open]>summary::after{content:""}
+.help ul{margin:8px 0 0}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px}
 .panel h2{font:700 18px/1.2 Fredoka,sans-serif;margin:0 0 8px;color:var(--muted)}
 /* queue */
@@ -155,7 +158,7 @@ h1 b{color:var(--gold);font-weight:700}
  </div>
 </div>
 <section class="info">
- <div class="panel"><h3>How to play</h3><ul>
+ <details class="panel help"><summary>How to play</summary><ul>
   <li>You run a bank for four weeks of five days, starting with a small 3×2 vault and £50 of the bank's own money in reserve.</li>
   <li>Customers queue at your counter. Depositors hand you a lump of money, and pay a 5% account fee (at least £1) into the bank's reserve: put the lump in an empty vault space, or drop it on another lump to merge them. The whole day's queue is there each morning, so you can plan ahead.</li>
   <li>Big lumps take more room. From £200 a lump fills 2 spaces, from £1,000 a 2×2 block, from £2,000 3×2 and from £4,000 3×3. Lumps grow outwards from where they sit and never move by themselves: if there's no room around a lump for it to grow, you can't merge into it.</li>
@@ -168,15 +171,15 @@ h1 b{color:var(--gold);font-weight:700}
   <li>The first time the reserve goes below £0 (an emergency payment it can't afford), the bank's backers lend you £50, to repay £60 at the end. The second time, the bank is bust.</li>
   <li>Depositors leave their money for 2–3 days at first, then 2–4.</li>
   <li><b>The bank run.</b> After week 3, the news breaks: banks are expected to collapse next Friday. The last shop has a 30% off panic sale. Through week 4 deposits dry up, most new depositors want their money back on Friday (some a day or two sooner), and a few nervous customers come a day early (you hear the evening before). Thursday night's interest is only paid after the run. A red banner forecasts what paying everyone would cost as the vault stands, and names the biggest problem. On Friday everyone still owed comes at once: nobody deposits, there's no interest, and the reserve can pay one in three of them exactly (at least three).</li>
- </ul></div>
- <div class="panel"><h3>Controls</h3><ul>
+ </ul></details>
+ <details class="panel help"><summary>Controls</summary><ul>
   <li><b>Drag</b> a lump onto an empty space to move it, onto another lump to merge, or onto the counter to hand it over.</li>
   <li><b>Or tap:</b> tap the deposit itself to drop it in the first empty space. A new deposit is also already picked up, so a tap on any empty space puts it there, or a tap on a lump merges it in. When someone is collecting, tapping a lump hands it straight over.</li>
   <li>To merge two lumps in the vault by tapping, tap one to pick it up while nobody is collecting, then tap the other.</li>
   <li>Got a change machine? Press <b>✂ Split a lump</b> (under the vault, or on the counter while someone's collecting), then tap the lump to split. If the vault is full while someone's collecting, the second half goes straight to them.</li>
   <li>Once a day, <b>🪑 Ask them to wait</b> sends the customer at the counter to the back of the queue (the waiting area upgrade lets you do it more). With level 2 of Split interest, set an amount and press <b>✂ Cut</b> to cut the interest lump in two wherever you choose.</li>
   <li>Handed over the wrong lump? Press <b>Take back</b> before the total is reached, or <b>↶ Undo</b> (under the vault, or Ctrl+Z) to step back through anything you've done today, even a payment.</li>
- </ul></div>
+ </ul></details>
 </section>
 </main>
 <div class="ov" id="ov"><div class="box" id="box" role="dialog" aria-modal="true"></div></div>
