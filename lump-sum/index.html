@@ -199,7 +199,7 @@ function amountPool(L){
  return p;
 }
 // A bigger vault brings more business: one more depositor a day for each space level, plus advertising.
-const depositsOn=G=>Math.max(2+G.up.space,Math.round(G.cells.length*.35))+2*G.up.ads;
+const depositsOn=G=>Math.max(3+G.up.space,Math.round(G.cells.length*.35))+2*G.up.ads; // 3 a day to start
 const maxStay=w=>w<=2?2:3; // days until they come back: 1–2 for the first two weeks, then 1–3
 
 function createGame(seed){
