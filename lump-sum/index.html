@@ -497,7 +497,8 @@ function floatAt(el,text,color){
 // ---- rendering ----
 function lumpEl(v,opts){
  const d=document.createElement('div');d.className='lump t'+E.tier(v)+(opts&&opts.cls?' '+opts.cls:'');
- d.innerHTML='£'+v.toLocaleString('en-GB')+'<small>'+E.rate(v,G?G.up.rates:0)+'% a day</small>';
+ const r=E.rate(v,G?G.up.rates:0),x=v*r/100; // what this lump earns a day
+ d.innerHTML='£'+v.toLocaleString('en-GB')+'<small>'+r+'% a day'+(r?'<br>(£'+(Number.isInteger(x)?x.toLocaleString('en-GB'):x.toFixed(2))+')':'')+'</small>';
  return d;
 }
 function selectable(){ // what the player is holding, falling back to the deposit waiting at the counter
