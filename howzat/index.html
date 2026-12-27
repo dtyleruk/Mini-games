@@ -210,7 +210,7 @@ addEventListener('resize',resize);
 const proj=(x,y,z)=>{const s=F/(y-CAM.y);return{x:W/2+x*s,y:HZ+(CAM.z-z)*s,s}};
 
 // ---------- match ----------
-// Phases of a ball: run (run-up), flight, live (ball in the field), done (a pause to read the result).
+// Phases of a ball: wait (until the player taps), run (run-up), flight, live (ball in the field), done (a pause to read the result).
 let G=null,phase='menu',t0=0,now=0,paused=0,field=E.setField(Math.random),kind='pace',ball=null,sw=null,res=null,said='',sub='',bits=[],bounced=false,mapG=0,contact=null,batAt=-9,plugged=-1,ended=false;
 const RUN=1.4,SPEED=1.7;
 const T=()=>(now-t0)/1000,to=p=>{phase=p;t0=now};
@@ -222,8 +222,9 @@ function start(){
 function next(){
   if(G.balls&&G.balls%E.OVER===0&&G.over.length===E.OVER){G.over=[];kind=kinds[(kinds.indexOf(kind)+1+Math.floor(Math.random()*2))%3];field=E.setField(Math.random,field.k);plugged=-1;said='New over';sub=E.BOWLERS[kind].name+', new field'}
   else if(plugged>=0){said='';sub='Fielder moved to cover that shot'}else{said='';sub=''}
-  ball=E.bowl(level,kind,Math.random,E.speedUp(G));sw=null;res=null;bounced=false;contact=null;$('timing').textContent=G.balls<4?'Gentle swipe: ground. Quick swipe: air':'';hud();to('run');
+  ball=E.bowl(level,kind,Math.random,E.speedUp(G));sw=null;res=null;bounced=false;contact=null;$('timing').textContent=G.balls<4?'Gentle swipe: ground. Quick swipe: air':'';hud();to('wait');
 }
+function bowlNow(){if(phase!=='wait'||paused||T()<.15)return false;to('run');return true}   // the short delay ignores a stray double tap
 function hud(){
   $('score').textContent=G.runs+'/'+G.wkts;const left=E.CHASE.overs*E.OVER-G.balls;
   $('need').textContent=G.mode==='chase'?(G.runs>=G.target?'Target reached':`Need ${G.target-G.runs} from ${left}`):`Best ${store('best-'+level)||0}`;
@@ -265,19 +266,19 @@ function show(html){$('card').innerHTML=html;$('cover').hidden=false;$('card').q
 function menu(){
   phase='menu';G=null;$('pause').hidden=true;$('hud').hidden=true;$('balls').innerHTML='';$('timing').textContent='';
   const btn=(k,v,l,on)=>`<button data-${k}="${v}" aria-pressed="${on}">${l}</button>`,s=+store('streak-'+level)||0,L=E.LEVELS[level];
-  show(`<h2>Howzat!</h2><p><b>Swipe where you want to hit</b>, finishing just as the ball reaches your bat. A <b>gentle swipe</b> goes along the ground, a <b>quick swipe</b> goes in the air. Up is back past the bowler, left and right are the sides, down is behind you.</p>
+  show(`<h2>Howzat!</h2><p><b>Swipe where you want to hit</b>, finishing just as the ball reaches your bat. A <b>gentle swipe</b> goes along the ground, a <b>quick swipe</b> goes in the air. <b>Tap</b> when you're ready for each ball. Up is back past the bowler, left and right are the sides, down is behind you.</p>
   <p>The map shows the fielders, so <b>aim for the gaps</b>. Short balls go best to the side, full ones straight. Balls in the air can go for six, or get you caught.</p>
   <div class="seg menu" role="group" aria-label="Game">${btn('mode','chase','Run chase',mode==='chase')}${btn('mode','long','Long innings',mode==='long')}</div>
   <div class="seg menu three" role="group" aria-label="Difficulty">${Object.entries(E.LEVELS).map(([k,v])=>btn('level',k,v.name,k===level)).join('')}</div>
   <p>${mode==='chase'?`Score <b>${L.target+E.STEP*s}</b> in ${E.CHASE.overs} overs with ${E.CHASE.wkts} wickets. Every win raises the next target.${+store('top-'+level)?` Best run: ${store('top-'+level)} in a row.`:''}`:`Bat until you lose ${E.LONG.wkts} wickets. The bowling gets quicker every over. Best: <b>${store('best-'+level)||0}</b>.`}</p>
-  <button class="go" data-go="start">Play</button><p style="font-size:14px">Keyboard: arrow keys to hit (two together for a diagonal), S to push, hold Space for a big hit, P to pause.</p>`);
+  <button class="go" data-go="start">Play</button><p style="font-size:14px">Keyboard: any arrow or Space to start a ball, arrow keys to hit (two together for a diagonal), S to push, hold Space for a big hit, P to pause.</p>`);
 }
 $('card').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.mode||d.level){if(d.mode)store('mode',mode=d.mode);else store('level',level=d.level);menu();$('card').querySelector(d.mode?`[data-mode=${mode}]`:`[data-level=${level}]`).focus();return}
   if(d.go==='start')start();else if(d.go==='menu'){paused=0;menu()}else if(d.go==='resume')resume()};
-function pause(){if(paused||!['run','flight','live','done'].includes(phase))return;paused=performance.now();show('<h2>Paused</h2><button class="go" data-go="resume">Carry on</button><button class="pill" data-go="menu">Quit to menu</button>')}
+function pause(){if(paused||!['wait','run','flight','live','done'].includes(phase))return;paused=performance.now();show('<h2>Paused</h2><button class="go" data-go="resume">Carry on</button><button class="pill" data-go="menu">Quit to menu</button>')}
 function resume(){const d=performance.now()-paused;t0+=d;batAt+=d;paused=0;$('cover').hidden=true;
-  if(phase==='flight'){sw=null;bounced=false;to('run')}}   // never resume into a ball already on its way: it is bowled again
+  if(phase==='run'||phase==='flight'){sw=null;bounced=false;to('wait')}}   // never resume into a ball already on its way: it is bowled again
 $('pause').onclick=()=>{$('pause').blur();pause()};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 
@@ -306,7 +307,7 @@ function endSwipe(stamp){
   const d=drag;d.done=true;if(!d.fast)d.fast=d.len/Math.max(30,d.last-d.pts[0][0])*1000;const big=bigDrag();if(!swing(dirOf(d.dx,d.dy),stamp))return;
   const b=cv.getBoundingClientRect();Object.assign(sw,{big,len:d.len,dx:d.dx,dy:d.dy,x:d.x-b.left,y:d.y-b.top});
 }
-cv.addEventListener('pointerdown',e=>{audio();if(drag)return;drag={id:e.pointerId,done:false};from(e);try{cv.setPointerCapture(e.pointerId)}catch(_){}});
+cv.addEventListener('pointerdown',e=>{audio();if(drag)return;drag={id:e.pointerId,done:false};from(e);if(bowlNow())drag.done=true;try{cv.setPointerCapture(e.pointerId)}catch(_){}});
 cv.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id||drag.done)return;
   if(phase!=='flight'||drag.ball!==ball)return void from(e);      // a swipe only counts once the ball is on its way
   if(Math.hypot(e.clientX-drag.lx,e.clientY-drag.ly)<3)return;    // a resting finger wobbles a little
@@ -316,6 +317,7 @@ cv.addEventListener('pointercancel',()=>drag=null);
 let space=false;const held=new Set(),ARW={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]};
 addEventListener('keydown',e=>{
   if(!$('cover').hidden){if(e.code==='KeyP'&&paused)resume();return}
+  if(phase==='wait'&&(ARW[e.code]||['Space','Enter','KeyS'].includes(e.code))){e.preventDefault();if(!e.repeat){audio();bowlNow()}return}
   if(ARW[e.code]){e.preventDefault();if(e.repeat)return;held.add(e.code);let x=0,y=0;held.forEach(k=>{x+=ARW[k][0];y+=ARW[k][1]});if(!x&&!y)return;
     if(sw&&sw.key&&phase==='flight')sw.aim=dirOf(x,y);else if(swing(dirOf(x,y),e.timeStamp)){sw.key=true;sw.big=space}}
   else if(e.code==='KeyS'&&!e.repeat)swing(null,e.timeStamp);
@@ -382,9 +384,9 @@ function batterPose(){
     if(dt<E.LEAD)return mixPose(LIFT,hit,ease(dt/E.LEAD));
     return mixPose(hit,finish3(aim,isBig()),ease((dt-E.LEAD)/.24)*(sw.aim===null?.35:1));
   }
-  if(phase==='run'||phase==='menu'){   // tapping the bat, then lifting it as the bowler gets to the crease
+  if(phase==='wait'||phase==='run'||phase==='menu'){   // tapping the bat, then lifting it as the bowler gets to the crease
     const tap=calm||phase==='menu'?0:Math.max(0,Math.sin(t*9)),p={...STANCE,toe:[-.12+.02*tap,.62-.1*tap,.05+.11*tap]};
-    return phase==='menu'?p:mixPose(p,LIFT,ease((t-(RUN-.45))/.4));
+    return phase!=='run'?p:mixPose(p,LIFT,ease((t-(RUN-.45))/.4));
   }
   return LIFT;
 }
@@ -426,7 +428,8 @@ function drawPitchView(){
   const L=E.LEVELS[level],t=T();ground();
   field.men.map((m,i)=>({...m,i})).filter(m=>m.y>3&&!m.bowler).sort((a,b)=>b.y-a.y).forEach(m=>man(m.x,m.y,'#2b6e6a'));
   stumps(20);
-  if(phase==='run'){const u=t/RUN,y=lerp(30,19.6,ease(u));man(-.7,y,'#2b6e6a',{step:t,arm:u>.8?lerp(-3.6,.1,(u-.8)/.2):undefined})}
+  if(phase==='wait'||phase==='menu')man(-.7,30,'#2b6e6a');
+  else if(phase==='run'){const u=t/RUN,y=lerp(30,19.6,ease(u));man(-.7,y,'#2b6e6a',{step:t,arm:u>.8?lerp(-3.6,.1,(u-.8)/.2):undefined})}
   else if(phase==='flight')man(-.7,lerp(19.6,17.5,clamp(t*2,0,1)),'#2b6e6a',{arm:lerp(.1,2.6,clamp(t*4,0,1)),step:t<.5?t:0});else man(-.9,17.5,'#2b6e6a');
   // where it will pitch
   if(ball&&(phase==='flight'&&!bounced||phase==='run'&&t>L.mark)){const p=proj(ball.line-ball.turn,ball.len,0),k=1+.12*Math.sin(now/90);ctx.lineWidth=3;ctx.strokeStyle='#c4161c';ctx.fillStyle='#ffd447cc';ctx.beginPath();ctx.ellipse(p.x,p.y,p.s*.2*k,p.s*.085*k,0,0,TAU);ctx.fill();ctx.stroke()}
@@ -482,13 +485,14 @@ function swipeTrail(){
 }
 function words(){
   let a='',b='',al=1;const t=T();
-  if(phase==='run'){a=t<1.1?said:'';b=t<1.3?sub:''}
+  if(phase==='wait'){a=said;b=sub}
   else if(phase==='done'){a=said;b=sub}
   else if(phase==='live'&&res.dropped&&T()*SPEED>res.t)a='Dropped!';
-  if(!a&&!b)return;ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
+  if(!a&&!b&&phase!=='wait')return;ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
   const put=(s,y,sz,c)=>{ctx.font=`700 ${sz}px Fredoka,sans-serif`;while(ctx.measureText(s).width>W-24&&sz>12)ctx.font=`700 ${--sz}px Fredoka,sans-serif`;ctx.lineWidth=sz*.22;ctx.strokeStyle='#10241a';ctx.strokeText(s,W/2,y);ctx.fillStyle=c;ctx.fillText(s,W/2,y)};
   const big=Math.min(W*.13,64),hot=res&&(res.type==='six'||res.type==='four'),pop=phase==='done'&&!calm?1+.35*Math.max(0,1-t*6):1;
   if(a)put(a,H*.5,big*(hot?1.3:1)*pop,res&&res.wicket&&phase==='done'?'#ff9d92':hot&&phase==='done'?'#ffd447':'#fff');if(b)put(b,H*.5+big*1.05,Math.min(22,W*.05),'#fff');
+  if(phase==='wait'){put('Tap when ready',H*.9,clamp(W*.07,20,30)*(calm?1:1+.04*Math.sin(t*4)),'#ffd447')}
 }
 let prev=0;
 function frame(n){
