@@ -38,6 +38,7 @@ h1 b{color:var(--gold);font-weight:700}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px}
 .panel h2{font:700 18px/1.2 Fredoka,sans-serif;margin:0 0 8px;color:var(--muted)}
 /* queue */
+.cutrow{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center;align-self:center;font-weight:800}.cutrow input[type=number]{width:64px;font:inherit;padding:4px;border-radius:8px;border:2px solid #c9bfa8}.cutrow input[type=range]{width:120px}
 .qc.more{box-shadow:none;background:none;border:2px dashed #c9bfa8;border-radius:10px;padding:2px 6px;min-height:0;cursor:pointer;font:inherit;color:inherit}
 .qc.more .f{font:700 18px/1.4 Fredoka,sans-serif;color:var(--muted)}
 .queue{display:flex;flex-wrap:wrap;gap:6px 4px;min-height:58px;align-items:flex-end}
@@ -167,6 +168,7 @@ h1 b{color:var(--gold);font-weight:700}
   <li><b>Or tap:</b> tap the deposit itself to drop it in the first empty space. A new deposit is also already picked up, so a tap on any empty space puts it there, or a tap on a lump merges it in. When someone is collecting, tapping a lump hands it straight over.</li>
   <li>To merge two lumps in the vault by tapping, tap one to pick it up while nobody is collecting, then tap the other.</li>
   <li>Got a change machine? Press <b>✂ Split a lump</b> (under the vault, or on the counter while someone's collecting), then tap the lump to split. If the vault is full while someone's collecting, the second half goes straight to them.</li>
+  <li>Bought the waiting area? <b>🪑 Ask them to wait</b> sends the customer at the counter to the back of the queue. With level 2 of Split interest, set an amount and press <b>✂ Cut</b> to cut the interest lump wherever you like.</li>
   <li>Handed over the wrong lump? Press <b>Take back</b> before the total is reached, or <b>↶ Undo</b> (under the vault, or Ctrl+Z) to step back through anything you've done today, even a payment.</li>
  </ul></div>
 </section>
@@ -197,7 +199,8 @@ const UPGRADES={
  rates:{name:'Better rates',face:'📈',prices:[100,250,500],info:L=>'+1% a day on every lump that earns interest ('+'+'+(L+1)+'% in all)'},
  ads:{name:'Advertising',face:'📣',prices:[60,150,300],info:L=>'+2 depositors a day ('+'+'+2*(L+1)+' in all)'},
  change:{name:'Change machine',face:'🪙',prices:[60,200],info:L=>'Split a lump in half, '+(L+1)+(L?' times':' time')+' a day'},
- payout:{name:'Split interest',face:'💰',prices:[80],info:L=>'Each night\'s interest comes as 2 lumps, half each, so some can go in the reserve and some in the vault'}};
+ payout:{name:'Split interest',face:'💰',prices:[80,150],info:L=>L?'Cut the night\'s interest wherever you like: choose how much to cut off, as often as you like':'Each night\'s interest comes as 2 lumps, half each, so some can go in the reserve and some in the vault'},
+ wait:{name:'Waiting area',face:'🪑',prices:[50,120,250],info:L=>'Ask the customer at the counter to go to the back of the queue, '+(L?(L+1)+' times':'once')+' a day'}};
 const NAMES=['Ada','Bilal','Chloe','Dev','Elsie','Femi','Grace','Hamish','Isla','Jin','Kofi','Lena','Milo','Nia','Omar','Priya','Quinn','Rosa','Sami','Tom','Uma','Vik','Wren','Yusuf','Zara','Alfie','Bea','Cal','Dina','Ezra'];
 const FACES=['👩','👨','👵','👴','🧔','👱‍♀️','🧑‍🦱','👩‍🦳','🧑‍🦰','👨‍🦲','👱','🧕','👩‍🦱','🧓'];
 // The generator's position is kept on the function (R.st.s), so a saved game can carry on exactly where it was.
@@ -225,7 +228,7 @@ function createGame(seed){
  const R=rng(seed||Date.now());
  const [c,r]=SIZES[0];
  return {R,cols:c,day:0,phase:'idle',cells:Array(c*r).fill(null),accounts:[],queue:[],tray:[],carry:0,ev:[],splits:0,pulls:0,held:0,
-  cash:K.CASH,loan:0,loanUsed:false,up:{space:0,rates:0,ads:0,change:0,payout:0},
+  cash:K.CASH,loan:0,loanUsed:false,up:{space:0,rates:0,ads:0,change:0,payout:0,wait:0},
   rep:K.REP,total:{interest:0,over:0,rejected:0,spent:0,fees:0,pullFees:0},today:null,nextId:1,over:null};
 }
 const vaultSum=G=>G.cells.reduce((s,c)=>s+(c?c.v:0),0);
@@ -280,7 +283,7 @@ function freshName(G){
  return pick(G.R,NAMES)+' '+G.nextId;
 }
 function startDay(G){
- G.day++;G.phase='open';G.closing=false;G.splits=G.up.change;G.pulls=isLast(G)?K.LAST_PULLS:K.PULLS;/* everyone collects on the last day, so the reserve can help more */G.today={interest:0,over:0,served:0,rejected:0,regained:false,fees:0};
+ G.day++;G.phase='open';G.closing=false;G.splits=G.up.change;G.waits=G.up.wait||0;G.pulls=isLast(G)?K.LAST_PULLS:K.PULLS;/* everyone collects on the last day, so the reserve can help more */G.today={interest:0,over:0,served:0,rejected:0,regained:false,fees:0};
  const S=[],w=weekOf(G.day);
  // The very last day is for collections only: everyone still owed comes back for their money.
  // The final week is the run-up to a bank run: deposits dry up as the news spreads.
@@ -309,7 +312,7 @@ function closeDay(G){
  // The night before the run, the interest is paid only once the run is over: it can't help on the day.
  if(G.day===K.DAYS-1){G.lateInt=whole;G.ev.push({k:'lateInt',amt:whole});return endDay(G)}
  if(whole>0){
-  const halves=G.up.payout&&whole>=2?[Math.ceil(whole/2),Math.floor(whole/2)]:[whole]; // the Split interest upgrade
+  const halves=G.up.payout===1&&whole>=2?[Math.ceil(whole/2),Math.floor(whole/2)]:[whole]; // Split interest: level 1 halves it; level 2 lets you cut it yourself
   halves.forEach((a,n)=>G.queue.push({type:'int',name:halves.length>1?'Interest ('+(n+1)+' of 2)':'Interest',face:'💰',amt:a}));
   G.ev.push({k:'interestDue',amt:whole})}
  else endDay(G);
@@ -456,6 +459,12 @@ function split(G,i){
  if(e>=0){G.cells[e]={v:v-a};G.ev.push({k:'split',dst:e});return true}
  const f=front(G);G.tray.push({v:v-a,from:i});G.ev.push({k:'split',dst:i,toCounter:true});settlePay(G,f,i);return true;
 }
+// Waiting area upgrade: the customer at the counter goes to the back of the queue.
+const canWait=G=>{const f=front(G);return G.phase==='open'&&(G.waits||0)>0&&!!f&&f.type!=='int'&&!G.tray.length&&G.queue.filter(q=>q.type!=='int').length>1};
+function sendBack(G){if(!canWait(G))return false;const f=G.queue.shift();G.queue.push(f);G.waits--;G.ev.push({k:'wait',c:f});return true}
+// Split interest, level 2: cut £x off the interest lump at the counter, as a lump of its own.
+const canCut=(G,x)=>{const f=front(G);return G.up.payout>=2&&!!f&&f.type==='int'&&x>=1&&x<f.amt&&x===Math.floor(x)};
+function cutInterest(G,x){if(!canCut(G,x))return false;const f=G.queue.shift();G.queue.unshift({...f,name:'Interest',amt:x},{...f,name:'Interest',amt:f.amt-x});G.ev.push({k:'cut',x});return true}
 function takeBack(G){
  for(const x of G.tray){
   if(x.from==='reserve'){G.cash+=x.v+x.fee;G.total.pullFees-=x.fee;G.held-=x.v;if(x.pull!==false)G.pulls++;continue}
@@ -489,7 +498,7 @@ function runForecast(G){
  return {loss,worst,fri,friOwed:G.accounts.filter(a=>a.due===K.DAYS).reduce((t,a)=>t+a.amt,0),
   before:G.accounts.length-fri,beforeOwed:G.accounts.filter(a=>a.due<K.DAYS).reduce((t,a)=>t+a.amt,0),short:p.short};
 }
-const E={K,runPulls,rejectCost,emergency,emergFee,runWeek,runPlan,runForecast,fee,pullFee,onSale,bestPay,TIERS,SIZES,UPGRADES,rate,tier,rng,weekOf,dayName,createGame,startDay,step,closeDay,reject,openShop,price,level,canBuy,buy,endShop,
+const E={K,canWait,sendBack,canCut,cutInterest,runPulls,rejectCost,emergency,emergFee,runWeek,runPlan,runForecast,fee,pullFee,onSale,bestPay,TIERS,SIZES,UPGRADES,rate,tier,rng,weekOf,dayName,createGame,startDay,step,closeDay,reject,openShop,price,level,canBuy,buy,endShop,
  move,canMove,canSplit,split,takeBack,vaultSum,traySum,owed,profit,dailyRate,tonight,plan,front,isLast};
 if(typeof module!=='undefined')module.exports=E;else window.LSE=E;
 })();
@@ -532,6 +541,26 @@ function floatAt(el,text,color){
 // ---- rendering ----
 // The fee the reserve would charge to pay what's still owed: the daily payment, or an emergency one.
 function resFee(need){return G.pulls>0&&G.cash>=need+E.pullFee(need)?E.pullFee(need):E.emergFee(need)}
+// Waiting area: send the customer at the counter to the back of the queue.
+function waitBtn(){
+ const b=document.createElement('button');b.className='ghost';b.style.cssText='min-height:36px;align-self:center;font-size:14px';
+ b.textContent='🪑 Ask them to wait ('+(G.waits||0)+' left)';b.title='Send them to the back of the queue';b.disabled=!E.canWait(G);
+ b.onclick=e=>{e.stopPropagation();doing(()=>E.sendBack(G))};return b;
+}
+// Split interest level 2: choose how much to cut off the interest lump.
+let cutAt=null;
+function cutRow(f){
+ const d=document.createElement('div');d.className='cutrow';d.addEventListener('click',e=>e.stopPropagation());d.addEventListener('pointerdown',e=>e.stopPropagation());
+ if(cutAt==null||cutAt<1||cutAt>=f.amt)cutAt=Math.ceil(f.amt/2);
+ const r=document.createElement('input');r.type='range';r.min=1;r.max=f.amt-1;r.value=cutAt;r.setAttribute('aria-label','Amount to cut off');
+ const n=document.createElement('input');n.type='number';n.min=1;n.max=f.amt-1;n.value=cutAt;n.setAttribute('aria-label','Amount to cut off, in pounds');
+ const b=document.createElement('button');b.className='gold';b.style.cssText='min-height:36px;font-size:14px';
+ const lab=()=>{b.textContent='✂ Cut into '+money(cutAt)+' + '+money(f.amt-cutAt)};
+ const set=v=>{v=Math.max(1,Math.min(f.amt-1,Math.round(+v||1)));cutAt=v;r.value=v;n.value=v;lab()};
+ r.oninput=()=>set(r.value);n.oninput=()=>{if(n.value!=='')set(n.value)};
+ b.onclick=e=>{e.stopPropagation();const x=cutAt;cutAt=null;doing(()=>E.cutInterest(G,x))};lab();
+ d.append('£',n,r,b);return d;
+}
 let queueOpen=false; // a long queue shown in full
 function lumpEl(v,opts){
  const d=document.createElement('div');d.className='lump t'+E.tier(v)+(opts&&opts.cls?' '+opts.cls:'');
@@ -605,6 +634,7 @@ function render(){
    if(E.canMove(G,'reserve','counter')&&!(bp&&!bp.over)){const b=document.createElement('button');b.className='ghost';b.style.cssText='min-height:36px';
     const need=f.amt-E.traySum(G);b.textContent='Pay '+money(need)+' from the reserve ('+money(resFee(need))+' fee)';b.onclick=e=>{e.stopPropagation();act('reserve','counter')};tr.appendChild(b)}
    if(G.up.change&&(G.splits||splitMode)&&G.cells.some((c,i)=>E.canSplit(G,i)))tr.appendChild(splitBtn('min-height:36px'));
+   if(G.up.wait)tr.appendChild(waitBtn());
    if(G.tray.length){const b=document.createElement('button');b.className='ghost';b.textContent='Take back';b.style.minHeight='36px';b.onclick=e=>{e.stopPropagation();doing(()=>{E.takeBack(G)})};tr.appendChild(b)}
    C.appendChild(tr);
    if(cur!=null&&E.canMove(G,cur,'counter'))C.classList.add('target');
@@ -613,6 +643,8 @@ function render(){
    C.appendChild(l);
    if(f.type==='dep'){const b=document.createElement('button');b.className='ghost';b.style.cssText='min-height:36px;align-self:center;font-size:14px';
     const rc=E.rejectCost(G,f);b.textContent='Turn away (−1 ★, '+(rc?'−'+money(rc)+' goodwill':'no fee')+')';b.disabled=rc>G.cash;b.onclick=e=>{e.stopPropagation();doing(()=>E.reject(G))};C.appendChild(b)}
+   if(f.type==='dep'&&G.up.wait)C.appendChild(waitBtn());
+   if(f.type==='int'&&G.up.payout>=2&&f.amt>=2)C.appendChild(cutRow(f));
   }
  }
  // ledger: what's due back and when
@@ -756,6 +788,7 @@ function drain(){
   if(e.k==='loan'){floatAt($('reserve'),'Emergency loan: +'+money(K.LOAN),'#1f8a55');setTimeout(()=>{if(G.phase!=='over')show('<h2>Emergency loan</h2><p>That payment took the reserve below £0. This once, the bank\'s backers have lent you <b>'+money(K.LOAN)+'</b>. You\'ll repay '+money(K.LOAN_BACK)+' at the end of the run.</p><p>Next time the reserve drops below £0, the bank goes bust.</p>',[['Carry on',hide,'gold']].concat(hist.length?[['↶ Undo that',undo]]:[]))},700)}
   if(e.k==='lateInt')floatAt($('reserve'),money(e.amt)+' interest: paid after the run','#1f8a55');
   if(e.k==='lateIntPaid'){SFX.paid();floatAt($('reserve'),'+'+money(e.amt)+' interest from Thursday','#1f8a55')}
+  if(e.k==='wait')floatAt($('queue'),e.c.name+' waits at the back','#1f8a55');
   if(e.k==='banked'){SFX.paid();floatAt($('reserve'),'+'+money(e.amt)+(e.short?' (vault now £'+e.short+' short)':''),e.short?'#c8323a':'#1f8a55')}
   if(e.k==='emergency')floatAt($('reserve'),'Emergency payment: '+money(e.fee)+' fee','#c8323a');
   if(e.k==='bought'){SFX.paid();floatAt($('reserve'),'−'+money(e.price),'#c8323a')}

@@ -140,6 +140,18 @@ test('turning someone away in the run week costs 20% of their deposit',()=>{
  A.ok(E.reject(G));A.strictEqual(G.cash,30);
  G.cash=5;G.queue=[{type:'dep',name:'B',amt:100,due:20}];A.ok(!E.reject(G),'can\'t afford it');
 });
+test('the waiting area sends the customer at the counter to the back, so many times a day',()=>{
+ const G=E.createGame(1);G.up.wait=1;E.startDay(G);A.strictEqual(G.waits,1);
+ G.queue=[{type:'dep',name:'A',amt:10,due:3},{type:'dep',name:'B',amt:20,due:3}];
+ A.ok(E.sendBack(G));A.deepStrictEqual(G.queue.map(q=>q.name),['B','A']);A.ok(!E.sendBack(G),'used up');
+});
+test('Split interest level 2: cut the interest lump wherever you like',()=>{
+ const G=E.createGame(1);E.startDay(G);G.queue=[];G.up.payout=2;G.cells=[{v:200},null,null,null,null,null];G.accounts=[];G.carry=0;
+ E.closeDay(G);A.deepStrictEqual(G.queue.map(q=>q.amt),[30],'arrives whole');
+ A.ok(!E.cutInterest(G,30));A.ok(E.cutInterest(G,12));A.deepStrictEqual(G.queue.map(q=>q.amt),[12,18]);
+ A.ok(E.cutInterest(G,5));A.deepStrictEqual(G.queue.map(q=>q.amt),[5,7,18]);
+ E.move(G,'counter','reserve');E.move(G,'counter','reserve');A.strictEqual(G.phase,'open');E.move(G,'counter',1);A.strictEqual(G.phase,'closed');
+});
 test('bestPay finds the smallest covering set of lumps',()=>{
  const G=E.createGame(1);E.startDay(G);G.cells=[{v:50},{v:20},{v:20},{v:10}];G.queue=[{type:'wd',name:'A',amt:30,acct:1}];
  A.deepStrictEqual(E.bestPay(G),{cells:[1,3],total:30,over:0,need:30});
