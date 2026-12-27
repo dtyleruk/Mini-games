@@ -126,11 +126,9 @@ test('the Split interest upgrade pays the night\'s interest as two lumps',()=>{
  A.ok(E.move(G,'counter','reserve'));A.strictEqual(G.phase,'open','still one to place');
  A.ok(E.move(G,'counter',1));A.strictEqual(G.phase,'closed');A.strictEqual(G.cells[1].v,15);
 });
-test('the bank\'s own money in the vault earns at most 15% a day',()=>{
- const G=E.createGame(1);G.cells=[{v:1000},null,null,null,null,null];G.accounts=[];G.held=0;
- A.strictEqual(E.tonight(G),250,'customers\' money: the full 25%');
- G.held=1000;A.strictEqual(E.tonight(G),150,'all the bank\'s: capped at 15%');
- G.held=500;A.strictEqual(E.tonight(G),200);
+test('money is money: a lump earns by its size, whoever deposited it',()=>{
+ const G=E.createGame(1);G.cells=[{v:1000},null,null,null,null,null];G.accounts=[];
+ G.held=0;A.strictEqual(E.tonight(G),250);G.held=1000;A.strictEqual(E.tonight(G),250);
 });
 test('the night before the run, interest is paid only after the run',()=>{
  const G=E.createGame(1);G.day=18;G.phase='idle';E.startDay(G);G.queue=[];G.cells=[{v:200},null,null,null,null,null];G.accounts=[];G.held=200;G.carry=0;
