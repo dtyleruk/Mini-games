@@ -635,7 +635,7 @@ function render(){
  else{
   const top=document.createElement('div');top.className='cust';
   let say;
-  if(f.type==='int')say='<b class="dep">'+(f.name!=='Interest'?f.name+': '+money(f.amt)+' of today\'s '+money(G.today.interest):'Interest: the bank earned '+money(f.amt)+' today')+'</b><small>Drop it on the <b>reserve</b> to spend it, or in the <b>vault</b> to grow it: your own money earns interest there too, but can\'t be spent in the shop.</small>';
+  if(f.type==='int')say='<b class="dep">'+(f.name!=='Interest'?f.name+': '+money(f.amt)+' of today\'s '+money(G.today.interest):'Interest: the bank earned '+money(f.amt)+' today')+'</b><small>Drop it on the <b>reserve</b> to spend it, or in the <b>vault</b> to grow it: there it earns interest like any other lump (move it to the reserve later if you need to spend it).</small>';
   else if(f.type==='dep')say=f.name+' wants to <b class="dep">deposit '+money(f.amt)+'</b><small>'+(f.due>K.DAYS?'Back after the run ends':'Back '+dueLong(f.due))+'. Pays a '+money(E.fee(f.amt))+' fee.</small>';
   else say=f.name+' is <b class="wd">collecting '+money(f.amt)+'</b><small>Hand over lumps worth at least that.</small>';
   top.innerHTML='<div class="f">'+f.face+'</div><div class="say">'+say+'</div>';
