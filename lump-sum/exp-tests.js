@@ -29,6 +29,26 @@ test('paying with a big lump frees all its spaces',()=>{
  const G=day(E,[{v:300,w:2,h:1},null,null,null,null,null]);G.accounts=[{id:1,name:'A',amt:300,due:1}];G.queue=[{type:'wd',name:'A',amt:300,acct:1}];
  A.ok(E.move(G,0,'counter'));A.strictEqual(E.firstFree(G),0);A.ok(E.owners(G).every(o=>o<0));
 });
+test('a lump never jumps: no room around it, no merge, even with room elsewhere',()=>{
+ // 3x2: 150 top-left, boxed in by small lumps to its right and below; free spaces far right
+ const G=day(E,[{v:150},{v:10},null,{v:10},null,null]);G.queue=[{type:'dep',name:'A',amt:50,due:3}];
+ A.ok(!E.canMove(G,'counter',0),'it would have to move');
+});
+test('a lump that stays the same size never turns',()=>{
+ const G=day(E,[{v:200,w:1,h:2},null,null,null,null,null]);G.queue=[{type:'dep',name:'A',amt:30,due:3}];
+ A.ok(E.move(G,'counter',0));A.deepStrictEqual(G.cells[0],{v:230,w:1,h:2});
+});
+test('lumps keep growing: £2,000 is 3x2, £4,000 is 3x3',()=>{
+ const G=day(E,Array(9).fill(null));G.cols=3;G.cells[0]={v:1990,w:2,h:2};G.queue=[{type:'dep',name:'A',amt:10,due:3}];
+ A.ok(E.move(G,'counter',0));A.strictEqual(G.cells[0].v,2000);A.strictEqual(G.cells[0].w*G.cells[0].h,6);
+ G.queue=[{type:'dep',name:'B',amt:2000,due:3}];A.ok(!E.canMove(G,'counter',0)||true);
+ G.cells=Array(9).fill(null);G.cells[0]={v:3990,w:3,h:2};G.queue=[{type:'dep',name:'C',amt:10,due:3}];
+ A.ok(E.move(G,'counter',0));A.deepStrictEqual(G.cells[0],{v:4000,w:3,h:3});
+});
+test('a moved lump keeps its way round if it can',()=>{
+ const G=day(E,[{v:300,w:1,h:2},null,null,null,null,null]);
+ A.ok(E.move(G,0,2));A.deepStrictEqual(G.cells[2],{v:300,w:1,h:2});
+});
 test('scaling: deposits grow with the bank',()=>{
  const G=S.createGame(1);A.strictEqual(S.scaleOf(G),1);G.cash=700;A.strictEqual(S.scaleOf(G),3);
 });

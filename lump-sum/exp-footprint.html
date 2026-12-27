@@ -38,6 +38,7 @@ h1 b{color:var(--gold);font-weight:700}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px}
 .panel h2{font:700 18px/1.2 Fredoka,sans-serif;margin:0 0 8px;color:var(--muted)}
 /* queue */
+.qc.more{box-shadow:none;background:none;border:2px dashed #c9bfa8;border-radius:10px;padding:2px 6px;min-height:0;cursor:pointer;font:inherit;color:inherit}
 .qc.more .f{font:700 18px/1.4 Fredoka,sans-serif;color:var(--muted)}
 .queue{display:flex;flex-wrap:wrap;gap:6px 4px;min-height:58px;align-items:flex-end}
 .qc{flex:0 0 52px;text-align:center;font-size:12px;line-height:1.1}
@@ -59,9 +60,7 @@ h1 b{color:var(--gold);font-weight:700}
 .vault{--g:8px}.vault .cell.covered{background:transparent;box-shadow:none}
 .cell.big{z-index:2}.cell.big>.lump{position:absolute;top:0;left:0;margin:4%;font-size:clamp(20px,4.6vw,30px)}
 .vault{gap:var(--g)!important}@media(max-width:760px){.vault{--g:6px}}
-.counter .lump.fp2{width:160px}.counter .lump.fp4{width:160px;height:160px}
-.lump.ghost.fp2{width:132px}.lump.ghost.fp4{width:132px;height:132px}
-@media(max-width:760px){.counter .lump.fp2{width:130px}.counter .lump.fp4{width:130px;height:130px}}
+.counter{--u:76px}@media(max-width:760px){.counter{--u:62px}}
 .fpnote{font-size:12px;color:var(--muted);align-self:center}
 .vrow{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start}.vrow .vault{flex:0 0 auto;grid-template-columns:repeat(var(--cols,3),var(--cs,100px))!important;grid-auto-rows:var(--cs,100px)}
 .reserve{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}
@@ -158,7 +157,7 @@ h1 b{color:var(--gold);font-weight:700}
  <div class="panel"><h3>How to play</h3><ul>
   <li>You run a bank for four weeks of five days, starting with a small 3×2 vault and £50 of the bank's own money in reserve.</li>
   <li>Customers queue at your counter. Depositors hand you a lump of money, and pay a 5% account fee (at least £1) into the bank's reserve: put the lump in an empty vault space, or drop it on another lump to merge them. The whole day's queue is there each morning, so you can plan ahead.</li>
-  <li><b>Experiment:</b> big lumps take more room. From £200 a lump fills 2 spaces, and from £1,000 a 2×2 block. If there's no room for it to grow, you can't merge into it.</li>
+  <li><b>Experiment:</b> big lumps take more room. From £200 a lump fills 2 spaces, from £1,000 a 2×2 block, from £2,000 3×2 and from £4,000 3×3. Lumps grow outwards from where they sit and never move by themselves: if there's no room around a lump for it to grow, you can't merge into it.</li>
   <li>Bigger lumps earn more interest each day (the rates are under the vault). Interest is worked out when you close, on the lumps you have then, and arrives at the counter as a gold lump. Drop it on the reserve to spend it, or put it in the vault, where it earns interest like any other lump (compound interest!). Money is money: what matters is whether the vault holds at least what you owe. Anything above that is <b>spare</b>, and it covers overpays. To spend vault money, drag a lump onto the reserve. If that leaves the vault <b>short</b> of what you owe, anyone it can't pay back is paid from the reserve in an emergency, for a 20% fee.</li>
   <li>Every depositor tells you which day they'll be back (it's under them in the queue). When they come, hand them lumps worth at least what they put in. Lumps don't split (unless you buy a change machine), so anything over is <b>lost</b>. It comes out of any spare money in the vault; past that, the vault is <b>short</b> of what you owe, and when someone comes that it can't pay back, the reserve must pay them in an emergency, for a 20% fee. The counter shows the closest payment the vault can make (dotted lumps), and dragging a lump over the counter shows what it would cost.</li>
   <li>When everyone's been served you can rearrange the vault before closing. Tags show which lumps tomorrow's collectors would take as it stands: green is exact, red means you'd overpay.</li>
@@ -197,9 +196,11 @@ const TIERS=[[1000,25],[500,20],[200,15],[100,10],[50,5],[0,0]]; // lump of at l
 // Better rates adds to every tier that already earns something.
 const rate=(v,bonus)=>{const r=TIERS.find(t=>v>=t[0])[1];return r?r+(bonus||0):0};
 const tier=v=>TIERS.length-1-TIERS.findIndex(t=>v>=t[0]); // 0 (smallest) to 5, for colours
-// EXPERIMENT: big lumps take more room. From £200 a lump fills 2 spaces (side by side or one above the
-// other), from £1,000 a 2x2 block. A lump is stored at the top-left space of its block, with its shape (w, h).
-const FP=v=>v>=1000?[2,2]:v>=200?[2,1]:[1,1];
+// EXPERIMENT: big lumps take more room: from £200 a lump fills 2 spaces (side by side or stacked), from
+// £1,000 a 2x2 block, from £2,000 3x2, from £4,000 3x3. A lump is stored at the top-left space of its block,
+// with its shape (w, h). Lumps never move or turn by themselves: one grows outwards from where it sits,
+// and if there's no room there it can't grow.
+const FP=v=>v>=4000?[3,3]:v>=2000?[3,2]:v>=1000?[2,2]:v>=200?[2,1]:[1,1];
 const fpSize=v=>{const [a,b]=FP(v);return a*b};
 function owners(G){ // for each space, the index of the lump covering it, or -1
  const n=G.cells.length,rows=n/G.cols,o=Array(n).fill(-1);
@@ -209,17 +210,26 @@ function owners(G){ // for each space, the index of the lump covering it, or -1
 }
 const firstFree=G=>owners(G).indexOf(-1);
 const ownerOf=(G,i)=>{const o=owners(G)[i];return o<0?i:o}; // a space resolves to the lump covering it
-// Where a lump worth v would go: a block containing space `want` if there is one, else the nearest block
-// that fits, treating the lumps in `ignore` as gone. Returns {t,w,h} or null.
-function fitAt(G,v,want,ignore){
- const [a,b]=FP(v),shapes=a===b?[[a,b]]:[[a,b],[b,a]],rows=G.cells.length/G.cols,o=owners(G);
- const free=j=>o[j]<0||ignore.includes(o[j]);
- const wr=Math.floor(want/G.cols),wc=want%G.cols;let best=null;
+// Where a lump worth v would go, treating the lumps in `ignore` as gone. Returns {t,w,h} or null.
+//  opt.keep {t,w,h}: the block of a lump that's growing. The same size keeps it exactly; bigger must contain it.
+//  otherwise the block must contain space `want` (opt.anywhere: or else the nearest free block, for a split's half).
+//  opt.pref [w,h]: the shape to prefer (a lump being moved keeps its way round if it can).
+function fitAt(G,v,want,ignore,opt){
+ opt=opt||{};const [a,b]=FP(v),rows=G.cells.length/G.cols,o=owners(G),K0=opt.keep;
+ if(K0&&(K0.w||1)*(K0.h||1)===a*b)return {t:K0.t,w:K0.w||1,h:K0.h||1};
+ const shapes=a===b?[[a,b]]:[[a,b],[b,a]],free=j=>o[j]<0||ignore.includes(o[j]);
+ const at=t=>[Math.floor(t/G.cols),t%G.cols];
+ const [wr,wc]=at(K0?K0.t:want);let best=null;
  for(const [w,h] of shapes)for(let t=0;t<G.cells.length;t++){
-  const r=Math.floor(t/G.cols),c=t%G.cols;if(r+h>rows||c+w>G.cols)continue;
+  const [r,c]=at(t);if(r+h>rows||c+w>G.cols)continue;
   let ok=true;for(let y=0;y<h&&ok;y++)for(let x=0;x<w;x++)if(!free((r+y)*G.cols+c+x)){ok=false;break}
   if(!ok)continue;
-  const inside=wr>=r&&wr<r+h&&wc>=c&&wc<c+w,d=(inside?0:1000)+Math.abs(r-wr)+Math.abs(c-wc);
+  let inside;
+  if(K0){const kw=K0.w||1,kh=K0.h||1;inside=wr>=r&&wc>=c&&wr+kh<=r+h&&wc+kw<=c+w}
+  else inside=wr>=r&&wr<r+h&&wc>=c&&wc<c+w;
+  if(!inside&&!opt.anywhere)continue;
+  const pref=opt.pref||(K0?[K0.w||1,K0.h||1]:[2,1]),turned=(w>=h)!==(pref[0]>=pref[1])?.5:0;
+  const d=(inside?0:1000)+Math.abs(r-wr)+Math.abs(c-wc)+turned;
   if(!best||d<best.d)best={t,w,h,d};
  }
  return best;
@@ -229,7 +239,9 @@ function vaultPlan(G,src,dst){
  dst=ownerOf(G,dst);if(src===dst)return null;
  const f=front(G),v=src==='counter'?f.amt:G.cells[src].v,merged=!!G.cells[dst],nv=merged?G.cells[dst].v+v:v;
  const ignore=[];if(merged)ignore.push(dst);if(typeof src==='number')ignore.push(src);
- const p=fitAt(G,nv,dst,ignore);return p&&{t:p.t,w:p.w,h:p.h,nv,merged,dst};
+ const D=G.cells[dst],S=typeof src==='number'?G.cells[src]:null;
+ const p=fitAt(G,nv,dst,ignore,merged?{keep:{t:dst,w:D.w||1,h:D.h||1}}:{pref:S?[S.w||1,S.h||1]:null});
+ return p&&{t:p.t,w:p.w,h:p.h,nv,merged,dst};
 }
 function setLump(G,t,v,w,h){G.cells[t]=w*h>1?{v,w,h}:{v}}
 const SIZES=[[3,2],[3,3],[4,3],[4,4],[5,4],[5,5]]; // vault [columns, rows] at each space level
@@ -489,7 +501,7 @@ function moveRest(G,src,dst,f){
 // handed straight to them instead.
 function splitPlan(G,i){ // shrink lump i to its first half, then find room for the second
  const c=G.cells[i],v=c.v,a=Math.ceil(v/2),[w,h]=FP(a),keep=G.cells[i];
- setLump(G,i,a,w,h);const p=fitAt(G,v-a,i,[]);G.cells[i]=keep;return {a,b:v-a,w,h,p};
+ setLump(G,i,a,w,h);const p=fitAt(G,v-a,i,[],{anywhere:true});G.cells[i]=keep;return {a,b:v-a,w,h,p};
 }
 function canSplit(G,i){return working(G)&&G.splits>0&&!!G.cells[i]&&G.cells[i].v>=2&&(!!splitPlan(G,i).p||paying(front(G)))}
 function nearestEmpty(G,i){
@@ -507,7 +519,7 @@ function split(G,i){
 function takeBack(G){
  for(const x of G.tray){
   if(x.from==='reserve'){G.cash+=x.v+x.fee;G.total.pullFees-=x.fee;G.held-=x.v;if(x.pull!==false)G.pulls++;continue}
-  const p=fitAt(G,x.v,x.from,[]);
+  const p=fitAt(G,x.v,x.from,[],{anywhere:true});
   if(p)setLump(G,p.t,x.v,p.w,p.h);
   else{const e=firstFree(G),o=ownerOf(G,x.from);if(e>=0)G.cells[e]={v:x.v};else G.cells[o].v+=x.v} // rare: squeezed
  }
@@ -581,6 +593,7 @@ function floatAt(el,text,color){
 // ---- rendering ----
 // The fee the reserve would charge to pay what's still owed: the daily payment, or an emergency one.
 function resFee(need){return G.pulls>0&&G.cash>=need+E.pullFee(need)?E.pullFee(need):E.emergFee(need)}
+let queueOpen=false; // a long queue shown in full
 function noRoom(src,t){ // explain a vault move refused for lack of space
  const f=E.front(G),v=src==='counter'?(f&&f.amt):typeof src==='number'&&G.cells[src]?G.cells[src].v:null;if(v==null)return;
  const o=E.ownerOf(G,t),nv=G.cells[o]&&o!==src?G.cells[o].v+v:v,n=E.fpSize(nv);
@@ -619,13 +632,14 @@ function render(){
  $('vSum').innerHTML='· '+money(E.vaultSum(G))+' held, '+money(E.owed(G))+' owed'+(G.held>0?' (£'+G.held+' spare)':G.held<0?' <b style="color:var(--red)">(£'+(-G.held)+' short)</b>':'');
  // queue (everyone behind the counter)
  const Q=$('queue');Q.innerHTML='';
- const behind=G.queue.slice(1),showN=behind.length>9?7:behind.length; // a long queue: the first few, then a count
+ const behind=G.queue.slice(1),showN=behind.length>9&&!queueOpen?7:behind.length; // a long queue: the first few, then a count (tap it for everyone)
  behind.slice(0,showN).forEach(c=>{
   const d=document.createElement('div');d.className='qc';
   d.innerHTML='<div class="f">'+c.face+'</div><div class="k '+(c.type==='wd'?'wd':'dep')+'">'+(c.type==='wd'?'↑ ':'↓ ')+money(c.amt)+'</div>'+(c.type==='dep'?'<div class="bk">'+dueShort(c.due)+'</div>':'');
   Q.appendChild(d);
  });
- if(behind.length>showN){const rest=behind.slice(showN),d=document.createElement('div');d.className='qc more';const nd=rest.filter(c=>c.type==='dep').length,nw=rest.length-nd;d.innerHTML='<div class="f">+'+rest.length+'</div><div class="k" style="color:var(--muted)">'+[nw?'↑'+nw:'',nd?'↓'+nd:''].filter(Boolean).join(' ')+'</div>';d.title=rest.map(c=>c.name+' '+money(c.amt)).join(', ');Q.appendChild(d)}
+ if(behind.length>9&&queueOpen){const d=document.createElement('button');d.className='qc more';d.innerHTML='<div class="f">−</div><div class="k" style="color:var(--muted)">show less</div>';d.title='Show fewer';d.onclick=e=>{e.stopPropagation();queueOpen=false;render()};Q.appendChild(d)}
+ if(behind.length>showN){const rest=behind.slice(showN),d=document.createElement('button');d.className='qc more';d.onclick=e=>{e.stopPropagation();queueOpen=true;render()};const nd=rest.filter(c=>c.type==='dep').length,nw=rest.length-nd;d.innerHTML='<div class="f">+'+rest.length+'</div><div class="k" style="color:var(--muted)">'+[nw?'↑'+nw:'',nd?'↓'+nd:''].filter(Boolean).join(' ')+'</div>';d.title='Show everyone';d.setAttribute('aria-label','Show all '+behind.length+' waiting');Q.appendChild(d)}
  if(G.queue.length<2)Q.innerHTML='<span style="color:var(--muted);font-size:14px;align-self:center">'+(G.queue.length?'Nobody else waiting':'')+'</span>';
  // counter
  const C=$('counter');C.innerHTML='';C.className='counter';C.dataset.target='counter';
@@ -664,7 +678,7 @@ function render(){
    C.appendChild(tr);
    if(cur!=null&&E.canMove(G,cur,'counter'))C.classList.add('target');
   }else{
-   const l=lumpEl(f.amt,{cls:(f.type==='int'?'int ':'')+(cur==='counter'?'sel ':'')+(E.fpSize(f.amt)>1?'fp'+E.fpSize(f.amt):'')});l.dataset.src='counter';l.setAttribute('role','button');
+   const l=lumpEl(f.amt,{cls:(f.type==='int'?'int ':'')+(cur==='counter'?'sel ':'')});l.dataset.src='counter';{const [W,H]=E.FP(f.amt);if(W*H>1){l.style.width='calc('+W+' * var(--u) + '+(W-1)*8+'px)';l.style.height='calc('+H+' * var(--u) + '+(H-1)*8+'px)'}}l.setAttribute('role','button');
    C.appendChild(l);
    if(f.type==='dep'){const b=document.createElement('button');b.className='ghost';b.style.cssText='min-height:36px;align-self:center;font-size:14px';
     const rc=E.rejectCost(G,f);b.textContent='Turn away (−1 ★, '+(rc?'−'+money(rc)+' goodwill':'no fee')+')';b.disabled=rc>G.cash;b.onclick=e=>{e.stopPropagation();doing(()=>E.reject(G))};C.appendChild(b)}
@@ -875,7 +889,7 @@ document.addEventListener('pointerdown',e=>{
 window.addEventListener('pointermove',e=>{
  if(!drag||e.pointerId!==drag.id)return;
  if(!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>8){
-  drag.moved=true;const g=drag.el.cloneNode(true);g.classList.remove('sel','pop');g.classList.add('ghost');g.style.width=g.style.height='';{const v=drag.src==='counter'?E.front(G).amt:typeof drag.src==='number'&&G.cells[drag.src]?G.cells[drag.src].v:0,n=E.fpSize(v);if(n>1)g.classList.add('fp'+n)}document.body.appendChild(g);drag.ghost=g;drag.el.style.opacity=.3;
+  drag.moved=true;const g=drag.el.cloneNode(true);g.classList.remove('sel','pop');g.classList.add('ghost');g.style.width=g.style.height='';{const v=drag.src==='counter'?E.front(G).amt:typeof drag.src==='number'&&G.cells[drag.src]?G.cells[drag.src].v:0,[W,H]=E.FP(v);if(W*H>1){g.style.width=(W*60+(W-1)*6)+'px';g.style.height=(H*60+(H-1)*6)+'px'}}document.body.appendChild(g);drag.ghost=g;drag.el.style.opacity=.3;
   sel=drag.src;markTargets(drag.src);
  }
  if(drag.moved){
@@ -912,7 +926,7 @@ function endDrag(e,cancel){
  // a tap on a lump
  if(splitMode&&typeof d.src==='number'){splitMode=false;if(!doing(()=>E.split(G,d.src))){floatAt(d.el,'Can\'t split that','#c8323a');render()}return}
  const cur=selectable(),f=E.front(G);
- if(cur!=null&&cur!==d.src&&E.canMove(G,cur,d.src)&&typeof d.src==='number'){act(cur,d.src);return}
+ if(cur!=null&&cur!==d.src&&typeof d.src==='number'){if(E.canMove(G,cur,d.src)){act(cur,d.src);return}if(cur==='counter'){noRoom(cur,d.src);return}}
  // while someone is collecting, a tap hands the lump straight over (drag to merge)
  if(f&&f.type==='wd'&&(d.src==='reserve'||cur==null&&typeof d.src==='number')){act(d.src,'counter');return}
  // a tap on the deposit (or interest) at the counter puts it in the first empty space

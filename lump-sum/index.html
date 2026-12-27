@@ -38,6 +38,7 @@ h1 b{color:var(--gold);font-weight:700}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px}
 .panel h2{font:700 18px/1.2 Fredoka,sans-serif;margin:0 0 8px;color:var(--muted)}
 /* queue */
+.qc.more{box-shadow:none;background:none;border:2px dashed #c9bfa8;border-radius:10px;padding:2px 6px;min-height:0;cursor:pointer;font:inherit;color:inherit}
 .qc.more .f{font:700 18px/1.4 Fredoka,sans-serif;color:var(--muted)}
 .queue{display:flex;flex-wrap:wrap;gap:6px 4px;min-height:58px;align-items:flex-end}
 .qc{flex:0 0 52px;text-align:center;font-size:12px;line-height:1.1}
@@ -531,6 +532,7 @@ function floatAt(el,text,color){
 // ---- rendering ----
 // The fee the reserve would charge to pay what's still owed: the daily payment, or an emergency one.
 function resFee(need){return G.pulls>0&&G.cash>=need+E.pullFee(need)?E.pullFee(need):E.emergFee(need)}
+let queueOpen=false; // a long queue shown in full
 function lumpEl(v,opts){
  const d=document.createElement('div');d.className='lump t'+E.tier(v)+(opts&&opts.cls?' '+opts.cls:'');
  const r=E.rate(v,G?G.up.rates:0),x=v*r/100; // what this lump earns a day
@@ -561,13 +563,14 @@ function render(){
  $('vSum').innerHTML='· '+money(E.vaultSum(G))+' held, '+money(E.owed(G))+' owed'+(G.held>0?' (£'+G.held+' spare)':G.held<0?' <b style="color:var(--red)">(£'+(-G.held)+' short)</b>':'');
  // queue (everyone behind the counter)
  const Q=$('queue');Q.innerHTML='';
- const behind=G.queue.slice(1),showN=behind.length>9?7:behind.length; // a long queue: the first few, then a count
+ const behind=G.queue.slice(1),showN=behind.length>9&&!queueOpen?7:behind.length; // a long queue: the first few, then a count (tap it for everyone)
  behind.slice(0,showN).forEach(c=>{
   const d=document.createElement('div');d.className='qc';
   d.innerHTML='<div class="f">'+c.face+'</div><div class="k '+(c.type==='wd'?'wd':'dep')+'">'+(c.type==='wd'?'↑ ':'↓ ')+money(c.amt)+'</div>'+(c.type==='dep'?'<div class="bk">'+dueShort(c.due)+'</div>':'');
   Q.appendChild(d);
  });
- if(behind.length>showN){const rest=behind.slice(showN),d=document.createElement('div');d.className='qc more';const nd=rest.filter(c=>c.type==='dep').length,nw=rest.length-nd;d.innerHTML='<div class="f">+'+rest.length+'</div><div class="k" style="color:var(--muted)">'+[nw?'↑'+nw:'',nd?'↓'+nd:''].filter(Boolean).join(' ')+'</div>';d.title=rest.map(c=>c.name+' '+money(c.amt)).join(', ');Q.appendChild(d)}
+ if(behind.length>9&&queueOpen){const d=document.createElement('button');d.className='qc more';d.innerHTML='<div class="f">−</div><div class="k" style="color:var(--muted)">show less</div>';d.title='Show fewer';d.onclick=e=>{e.stopPropagation();queueOpen=false;render()};Q.appendChild(d)}
+ if(behind.length>showN){const rest=behind.slice(showN),d=document.createElement('button');d.className='qc more';d.onclick=e=>{e.stopPropagation();queueOpen=true;render()};const nd=rest.filter(c=>c.type==='dep').length,nw=rest.length-nd;d.innerHTML='<div class="f">+'+rest.length+'</div><div class="k" style="color:var(--muted)">'+[nw?'↑'+nw:'',nd?'↓'+nd:''].filter(Boolean).join(' ')+'</div>';d.title='Show everyone';d.setAttribute('aria-label','Show all '+behind.length+' waiting');Q.appendChild(d)}
  if(G.queue.length<2)Q.innerHTML='<span style="color:var(--muted);font-size:14px;align-self:center">'+(G.queue.length?'Nobody else waiting':'')+'</span>';
  // counter
  const C=$('counter');C.innerHTML='';C.className='counter';C.dataset.target='counter';

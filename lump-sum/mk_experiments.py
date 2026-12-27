@@ -22,9 +22,11 @@ def build(scale):
     rep("del(k){try{localStorage.removeItem('ls-'+k)","del(k){try{localStorage.removeItem('ls-"+('fps' if scale else 'fp')+"-'+k)")
 
     # ---------- engine: footprints ----------
-    rep("const SIZES=[[3,2],[3,3],[4,3],[4,4],[5,4],[5,5]];","""// EXPERIMENT: big lumps take more room. From £200 a lump fills 2 spaces (side by side or one above the
-// other), from £1,000 a 2x2 block. A lump is stored at the top-left space of its block, with its shape (w, h).
-const FP=v=>v>=1000?[2,2]:v>=200?[2,1]:[1,1];
+    rep("const SIZES=[[3,2],[3,3],[4,3],[4,4],[5,4],[5,5]];","""// EXPERIMENT: big lumps take more room: from £200 a lump fills 2 spaces (side by side or stacked), from
+// £1,000 a 2x2 block, from £2,000 3x2, from £4,000 3x3. A lump is stored at the top-left space of its block,
+// with its shape (w, h). Lumps never move or turn by themselves: one grows outwards from where it sits,
+// and if there's no room there it can't grow.
+const FP=v=>v>=4000?[3,3]:v>=2000?[3,2]:v>=1000?[2,2]:v>=200?[2,1]:[1,1];
 const fpSize=v=>{const [a,b]=FP(v);return a*b};
 function owners(G){ // for each space, the index of the lump covering it, or -1
  const n=G.cells.length,rows=n/G.cols,o=Array(n).fill(-1);
@@ -34,17 +36,26 @@ function owners(G){ // for each space, the index of the lump covering it, or -1
 }
 const firstFree=G=>owners(G).indexOf(-1);
 const ownerOf=(G,i)=>{const o=owners(G)[i];return o<0?i:o}; // a space resolves to the lump covering it
-// Where a lump worth v would go: a block containing space `want` if there is one, else the nearest block
-// that fits, treating the lumps in `ignore` as gone. Returns {t,w,h} or null.
-function fitAt(G,v,want,ignore){
- const [a,b]=FP(v),shapes=a===b?[[a,b]]:[[a,b],[b,a]],rows=G.cells.length/G.cols,o=owners(G);
- const free=j=>o[j]<0||ignore.includes(o[j]);
- const wr=Math.floor(want/G.cols),wc=want%G.cols;let best=null;
+// Where a lump worth v would go, treating the lumps in `ignore` as gone. Returns {t,w,h} or null.
+//  opt.keep {t,w,h}: the block of a lump that's growing. The same size keeps it exactly; bigger must contain it.
+//  otherwise the block must contain space `want` (opt.anywhere: or else the nearest free block, for a split's half).
+//  opt.pref [w,h]: the shape to prefer (a lump being moved keeps its way round if it can).
+function fitAt(G,v,want,ignore,opt){
+ opt=opt||{};const [a,b]=FP(v),rows=G.cells.length/G.cols,o=owners(G),K0=opt.keep;
+ if(K0&&(K0.w||1)*(K0.h||1)===a*b)return {t:K0.t,w:K0.w||1,h:K0.h||1};
+ const shapes=a===b?[[a,b]]:[[a,b],[b,a]],free=j=>o[j]<0||ignore.includes(o[j]);
+ const at=t=>[Math.floor(t/G.cols),t%G.cols];
+ const [wr,wc]=at(K0?K0.t:want);let best=null;
  for(const [w,h] of shapes)for(let t=0;t<G.cells.length;t++){
-  const r=Math.floor(t/G.cols),c=t%G.cols;if(r+h>rows||c+w>G.cols)continue;
+  const [r,c]=at(t);if(r+h>rows||c+w>G.cols)continue;
   let ok=true;for(let y=0;y<h&&ok;y++)for(let x=0;x<w;x++)if(!free((r+y)*G.cols+c+x)){ok=false;break}
   if(!ok)continue;
-  const inside=wr>=r&&wr<r+h&&wc>=c&&wc<c+w,d=(inside?0:1000)+Math.abs(r-wr)+Math.abs(c-wc);
+  let inside;
+  if(K0){const kw=K0.w||1,kh=K0.h||1;inside=wr>=r&&wc>=c&&wr+kh<=r+h&&wc+kw<=c+w}
+  else inside=wr>=r&&wr<r+h&&wc>=c&&wc<c+w;
+  if(!inside&&!opt.anywhere)continue;
+  const pref=opt.pref||(K0?[K0.w||1,K0.h||1]:[2,1]),turned=(w>=h)!==(pref[0]>=pref[1])?.5:0;
+  const d=(inside?0:1000)+Math.abs(r-wr)+Math.abs(c-wc)+turned;
   if(!best||d<best.d)best={t,w,h,d};
  }
  return best;
@@ -54,7 +65,9 @@ function vaultPlan(G,src,dst){
  dst=ownerOf(G,dst);if(src===dst)return null;
  const f=front(G),v=src==='counter'?f.amt:G.cells[src].v,merged=!!G.cells[dst],nv=merged?G.cells[dst].v+v:v;
  const ignore=[];if(merged)ignore.push(dst);if(typeof src==='number')ignore.push(src);
- const p=fitAt(G,nv,dst,ignore);return p&&{t:p.t,w:p.w,h:p.h,nv,merged,dst};
+ const D=G.cells[dst],S=typeof src==='number'?G.cells[src]:null;
+ const p=fitAt(G,nv,dst,ignore,merged?{keep:{t:dst,w:D.w||1,h:D.h||1}}:{pref:S?[S.w||1,S.h||1]:null});
+ return p&&{t:p.t,w:p.w,h:p.h,nv,merged,dst};
 }
 function setLump(G,t,v,w,h){G.cells[t]=w*h>1?{v,w,h}:{v}}
 const SIZES=[[3,2],[3,3],[4,3],[4,4],[5,4],[5,5]];""")
@@ -78,7 +91,7 @@ const SIZES=[[3,2],[3,3],[4,3],[4,4],[5,4],[5,5]];""")
     rep("function canSplit(G,i){return working(G)&&G.splits>0&&!!G.cells[i]&&G.cells[i].v>=2&&(G.cells.indexOf(null)>=0||paying(front(G)))}",
         """function splitPlan(G,i){ // shrink lump i to its first half, then find room for the second
  const c=G.cells[i],v=c.v,a=Math.ceil(v/2),[w,h]=FP(a),keep=G.cells[i];
- setLump(G,i,a,w,h);const p=fitAt(G,v-a,i,[]);G.cells[i]=keep;return {a,b:v-a,w,h,p};
+ setLump(G,i,a,w,h);const p=fitAt(G,v-a,i,[],{anywhere:true});G.cells[i]=keep;return {a,b:v-a,w,h,p};
 }
 function canSplit(G,i){return working(G)&&G.splits>0&&!!G.cells[i]&&G.cells[i].v>=2&&(!!splitPlan(G,i).p||paying(front(G)))}""")
     rep(""" const v=G.cells[i].v,a=Math.ceil(v/2),e=nearestEmpty(G,i);
@@ -91,7 +104,7 @@ function canSplit(G,i){return working(G)&&G.splits>0&&!!G.cells[i]&&G.cells[i].v
     # take back: put lumps back where they fit
     rep("""  if(!G.cells[x.from])G.cells[x.from]={v:x.v};
   else{const e=G.cells.indexOf(null);if(e>=0)G.cells[e]={v:x.v};else G.cells[x.from].v+=x.v}""",
-        """  const p=fitAt(G,x.v,x.from,[]);
+        """  const p=fitAt(G,x.v,x.from,[],{anywhere:true});
   if(p)setLump(G,p.t,x.v,p.w,p.h);
   else{const e=firstFree(G),o=ownerOf(G,x.from);if(e>=0)G.cells[e]={v:x.v};else G.cells[o].v+=x.v} // rare: squeezed""")
 
@@ -131,20 +144,20 @@ function lumpEl(v,opts){""")
     rep("$('vault').addEventListener('click',e=>{\n if(swallowed()||e.target.closest('[data-src]'))return;const c=e.target.closest('[data-cell]');if(!c)return;\n const cur=selectable();if(cur!=null)act(cur,+c.dataset.cell);",
         "$('vault').addEventListener('click',e=>{\n if(swallowed()||e.target.closest('[data-src]'))return;const c=e.target.closest('[data-cell]');if(!c)return;\n const cur=selectable();if(cur!=null&&!act(cur,+c.dataset.cell))noRoom(cur,+c.dataset.cell);")
     # an incoming payment (deposit or interest) at the counter, and a dragged lump, show their real shape
-    rep(".vrow{display:flex;",""".counter .lump.fp2{width:160px}.counter .lump.fp4{width:160px;height:160px}
-.lump.ghost.fp2{width:132px}.lump.ghost.fp4{width:132px;height:132px}
-@media(max-width:760px){.counter .lump.fp2{width:130px}.counter .lump.fp4{width:130px;height:130px}}
+    rep(".vrow{display:flex;",""".counter{--u:76px}@media(max-width:760px){.counter{--u:62px}}
 .fpnote{font-size:12px;color:var(--muted);align-self:center}
 .vrow{display:flex;""")
     rep("   const l=lumpEl(f.amt,{cls:(f.type==='int'?'int ':'')+(cur==='counter'?'sel':'')});l.dataset.src='counter';",
-        "   const l=lumpEl(f.amt,{cls:(f.type==='int'?'int ':'')+(cur==='counter'?'sel ':'')+(E.fpSize(f.amt)>1?'fp'+E.fpSize(f.amt):'')});l.dataset.src='counter';")
+        "   const l=lumpEl(f.amt,{cls:(f.type==='int'?'int ':'')+(cur==='counter'?'sel ':'')});l.dataset.src='counter';{const [W,H]=E.FP(f.amt);if(W*H>1){l.style.width='calc('+W+' * var(--u) + '+(W-1)*8+'px)';l.style.height='calc('+H+' * var(--u) + '+(H-1)*8+'px)'}}")
     rep("g.classList.remove('sel','pop');g.classList.add('ghost');",
-        "g.classList.remove('sel','pop');g.classList.add('ghost');g.style.width=g.style.height='';{const v=drag.src==='counter'?E.front(G).amt:typeof drag.src==='number'&&G.cells[drag.src]?G.cells[drag.src].v:0,n=E.fpSize(v);if(n>1)g.classList.add('fp'+n)}")
+        "g.classList.remove('sel','pop');g.classList.add('ghost');g.style.width=g.style.height='';{const v=drag.src==='counter'?E.front(G).amt:typeof drag.src==='number'&&G.cells[drag.src]?G.cells[drag.src].v:0,[W,H]=E.FP(v);if(W*H>1){g.style.width=(W*60+(W-1)*6)+'px';g.style.height=(H*60+(H-1)*6)+'px'}}")
     # the "No room" message, short enough for a phone
     rep("if(n>1)floatAt($('vault'),'No room: a '+money(nv)+' lump needs '+(n===4?'a 2×2 block':'2 spaces side by side'),'#c8323a');",
         "if(n>1)floatAt($('vault'),'No room: '+money(nv)+' needs '+(n===4?'a 2×2 block':'2 spaces'),'#c8323a');")
+    rep(" if(cur!=null&&cur!==d.src&&E.canMove(G,cur,d.src)&&typeof d.src==='number'){act(cur,d.src);return}",
+        " if(cur!=null&&cur!==d.src&&typeof d.src==='number'){if(E.canMove(G,cur,d.src)){act(cur,d.src);return}if(cur==='counter'){noRoom(cur,d.src);return}}")
     # rates strip / help
-    rep("  <li>Bigger lumps earn more interest each day","  <li><b>Experiment:</b> big lumps take more room. From £200 a lump fills 2 spaces, and from £1,000 a 2×2 block. If there's no room for it to grow, you can't merge into it."+(" Also, customers grow with your bank: as the bank's worth passes £200, £600 and £1,500, deposits are ×2, ×3 and ×5." if scale else "")+"</li>\n  <li>Bigger lumps earn more interest each day")
+    rep("  <li>Bigger lumps earn more interest each day","  <li><b>Experiment:</b> big lumps take more room. From £200 a lump fills 2 spaces, from £1,000 a 2×2 block, from £2,000 3×2 and from £4,000 3×3. Lumps grow outwards from where they sit and never move by themselves: if there's no room around a lump for it to grow, you can't merge into it."+(" Also, customers grow with your bank: as the bank's worth passes £200, £600 and £1,500, deposits are ×2, ×3 and ×5." if scale else "")+"</li>\n  <li>Bigger lumps earn more interest each day")
     if scale:
         rep("<span>Reputation</span>","<span>Reputation</span>") if "<span>Reputation</span>" in s else None
     return s
