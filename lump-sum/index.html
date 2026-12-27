@@ -69,6 +69,8 @@ h1 b{color:var(--gold);font-weight:700}
 .lump .tag{position:absolute;top:-7px;left:50%;transform:translateX(-50%);white-space:nowrap;font:800 10px/1 Nunito,sans-serif;padding:3px 5px;border-radius:6px;color:#fff;background:var(--grn);box-shadow:0 1px 2px #0005;max-width:110%;overflow:hidden;text-overflow:ellipsis}
 .lump.need{box-shadow:0 0 0 3px var(--grn),inset 0 -6px 0 #0002}.lump.need-over{box-shadow:0 0 0 3px var(--red),inset 0 -6px 0 #0002}.lump.need-over .tag{background:var(--red)}
 .lump.best{outline:3px dashed #2a1d07aa;outline-offset:-7px}
+.lump.int{background:radial-gradient(circle at 35% 30%,#ffe58a,#f4c84a 55%,#d9a520);outline:3px dotted #fff9;outline-offset:-6px}
+.reserve.target .box{box-shadow:inset 0 3px 8px #0006,0 0 0 3px var(--gold)}.reserve.over .box{background:#a5843f}
 .fit{flex-basis:100%;font-size:13px;color:var(--grn);font-weight:700}.fit.bad{color:var(--red)}.fit b{font-weight:900}
 .prev{position:fixed;z-index:51;pointer-events:none;transform:translate(-50%,-160%);font:800 13px/1 Nunito,sans-serif;padding:5px 8px;border-radius:8px;color:#fff;white-space:nowrap;box-shadow:0 2px 6px #0005}
 .lump.sel{box-shadow:0 0 0 4px var(--gold),0 6px 14px #0006;transform:scale(1.06)}
@@ -137,7 +139,7 @@ h1 b{color:var(--gold);font-weight:700}
  <div class="panel"><h3>How to play</h3><ul>
   <li>You run a bank for four weeks of five days, starting with a tiny 2×2 vault and £50 of the bank's own money in reserve.</li>
   <li>Customers queue at your counter. Depositors hand you a lump of money, and pay a 5% account fee (at least £1) into the bank's reserve: put the lump in an empty vault space, or drop it on another lump to merge them. The whole day's queue is there each morning, so you can plan ahead.</li>
-  <li>Bigger lumps earn more interest each day (the rates are under the vault). Interest goes into the bank's reserve at closing time, on the lumps you have then.</li>
+  <li>Bigger lumps earn more interest each day (the rates are under the vault). Interest is worked out when you close, on the lumps you have then, and arrives at the counter as a gold lump. Drop it on the reserve to spend it, or put it in the vault: there it's the bank's own money, so it earns interest too (compound interest!), and it covers later overpays first. Money in the vault can't be spent in the shop.</li>
   <li>Every depositor tells you which day they'll be back (it's under them in the queue). When they come, hand them lumps worth at least what they put in. You can't split a lump, so anything over is <b>lost</b>: the reserve pays it, as a change lump that keeps the vault covering everyone else. The counter shows the closest payment the vault can make (dotted lumps), and dragging a lump over the counter shows what it would cost.</li>
   <li>When everyone's been served you can rearrange the vault before closing. Tags show which lumps tomorrow's collectors would take as it stands: green is exact, red means you'd overpay.</li>
   <li>After each week the <b>upgrade shop</b> opens. Spend the reserve on more vault space (each level brings another depositor a day, and bigger deposits), better rates, advertising (more depositors) or a change machine (split lumps in half).</li>
@@ -242,7 +244,7 @@ function freshName(G){
  return pick(G.R,NAMES)+' '+G.nextId;
 }
 function startDay(G){
- G.day++;G.phase='open';G.splits=G.up.change;G.pulls=K.PULLS;G.today={interest:0,over:0,served:0,rejected:0,regained:false,fees:0};
+ G.day++;G.phase='open';G.closing=false;G.splits=G.up.change;G.pulls=K.PULLS;G.today={interest:0,over:0,served:0,rejected:0,regained:false,fees:0};
  const S=[],w=weekOf(G.day);
  // The very last day is for collections only: everyone still owed comes back for their money.
  for(let i=0,n=isLast(G)?0:depositsOn(G);i<n;i++){
@@ -254,9 +256,19 @@ function startDay(G){
  for(let i=S.length-1;i>0;i--){const j=Math.floor(G.R()*(i+1));[S[i],S[j]]=[S[j],S[i]]}
  G.queue=S;
 }
+// (closing is above)
 // Nothing happens on its own now (the vault always covers what's owed); kept so callers can check after each change.
 function step(G){}
-function closeDay(G){if(G.phase==='open'&&!G.queue.length)endDay(G)}
+// Closing works out the day's interest and brings it to the counter as a lump. The player puts it in the
+// reserve (spendable) or the vault (where, as the bank's own money, it earns interest too). Then the day ends.
+function closeDay(G){
+ if(G.phase!=='open'||G.queue.length)return;
+ if(isLast(G)||G.closing)return endDay(G); // no interest after the last day
+ const r=dailyRate(G)+G.carry,whole=Math.floor(r);
+ G.carry=r-whole;G.today.interest=whole;G.total.interest+=whole;G.closing=true;
+ if(whole>0){G.queue.push({type:'int',name:'Interest',face:'💰',amt:whole});G.ev.push({k:'interestDue',amt:whole})}
+ else endDay(G);
+}
 // Turn away the depositor at the counter: costs a reputation star. No stars left and the bank is shut down.
 function reject(G){
  const f=front(G);if(G.phase!=='open'||!f||f.type!=='dep')return false;
@@ -266,9 +278,8 @@ function reject(G){
 }
 function endDay(G){
  // No interest after the last day: the run ends when its queue is served, so a final merge-everything earns nothing.
+ G.closing=false;
  if(isLast(G)){G.phase='done';G.ev.push({k:'close'});return}
- const r=dailyRate(G)+G.carry,whole=Math.floor(r);
- G.carry=r-whole;G.today.interest=whole;G.total.interest+=whole;G.cash+=whole;
  if(!G.today.rejected&&G.rep<K.REP){G.rep++;G.today.regained=true} // a day with nobody turned away wins a star back
  G.phase='closed';G.today.weekEnd=G.day%K.DPW===0;
  G.ev.push({k:'close'});
@@ -311,7 +322,7 @@ const paying=f=>f&&f.type==='wd';
 function canMove(G,src,dst){
  if(!working(G)||src===dst)return false;
  const f=front(G);
- if(src==='counter'){if(!f||paying(f))return false;return typeof dst==='number'}
+ if(src==='counter'){if(!f||paying(f))return false;return typeof dst==='number'||dst==='reserve'&&f.type==='int'}
  // the reserve pays a collector whatever is still owed, once a day, if it can cover it
  if(src==='reserve'){if(dst!=='counter'||!paying(f)||G.pulls<1)return false;const x=f.amt-traySum(G);return G.cash>=x+pullFee(x)}
  if(!G.cells[src])return false;
@@ -340,10 +351,17 @@ function move(G,src,dst){
   }
   return true;
  }
+ if(dst==='reserve'){ // interest into the reserve
+  G.queue.shift();G.cash+=f.amt;G.ev.push({k:'interest',to:'reserve',amt:f.amt});
+  if(G.closing)endDay(G);return true;
+ }
  const v=src==='counter'?f.amt:G.cells[src].v;
  const merged=!!G.cells[dst];
  if(merged)G.cells[dst].v+=v;else G.cells[dst]={v};
- if(src==='counter'){
+ if(src==='counter'&&f.type==='int'){ // interest into the vault: the bank's own money, earning interest
+  G.queue.shift();G.held+=v;G.ev.push({k:'interest',to:'vault',dst,merged,amt:v});
+  if(G.closing)endDay(G);
+ }else if(src==='counter'){
   G.queue.shift();G.today.served++;
   G.accounts.push({id:G.nextId++,name:f.name,face:f.face,amt:f.amt,due:f.due});
   const fe=fee(f.amt);G.cash+=fe;G.today.fees+=fe;G.total.fees+=fe;
@@ -423,7 +441,7 @@ function render(){
  // vault
  const V=$('vault');V.innerHTML='';V.style.gridTemplateColumns='repeat('+G.cols+',minmax(0,1fr))';V.style.maxWidth=(G.cols*120)+'px';V.style.minWidth=(G.cols*52)+'px';
  // once everyone's served, show which lumps tomorrow's collectors would take
- const pl=(G.phase==='open'&&!f||G.phase==='shop')&&!E.isLast(G)?E.plan(G):null;
+ const pl=(G.phase==='open'&&(!f||f.type==='int')||G.phase==='shop')&&!E.isLast(G)?E.plan(G):null;
  G.cells.forEach((c,i)=>{
   const cell=document.createElement('div');cell.className='cell';cell.dataset.cell=i;
   if(cur!=null&&E.canMove(G,cur,i))cell.classList.add('target');
@@ -447,14 +465,15 @@ function render(){
  if(G.phase==='shop')shop(C,pl);
  else if(!f){
   const last=E.isLast(G),wk=G.day%K.DPW===0;
-  C.innerHTML=last?'<div class="empty"><p style="margin:0 0 10px">That\'s the last customer served. Time to count up.</p></div>':'<div class="empty"><p style="margin:0 0 10px">Everyone\'s been served. Rearrange the vault for tomorrow, then close up.<br>'+planLine(pl)+'<br>Tonight\'s interest: <b>'+money(E.tonight(G))+'</b>'+'</p></div>';
+  C.innerHTML=last?'<div class="empty"><p style="margin:0 0 10px">That\'s the last customer served. Time to count up.</p></div>':'<div class="empty"><p style="margin:0 0 10px">Everyone\'s been served. Rearrange the vault for tomorrow, then close up.<br>'+planLine(pl)+'<br>Closing pays <b>'+money(E.tonight(G))+'</b> interest, to put in the reserve or the vault.'+'</p></div>';
   const b=document.createElement('button');b.className='gold';b.textContent=last?'See results':wk?'Close for the week':'Close for the day';b.onclick=e=>{e.stopPropagation();newStage(()=>{E.closeDay(G);settle()})};
   C.firstChild.appendChild(b);
  }
  else{
   const top=document.createElement('div');top.className='cust';
   let say;
-  if(f.type==='dep')say=f.name+' wants to <b class="dep">deposit '+money(f.amt)+'</b><small>'+(f.due>K.DAYS?'Back after the run ends':'Back '+dueLong(f.due))+'. Pays a '+money(E.fee(f.amt))+' fee.</small>';
+  if(f.type==='int')say='<b class="dep">Interest: the bank earned '+money(f.amt)+' today</b><small>Drop it on the <b>reserve</b> to spend it, or in the <b>vault</b> to grow it: your own money earns interest there too, but can\'t be spent in the shop.</small>';
+  else if(f.type==='dep')say=f.name+' wants to <b class="dep">deposit '+money(f.amt)+'</b><small>'+(f.due>K.DAYS?'Back after the run ends':'Back '+dueLong(f.due))+'. Pays a '+money(E.fee(f.amt))+' fee.</small>';
   else say=f.name+' is <b class="wd">collecting '+money(f.amt)+'</b><small>Hand over lumps worth at least that.</small>';
   top.innerHTML='<div class="f">'+f.face+'</div><div class="say">'+say+'</div>';
   C.appendChild(top);
@@ -474,7 +493,7 @@ function render(){
    C.appendChild(tr);
    if(cur!=null&&E.canMove(G,cur,'counter'))C.classList.add('target');
   }else{
-   const l=lumpEl(f.amt,{cls:cur==='counter'?'sel':''});l.dataset.src='counter';l.setAttribute('role','button');
+   const l=lumpEl(f.amt,{cls:(f.type==='int'?'int ':'')+(cur==='counter'?'sel':'')});l.dataset.src='counter';l.setAttribute('role','button');
    C.appendChild(l);
    if(f.type==='dep'){const b=document.createElement('button');b.className='ghost';b.style.cssText='min-height:36px;align-self:center;font-size:14px';
     b.textContent='Turn away (−1 ★, no fee)';b.onclick=e=>{e.stopPropagation();doing(()=>E.reject(G))};C.appendChild(b)}
@@ -534,13 +553,14 @@ function tools(){
 function reserve(){
  const R=$('reserve'),f=E.front(G),cs=$('vault').querySelector('.cell');
  if(cs)R.style.setProperty('--cs',cs.getBoundingClientRect().width+'px');
- const can=E.canMove(G,'reserve','counter'),left=G.pulls>0&&G.phase==='open';
+ const can=E.canMove(G,'reserve','counter'),left=G.pulls>0&&G.phase==='open',into=f&&f.type==='int';
+ R.classList.toggle('target',!!into);
  const need=f&&f.type==='wd'?f.amt-E.traySum(G):0;
- R.innerHTML='<div class="box"><div class="cell'+(can?' target':'')+'"><div class="lump'+(G.cash<0?' neg':'')+(left?'':' used')+'" '+(can?'data-src="reserve" role="button" aria-label="Pay £'+need+' from the reserve"':'')+'><b>Reserve</b>'+money(G.cash)+'<small>'+(left?'1 pull today':'used today')+'</small></div></div></div>'+
-  '<div class="sub">'+(can?'<b>Tap or drag</b> to pay the '+money(need)+' still owed ('+money(E.pullFee(need))+' fee)':need&&left?'Not enough to pay '+money(need)+' plus the fee':'The bank\'s own money. Once a day it can pay a collector exactly, for a 10% fee.')+'</div>'+
+ R.innerHTML='<div class="box"><div class="cell'+(can?' target':'')+'"><div class="lump'+(G.cash<0?' neg':'')+(left?'':' used')+'" '+(can?'data-src="reserve" role="button" aria-label="Pay £'+need+' from the reserve"':'')+'><b>Reserve</b>'+money(G.cash)+'<small>'+(G.phase!=='open'||f&&f.type==='int'?'':left?'1 pull today':'used today')+'</small></div></div></div>'+
+  '<div class="sub">'+(into?'<b>Tap or drop</b> the interest here to keep it spendable':can?'<b>Tap or drag</b> to pay the '+money(need)+' still owed ('+money(E.pullFee(need))+' fee)':need&&left?'Not enough to pay '+money(need)+' plus the fee':'The bank\'s own money. Once a day it can pay a collector exactly, for a 10% fee.')+'</div>'+
   (G.held?'<div class="sub">Plus '+money(G.held)+' of the bank\'s in the vault</div>':'')+
   (G.loan?'<div class="sub" style="color:var(--red)">Loan to repay at the end: '+money(G.loan)+'</div>':'')+
-  (G.phase==='open'&&!E.isLast(G)?'<div class="sub">+'+money(E.tonight(G))+' interest tonight</div>':'');
+  (G.phase==='open'&&!E.isLast(G)&&!into?'<div class="sub">+'+money(E.tonight(G))+' interest tonight</div>':'');
 }
 function planLine(pl,when){
  if(!pl||!pl.who.length)return 'Nobody is due back '+(when?'on '+when:'tomorrow')+'.';
@@ -565,8 +585,10 @@ function drain(){
  let changed=false;
  for(const e of G.ev.splice(0)){
   changed=true;
+  if(e.k==='interestDue')tone(1320,.15,'sine',.08);
+  if(e.k==='interest'){if(e.to==='reserve'){SFX.paid();floatAt($('reserve'),'+'+money(e.amt)+' interest','#1f8a55')}else floatAt($('vault'),'+'+money(e.amt)+' interest, earning','#1f8a55')}
   if(e.k==='deposit')floatAt($('reserve'),'+'+money(e.fee)+' fee','#1f8a55');
-  if(e.k==='deposit'||e.k==='merge'||e.k==='move'||e.k==='split'){
+  if(e.k==='deposit'||e.k==='merge'||e.k==='move'||e.k==='split'||e.k==='interest'&&e.to==='vault'){
    (e.merged?SFX.merge:SFX.place)();
    if(e.merged)requestAnimationFrame(()=>{const l=$('vault').children[e.dst]?.firstChild;if(l){l.classList.add('pop')}});
   }
@@ -589,6 +611,7 @@ let drag=null;
 function srcOf(el){const s=el.dataset.src;return s==='counter'||s==='reserve'?s:+s}
 function dstAt(x,y){
  const el=document.elementFromPoint(x,y);if(!el)return null;
+ if(el.closest('#reserve'))return 'reserve';
  const cell=el.closest('[data-cell]');if(cell)return +cell.dataset.cell;
  if(el.closest('#counter'))return 'counter';
  return null;
@@ -629,7 +652,7 @@ window.addEventListener('pointermove',e=>{
   drag.ghost.style.left=e.clientX+'px';drag.ghost.style.top=e.clientY+'px';
   const d=dstAt(e.clientX,e.clientY);
   document.querySelectorAll('.over').forEach(x=>x.classList.remove('over'));
-  if(d!=null&&E.canMove(G,drag.src,d))(d==='counter'?$('counter'):$('vault').children[d]).classList.add('over');
+  if(d!=null&&E.canMove(G,drag.src,d))(d==='counter'?$('counter'):d==='reserve'?$('reserve'):$('vault').children[d]).classList.add('over');
   // over the counter while someone's collecting: say what handing this lump over would do
   let txt=null,col='#1f8a55';const f=E.front(G);
   if(d==='counter'&&E.canMove(G,drag.src,d)&&f&&f.type==='wd'){
@@ -643,6 +666,7 @@ window.addEventListener('pointermove',e=>{
  }
 });
 function markTargets(src){
+ $('reserve').classList.toggle('target',E.canMove(G,src,'reserve'));
  G.cells.forEach((c,i)=>$('vault').children[i].classList.toggle('target',E.canMove(G,src,i)));
  $('counter').classList.toggle('target',E.canMove(G,src,'counter'));
 }
@@ -661,6 +685,7 @@ function endDrag(e,cancel){
  // while someone is collecting, a tap hands the lump straight over (drag to merge)
  if(f&&f.type==='wd'&&(d.src==='reserve'||cur==null&&typeof d.src==='number')){act(d.src,'counter');return}
  // a tap on the deposit (or interest) at the counter puts it in the first empty space
+ if(d.src==='counter'&&f&&f.type==='int'){act('counter','reserve');return}
  if(d.src==='counter'){
   const e=G.cells.indexOf(null);
   if(e>=0)act('counter',e);else{floatAt($('vault'),'Vault full: drop it on a lump to merge','#c8323a');sel='counter';render()}
@@ -675,6 +700,10 @@ let swallow=0;const swallowed=()=>performance.now()-swallow<600&&(swallow=0,true
 $('vault').addEventListener('click',e=>{
  if(swallowed()||e.target.closest('[data-src]'))return;const c=e.target.closest('[data-cell]');if(!c)return;
  const cur=selectable();if(cur!=null)act(cur,+c.dataset.cell);
+});
+$('reserve').addEventListener('click',e=>{
+ if(swallowed()||e.target.closest('[data-src]'))return;
+ const cur=selectable();if(cur!=null&&E.canMove(G,cur,'reserve'))act(cur,'reserve');
 });
 $('counter').addEventListener('click',e=>{
  if(swallowed()||e.target.closest('[data-src]')||e.target.closest('button'))return;
@@ -696,7 +725,7 @@ function hide(){$('ov').hidden=true;delete $('ov').dataset.shown}
 const BEST='best-weeks'; // the four-week game (older saves came from shorter versions)
 function intro(){
  const best=store.get(BEST,null);
- show('<h2>Welcome to the bank</h2><p>You\'re opening a tiny bank with a 2×2 vault and '+money(K.CASH)+' of your own money. Run it for '+K.WEEKS+' weeks and grow the bank\'s reserve as big as you can.</p><ul><li>Every depositor pays a small <b>fee</b>, and you earn <b>interest</b> on what\'s in the vault: <b>merge</b> lumps so they earn more. Both go into your reserve.</li><li>When people come back you <b>can\'t split a lump</b>. Hand over more than they\'re owed and the difference is <b>lost</b>: it comes out of your reserve.</li><li>Once a day the gold <b>reserve</b> square can pay a collector exactly, for a 10% fee.</li><li>After each week, spend the reserve on <b>upgrades</b>: more vault space, better rates, advertising and a change machine.</li><li>If the reserve drops below £0 you get one emergency loan. The second time, the bank is bust.</li></ul>'+(best!=null?'<p>Your best: <b>'+money(best)+'</b></p>':''),[['Open the bank',newGame,'gold']]);
+ show('<h2>Welcome to the bank</h2><p>You\'re opening a tiny bank with a 2×2 vault and '+money(K.CASH)+' of your own money. Run it for '+K.WEEKS+' weeks and grow the bank\'s reserve as big as you can.</p><ul><li>Every depositor pays a small <b>fee</b>, and you earn <b>interest</b> on what\'s in the vault: <b>merge</b> lumps so they earn more. Each night\'s interest arrives as a gold lump: put it in the <b>reserve</b> to spend, or the <b>vault</b> to compound.</li><li>When people come back you <b>can\'t split a lump</b>. Hand over more than they\'re owed and the difference is <b>lost</b>: it comes out of your reserve.</li><li>Once a day the gold <b>reserve</b> square can pay a collector exactly, for a 10% fee.</li><li>After each week, spend the reserve on <b>upgrades</b>: more vault space, better rates, advertising and a change machine.</li><li>If the reserve drops below £0 you get one emergency loan. The second time, the bank is bust.</li></ul>'+(best!=null?'<p>Your best: <b>'+money(best)+'</b></p>':''),[['Open the bank',newGame,'gold']]);
 }
 function newGame(){hist=[];G=E.createGame();sel=null;hide();E.startDay(G);settle()}
 function summary(){
@@ -707,7 +736,7 @@ function summary(){
   (t.regained?'<span>Nobody turned away: reputation</span><b style="color:var(--grn)">+1 ★</b>':'')+
   '<span>Account fees</span><b style="color:var(--grn)">+'+money(t.fees)+'</b>'+
   '<span>Overpaid (from the reserve)</span><b style="color:var(--red)">'+(t.over?'−'+money(t.over):'£0')+'</b>'+
-  '<span>Interest earned overnight</span><b style="color:var(--grn)">+'+money(t.interest)+'</b>'+
+  '<span>Interest earned</span><b style="color:var(--grn)">+'+money(t.interest)+'</b>'+
   '<span class="tot">Reserve</span><b class="tot">'+money(G.cash)+'</b></div>'+
   (G.held?'<p>Plus '+money(G.held)+' of the bank\'s own money in the vault.</p>':'')+
   (wk?'<p>Time to visit the upgrade shop.</p>':'')+

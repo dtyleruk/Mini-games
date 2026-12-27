@@ -17,7 +17,8 @@ function play(seed,keep){
   else if(G.phase==='closed'){if(G.today.weekEnd){E.openShop(G);if(E.canBuy(G,'space')&&G.cash-E.price(G,'space')>=keep)E.buy(G,'space');E.endShop(G)}else E.startDay(G)}
   const f=E.front(G);
   if(!f){E.closeDay(G);continue}
-  if(f.type==='wd'){for(const i of bestPay(G.cells,f.amt))if(E.front(G)===f)E.move(G,i,'counter')}
+  if(f.type==='int'){const e=G.cells.indexOf(null);E.move(G,'counter',G.cash<30||e<0?'reserve':e)}
+  else if(f.type==='wd'){for(const i of bestPay(G.cells,f.amt))if(E.front(G)===f)E.move(G,i,'counter')}
   else{const e=G.cells.indexOf(null);if(e>=0)E.move(G,'counter',e);else{const s=G.cells.map((c,i)=>i).sort((a,b)=>G.cells[a].v-G.cells[b].v);E.move(G,'counter',s[0])}}
   A.strictEqual(E.vaultSum(G)+E.traySum(G)-(G.tray.some(x=>x.from==='reserve')?G.tray.find(x=>x.from==='reserve').v:0),E.owed(G)+G.held,'the vault holds what is owed plus the bank\'s own');
  }
@@ -79,6 +80,14 @@ test('bestPay finds the smallest covering set of lumps',()=>{
  const G=E.createGame(1);E.startDay(G);G.cells=[{v:50},{v:20},{v:20},{v:10}];G.queue=[{type:'wd',name:'A',amt:30,acct:1}];
  A.deepStrictEqual(E.bestPay(G),{cells:[1,3],total:30,over:0,need:30});
  G.cells=[{v:50},{v:20},null,null];G.queue[0].amt=25;A.strictEqual(E.bestPay(G).over,25);
+});
+test('closing brings the interest to the counter: into the reserve, or into the vault where it compounds',()=>{
+ const G=E.createGame(1);E.startDay(G);G.queue=[];G.cells=[{v:100},{v:50},null,null];G.accounts=[{id:1,name:'A',amt:150,due:5}];
+ E.closeDay(G);A.strictEqual(G.phase,'open');const f=E.front(G);A.strictEqual(f.type,'int');A.strictEqual(f.amt,12);
+ A.ok(!E.reject(G),'interest cannot be turned away');
+ A.ok(E.move(G,'counter',0));A.strictEqual(G.cells[0].v,112);A.strictEqual(G.held,12);A.strictEqual(E.profit(G),62);A.strictEqual(G.phase,'closed');
+ E.startDay(G);G.queue=[];E.closeDay(G);A.strictEqual(E.front(G).amt,14,'the bank\'s £12 earns too');
+ A.ok(E.move(G,'counter','reserve'));A.strictEqual(G.cash,64);A.strictEqual(G.phase,'closed');
 });
 test('the shop opens after Friday, sells upgrades from the reserve, and space keeps lumps in place',()=>{
  const G=E.createGame(4);
