@@ -163,8 +163,8 @@ h1 b{color:var(--gold);font-weight:700}
   <li>You run a bank for four weeks of five days, starting with a small 3×2 vault and £50 of the bank's own money in reserve.</li>
   <li>Customers queue at your counter. Depositors hand you a lump of money, and pay a 5% account fee (at least £1) into the bank's reserve: put the lump in an empty vault space, or drop it on another lump to merge them. The whole day's queue is there each morning, so you can plan ahead.</li>
   <li>Big lumps take more room. From £200 a lump fills 2 spaces, from £1,000 a 2×2 block, from £2,000 3×2 and from £4,000 3×3. Lumps grow outwards from where they sit and never move by themselves: if there's no room around a lump for it to grow, you can't merge into it.</li>
-  <li>Bigger lumps earn more interest each day (the rates are under the vault). Interest is worked out when you close, on the lumps you have then, and arrives at the counter as a gold lump. Drop it on the reserve to spend it, or put it in the vault, where it earns interest like any other lump (compound interest!). Money is money: what matters is whether the vault holds at least what you owe. Anything above that is <b>spare</b>, and it covers overpays. To spend vault money, drag a lump onto the reserve. If that leaves the vault <b>short</b> of what you owe, anyone it can't pay back is paid from the reserve in an emergency, for a 20% fee.</li>
-  <li>Every depositor tells you which day they'll be back (it's under them in the queue). When they come, hand them lumps worth at least what they put in. Lumps don't split (unless you buy a change machine), so anything over is <b>lost</b>. It comes out of any spare money in the vault; past that, the vault is <b>short</b> of what you owe, and when someone comes that it can't pay back, the reserve must pay them in an emergency, for a 20% fee. The counter shows the closest payment the vault can make (dotted lumps), and dragging a lump over the counter shows what it would cost.</li>
+  <li>Bigger lumps earn more interest each day (the rates are under the vault). Interest is worked out when you close, on the lumps you have then, and arrives at the counter as a gold lump. Drop it on the reserve to spend it, or put it in the vault, where it earns interest like any other lump (compound interest!). Money is money: what matters is whether the vault holds at least what you owe. Anything above that is <b>spare</b>, and it covers overpays. To spend vault money, drag a lump onto the reserve. If that leaves the vault <b>short</b> of what you owe, anyone it can't pay back has to be paid from the reserve in an emergency, for a 20% fee.</li>
+  <li>Every depositor tells you which day they'll be back (it's under them in the queue). When they come, hand them lumps worth at least what they put in. Lumps don't split (unless you buy a change machine), so anything over is <b>lost</b>. It comes out of any spare money in the vault; past that, the vault is <b>short</b> of what you owe. Whenever the vault can't pay someone exactly, you can have the reserve pay them instead, in an emergency, for a 20% fee (and if the vault can't cover them at all, it must). The counter shows the closest payment the vault can make (dotted lumps), and dragging a lump over the counter shows what it would cost.</li>
   <li>When everyone's been served you can rearrange the vault before closing. Tags show which lumps tomorrow's collectors would take as it stands: green is exact, red means you'd overpay.</li>
   <li>After each week the <b>upgrade shop</b> opens. Spend the reserve on more vault space (each level brings another depositor a day, and bigger deposits), better rates, advertising (more depositors) or a change machine (split lumps in half).</li>
   <li>Don't want a deposit? <b>Turn it away</b>, but you lose the fee and a reputation star (and in the run week, pay them 20% of the deposit in goodwill). A day without turning anyone away wins a star back. Lose all five and the bank is shut down.</li>
@@ -435,8 +435,9 @@ function bestPay(G){
 }
 // ---- moving money ----
 const working=G=>G.phase==='open'||G.phase==='shop';
-// The vault (with what's already been handed over) can't cover the collector at the counter.
-function emergency(G){const f=front(G);return !!f&&paying(f)&&vaultSum(G)+traySum(G)<f.amt}
+// The vault can't pay the collector at the counter exactly (with what's already been handed over): then the
+// reserve may pay them in an emergency, whatever the daily limit, for a 20% fee, instead of you overpaying.
+function emergency(G){const f=front(G);if(!f||!paying(f))return false;const bp=bestPay(G);return !bp||bp.over>0}
 const emergFee=x=>Math.max(1,Math.round(x*K.EMERG_FEE));
 const paying=f=>f&&f.type==='wd';
 // Is a move allowed? src: 'counter' or a cell index. dst: 'counter' or a cell index.
@@ -814,7 +815,7 @@ function reserve(){
   '<button class="rinfo" aria-label="About the reserve" aria-expanded="'+rtip+'">i</button>'+
   (into||can?'<div class="sub"><b>'+(into?'Tap or drop':'Tap')+'</b></div>':'')+
   '<div class="rtip"'+(rtip?'':' hidden')+'>'+[
-   into?'Tap or drop the interest here to keep it spendable.':can?'Tap or drag to pay the '+money(need)+' still owed ('+money(resFee(need))+' fee'+(em&&!G.pulls?', an emergency payment: the vault can\'t cover them':'')+').':need&&left?'Not enough to pay '+money(need)+' plus the fee.':'',
+   into?'Tap or drop the interest here to keep it spendable.':can?'Tap or drag to pay the '+money(need)+' still owed ('+money(resFee(need))+' fee'+(em&&!G.pulls?', an emergency payment: the vault can\'t pay them exactly':'')+').':need&&left?'Not enough to pay '+money(need)+' plus the fee.':'',
    'Money you can spend. '+(E.isLast(G)?'Today':'Once a day')+' it can pay '+(E.isLast(G)?G.pulls+' more collectors':'a collector')+' exactly, for a 10% fee.',
    G.held>0?'Plus '+money(G.held)+' spare in the vault.':G.held<0?'<span style="color:var(--red)">The vault is '+money(-G.held)+' short of what you owe. If it can\'t pay someone, the reserve must, for a 20% fee.</span>':'',
    'Drop a vault lump here to move it into the reserve (to spend in the shop, say).',

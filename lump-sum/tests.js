@@ -52,7 +52,7 @@ test('once a day the reserve pays a collector exactly what is still owed, leavin
  G.queue=[{type:'wd',name:'A',amt:30,acct:1},{type:'wd',name:'B',amt:40,acct:2}];
  E.move(G,0,'counter');A.ok(E.canMove(G,'reserve','counter'));
  E.move(G,'reserve','counter');A.strictEqual(G.cash,39,'£10 plus a £1 fee');A.strictEqual(G.held,10);A.strictEqual(G.today.over,0);A.strictEqual(E.profit(G),49);
- A.ok(!E.canMove(G,'reserve','counter'),'only once a day');
+ A.strictEqual(G.pulls,0,'the daily payment is used');A.ok(E.emergency(G),'£50 can\'t pay £40 exactly');A.ok(E.canMove(G,'reserve','counter'),'so an emergency payment is offered');
  E.move(G,1,'counter'); // £50 for £40: the bank's £10 in the vault covers it
  A.strictEqual(G.held,0);A.strictEqual(G.cash,39);A.strictEqual(E.vaultSum(G),0);
  E.startDay(G);A.strictEqual(G.pulls,1);
@@ -153,6 +153,13 @@ test('Split interest level 2: cut the interest in two, wherever you choose',()=>
  A.ok(!E.cutInterest(G,30));A.ok(E.cutInterest(G,12));A.deepStrictEqual(G.queue.map(q=>q.amt),[12,18]);
  A.ok(!E.cutInterest(G,5),'only one cut: two pieces');
  E.move(G,'counter','reserve');A.strictEqual(G.phase,'open');E.move(G,'counter',1);A.strictEqual(G.phase,'closed');
+});
+test('an emergency payment is offered whenever the vault can\'t pay exactly, not only when it\'s too small',()=>{
+ const G=E.createGame(1);E.startDay(G);G.pulls=0;G.cash=100;G.cells=[{v:1800,w:2,h:2},null,{v:20},null,null,null];G.accounts=[{id:1,name:'A',amt:50,due:1}];
+ G.queue=[{type:'wd',name:'A',amt:50,acct:1}];
+ A.ok(E.emergency(G));A.ok(E.move(G,'reserve','counter'));A.strictEqual(G.cash,40,'£50 plus a £10 fee');A.strictEqual(G.cells[0].v,1800,'the big lump is untouched');
+ G.cells[2]={v:50};G.accounts=[{id:2,name:'B',amt:50,due:1}];G.queue=[{type:'wd',name:'B',amt:50,acct:2}];
+ A.ok(!E.emergency(G),'an exact lump is there');
 });
 test('bestPay finds the smallest covering set of lumps',()=>{
  const G=E.createGame(1);E.startDay(G);G.cells=[{v:50},{v:20},{v:20},{v:10}];G.queue=[{type:'wd',name:'A',amt:30,acct:1}];
