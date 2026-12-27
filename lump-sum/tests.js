@@ -49,22 +49,36 @@ test('once a day the reserve pays a collector exactly what is still owed, leavin
  const G=E.createGame(3);E.startDay(G);G.cells=[{v:20},{v:50},null,null];G.accounts=[{id:1,name:'A',amt:30,due:1},{id:2,name:'B',amt:40,due:4}];
  G.queue=[{type:'wd',name:'A',amt:30,acct:1},{type:'wd',name:'B',amt:40,acct:2}];
  E.move(G,0,'counter');A.ok(E.canMove(G,'reserve','counter'));
- E.move(G,'reserve','counter');A.strictEqual(G.cash,40);A.strictEqual(G.held,10);A.strictEqual(G.today.over,0);A.strictEqual(E.profit(G),50);
+ E.move(G,'reserve','counter');A.strictEqual(G.cash,39,'£10 plus a £1 fee');A.strictEqual(G.held,10);A.strictEqual(G.today.over,0);A.strictEqual(E.profit(G),49);
  A.ok(!E.canMove(G,'reserve','counter'),'only once a day');
  E.move(G,1,'counter'); // £50 for £40: the bank's £10 in the vault covers it
- A.strictEqual(G.held,0);A.strictEqual(G.cash,40);A.strictEqual(E.vaultSum(G),0);
+ A.strictEqual(G.held,0);A.strictEqual(G.cash,39);A.strictEqual(E.vaultSum(G),0);
  E.startDay(G);A.strictEqual(G.pulls,1);
 });
 test('taking back a reserve payment refunds it',()=>{
  const G=E.createGame(3);E.startDay(G);G.cells=[{v:20},null,null,null];G.accounts=[{id:1,name:'A',amt:20,due:1}];
  G.queue=[{type:'wd',name:'A',amt:20,acct:1}];G.queue[0].amt=20;
  // a pull that doesn't finish the payment can't happen (it always pays the rest), so check takeBack directly
- G.tray=[{v:5,from:'reserve'}];G.cash-=5;G.held+=5;G.pulls=0;E.takeBack(G);A.strictEqual(G.cash,50);A.strictEqual(G.held,0);A.strictEqual(G.pulls,1);
+ G.tray=[{v:5,from:'reserve',fee:1}];G.cash-=6;G.total.pullFees=1;G.held+=5;G.pulls=0;E.takeBack(G);A.strictEqual(G.cash,50);A.strictEqual(G.total.pullFees,0);A.strictEqual(G.held,0);A.strictEqual(G.pulls,1);
 });
-test('a reserve below zero is bust',()=>{
- const G=E.createGame(3);E.startDay(G);G.cash=5;G.cells=[{v:50},null,null,null];G.accounts=[{id:1,name:'A',amt:10,due:1}];
- G.queue=[{type:'wd',name:'A',amt:10,acct:1}];E.move(G,0,'counter');
- A.strictEqual(G.phase,'over');A.strictEqual(G.over,'bust');
+test('the first time the reserve goes below zero there is an emergency loan; the second time is bust',()=>{
+ const G=E.createGame(3);E.startDay(G);G.cash=5;G.cells=[{v:50},{v:50},null,null];G.accounts=[{id:1,name:'A',amt:10,due:1},{id:2,name:'B',amt:10,due:1}];
+ G.queue=[{type:'wd',name:'A',amt:10,acct:1},{type:'wd',name:'B',amt:10,acct:2}];E.move(G,0,'counter');
+ A.strictEqual(G.phase,'open');A.strictEqual(G.cash,15);A.strictEqual(G.loan,60);A.strictEqual(E.profit(G),-45);
+ E.move(G,1,'counter');A.strictEqual(G.phase,'over');A.strictEqual(G.over,'bust');
+});
+test('nobody is due back after the last day, and space level 1 brings another depositor',()=>{
+ for(let seed=1;seed<20;seed++){const G=E.createGame(seed);
+  for(let d=0;d<K.DAYS;d++){G.day=d;G.phase='idle';E.startDay(G);for(const c of G.queue)if(c.type==='dep')A.ok(c.due<=K.DAYS)}}
+ const G=E.createGame(2);E.startDay(G);const n0=G.queue.length;G.up.space=1;G.day=0;E.startDay(G);A.strictEqual(G.queue.length,n0+1);
+});
+test('the last shop is a sale',()=>{
+ const G=E.createGame(1);G.phase='shop';G.cash=999;G.day=10;A.strictEqual(E.price(G,'space'),40);G.day=15;A.strictEqual(E.price(G,'space'),28);
+});
+test('bestPay finds the smallest covering set of lumps',()=>{
+ const G=E.createGame(1);E.startDay(G);G.cells=[{v:50},{v:20},{v:20},{v:10}];G.queue=[{type:'wd',name:'A',amt:30,acct:1}];
+ A.deepStrictEqual(E.bestPay(G),{cells:[1,3],total:30,over:0,need:30});
+ G.cells=[{v:50},{v:20},null,null];G.queue[0].amt=25;A.strictEqual(E.bestPay(G).over,25);
 });
 test('the shop opens after Friday, sells upgrades from the reserve, and space keeps lumps in place',()=>{
  const G=E.createGame(4);
