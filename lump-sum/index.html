@@ -194,7 +194,8 @@ const UPGRADES={
  space:{name:'More vault space',face:'🧱',prices:[60,150,300,500,750],info:L=>{const n=SIZES[L+1];return n?'Vault grows to '+n[0]+'×'+n[1]:''}},
  rates:{name:'Better rates',face:'📈',prices:[100,250,500],info:L=>'+1% a day on every lump that earns interest ('+'+'+(L+1)+'% in all)'},
  ads:{name:'Advertising',face:'📣',prices:[60,150,300],info:L=>'+2 depositors a day ('+'+'+2*(L+1)+' in all)'},
- change:{name:'Change machine',face:'🪙',prices:[60,200],info:L=>'Split a lump in half, '+(L+1)+(L?' times':' time')+' a day'}};
+ change:{name:'Change machine',face:'🪙',prices:[60,200],info:L=>'Split a lump in half, '+(L+1)+(L?' times':' time')+' a day'},
+ payout:{name:'Split interest',face:'💰',prices:[80],info:L=>'Each night\'s interest comes as 2 lumps, half each, so some can go in the reserve and some in the vault'}};
 const NAMES=['Ada','Bilal','Chloe','Dev','Elsie','Femi','Grace','Hamish','Isla','Jin','Kofi','Lena','Milo','Nia','Omar','Priya','Quinn','Rosa','Sami','Tom','Uma','Vik','Wren','Yusuf','Zara','Alfie','Bea','Cal','Dina','Ezra'];
 const FACES=['👩','👨','👵','👴','🧔','👱‍♀️','🧑‍🦱','👩‍🦳','🧑‍🦰','👨‍🦲','👱','🧕','👩‍🦱','🧓'];
 // The generator's position is kept on the function (R.st.s), so a saved game can carry on exactly where it was.
@@ -220,7 +221,7 @@ function createGame(seed){
  const R=rng(seed||Date.now());
  const [c,r]=SIZES[0];
  return {R,cols:c,day:0,phase:'idle',cells:Array(c*r).fill(null),accounts:[],queue:[],tray:[],carry:0,ev:[],splits:0,pulls:0,held:0,
-  cash:K.CASH,loan:0,loanUsed:false,up:{space:0,rates:0,ads:0,change:0},
+  cash:K.CASH,loan:0,loanUsed:false,up:{space:0,rates:0,ads:0,change:0,payout:0},
   rep:K.REP,total:{interest:0,over:0,rejected:0,spent:0,fees:0,pullFees:0},today:null,nextId:1,over:null};
 }
 const vaultSum=G=>G.cells.reduce((s,c)=>s+(c?c.v:0),0);
@@ -300,7 +301,10 @@ function closeDay(G){
  if(isLast(G)||G.closing)return endDay(G); // no interest after the last day
  const r=dailyRate(G)+G.carry,whole=Math.floor(r);
  G.carry=r-whole;G.today.interest=whole;G.total.interest+=whole;G.closing=true;
- if(whole>0){G.queue.push({type:'int',name:'Interest',face:'💰',amt:whole});G.ev.push({k:'interestDue',amt:whole})}
+ if(whole>0){
+  const halves=G.up.payout&&whole>=2?[Math.ceil(whole/2),Math.floor(whole/2)]:[whole]; // the Split interest upgrade
+  halves.forEach((a,n)=>G.queue.push({type:'int',name:halves.length>1?'Interest ('+(n+1)+' of 2)':'Interest',face:'💰',amt:a}));
+  G.ev.push({k:'interestDue',amt:whole})}
  else endDay(G);
 }
 // Turn away the depositor at the counter: costs a reputation star. No stars left and the bank is shut down.
@@ -329,14 +333,14 @@ function endDay(G){
 // ---- the upgrade shop (after each week but the last) ----
 // Upgrades are paid for from the reserve. The vault can be rearranged while shopping.
 function openShop(G){if(G.phase!=='closed'||!G.today.weekEnd)return false;G.phase='shop';return true}
-const level=(G,k)=>G.up[k];
+const level=(G,k)=>G.up[k]||0; // ||0: saves from before an upgrade existed
 // The last shop (after week 3) is a sale: with a week to go, upgrades have less time to pay back.
 const onSale=G=>weekOf(G.day)>=K.WEEKS-1;
-const price=(G,k)=>{const p=UPGRADES[k].prices[G.up[k]];return p==null?p:onSale(G)?Math.round(p*K.SALE):p}; // undefined once maxed
+const price=(G,k)=>{const p=UPGRADES[k].prices[level(G,k)];return p==null?p:onSale(G)?Math.round(p*K.SALE):p}; // undefined once maxed
 const canBuy=(G,k)=>G.phase==='shop'&&price(G,k)!=null&&G.cash>=price(G,k);
 function buy(G,k){
  if(!canBuy(G,k))return false;
- const p=price(G,k);G.cash-=p;G.total.spent+=p;G.up[k]++;
+ const p=price(G,k);G.cash-=p;G.total.spent+=p;G.up[k]=level(G,k)+1;
  if(k==='space'){
   // keep every lump where it is; the new columns and rows are empty
   const oc=G.cols,[nc,nr]=SIZES[G.up.space],old=G.cells,cells=Array(nc*nr).fill(null);
@@ -409,14 +413,14 @@ function moveRest(G,src,dst,f){
  }
  if(dst==='reserve'){ // interest into the reserve
   G.queue.shift();G.cash+=f.amt;G.ev.push({k:'interest',to:'reserve',amt:f.amt});
-  if(G.closing)endDay(G);return true;
+  if(G.closing&&!G.queue.length)endDay(G);return true; // the last interest lump placed
  }
  const v=src==='counter'?f.amt:G.cells[src].v;
  const merged=!!G.cells[dst];
  if(merged)G.cells[dst].v+=v;else G.cells[dst]={v};
  if(src==='counter'&&f.type==='int'){ // interest into the vault: the bank's own money, earning interest
   G.queue.shift();G.held+=v;G.ev.push({k:'interest',to:'vault',dst,merged,amt:v});
-  if(G.closing)endDay(G);
+  if(G.closing&&!G.queue.length)endDay(G);
  }else if(src==='counter'){
   G.queue.shift();G.today.served++;
   G.accounts.push({id:G.nextId++,name:f.name,face:f.face,amt:f.amt,due:f.due});
@@ -556,7 +560,7 @@ function render(){
  else{
   const top=document.createElement('div');top.className='cust';
   let say;
-  if(f.type==='int')say='<b class="dep">Interest: the bank earned '+money(f.amt)+' today</b><small>Drop it on the <b>reserve</b> to spend it, or in the <b>vault</b> to grow it: your own money earns interest there too, but can\'t be spent in the shop.</small>';
+  if(f.type==='int')say='<b class="dep">'+(f.name!=='Interest'?f.name+': '+money(f.amt)+' of today\'s '+money(G.today.interest):'Interest: the bank earned '+money(f.amt)+' today')+'</b><small>Drop it on the <b>reserve</b> to spend it, or in the <b>vault</b> to grow it: your own money earns interest there too, but can\'t be spent in the shop.</small>';
   else if(f.type==='dep')say=f.name+' wants to <b class="dep">deposit '+money(f.amt)+'</b><small>'+(f.due>K.DAYS?'Back after the run ends':'Back '+dueLong(f.due))+'. Pays a '+money(E.fee(f.amt))+' fee.</small>';
   else say=f.name+' is <b class="wd">collecting '+money(f.amt)+'</b><small>Hand over lumps worth at least that.</small>';
   top.innerHTML='<div class="f">'+f.face+'</div><div class="say">'+say+'</div>';

@@ -120,6 +120,12 @@ test('banking a vault lump into the reserve: the vault can fall short, and the r
  A.ok(E.emergency(G));A.ok(E.canMove(G,'reserve','counter'),'no pulls left, but the vault cannot cover them');
  A.ok(E.move(G,'reserve','counter'));A.strictEqual(G.cash,0,'50 plus a 10 emergency fee');A.strictEqual(G.held,0);A.strictEqual(G.queue.length,0);
 });
+test('the Split interest upgrade pays the night\'s interest as two lumps',()=>{
+ const G=E.createGame(1);E.startDay(G);G.queue=[];G.up.payout=1;G.cells=[{v:200},null,null,null,null,null];G.accounts=[];G.held=200;G.carry=0;
+ E.closeDay(G);A.deepStrictEqual(G.queue.map(q=>q.amt),[15,15]);
+ A.ok(E.move(G,'counter','reserve'));A.strictEqual(G.phase,'open','still one to place');
+ A.ok(E.move(G,'counter',1));A.strictEqual(G.phase,'closed');A.strictEqual(G.cells[1].v,15);
+});
 test('bestPay finds the smallest covering set of lumps',()=>{
  const G=E.createGame(1);E.startDay(G);G.cells=[{v:50},{v:20},{v:20},{v:10}];G.queue=[{type:'wd',name:'A',amt:30,acct:1}];
  A.deepStrictEqual(E.bestPay(G),{cells:[1,3],total:30,over:0,need:30});
