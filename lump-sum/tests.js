@@ -29,8 +29,8 @@ test('rates step up with lump size, and better rates add to every earning tier',
  A.strictEqual(E.rate(40),0);A.strictEqual(E.rate(50),5);A.strictEqual(E.rate(199),10);A.strictEqual(E.rate(5000),25);
  A.strictEqual(E.rate(40,2),0);A.strictEqual(E.rate(100,2),12);
 });
-test('a run is four weeks of five days, starting with a 2x2 vault and £50',()=>{
- const G=E.createGame(1);A.strictEqual(G.cells.length,4);A.strictEqual(G.cash,50);A.strictEqual(K.DAYS,20);
+test('a run is four weeks of five days, starting with a 3x2 vault and £50',()=>{
+ const G=E.createGame(1);A.strictEqual(G.cells.length,6);A.strictEqual(G.cols,3);A.strictEqual(G.cash,50);A.strictEqual(K.DAYS,20);
  E.startDay(G);A.strictEqual(E.dayName(G.day),'Mon');A.ok(G.queue.length>=2);
 });
 test('a deposit can merge into a lump, and creates an account',()=>{
@@ -74,7 +74,7 @@ test('nobody is due back after the last day, and space level 1 brings another de
  const G=E.createGame(2);E.startDay(G);const n0=G.queue.length;G.up.space=1;G.day=0;E.startDay(G);A.strictEqual(G.queue.length,n0+1);
 });
 test('the last shop is a sale',()=>{
- const G=E.createGame(1);G.phase='shop';G.cash=999;G.day=10;A.strictEqual(E.price(G,'space'),40);G.day=15;A.strictEqual(E.price(G,'space'),28);
+ const G=E.createGame(1);G.phase='shop';G.cash=999;G.day=10;A.strictEqual(E.price(G,'space'),60);G.day=15;A.strictEqual(E.price(G,'space'),42);
 });
 test('bestPay finds the smallest covering set of lumps',()=>{
  const G=E.createGame(1);E.startDay(G);G.cells=[{v:50},{v:20},{v:20},{v:10}];G.queue=[{type:'wd',name:'A',amt:30,acct:1}];
@@ -93,9 +93,10 @@ test('the shop opens after Friday, sells upgrades from the reserve, and space ke
  const G=E.createGame(4);
  for(let d=0;d<5;d++){E.startDay(G);G.queue=[];E.closeDay(G)}
  A.ok(G.today.weekEnd);A.ok(E.openShop(G));A.strictEqual(G.phase,'shop');
- G.cash=1000;G.cells=[{v:10},{v:20},{v:30},{v:40}];
- A.ok(E.buy(G,'space'));A.strictEqual(G.cash,960);A.strictEqual(G.cells.length,6);A.strictEqual(G.cols,3);
- A.deepStrictEqual(G.cells.map(c=>c&&c.v),[10,20,null,30,40,null]);
+ G.cash=1000;G.cells=[{v:10},{v:20},{v:30},{v:40},null,{v:45}];
+ A.ok(E.buy(G,'space'));A.strictEqual(G.cash,940);A.strictEqual(G.cells.length,9);A.strictEqual(G.cols,3);
+ A.ok(E.buy(G,'space'));A.strictEqual(G.cells.length,12);A.strictEqual(G.cols,4);
+ A.deepStrictEqual(G.cells.map(c=>c&&c.v),[10,20,30,null,40,null,45,null,null,null,null,null]);
  A.ok(E.buy(G,'rates'));A.strictEqual(E.dailyRate(G),0); // nothing over £50 yet
  A.ok(E.buy(G,'change'));A.ok(E.endShop(G));A.strictEqual(E.dayName(G.day),'Mon');A.strictEqual(G.splits,1);
 });

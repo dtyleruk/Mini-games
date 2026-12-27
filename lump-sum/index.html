@@ -50,10 +50,10 @@ h1 b{color:var(--gold);font-weight:700}
 .tray .hint{color:var(--muted);font-size:14px}
 .empty{color:var(--muted);text-align:center;margin:auto}
 /* vault */
-.vrow{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch}.vrow .vault{flex:1 1 auto}
+.vrow{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start}.vrow .vault{flex:0 0 auto;grid-template-columns:repeat(var(--cols,3),var(--cs,100px))!important;grid-auto-rows:var(--cs,100px)}
 .reserve{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}
 .reserve .box{background:#7a6230;padding:10px;border-radius:14px;box-shadow:inset 0 3px 8px #0006}
-.reserve .cell{width:var(--cs,104px);background:#5c4820}
+.reserve .cell{width:var(--cs,104px);height:var(--cs,104px);background:#5c4820}
 .reserve .lump{background:radial-gradient(circle at 35% 30%,#ffe58a,#f4c84a 55%,#d9a520);position:relative}
 .reserve .lump.used{filter:grayscale(.7);opacity:.75;cursor:default}
 .reserve .lump b{font:800 10px/1 Nunito,sans-serif;text-transform:uppercase;letter-spacing:.5px;opacity:.75;margin-bottom:3px}
@@ -137,7 +137,7 @@ h1 b{color:var(--gold);font-weight:700}
 </div>
 <section class="info">
  <div class="panel"><h3>How to play</h3><ul>
-  <li>You run a bank for four weeks of five days, starting with a tiny 2×2 vault and £50 of the bank's own money in reserve.</li>
+  <li>You run a bank for four weeks of five days, starting with a small 3×2 vault and £50 of the bank's own money in reserve.</li>
   <li>Customers queue at your counter. Depositors hand you a lump of money, and pay a 5% account fee (at least £1) into the bank's reserve: put the lump in an empty vault space, or drop it on another lump to merge them. The whole day's queue is there each morning, so you can plan ahead.</li>
   <li>Bigger lumps earn more interest each day (the rates are under the vault). Interest is worked out when you close, on the lumps you have then, and arrives at the counter as a gold lump. Drop it on the reserve to spend it, or put it in the vault: there it's the bank's own money, so it earns interest too (compound interest!), and it covers later overpays first. Money in the vault can't be spent in the shop.</li>
   <li>Every depositor tells you which day they'll be back (it's under them in the queue). When they come, hand them lumps worth at least what they put in. You can't split a lump, so anything over is <b>lost</b>: the reserve pays it, as a change lump that keeps the vault covering everyone else. The counter shows the closest payment the vault can make (dotted lumps), and dragging a lump over the counter shows what it would cost.</li>
@@ -176,10 +176,10 @@ const TIERS=[[1000,25],[500,20],[200,15],[100,10],[50,5],[0,0]]; // lump of at l
 // Better rates adds to every tier that already earns something.
 const rate=(v,bonus)=>{const r=TIERS.find(t=>v>=t[0])[1];return r?r+(bonus||0):0};
 const tier=v=>TIERS.length-1-TIERS.findIndex(t=>v>=t[0]); // 0 (smallest) to 5, for colours
-const SIZES=[[2,2],[3,2],[3,3],[4,3],[4,4],[5,4],[5,5]]; // vault [columns, rows] at each space level
+const SIZES=[[3,2],[3,3],[4,3],[4,4],[5,4],[5,5]]; // vault [columns, rows] at each space level
 // Upgrades: price of each level in turn.
 const UPGRADES={
- space:{name:'More vault space',face:'🧱',prices:[40,100,200,350,550,800],info:L=>{const n=SIZES[L+1];return n?'Vault grows to '+n[0]+'×'+n[1]:''}},
+ space:{name:'More vault space',face:'🧱',prices:[60,150,300,500,750],info:L=>{const n=SIZES[L+1];return n?'Vault grows to '+n[0]+'×'+n[1]:''}},
  rates:{name:'Better rates',face:'📈',prices:[100,250,500],info:L=>'+1% a day on every lump that earns interest ('+'+'+(L+1)+'% in all)'},
  ads:{name:'Advertising',face:'📣',prices:[60,150,300],info:L=>'+2 depositors a day ('+'+'+2*(L+1)+' in all)'},
  change:{name:'Change machine',face:'🪙',prices:[60,200],info:L=>'Split a lump in half, '+(L+1)+(L?' times':' time')+' a day'}};
@@ -439,7 +439,7 @@ function render(){
  const cur=selectable(),f=E.front(G);
  bestCells=[];if(f&&f.type==='wd'){const bp=E.bestPay(G);if(bp)bestCells=bp.cells}
  // vault
- const V=$('vault');V.innerHTML='';V.style.gridTemplateColumns='repeat('+G.cols+',minmax(0,1fr))';V.style.maxWidth=(G.cols*120)+'px';V.style.minWidth=(G.cols*52)+'px';
+ const V=$('vault');V.innerHTML='';sizeVault();
  // once everyone's served, show which lumps tomorrow's collectors would take
  const pl=(G.phase==='open'&&(!f||f.type==='int')||G.phase==='shop')&&!E.isLast(G)?E.plan(G):null;
  G.cells.forEach((c,i)=>{
@@ -550,9 +550,17 @@ function tools(){
  T.append(b,n);
 }
  // The reserve: a gold square beside the vault. Once a day it can pay a collector whatever is still owed.
+// Square spaces, and a vault exactly as wide and tall as its grid. The reserve square sits beside it if
+// there's room for spaces at least 58px across, otherwise underneath.
+function sizeVault(){
+ const row=document.querySelector('.vrow'),W=row.clientWidth,c=G.cols,pad=20,gap=8;
+ let cs=Math.min(110,(W-10-2*pad-(c-1)*gap)/(c+1));
+ if(cs<58)cs=Math.min(110,(W-pad-(c-1)*gap)/c);
+ row.style.setProperty('--cs',Math.floor(cs)+'px');row.style.setProperty('--cols',c);
+}
+addEventListener('resize',()=>{if(G)sizeVault()});
 function reserve(){
- const R=$('reserve'),f=E.front(G),cs=$('vault').querySelector('.cell');
- if(cs)R.style.setProperty('--cs',cs.getBoundingClientRect().width+'px');
+ const R=$('reserve'),f=E.front(G);
  const can=E.canMove(G,'reserve','counter'),left=G.pulls>0&&G.phase==='open',into=f&&f.type==='int';
  R.classList.toggle('target',!!into);
  const need=f&&f.type==='wd'?f.amt-E.traySum(G):0;
@@ -725,7 +733,7 @@ function hide(){$('ov').hidden=true;delete $('ov').dataset.shown}
 const BEST='best-weeks'; // the four-week game (older saves came from shorter versions)
 function intro(){
  const best=store.get(BEST,null);
- show('<h2>Welcome to the bank</h2><p>You\'re opening a tiny bank with a 2×2 vault and '+money(K.CASH)+' of your own money. Run it for '+K.WEEKS+' weeks and grow the bank\'s reserve as big as you can.</p><ul><li>Every depositor pays a small <b>fee</b>, and you earn <b>interest</b> on what\'s in the vault: <b>merge</b> lumps so they earn more. Each night\'s interest arrives as a gold lump: put it in the <b>reserve</b> to spend, or the <b>vault</b> to compound.</li><li>When people come back you <b>can\'t split a lump</b>. Hand over more than they\'re owed and the difference is <b>lost</b>: it comes out of your reserve.</li><li>Once a day the gold <b>reserve</b> square can pay a collector exactly, for a 10% fee.</li><li>After each week, spend the reserve on <b>upgrades</b>: more vault space, better rates, advertising and a change machine.</li><li>If the reserve drops below £0 you get one emergency loan. The second time, the bank is bust.</li></ul>'+(best!=null?'<p>Your best: <b>'+money(best)+'</b></p>':''),[['Open the bank',newGame,'gold']]);
+ show('<h2>Welcome to the bank</h2><p>You\'re opening a small bank with a 3×2 vault and '+money(K.CASH)+' of your own money. Run it for '+K.WEEKS+' weeks and grow the bank\'s reserve as big as you can.</p><ul><li>Every depositor pays a small <b>fee</b>, and you earn <b>interest</b> on what\'s in the vault: <b>merge</b> lumps so they earn more. Each night\'s interest arrives as a gold lump: put it in the <b>reserve</b> to spend, or the <b>vault</b> to compound.</li><li>When people come back you <b>can\'t split a lump</b>. Hand over more than they\'re owed and the difference is <b>lost</b>: it comes out of your reserve.</li><li>Once a day the gold <b>reserve</b> square can pay a collector exactly, for a 10% fee.</li><li>After each week, spend the reserve on <b>upgrades</b>: more vault space, better rates, advertising and a change machine.</li><li>If the reserve drops below £0 you get one emergency loan. The second time, the bank is bust.</li></ul>'+(best!=null?'<p>Your best: <b>'+money(best)+'</b></p>':''),[['Open the bank',newGame,'gold']]);
 }
 function newGame(){hist=[];G=E.createGame();sel=null;hide();E.startDay(G);settle()}
 function summary(){
