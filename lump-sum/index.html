@@ -63,6 +63,10 @@ h1 b{color:var(--gold);font-weight:700}
 .reserve .lump.used{filter:grayscale(.7);opacity:.75;cursor:default}
 .reserve .lump b{font:800 10px/1 Nunito,sans-serif;text-transform:uppercase;letter-spacing:.5px;opacity:.75;margin-bottom:3px}
 .reserve .lump.neg{background:#e9a0a0}
+.reserve{position:relative}
+.rinfo{position:absolute;top:-6px;right:-6px;width:24px;height:24px;min-height:0;padding:0;border-radius:50%;background:#fff;color:#7a6230;border:2px solid #7a6230;font:800 13px/1 Nunito,sans-serif;font-style:italic;cursor:pointer;z-index:3;box-shadow:0 1px 3px #0004}
+.rtip{position:absolute;top:22px;right:-4px;width:200px;background:#1e2a44;color:#fff;font-size:13px;line-height:1.35;text-align:left;padding:10px 12px;border-radius:10px;box-shadow:0 6px 18px #0006;z-index:20}
+.reserve:has(.rinfo:hover) .rtip{display:block}
 .reserve .sub{font-size:12px;line-height:1.25;color:var(--muted);max-width:var(--cs,104px)}
 .vault{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;background:#5b6577;padding:10px;border-radius:14px;box-shadow:inset 0 3px 8px #0006}
 .cell{aspect-ratio:1;border-radius:10px;background:#47505f;box-shadow:inset 0 2px 5px #0005;display:flex;align-items:center;justify-content:center;position:relative}
@@ -648,16 +652,22 @@ function sizeVault(){
  row.style.setProperty('--cs',Math.floor(cs)+'px');row.style.setProperty('--cols',c);
 }
 addEventListener('resize',()=>{if(G)sizeVault()});
+let rtip=false; // the reserve's info popup, opened with its little i button
 function reserve(){
  const R=$('reserve'),f=E.front(G);
  const can=E.canMove(G,'reserve','counter'),left=G.pulls>0&&G.phase==='open',into=f&&f.type==='int';
  R.classList.toggle('target',!!into);
  const need=f&&f.type==='wd'?f.amt-E.traySum(G):0;
  R.innerHTML='<div class="box"><div class="cell'+(can?' target':'')+'"><div class="lump'+(G.cash<0?' neg':'')+(left?'':' used')+'" '+(can?'data-src="reserve" role="button" aria-label="Pay £'+need+' from the reserve"':'')+'><b>Reserve</b>'+money(G.cash)+'<small>'+(G.phase!=='open'||f&&f.type==='int'?'':left?(G.pulls+(G.pulls>1?' pulls':' pull')+' today'):'used today')+'</small></div></div></div>'+
-  '<div class="sub">'+(into?'<b>Tap or drop</b> the interest here to keep it spendable':can?'<b>Tap or drag</b> to pay the '+money(need)+' still owed ('+money(E.pullFee(need))+' fee)':need&&left?'Not enough to pay '+money(need)+' plus the fee':'The bank\'s own money. Once a day it can pay a collector exactly, for a 10% fee.')+'</div>'+
-  (G.held?'<div class="sub">Plus '+money(G.held)+' of the bank\'s in the vault</div>':'')+
-  (G.loan?'<div class="sub" style="color:var(--red)">Loan to repay at the end: '+money(G.loan)+'</div>':'')+
-  (G.phase==='open'&&!E.isLast(G)&&!into?'<div class="sub">+'+money(E.tonight(G))+' interest tonight</div>':'');
+  '<button class="rinfo" aria-label="About the reserve" aria-expanded="'+rtip+'">i</button>'+
+  (into||can?'<div class="sub"><b>'+(into?'Tap or drop':'Tap')+'</b></div>':'')+
+  '<div class="rtip"'+(rtip?'':' hidden')+'>'+[
+   into?'Tap or drop the interest here to keep it spendable.':can?'Tap or drag to pay the '+money(need)+' still owed ('+money(E.pullFee(need))+' fee).':need&&left?'Not enough to pay '+money(need)+' plus the fee.':'',
+   'The bank\'s own money. '+(E.isLast(G)?'Today':'Once a day')+' it can pay '+(E.isLast(G)?G.pulls+' more collectors':'a collector')+' exactly, for a 10% fee.',
+   G.held?'Plus '+money(G.held)+' of the bank\'s in the vault.':'',
+   G.loan?'<span style="color:var(--red)">Loan to repay at the end: '+money(G.loan)+'.</span>':'',
+   G.phase==='open'&&!E.isLast(G)&&!into&&E.tonight(G)>0?'+'+money(E.tonight(G))+' interest tonight.':''
+  ].filter(Boolean).join('<br>')+'</div>';
 }
 function planLine(pl,when){
  if(!pl||!pl.who.length)return when==='run'?'Nobody is owed anything.':'Nobody is due back '+(when?'on '+when:'tomorrow')+'.';
@@ -820,6 +830,8 @@ $('vault').addEventListener('click',e=>{
  const cur=selectable();if(cur!=null)act(cur,+c.dataset.cell);
 });
 $('reserve').addEventListener('click',e=>{
+ if(e.target.closest('.rinfo')){rtip=!rtip;reserve();return}
+ if(e.target.closest('.rtip')){rtip=false;reserve();return}
  if(swallowed()||e.target.closest('[data-src]'))return;
  if(E.canMove(G,'reserve','counter')){act('reserve','counter');return} // a tap anywhere on the panel pays
  const cur=selectable();if(cur!=null&&E.canMove(G,cur,'reserve'))act(cur,'reserve');
