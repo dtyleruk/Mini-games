@@ -174,7 +174,7 @@ h1 b{color:var(--gold);font-weight:700}
   <li><b>Or tap:</b> tap the deposit itself to drop it in the first empty space. A new deposit is also already picked up, so a tap on any empty space puts it there, or a tap on a lump merges it in. When someone is collecting, tapping a lump hands it straight over.</li>
   <li>To merge two lumps in the vault by tapping, tap one to pick it up while nobody is collecting, then tap the other.</li>
   <li>Got a change machine? Press <b>✂ Split a lump</b> (under the vault, or on the counter while someone's collecting), then tap the lump to split. If the vault is full while someone's collecting, the second half goes straight to them.</li>
-  <li>Once a day, <b>🪑 Ask them to wait</b> sends the customer at the counter to the back of the queue (the waiting area upgrade lets you do it more). With level 2 of Split interest, set an amount and press <b>✂ Cut</b> to cut the interest lump wherever you like.</li>
+  <li>Once a day, <b>🪑 Ask them to wait</b> sends the customer at the counter to the back of the queue (the waiting area upgrade lets you do it more). With level 2 of Split interest, set an amount and press <b>✂ Cut</b> to cut the interest lump in two wherever you choose.</li>
   <li>Handed over the wrong lump? Press <b>Take back</b> before the total is reached, or <b>↶ Undo</b> (under the vault, or Ctrl+Z) to step back through anything you've done today, even a payment.</li>
  </ul></div>
 </section>
@@ -253,7 +253,7 @@ const UPGRADES={
  rates:{name:'Better rates',face:'📈',prices:[100,250,500],info:L=>'+1% a day on every lump that earns interest ('+'+'+(L+1)+'% in all)'},
  ads:{name:'Advertising',face:'📣',prices:[60,150,300],info:L=>'+2 depositors a day ('+'+'+2*(L+1)+' in all)'},
  change:{name:'Change machine',face:'🪙',prices:[60,200],info:L=>'Split a lump in half, '+(L+1)+(L?' times':' time')+' a day'},
- payout:{name:'Split interest',face:'💰',prices:[80,150],info:L=>L?'Cut the night\'s interest wherever you like: choose how much to cut off, as often as you like':'Each night\'s interest comes as 2 lumps, half each, so some can go in the reserve and some in the vault'},
+ payout:{name:'Split interest',face:'💰',prices:[80,150],info:L=>L?'Cut the night\'s interest in two wherever you choose, not just in half':'Each night\'s interest comes as 2 lumps, half each, so some can go in the reserve and some in the vault'},
  wait:{name:'Waiting area',face:'🪑',prices:[50,120,250],info:L=>'Ask '+(L+2)+' customers a day to go to the back of the queue (instead of '+(L+1)+')'}};
 const NAMES=['Ada','Bilal','Chloe','Dev','Elsie','Femi','Grace','Hamish','Isla','Jin','Kofi','Lena','Milo','Nia','Omar','Priya','Quinn','Rosa','Sami','Tom','Uma','Vik','Wren','Yusuf','Zara','Alfie','Bea','Cal','Dina','Ezra'];
 const FACES=['👩','👨','👵','👴','🧔','👱‍♀️','🧑‍🦱','👩‍🦳','🧑‍🦰','👨‍🦲','👱','🧕','👩‍🦱','🧓'];
@@ -522,9 +522,9 @@ function split(G,i){
 // Waiting area upgrade: the customer at the counter goes to the back of the queue.
 const canWait=G=>{const f=front(G);return G.phase==='open'&&(G.waits||0)>0&&!!f&&f.type!=='int'&&!G.tray.length&&G.queue.filter(q=>q.type!=='int').length>1};
 function sendBack(G){if(!canWait(G))return false;const f=G.queue.shift();G.queue.push(f);G.waits--;G.ev.push({k:'wait',c:f});return true}
-// Split interest, level 2: cut £x off the interest lump at the counter, as a lump of its own.
-const canCut=(G,x)=>{const f=front(G);return G.up.payout>=2&&!!f&&f.type==='int'&&x>=1&&x<f.amt&&x===Math.floor(x)};
-function cutInterest(G,x){if(!canCut(G,x))return false;const f=G.queue.shift();G.queue.unshift({...f,name:'Interest',amt:x},{...f,name:'Interest',amt:f.amt-x});G.ev.push({k:'cut',x});return true}
+// Split interest, level 2: cut the night's interest in two, wherever you choose (once).
+const canCut=(G,x)=>{const f=front(G);return G.up.payout>=2&&!!f&&f.type==='int'&&!f.cut&&x>=1&&x<f.amt&&x===Math.floor(x)};
+function cutInterest(G,x){if(!canCut(G,x))return false;const f=G.queue.shift();G.queue.unshift({...f,name:'Interest (1 of 2)',amt:x,cut:true},{...f,name:'Interest (2 of 2)',amt:f.amt-x,cut:true});G.ev.push({k:'cut',x});return true}
 function takeBack(G){
  for(const x of G.tray){
   if(x.from==='reserve'){G.cash+=x.v+x.fee;G.total.pullFees-=x.fee;G.held-=x.v;if(x.pull!==false)G.pulls++;continue}
@@ -713,7 +713,7 @@ function render(){
    if(f.type==='dep'){const b=document.createElement('button');b.className='ghost';b.style.cssText='min-height:36px;align-self:center;font-size:14px';
     const rc=E.rejectCost(G,f);b.textContent='Turn away (−1 ★, '+(rc?'−'+money(rc)+' goodwill':'no fee')+')';b.disabled=rc>G.cash;b.onclick=e=>{e.stopPropagation();doing(()=>E.reject(G))};C.appendChild(b)}
    if(f.type==='dep')C.appendChild(waitBtn());
-   if(f.type==='int'&&G.up.payout>=2&&f.amt>=2)C.appendChild(cutRow(f));
+   if(f.type==='int'&&G.up.payout>=2&&f.amt>=2&&!f.cut)C.appendChild(cutRow(f));
   }
  }
  // ledger: what's due back and when

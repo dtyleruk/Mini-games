@@ -146,12 +146,12 @@ test('one customer a day can be sent to the back of the queue, more with the wai
  A.ok(E.sendBack(G));A.deepStrictEqual(G.queue.map(q=>q.name),['B','A']);A.ok(!E.sendBack(G),'used up');
  G.up.wait=1;G.phase='idle';E.startDay(G);A.strictEqual(G.waits,2,'the upgrade adds one');
 });
-test('Split interest level 2: cut the interest lump wherever you like',()=>{
+test('Split interest level 2: cut the interest in two, wherever you choose',()=>{
  const G=E.createGame(1);E.startDay(G);G.queue=[];G.up.payout=2;G.cells=[{v:200},null,null,null,null,null];G.accounts=[];G.carry=0;
  E.closeDay(G);A.deepStrictEqual(G.queue.map(q=>q.amt),[30],'arrives whole');
  A.ok(!E.cutInterest(G,30));A.ok(E.cutInterest(G,12));A.deepStrictEqual(G.queue.map(q=>q.amt),[12,18]);
- A.ok(E.cutInterest(G,5));A.deepStrictEqual(G.queue.map(q=>q.amt),[5,7,18]);
- E.move(G,'counter','reserve');E.move(G,'counter','reserve');A.strictEqual(G.phase,'open');E.move(G,'counter',1);A.strictEqual(G.phase,'closed');
+ A.ok(!E.cutInterest(G,5),'only one cut: two pieces');
+ E.move(G,'counter','reserve');A.strictEqual(G.phase,'open');E.move(G,'counter',1);A.strictEqual(G.phase,'closed');
 });
 test('bestPay finds the smallest covering set of lumps',()=>{
  const G=E.createGame(1);E.startDay(G);G.cells=[{v:50},{v:20},{v:20},{v:10}];G.queue=[{type:'wd',name:'A',amt:30,acct:1}];
