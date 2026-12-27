@@ -95,6 +95,13 @@ test('the plan uses exact single lumps first',()=>{
  G.accounts=[50,30,20,90,40,10].map((amt,i)=>({id:i+1,name:'X',amt,due:20}));
  const rp=E.runPlan(G);A.strictEqual(rp.short,0);A.strictEqual(rp.over,10);
 });
+test('a saved game carries on exactly: the random generator resumes where it was',()=>{
+ const G=E.createGame(42);E.startDay(G);for(let i=0;i<3;i++)G.R();
+ const saved=JSON.parse(JSON.stringify({...G,R:undefined,ev:undefined})),pos=G.R.st.s;
+ const H=Object.assign(E.createGame(1),saved);H.R=E.rng(pos);
+ G.queue=[];E.closeDay(G);E.startDay(G);H.queue=[];E.closeDay(H);E.startDay(H);
+ A.deepStrictEqual(H.queue,G.queue);
+});
 test('bestPay finds the smallest covering set of lumps',()=>{
  const G=E.createGame(1);E.startDay(G);G.cells=[{v:50},{v:20},{v:20},{v:10}];G.queue=[{type:'wd',name:'A',amt:30,acct:1}];
  A.deepStrictEqual(E.bestPay(G),{cells:[1,3],total:30,over:0,need:30});

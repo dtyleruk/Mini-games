@@ -191,7 +191,8 @@ const UPGRADES={
  change:{name:'Change machine',face:'🪙',prices:[60,200],info:L=>'Split a lump in half, '+(L+1)+(L?' times':' time')+' a day'}};
 const NAMES=['Ada','Bilal','Chloe','Dev','Elsie','Femi','Grace','Hamish','Isla','Jin','Kofi','Lena','Milo','Nia','Omar','Priya','Quinn','Rosa','Sami','Tom','Uma','Vik','Wren','Yusuf','Zara','Alfie','Bea','Cal','Dina','Ezra'];
 const FACES=['👩','👨','👵','👴','🧔','👱‍♀️','🧑‍🦱','👩‍🦳','🧑‍🦰','👨‍🦲','👱','🧕','👩‍🦱','🧓'];
-function rng(seed){let s=seed>>>0||1;return()=>{s^=s<<13;s>>>=0;s^=s>>17;s^=s<<5;s>>>=0;return s/4294967296}}
+// The generator's position is kept on the function (R.st.s), so a saved game can carry on exactly where it was.
+function rng(seed){const st={s:seed>>>0||1};const R=()=>{let s=st.s;s^=s<<13;s>>>=0;s^=s>>17;s^=s<<5;s>>>=0;st.s=s;return s/4294967296};R.st=st;return R}
 const pick=(R,a)=>a[Math.floor(R()*a.length)];
 const weekOf=d=>Math.ceil(d/K.DPW);
 const dayName=d=>DAY_NAMES[(d-1)%K.DPW];
@@ -424,7 +425,7 @@ if(typeof module!=='undefined')module.exports=E;else window.LSE=E;
 (function(){
 const E=window.LSE,K=E.K;
 const $=id=>document.getElementById(id);
-const store={get(k,d){try{const v=localStorage.getItem('ls-'+k);return v===null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('ls-'+k,JSON.stringify(v))}catch(e){}}};
+const store={get(k,d){try{const v=localStorage.getItem('ls-'+k);return v===null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('ls-'+k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem('ls-'+k)}catch(e){}}};
 const money=v=>(v<0?'−£':'£')+Math.abs(Math.round(v)).toLocaleString('en-GB');
 let G=null,sel=null,bestCells=[];
 
@@ -675,11 +676,28 @@ function doing(fn){ // run an action; if it did something, remember how things w
  const s=snap();if(fn()===false)return false;
  hist.push(s);if(hist.length>60)hist.shift();sel=null;settle();return true;
 }
+// ---- saving: after every change, so closing the tab loses nothing ----
+const SAVE='save-weeks';
+function save(){
+ if(!G||G.phase==='idle')return;
+ if(G.phase==='done'||G.phase==='over'){store.del(SAVE);return}
+ store.set(SAVE,{v:1,g:snap(),r:G.R.st.s});
+}
+function loadSave(){
+ const d=store.get(SAVE,null);if(!d||d.v!==1)return null;
+ try{const g=Object.assign(E.createGame(1),JSON.parse(d.g));g.R=E.rng(d.r);g.ev=[];return g}catch(e){return null}
+}
+function resume(){
+ const g=loadSave();if(!g)return newGame();
+ G=g;hist=[];sel=null;hide();render();
+ if(G.phase==='closed')summary(); // they left at the end-of-day screen
+ else if(E.isLast(G)&&G.queue.length&&G.phase==='open')runDay();
+}
 function undo(){
  if(!hist.length)return;
  Object.assign(G,JSON.parse(hist.pop()));G.ev=[];sel=null;
  tone(520,.08,'triangle',.08);tone(390,.1,'triangle',.07,.06);
- hide();render();
+ hide();render();save();
 }
 function newStage(fn){hist=[];fn()} // a new day, the shop or a new game: nothing earlier to undo
 function act(src,dst){return doing(()=>E.move(G,src,dst))}
@@ -765,7 +783,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sel!=null){sel=null
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&G&&hist.length&&(G.phase==='open'||G.phase==='shop'||G.phase==='over')){e.preventDefault();undo()}});
 
 // After every change: let the engine check for a collapse or the end of the day, then redraw.
-function settle(){E.step(G);drain();render()}
+function settle(){E.step(G);drain();render();save()}
 
 // ---- overlays ----
 function show(html,buttons){
@@ -777,7 +795,7 @@ function hide(){$('ov').hidden=true;delete $('ov').dataset.shown}
 const BEST='best-weeks'; // the four-week game (older saves came from shorter versions)
 function intro(){
  const best=store.get(BEST,null);
- show('<h2>Welcome to the bank</h2><p>You\'re opening a small bank with a 3×2 vault and '+money(K.CASH)+' of your own money. Run it for '+K.WEEKS+' weeks and grow the bank\'s reserve as big as you can.</p><ul><li>Every depositor pays a small <b>fee</b>, and you earn <b>interest</b> on what\'s in the vault: <b>merge</b> lumps so they earn more. Each night\'s interest arrives as a gold lump: put it in the <b>reserve</b> to spend, or the <b>vault</b> to compound.</li><li>When people come back you <b>can\'t split a lump</b>. Hand over more than they\'re owed and the difference is <b>lost</b>: it comes out of your reserve.</li><li>Once a day the gold <b>reserve</b> square can pay a collector exactly, for a 10% fee.</li><li>After each week, spend the reserve on <b>upgrades</b>: more vault space, better rates, advertising and a change machine.</li><li>If the reserve drops below £0 you get one emergency loan. The second time, the bank is bust.</li><li>And watch the news: something big is coming in the final week…</li></ul>'+(best!=null?'<p>Your best: <b>'+money(best)+'</b></p>':''),[['Open the bank',newGame,'gold']]);
+ show('<h2>Welcome to the bank</h2><p>You\'re opening a small bank with a 3×2 vault and '+money(K.CASH)+' of your own money. Run it for '+K.WEEKS+' weeks and grow the bank\'s reserve as big as you can.</p><ul><li>Every depositor pays a small <b>fee</b>, and you earn <b>interest</b> on what\'s in the vault: <b>merge</b> lumps so they earn more. Each night\'s interest arrives as a gold lump: put it in the <b>reserve</b> to spend, or the <b>vault</b> to compound.</li><li>When people come back you <b>can\'t split a lump</b>. Hand over more than they\'re owed and the difference is <b>lost</b>: it comes out of your reserve.</li><li>Once a day the gold <b>reserve</b> square can pay a collector exactly, for a 10% fee.</li><li>After each week, spend the reserve on <b>upgrades</b>: more vault space, better rates, advertising and a change machine.</li><li>If the reserve drops below £0 you get one emergency loan. The second time, the bank is bust.</li><li>And watch the news: something big is coming in the final week…</li></ul>'+(best!=null?'<p>Your best: <b>'+money(best)+'</b></p>':''),(()=>{const g=loadSave();return g?[['Continue: week '+E.weekOf(g.day)+', '+(g.phase==='shop'?'the shop':E.dayName(g.day)),resume,'gold'],['New game',newGame]]:[['Open the bank',newGame,'gold']]})());
 }
 function newGame(){hist=[];G=E.createGame();sel=null;hide();E.startDay(G);settle()}
 function summary(){
