@@ -32,12 +32,13 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .cover[hidden]{display:none}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px;max-height:calc(100vh - 80px);overflow:auto;max-width:420px;width:100%;display:flex;flex-direction:column;gap:12px}
 .card h2{margin:0;font-size:32px;line-height:1.1;color:var(--accent)}
+.opts{display:grid;gap:10px}details{color:var(--muted)}summary{cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:center;font-weight:700;text-decoration:underline;text-underline-offset:3px}.card details p+p{margin-top:8px}
 .card p{margin:0;color:var(--muted)}.card p b{color:var(--text)}
 .card .big{font:700 48px/1 Fredoka,sans-serif;color:var(--text)}
 .go{background:var(--accent);color:var(--onacc);border:0;border-radius:14px;min-height:52px;font-weight:700;font-size:20px}
 .three{grid-template-columns:repeat(3,1fr)}
 .seg.menu button{min-height:44px}
-@media(max-height:520px){#scene{min-height:120px}#balls{min-height:22px}#balls span{height:22px;min-width:22px}.card{padding:14px 18px}.go{position:sticky;bottom:0;flex:none}h1{font-size:18px}#app{gap:5px;padding-top:4px;padding-bottom:6px}.pill{min-height:34px}#score{font-size:22px}}
+@media(max-height:520px){#scene{min-height:120px}#balls{min-height:22px}#balls span{height:22px;min-width:22px}.card{padding:14px 18px}.card{max-width:640px;gap:8px}.card h2{font-size:24px}.opts{grid-template-columns:1fr 1fr;gap:8px}.go{min-height:46px;flex:none}h1{font-size:18px}#app{gap:5px;padding-top:4px;padding-bottom:6px}.pill{min-height:34px}#score{font-size:22px}}
 </style><script src="../back.js" defer></script>
 </head><body><div id="app">
 <header><h1>Howzat!</h1><div style="display:flex;gap:6px"><button class="pill" id="pause" hidden>Pause</button><button class="pill" id="snd"></button></div></header>
@@ -55,7 +56,8 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 // Angles are in degrees from straight: 90 is square on the off side, -90 square on the leg side, 180 behind.
 const Engine=(()=>{
 const LEAD=.05;                      // seconds from the end of the swipe to the bat meeting the ball
-const BOUND={x:0,y:9,r:62},OVER=6,CHASE={overs:5,wkts:5},LONG={wkts:5},STEP=5;
+const BOUND={x:0,y:9,r:62},OVER=6,STEP=5;
+const LIMITS={chase:{overs:5,wkts:5},t20:{overs:20,wkts:10}};
 const LEVELS={
   easy:  {name:'Easy',  pace:1.25, win:.23, drop:.18,chase:4, edge:.25,turn:.12,swing:.15,mark:.3,ring:true, hint:true, plug:false,target:30},
   medium:{name:'Medium',pace:1.02,win:.17, drop:.1, chase:5,edge:.45,turn:.25,swing:.3, mark:.7,ring:true, hint:false,plug:true, target:48},
@@ -84,11 +86,11 @@ function plug(field,angle){
   let best=-1,bd=999;field.men.forEach((m,i)=>{if(m.keeper||m.bowler)return;const d=Math.abs(wrap(Math.atan2(m.x,m.y)*180/Math.PI-angle));if(d<bd){bd=d;best=i}});
   field.men[best]=inside(at(angle,75));return best;
 }
-function bowl(level,kind,rnd,speed=1){
+function bowl(level,kind,rnd){
   const L=LEVELS[level],r=rnd(),len=r<.34?lerp(2,3.8,rnd()):r<.7?lerp(4.6,6.4,rnd()):lerp(7.4,9.4,rnd());
   const q=rnd(),line=q<.42?lerp(-.13,.13,rnd()):q<.78?lerp(.25,.6,rnd()):lerp(-.5,-.24,rnd());
   const side=rnd()<.5?-1:1;
-  return {kind,len,line,tight:speed,T:L.pace*BOWLERS[kind].t*speed*lerp(.94,1.06,rnd()),
+  return {kind,len,line,T:L.pace*BOWLERS[kind].t*lerp(.94,1.06,rnd()),
     turn:kind==='spin'?side*L.turn*lerp(.6,1,rnd()):0,swing:kind==='swing'?side*L.swing*lerp(.5,1,rnd()):0,
     h:len<4?lerp(.25,.45,(len-2)/2):lerp(.5,1.35,(len-4)/5.4)};
 }
@@ -143,7 +145,7 @@ function fieldBall(shot,men,level,rnd){
 // aim null means a tap: a safe push wherever the ball naturally goes.
 function play(b,err,aim,loft,field,level,rnd){
   const L=LEVELS[level],tap=aim===null;if(tap){aim=natural(b);loft=false}
-  const f=fit(b,aim),w=L.win*(.6+.4*f)*(loft?.62:1)*b.tight,eff=Math.abs(err)/(err>0?Math.min(w,.12):w);   // a big hit needs better timing
+  const f=fit(b,aim),w=L.win*(.6+.4*f)*(loft?.62:1),eff=Math.abs(err)/(err>0?Math.min(w,.12):w);   // a big hit needs better timing
   const grade=eff<.28?'Perfect':eff<.75?(err<0?'A bit early':'A bit late'):err<0?'Too early':'Too late';
   let r;
   if(eff>1)r=miss(b);
@@ -161,21 +163,32 @@ const miss=b=>hitsStumps(b)?{type:'bowled',runs:0,wicket:true}:{type:'beaten',ru
 const leave=b=>Object.assign(miss(b),{grade:'',swung:false});
 
 // Score keeping
-function innings(mode,level,streak=0){return{mode,level,runs:0,wkts:0,balls:0,fours:0,sixes:0,over:[],done:null,target:mode==='chase'?LEVELS[level].target+STEP*streak:0}}
+// target is what you need to win; 0 means you are batting first in a T20 match.
+const chaseTarget=(level,streak)=>LEVELS[level].target+STEP*streak;
+function innings(mode,level,target){return{mode,level,target,runs:0,wkts:0,balls:0,fours:0,sixes:0,over:[],done:null}}
 function score(g,r){
   if(g.done)return g;
   if(g.over.length===OVER)g.over=[];
   g.balls++;g.runs+=r.runs;if(r.type==='four')g.fours++;if(r.type==='six')g.sixes++;if(r.wicket)g.wkts++;
   g.over.push(r.wicket?'W':r.runs);
-  if(g.mode==='chase'){
-    if(g.runs>=g.target)g.done='won';
-    else if(g.wkts>=CHASE.wkts||g.balls>=CHASE.overs*OVER)g.done=g.runs===g.target-1?'tied':'lost';
-  }else if(g.wkts>=LONG.wkts)g.done='out';
+  const L=LIMITS[g.mode];
+  if(g.target&&g.runs>=g.target)g.done='won';
+  else if(g.wkts>=L.wkts||g.balls>=L.overs*OVER)g.done=!g.target?'closed':g.runs===g.target-1?'tied':'lost';
   return g;
 }
-// In a long innings the bowling gets a little quicker, and the timing tighter, every over.
-const speedUp=g=>g.mode==='long'?Math.max(.65,1-.03*Math.floor(g.balls/OVER)):1;
-return{LEAD,BOUND,OVER,CHASE,LONG,STEP,LEVELS,BOWLERS,setField,plug,bowl,ballAt,hitsStumps,lengthName,lineName,natural,fit,flight,fieldBall,play,leave,innings,score,speedUp,wrap,at,outside,clamp,lerp};
+// The other side's T20 innings, a ball at a time: a list of runs and 'W's. With a target they stop once they pass it.
+const THEIRS={easy:{W:.055,6:.035,4:.095,2:.08,1:.38},medium:{W:.05,6:.065,4:.135,2:.08,1:.38},hard:{W:.045,6:.09,4:.15,2:.08,1:.38}};
+function theirInnings(level,rnd,target=0){
+  const list=[],L=LIMITS.t20;let runs=0,wkts=0;
+  while(list.length<L.overs*OVER&&wkts<L.wkts&&!(target&&runs>=target)){
+    let q=rnd(),ball=0;for(const k of ['W',6,4,2,1])if((q-=THEIRS[level][k])<0){ball=k;break}
+    list.push(ball);if(ball==='W')wkts++;else runs+=ball;
+  }
+  return{list,runs,wkts,balls:list.length};
+}
+// Who won when you batted first
+const result=(g,them)=>them.runs>g.runs?'lost':them.runs===g.runs?'tied':'won';
+return{LEAD,BOUND,OVER,LIMITS,STEP,LEVELS,BOWLERS,setField,plug,bowl,ballAt,hitsStumps,lengthName,lineName,natural,fit,flight,fieldBall,play,leave,chaseTarget,innings,score,theirInnings,result,wrap,at,outside,clamp,lerp};
 })();
 if(typeof module!=='undefined')module.exports=Engine;
 </script>
@@ -184,7 +197,7 @@ if(typeof module!=='undefined')module.exports=Engine;
 const E=Engine,{lerp,clamp}=E,$=id=>document.getElementById(id),TAU=Math.PI*2;
 const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem('hz-'+k);localStorage.setItem('hz-'+k,v)}catch(e){return null}};
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
-let level=E.LEVELS[store('level')]?store('level'):'easy',mode=store('mode')==='long'?'long':'chase';
+let level=E.LEVELS[store('level')]?store('level'):'easy',mode=['t20','long'].includes(store('mode'))?'t20':'chase',first=store('first')!=='chase';
 
 // ---------- sound ----------
 let AC=null,soundOn=store('sound')!=='off';
@@ -215,20 +228,30 @@ let G=null,phase='menu',t0=0,now=0,paused=0,field=E.setField(Math.random),kind='
 const RUN=1.4,SPEED=1.7;
 const T=()=>(now-t0)/1000,to=p=>{phase=p;t0=now};
 const kinds=['pace','swing','spin'];
+const oversOf=b=>`${Math.floor(b/6)}.${b%6}`,overs=b=>oversOf(b).replace('.0',''),plural=(n,w,e='s')=>`${n} ${w}${n===1?'':e}`;
+// A T20 match is saved after every ball, so it can be left and carried on later.
+const saveMatch=()=>{if(G&&G.mode==='t20')store('match',JSON.stringify({G,kind,field,plugged}))},dropMatch=()=>{try{localStorage.removeItem('hz-match')}catch(e){}};
+function savedMatch(){try{const m=JSON.parse(store('match'));return m&&m.G&&E.LEVELS[m.G.level]&&m.field.men.length===11&&E.BOWLERS[m.kind]?m:null}catch(e){return null}}
+function begin(){bits=[];res=null;sw=null;ended=false;$('cover').hidden=true;$('pause').hidden=false;$('hud').hidden=false;paused=0;now=performance.now()}
 function start(){
-  audio();G=E.innings(mode,level,mode==='chase'?+store('streak-'+level)||0:0);bits=[];ended=false;kind=kinds[Math.floor(Math.random()*3)];field=E.setField(Math.random);
-  $('cover').hidden=true;$('pause').hidden=false;$('hud').hidden=false;paused=0;now=performance.now();next();
+  audio();store('seen','1');plugged=-1;kind=kinds[Math.floor(Math.random()*3)];field=E.setField(Math.random);
+  if(mode==='t20'){
+    const them=first?null:E.theirInnings(level,Math.random);G=E.innings('t20',level,them?them.runs+1:0);if(them)G.them=them;saveMatch();
+    if(them){phase='over';return show(`<h2>They batted first</h2><div class="big">${them.runs}/${them.wkts}</div><p>in ${overs(them.balls)} overs</p><p>You need <b>${G.target}</b> to win, with 20 overs and 10 wickets to do it.</p><button class="go" data-go="on">Start batting</button>`)}
+  }else G=E.innings('chase',level,E.chaseTarget(level,+store('streak-'+level)||0));
+  begin();next();
 }
+function carryOn(){const m=savedMatch();audio();if(!m)return menu();({G,kind,field,plugged}=m);level=G.level;mode='t20';store('level',level);begin();if(G.done){hud();end()}else next()}
 function next(){
   if(G.balls&&G.balls%E.OVER===0&&G.over.length===E.OVER){G.over=[];kind=kinds[(kinds.indexOf(kind)+1+Math.floor(Math.random()*2))%3];field=E.setField(Math.random,field.k);plugged=-1;said='New over';sub=E.BOWLERS[kind].name+', new field'}
   else if(plugged>=0){said='';sub='Fielder moved to cover that shot'}else{said='';sub=''}
-  ball=E.bowl(level,kind,Math.random,E.speedUp(G));sw=null;res=null;bounced=false;contact=null;$('timing').textContent=G.balls<4?'Gentle swipe: ground. Quick swipe: air':'';hud();to('wait');
+  ball=E.bowl(level,kind,Math.random);sw=null;res=null;bounced=false;contact=null;$('timing').textContent=G.balls<4?'Gentle swipe: ground. Quick swipe: air':'';hud();to('wait');
 }
 function bowlNow(){if(phase!=='wait'||paused||T()<.15)return false;to('run');return true}   // the short delay ignores a stray double tap
 function hud(){
-  $('score').textContent=G.runs+'/'+G.wkts;const left=E.CHASE.overs*E.OVER-G.balls;
-  $('need').textContent=G.mode==='chase'?(G.runs>=G.target?'Target reached':`Need ${G.target-G.runs} from ${left}`):`Best ${store('best-'+level)||0}`;
-  $('overs').textContent=`Over ${Math.floor(G.balls/6)}.${G.balls%6}`+(G.mode==='chase'?` of ${E.CHASE.overs}`:'');
+  $('score').textContent=G.runs+'/'+G.wkts;const all=E.LIMITS[G.mode].overs,left=all*E.OVER-G.balls;
+  $('need').textContent=G.target?(G.runs>=G.target?'Target reached':`Need ${G.target-G.runs} from ${left}`):G.balls<6?'Set a target':`On course for ${Math.round(G.runs/G.balls*all*E.OVER)}`;
+  $('overs').textContent=`Over ${oversOf(G.balls)} of ${all}`;
   $('bowler').textContent=E.BOWLERS[kind].name;
   $('balls').innerHTML=G.over.map(b=>`<span class="b${b}">${b===0?'•':b}</span>`).join('');
 }
@@ -250,33 +273,63 @@ function finish(){
   if(res.type==='bowled')snd.stumps();if(res.wicket)snd.groan();else if(res.dropped)snd.cheer(.5);
   plugged=-1;
   if((res.type==='four'||res.type==='six')&&!res.shot.edge){confetti(res.type==='six'?70:35);if(E.LEVELS[level].plug)plugged=E.plug(field={...field,men:field.men.slice()},res.shot.angle)}
-  hud();to('done');
+  saveMatch();hud();to('done');
 }
 function confetti(n){if(calm)return;for(let i=0;i<n;i++)bits.push({x:W/2,y:H*.45,vx:(Math.random()-.5)*W*1.3,vy:-Math.random()*H*.9,c:pick(['#ffd447','#fff','#ff7b6e','#7cc4ff']),r:Math.random()*6,t:0})}
 function end(){
-  if(ended)return;ended=true;phase='over';$('pause').hidden=true;let head,note;
-  if(G.mode==='chase'){
-    const k='streak-'+level,s=+store(k)||0,b=+store('top-'+level)||0,left=E.CHASE.wkts-G.wkts,bl=E.CHASE.overs*E.OVER-G.balls;
-    if(G.done==='won'){store(k,s+1);if(s+1>b)store('top-'+level,s+1);head='You win!';note=`Chased ${G.target} with ${left} wicket${left===1?'':'s'} and ${bl} ball${bl===1?'':'s'} to spare. That's ${s+1} in a row. Next target: ${G.target+E.STEP}.`;snd.cheer(2)}
-    else{store(k,0);head=G.done==='tied'?'So close: a tie!':'Chase over';note=`You needed ${G.target}. ${s?`Your run of ${s} win${s===1?'':'s'} ends.`:'Have another go.'}`}
-  }else{const b=+store('best-'+level)||0;head=G.runs>b?'New best!':'All out';if(G.runs>b)store('best-'+level,G.runs);note=G.runs>b?`Your old best was ${b}.`:`Your best is ${b}.`}
-  show(`<h2>${head}</h2><div class="big">${G.runs}/${G.wkts}</div><p>${G.balls} ball${G.balls===1?'':'s'}, ${G.fours} four${G.fours===1?'':'s'}, ${G.sixes} six${G.sixes===1?'':'es'}</p><p>${note}</p><button class="go" data-go="start">${G.done==='won'?'Next chase':'Play again'}</button><button class="pill" data-go="menu">Menu</button>`);
+  if(ended)return;ended=true;phase='over';$('pause').hidden=true;
+  if(G.mode==='t20'){if(G.done==='closed')return closed();return matchOver(G.done,G.them)}
+  const k='streak-'+level,s=+store(k)||0,b=+store('top-'+level)||0,L=E.LIMITS.chase;let head,note;
+  if(G.done==='won'){store(k,s+1);if(s+1>b)store('top-'+level,s+1);head='You win!';note=`Chased ${G.target} with ${plural(L.wkts-G.wkts,'wicket')} and ${plural(L.overs*E.OVER-G.balls,'ball')} to spare. That's ${s+1} in a row. Next target: ${G.target+E.STEP}.`;snd.cheer(2)}
+  else{store(k,0);head=G.done==='tied'?'So close: a tie!':'Chase over';note=`You needed ${G.target}. ${s?`Your run of ${plural(s,'win')} ends.`:'Have another go.'}`}
+  show(`<h2>${head}</h2>${yours()}<p>${note}</p><button class="go" data-go="start">${G.done==='won'?'Next chase':'Play again'}</button><button class="pill" data-go="menu">Menu</button>`);
+}
+const yours=()=>`<div class="big">${G.runs}/${G.wkts}</div><p>${plural(G.balls,'ball')}, ${plural(G.fours,'four')}, ${plural(G.sixes,'six','es')}</p>`;
+// Batting first: your innings is over, so the other side bats, with their score ticking up.
+function closed(){
+  if(!G.them){G.them=E.theirInnings(level,Math.random,G.runs+1);saveMatch()}   // settled and saved now, so reloading can't change it
+  show(`<h2>${G.wkts>=E.LIMITS.t20.wkts?'All out':'Innings over'}</h2>${yours()}<p>They need <b>${G.runs+1}</b> to win.</p><button class="go" data-go="reply">Watch their innings</button><button class="pill" data-go="menu">Menu</button>`);
+}
+let ticking=0;
+function reply(){
+  const them=G.them,done=()=>{clearTimeout(ticking);ticking=0;matchOver(E.result(G,them),them)};if(calm)return done();
+  show(`<h2>Their innings</h2><div class="big" id="ts"></div><p id="tn"></p><button class="go" data-go="skip">Skip to the end</button>`);
+  let i=0,runs=0,wkts=0;const n=them.list.length,close=Math.abs(them.runs-G.runs)<12,step=()=>{
+    if(!$('ts'))return;$('ts').textContent=runs+'/'+wkts;$('tn').textContent=runs>G.runs?'They pass your score':`Over ${oversOf(i)} of 20. They need ${G.runs+1-runs} from ${120-i}`;
+    if(i>=n){ticking=setTimeout(done,900);return}
+    const b=them.list[i++];if(b==='W'){wkts++;snd.stumps()}else{runs+=b;if(b>3)snd.bat(.5)}
+    ticking=setTimeout(step,close&&n-i<8?420:b==='W'?160:60)};
+  reply.done=done;step();
+}
+function matchOver(how,them){
+  dropMatch();const add=k=>store(k+level,(+store(k+level)||0)+1),bk='t20best-'+level,rec=G.runs>(+store(bk)||0);add('t20p-');if(how==='won')add('t20w-');if(rec)store(bk,G.runs);
+  const by=how==='tied'?'Scores level.':G.target?(how==='won'?`You win by ${plural(E.LIMITS.t20.wkts-G.wkts,'wicket')}, with ${plural(120-G.balls,'ball')} left.`:`You lose by ${plural(them.runs-G.runs,'run')}.`)
+    :how==='won'?`You win by ${plural(G.runs-them.runs,'run')}.`:`They win by ${plural(E.LIMITS.t20.wkts-them.wkts,'wicket')}, with ${plural(120-them.balls,'ball')} left.`;
+  if(how==='won')snd.cheer(2);else if(how==='lost')snd.groan();G.over=[];
+  show(`<h2>${how==='won'?'You win the match!':how==='tied'?'Match tied!':'Match lost'}</h2>${yours()}<p>They made <b>${them.runs}/${them.wkts}</b> in ${overs(them.balls)} overs. ${by}</p>${rec?'<p><b>Your highest T20 score on '+E.LEVELS[level].name+'!</b></p>':''}<button class="go" data-go="start">New match</button><button class="pill" data-go="menu">Menu</button>`);
 }
 function show(html){$('card').innerHTML=html;$('cover').hidden=false;$('card').querySelector('.go').focus({preventScroll:true})}
 function menu(){
   phase='menu';G=null;$('pause').hidden=true;$('hud').hidden=true;$('balls').innerHTML='';$('timing').textContent='';
-  const btn=(k,v,l,on)=>`<button data-${k}="${v}" aria-pressed="${on}">${l}</button>`,s=+store('streak-'+level)||0,L=E.LEVELS[level];
-  show(`<h2>Howzat!</h2><p><b>Swipe where you want to hit</b>, finishing just as the ball reaches your bat. A <b>gentle swipe</b> goes along the ground, a <b>quick swipe</b> goes in the air. <b>Tap</b> when you're ready for each ball. Up is back past the bowler, left and right are the sides, down is behind you.</p>
-  <p>The map shows the fielders, so <b>aim for the gaps</b>. Short balls go best to the side, full ones straight. Balls in the air can go for six, or get you caught.</p>
-  <div class="seg menu" role="group" aria-label="Game">${btn('mode','chase','Run chase',mode==='chase')}${btn('mode','long','Long innings',mode==='long')}</div>
+  const btn=(k,v,l,on)=>`<button data-${k}="${v}" aria-pressed="${on}">${l}</button>`,s=+store('streak-'+level)||0,t20=mode==='t20',L=E.LIMITS[mode],m=t20&&savedMatch(),n=+store('t20p-'+level)||0;
+  show(`<h2>Howzat!</h2><div class="opts">
+  <div class="seg menu" role="group" aria-label="Game">${btn('mode','chase','Run chase',mode==='chase')}${btn('mode','t20','T20 match',t20)}</div>
   <div class="seg menu three" role="group" aria-label="Difficulty">${Object.entries(E.LEVELS).map(([k,v])=>btn('level',k,v.name,k===level)).join('')}</div>
-  <p>${mode==='chase'?`Score <b>${L.target+E.STEP*s}</b> in ${E.CHASE.overs} overs with ${E.CHASE.wkts} wickets. Every win raises the next target.${+store('top-'+level)?` Best run: ${store('top-'+level)} in a row.`:''}`:`Bat until you lose ${E.LONG.wkts} wickets. The bowling gets quicker every over. Best: <b>${store('best-'+level)||0}</b>.`}</p>
-  <button class="go" data-go="start">Play</button><p style="font-size:14px">Keyboard: any arrow or Space to start a ball, arrow keys to hit (two together for a diagonal), S to push, hold Space for a big hit, P to pause.</p>`);
+  ${t20?`<div class="seg menu" role="group" aria-label="Who bats first">${btn('first','bat','Bat first',first)}${btn('first','chase','Bat second',!first)}</div>`:''}</div>
+  <p>${t20?`${L.overs} overs, ${L.wkts} wickets. ${first?'Score all you can, then see if they can chase it.':'They set a score, and you chase it.'}${n?` You've won ${+store('t20w-'+level)||0} of ${n}, best score ${store('t20best-'+level)||0}.`:''}`
+    :`Score <b>${E.chaseTarget(level,s)}</b> in ${L.overs} overs with ${L.wkts} wickets. Every win raises the next target.${+store('top-'+level)?` Best run: ${store('top-'+level)} in a row.`:''}`}</p>
+  ${m?`<button class="go" data-go="carry">Carry on: ${m.G.runs}/${m.G.wkts} after ${overs(m.G.balls)} overs</button><button class="pill" data-go="start">New match</button>`:'<button class="go" data-go="start">Play</button>'}
+  <details${store('seen')?'':' open'}><summary>How to play</summary>
+  <p><b>Tap</b> when you're ready for each ball, then <b>swipe where you want to hit</b>, finishing just as the ball reaches your bat. A <b>gentle swipe</b> goes along the ground, a <b>quick swipe</b> goes in the air.</p>
+  <p>Up is back past the bowler, left and right are the sides, down is behind you. The map shows the fielders, so <b>aim for the gaps</b>.</p>
+  <p>Short balls go best to the side, full ones straight. Balls in the air can go for six, or get you caught.</p>
+  <p>Keyboard: any arrow or Space to start a ball, arrow keys to hit (two together for a diagonal), S to push, hold Space for a big hit, P to pause.</p></details>`);
 }
 $('card').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
-  if(d.mode||d.level){if(d.mode)store('mode',mode=d.mode);else store('level',level=d.level);menu();$('card').querySelector(d.mode?`[data-mode=${mode}]`:`[data-level=${level}]`).focus();return}
-  if(d.go==='start')start();else if(d.go==='menu'){paused=0;menu()}else if(d.go==='resume')resume()};
-function pause(){if(paused||!['wait','run','flight','live','done'].includes(phase))return;paused=performance.now();show('<h2>Paused</h2><button class="go" data-go="resume">Carry on</button><button class="pill" data-go="menu">Quit to menu</button>')}
+  if(d.mode||d.level||d.first){if(d.mode)store('mode',mode=d.mode);else if(d.level)store('level',level=d.level);else{store('first',d.first);first=d.first==='bat'}
+    menu();$('card').querySelector(d.mode?`[data-mode=${mode}]`:d.level?`[data-level=${level}]`:`[data-first=${d.first}]`).focus();return}
+  if(d.go==='start')start();else if(d.go==='on'){begin();next()}else if(d.go==='carry')carryOn();else if(d.go==='reply')reply();else if(d.go==='skip')reply.done();else if(d.go==='menu'){paused=0;menu()}else if(d.go==='resume')resume()};
+function pause(){if(paused||!['wait','run','flight','live','done'].includes(phase))return;paused=performance.now();show('<h2>Paused</h2><button class="go" data-go="resume">Carry on</button><button class="pill" data-go="menu">'+(G.mode==='t20'?'Save and leave':'Quit to menu')+'</button>')}
 function resume(){const d=performance.now()-paused;t0+=d;batAt+=d;paused=0;$('cover').hidden=true;
   if(phase==='run'||phase==='flight'){sw=null;bounced=false;to('wait')}}   // never resume into a ball already on its way: it is bowled again
 $('pause').onclick=()=>{$('pause').blur();pause()};

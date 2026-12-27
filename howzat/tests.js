@@ -3,7 +3,7 @@ const test=require('node:test'),A=require('node:assert'),fs=require('node:fs'),p
 const src=fs.readFileSync(path.join(__dirname,'index.html'),'utf8').match(/<script id="engine">([\s\S]*?)<\/script>/)[1];
 const mod={exports:{}};new Function('module',src)(mod);const E=mod.exports;
 const seeded=s=>()=>{s=(s+0x6D2B79F5)|0;let t=Math.imul(s^(s>>>15),1|s);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296};
-const ball=o=>({kind:'pace',len:3,line:0,T:1.3,turn:0,swing:0,h:.3,tight:1,...o});
+const ball=o=>({kind:'pace',len:3,line:0,T:1.3,turn:0,swing:0,h:.3,...o});
 const nobody={men:[]},man=(a,d)=>({men:[E.at(a,d)]}),never=()=>.99,LV=Object.keys(E.LEVELS);
 
 test('every ball starts at the bowler, pitches once and reaches the bat on time',()=>{
@@ -40,14 +40,23 @@ test('fields have eleven players inside the rope, and plugging moves just one',(
   const r=seeded(3);let f=null;for(let i=0;i<60;i++){const n=E.setField(r,f&&f.k);if(f)A.notEqual(n.k,f.k);f=n;A.equal(f.men.length,11);f.men.forEach(m=>A.ok(!E.outside(m)));
     const was=f.men.slice(),j=E.plug(f,i*6-180);A.ok(!was[j].keeper&&!was[j].bowler);A.equal(f.men.filter((m,k)=>m!==was[k]).length,1);A.ok(!E.outside(f.men[j]))}
 });
+const run=n=>({type:'field',runs:n}),out={type:'bowled',runs:0,wicket:true},bat=(g,list)=>{list.forEach(x=>E.score(g,x));return g.done},many=(n,x)=>Array(n).fill(x);
 test('chases end on the target, the last ball, a tie or the last wicket',()=>{
-  const play=(g,list)=>{list.forEach(x=>E.score(g,x));return g.done},run=n=>({type:'field',runs:n}),out={type:'bowled',runs:0,wicket:true};
-  let g=E.innings('chase','easy',2);A.equal(g.target,40);g.target=6;A.equal(play(g,[{type:'six',runs:6}]),'won');E.score(g,run(1));A.equal(g.runs,6);
-  g=E.innings('chase','easy');A.equal(play(g,[out,out,out,out]),null);A.equal(play(g,[out]),'lost');
-  g=E.innings('chase','easy');A.equal(play(g,Array(29).fill(run(1))),null);A.equal(play(g,[run(0)]),'tied');A.equal(g.balls,30);
-  A.equal(play(E.innings('chase','easy'),Array(30).fill(run(0))),'lost');
+  A.equal(E.chaseTarget('easy',2),40);const chase=t=>E.innings('chase','easy',t);
+  let g=chase(6);A.equal(bat(g,[{type:'six',runs:6}]),'won');E.score(g,run(1));A.equal(g.runs,6);
+  g=chase(30);A.equal(bat(g,many(4,out)),null);A.equal(bat(g,[out]),'lost');
+  g=chase(30);A.equal(bat(g,many(29,run(1))),null);A.equal(bat(g,[run(0)]),'tied');A.equal(g.balls,30);
+  A.equal(bat(chase(30),many(30,run(0))),'lost');
 });
-test('a long innings ends after five wickets and speeds up over by over',()=>{
-  const g=E.innings('long','medium');A.equal(E.speedUp(g),1);g.balls=12;A.ok(E.speedUp(g)<1);g.balls=6000;A.equal(E.speedUp(g),.65);
-  const out={type:'caught',runs:0,wicket:true};for(let i=0;i<4;i++)E.score(g,out);A.equal(g.done,null);E.score(g,out);A.equal(g.done,'out');
+test('a T20 innings lasts 20 overs or 10 wickets, batting first or chasing',()=>{
+  let g=E.innings('t20','medium',0);A.equal(bat(g,many(119,run(1))),null);A.equal(bat(g,[run(1)]),'closed');A.equal(g.balls,120);
+  g=E.innings('t20','medium',0);A.equal(bat(g,many(9,out)),null);A.equal(bat(g,[out]),'closed');
+  A.equal(bat(E.innings('t20','medium',100),many(100,run(1))),'won');A.equal(bat(E.innings('t20','medium',121),many(120,run(1))),'tied');A.equal(bat(E.innings('t20','medium',150),many(120,run(1))),'lost');
+});
+test('the other side bats a legal innings, scores more on harder levels and stops when it wins',()=>{
+  const r=seeded(4),avg={};
+  for(const lv of LV){let sum=0;for(let i=0;i<300;i++){const t=E.theirInnings(lv,r);sum+=t.runs;A.ok(t.balls<=120&&t.wkts<=10&&t.balls===t.list.length);A.ok(t.balls===120||t.wkts===10);A.equal(t.runs,t.list.reduce((a,b)=>a+(b==='W'?0:b),0))}avg[lv]=sum/300}
+  A.ok(avg.easy>95&&avg.easy<avg.medium-25&&avg.medium<avg.hard-20&&avg.hard<215,JSON.stringify(avg));
+  for(let i=0;i<100;i++){const t=E.theirInnings('hard',r,120);A.ok(t.runs<=125);if(t.runs>=120)A.ok(t.runs-t.list.at(-1)<120)}
+  A.deepEqual([99,100,101].map(n=>E.result({runs:100},{runs:n})),['won','tied','lost']);
 });
