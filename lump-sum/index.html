@@ -110,6 +110,7 @@ h1 b{color:var(--gold);font-weight:700}
 .up{display:flex;gap:10px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}.up .f{font-size:28px}.up .t{flex:1;line-height:1.25}.up small{color:var(--muted)}.up button{min-width:84px}
 .rates{display:flex;flex-wrap:wrap;gap:4px;margin-top:10px;font-size:12px}
 .rates span{border-radius:6px;padding:2px 6px}
+.float.wrap{white-space:normal;width:min(300px,86vw);text-align:center;font-size:19px;line-height:1.15}
 .float{white-space:nowrap;position:fixed;z-index:60;pointer-events:none;font:700 22px/1 Fredoka,sans-serif;transform:translate(-50%,-50%);animation:rise 1.3s forwards;text-shadow:0 2px 0 #fff}
 @keyframes rise{to{transform:translate(-50%,-160%);opacity:0}}
 /* overlay */
@@ -597,9 +598,9 @@ function setSnd(){$('snd').textContent=soundOn?'Sound on':'Sound off';$('snd').s
 $('snd').onclick=()=>{soundOn=!soundOn;store.set('sound',soundOn);setSnd()};setSnd();
 
 // ---- floating text ----
-function floatAt(el,text,color){
+function floatAt(el,text,color,wrap){
  if(!el)return;const r=el.getBoundingClientRect(),d=document.createElement('div');
- d.className='float';d.textContent=text;d.style.color=color;d.style.left=(r.left+r.width/2)+'px';d.style.top=Math.max(70,Math.min(innerHeight-40,r.top+r.height/2))+'px';
+ d.className='float'+(wrap?' wrap':'');d.textContent=text;d.style.color=color;{const m=Math.min(160,innerWidth/2);d.style.left=Math.max(m,Math.min(innerWidth-m,r.left+r.width/2))+'px'}d.style.top=Math.max(70,Math.min(innerHeight-40,r.top+r.height/2))+'px';
  document.body.appendChild(d);setTimeout(()=>d.remove(),1300);
 }
 
@@ -630,7 +631,7 @@ let queueOpen=false; // a long queue shown in full
 function noRoom(src,t){ // explain a vault move refused for lack of space
  const f=E.front(G),v=src==='counter'?(f&&f.amt):typeof src==='number'&&G.cells[src]?G.cells[src].v:null;if(v==null)return;
  const o=E.ownerOf(G,t),nv=G.cells[o]&&o!==src?G.cells[o].v+v:v,n=E.fpSize(nv);
- if(n>1)floatAt($('vault'),'No room: '+money(nv)+' needs '+(n===4?'a 2×2 block':'2 spaces'),'#c8323a');
+ if(n>1){const [W,H]=E.FP(nv);floatAt($('vault'),'No room: '+money(nv)+' needs '+(n===2?'2 spaces':'a '+W+'×'+H+' block')+(G.cells[o]&&o!==src?' around it':''),'#c8323a',true)}
 }
 function lumpEl(v,opts){
  const d=document.createElement('div');d.className='lump t'+E.tier(v)+(opts&&opts.cls?' '+opts.cls:'');
