@@ -18,7 +18,7 @@ function play(seed,keep){
   const f=E.front(G);
   if(!f){E.closeDay(G);continue}
   if(f.type==='int'){const e=G.cells.indexOf(null);E.move(G,'counter',G.cash<30||e<0?'reserve':e)}
-  else if(f.type==='wd'){for(const i of bestPay(G.cells,f.amt))if(E.front(G)===f)E.move(G,i,'counter')}
+  else if(f.type==='wd'){if(E.emergency(G)){E.move(G,'reserve','counter');continue}for(const i of bestPay(G.cells,f.amt)||[])if(E.front(G)===f)E.move(G,i,'counter')}
   else{const e=G.cells.indexOf(null);if(e>=0)E.move(G,'counter',e);else{const s=G.cells.map((c,i)=>i).sort((a,b)=>G.cells[a].v-G.cells[b].v);E.move(G,'counter',s[0])}}
   A.strictEqual(E.vaultSum(G)+E.traySum(G)-(G.tray.some(x=>x.from==='reserve')?G.tray.find(x=>x.from==='reserve').v:0),E.owed(G)+G.held,'the vault holds what is owed plus the bank\'s own');
  }
@@ -38,13 +38,13 @@ test('a deposit can merge into a lump, and creates an account',()=>{
  G.queue=[{type:'dep',name:'X',face:'',amt:30,due:3}];
  A.ok(E.move(G,'counter',0));A.strictEqual(G.cells[0].v,50);A.strictEqual(G.accounts.length,2);
 });
-test('overpaying takes the difference from the reserve and leaves it in the vault as change',()=>{
- const G=E.createGame(3);E.startDay(G);G.cells=[{v:50},{v:10},null,null];G.accounts=[{id:1,name:'A',amt:30,due:1},{id:2,name:'B',amt:10,due:4}];
+test('an overpay is simply lost: spare money in the vault absorbs it, then the vault goes short',()=>{
+ const G=E.createGame(3);E.startDay(G);G.cells=[{v:50},{v:10},null,null];G.held=0;G.accounts=[{id:1,name:'A',amt:30,due:1},{id:2,name:'B',amt:30,due:4}];
  G.queue=[{type:'wd',name:'A',amt:30,acct:1}];
  E.move(G,1,'counter');A.strictEqual(G.tray.length,1);E.takeBack(G);A.strictEqual(G.cells[1].v,10);
- E.move(G,0,'counter');
- A.strictEqual(G.cash,30);A.strictEqual(E.vaultSum(G),30);A.strictEqual(E.owed(G),10+0+20-20); // change lump £20 + the £10
- A.deepStrictEqual(G.cells.filter(Boolean).map(c=>c.v).sort((a,b)=>a-b),[10,20]);
+ const c0=G.cash;E.move(G,0,'counter');
+ A.strictEqual(G.cash,c0,'the reserve pays nothing now');A.strictEqual(G.held,-20,'£20 short');
+ A.deepStrictEqual(G.cells.filter(Boolean).map(c=>c.v),[10],'no change lump');
 });
 test('once a day the reserve pays a collector exactly what is still owed, leaving the bank money in the vault',()=>{
  const G=E.createGame(3);E.startDay(G);G.cells=[{v:20},{v:50},null,null];G.accounts=[{id:1,name:'A',amt:30,due:1},{id:2,name:'B',amt:40,due:4}];
@@ -63,10 +63,10 @@ test('taking back a reserve payment refunds it',()=>{
  G.tray=[{v:5,from:'reserve',fee:1}];G.cash-=6;G.total.pullFees=1;G.held+=5;G.pulls=0;E.takeBack(G);A.strictEqual(G.cash,50);A.strictEqual(G.total.pullFees,0);A.strictEqual(G.held,0);A.strictEqual(G.pulls,1);
 });
 test('the first time the reserve goes below zero there is an emergency loan; the second time is bust',()=>{
- const G=E.createGame(3);E.startDay(G);G.cash=5;G.cells=[{v:50},{v:50},null,null];G.accounts=[{id:1,name:'A',amt:10,due:1},{id:2,name:'B',amt:10,due:1}];
- G.queue=[{type:'wd',name:'A',amt:10,acct:1},{type:'wd',name:'B',amt:10,acct:2}];E.move(G,0,'counter');
- A.strictEqual(G.phase,'open');A.strictEqual(G.cash,15);A.strictEqual(G.loan,60);A.strictEqual(E.profit(G),-45);
- E.move(G,1,'counter');A.strictEqual(G.phase,'over');A.strictEqual(G.over,'bust');
+ const G=E.createGame(3);E.startDay(G);G.cash=20;G.held=-100;G.cells=[null,null,null,null];G.accounts=[{id:1,name:'A',amt:50,due:1},{id:2,name:'B',amt:50,due:1}];
+ G.queue=[{type:'wd',name:'A',amt:50,acct:1},{type:'wd',name:'B',amt:50,acct:2}];G.pulls=0;
+ A.ok(E.move(G,'reserve','counter'));A.strictEqual(G.phase,'open');A.strictEqual(G.loan,60);A.strictEqual(G.cash,20-60+50);
+ E.move(G,'reserve','counter');A.strictEqual(G.phase,'over');A.strictEqual(G.over,'bust');
 });
 test('nobody is due back after the last day, and space level 1 brings another depositor',()=>{
  for(let seed=1;seed<20;seed++){const G=E.createGame(seed);
