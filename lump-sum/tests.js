@@ -111,6 +111,15 @@ test('a split puts the second half in the nearest empty space, or hands it over 
  G.queue=[{type:'wd',name:'A',amt:50,acct:1}];
  A.ok(E.split(G,0));A.strictEqual(G.cells[0].v,50);A.strictEqual(G.queue.length,0,'the half paid them exactly');A.strictEqual(G.today.over,0);
 });
+test('banking a vault lump into the reserve: the vault can fall short, and the reserve pays in an emergency',()=>{
+ const G=E.createGame(1);E.startDay(G);G.queue=[];G.cash=10;G.held=0;
+ G.cells=[{v:50},{v:30},null,null,null,null];G.accounts=[{id:1,name:'A',amt:50,due:1},{id:2,name:'B',amt:30,due:5}];
+ const p0=E.profit(G);
+ A.ok(E.move(G,0,'reserve'));A.strictEqual(G.cash,60);A.strictEqual(G.held,-50);A.strictEqual(E.profit(G),p0,'a transfer, not a gain');
+ G.pulls=0;G.queue=[{type:'wd',name:'A',amt:50,acct:1}];
+ A.ok(E.emergency(G));A.ok(E.canMove(G,'reserve','counter'),'no pulls left, but the vault cannot cover them');
+ A.ok(E.move(G,'reserve','counter'));A.strictEqual(G.cash,0,'50 plus a 10 emergency fee');A.strictEqual(G.held,0);A.strictEqual(G.queue.length,0);
+});
 test('bestPay finds the smallest covering set of lumps',()=>{
  const G=E.createGame(1);E.startDay(G);G.cells=[{v:50},{v:20},{v:20},{v:10}];G.queue=[{type:'wd',name:'A',amt:30,acct:1}];
  A.deepStrictEqual(E.bestPay(G),{cells:[1,3],total:30,over:0,need:30});

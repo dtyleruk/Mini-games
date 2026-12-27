@@ -178,7 +178,7 @@ h1 b{color:var(--gold);font-weight:700}
 // The vault holds only customers' money. The bank's own money is a cash reserve: interest goes in, upgrades
 // and overpayments come out. Overpay and the difference goes from the reserve back into the vault as a change
 // lump, so the vault always holds exactly what's owed. A reserve below zero and the bank is bust.
-const K={RUN_TAPER:[1,.75,.5,.25,0],NERVOUS:[1,1,1,0,0],WEEKS:4,DPW:5,CASH:50,REP:5,FEE:.05,PULLS:1,LAST_PULLS:3,PULL_FEE:.1,LOAN:50,LOAN_BACK:60,SALE:.7};
+const K={RUN_TAPER:[1,.75,.5,.25,0],NERVOUS:[1,1,1,0,0],WEEKS:4,DPW:5,CASH:50,REP:5,FEE:.05,PULLS:1,LAST_PULLS:3,PULL_FEE:.1,EMERG_FEE:.2,LOAN:50,LOAN_BACK:60,SALE:.7};
 // Paying from the reserve costs a 10% handling fee (at least £1).
 const pullFee=x=>Math.max(1,Math.round(x*K.PULL_FEE));
 const fee=amt=>Math.max(1,Math.round(amt*K.FEE)); // each depositor pays an account fee into the reserve
@@ -229,6 +229,9 @@ const owed=G=>G.accounts.reduce((s,a)=>s+a.amt,0);
 // The bank's own money: the reserve, plus any of it left in the vault. Paying a collector from the
 // reserve leaves that much of their money behind in the vault, and it becomes the bank's (G.held).
 // So the vault always holds what's owed plus G.held.
+// You can move a vault lump into the reserve (to spend, say, in the shop). If that takes customers' money,
+// G.held goes below zero: the vault no longer covers everyone, and a collector it can't pay is paid from
+// the reserve in an emergency, at a higher fee and whatever the daily limit.
 const profit=G=>G.cash+G.held-G.loan; // less any emergency loan still to repay
 const dailyRate=G=>G.cells.reduce((s,c)=>s+(c?c.v*rate(c.v,G.up.rates)/100:0),0);
 const front=G=>G.queue[0]||null;
@@ -355,6 +358,9 @@ function bestPay(G){
 }
 // ---- moving money ----
 const working=G=>G.phase==='open'||G.phase==='shop';
+// The vault (with what's already been handed over) can't cover the collector at the counter.
+function emergency(G){const f=front(G);return !!f&&paying(f)&&vaultSum(G)+traySum(G)<f.amt}
+const emergFee=x=>Math.max(1,Math.round(x*K.EMERG_FEE));
 const paying=f=>f&&f.type==='wd';
 // Is a move allowed? src: 'counter' or a cell index. dst: 'counter' or a cell index.
 function canMove(G,src,dst){
@@ -362,8 +368,9 @@ function canMove(G,src,dst){
  const f=front(G);
  if(src==='counter'){if(!f||paying(f))return false;return typeof dst==='number'||dst==='reserve'&&f.type==='int'}
  // the reserve pays a collector whatever is still owed, once a day, if it can cover it
- if(src==='reserve'){if(dst!=='counter'||!paying(f)||G.pulls<1)return false;const x=f.amt-traySum(G);return G.cash>=x+pullFee(x)}
+ if(src==='reserve'){if(dst!=='counter'||!paying(f))return false;if(emergency(G))return true;if(G.pulls<1)return false;const x=f.amt-traySum(G);return G.cash>=x+pullFee(x)}
  if(!G.cells[src])return false;
+ if(dst==='reserve')return !(f&&f.type==='int')&&!G.tray.length; // bank a lump into the reserve
  if(dst==='counter')return paying(f);
  return typeof dst==='number';
 }
@@ -372,7 +379,8 @@ function move(G,src,dst){
  const f=front(G);
  if(dst!=='counter')return moveRest(G,src,dst,f);
  {
-  if(src==='reserve'){const x=f.amt-traySum(G),pf=pullFee(x);G.cash-=x+pf;G.total.pullFees+=pf;G.held+=x;G.pulls--;G.tray.push({v:x,from:'reserve',fee:pf})}
+  if(src==='reserve'){const x=f.amt-traySum(G),normal=G.pulls>0&&G.cash>=x+pullFee(x),pf=normal?pullFee(x):emergFee(x);
+   G.cash-=x+pf;G.total.pullFees+=pf;G.held+=x;if(normal)G.pulls--;G.tray.push({v:x,from:'reserve',fee:pf,pull:normal});if(!normal)G.ev.push({k:'emergency',fee:pf})}
   else{G.tray.push({v:G.cells[src].v,from:src});G.cells[src]=null}
   settlePay(G,f,src);
   return true;
@@ -387,7 +395,7 @@ function settlePay(G,f,src){
    G.total.over+=over;G.today.over+=over;G.today.served++;if(isLast(G)){G.run=G.run||{exact:0,paid:0};G.run.paid++;if(!over)G.run.exact++}G.tray=[];G.queue.shift();
    G.accounts=G.accounts.filter(a=>a.id!==f.acct);
    // The bank's money held in the vault covers an overpay first; the reserve pays the rest, as a change lump.
-   let dst=null;const fromHeld=Math.min(over,G.held);G.held-=fromHeld;const rest=over-fromHeld;
+   let dst=null;const fromHeld=Math.max(0,Math.min(over,G.held));G.held-=fromHeld;const rest=over-fromHeld;
    if(rest>0){G.cash-=rest;dst=G.cells.indexOf(null);if(dst>=0)G.cells[dst]={v:rest};else{dst=typeof src==='number'&&G.cells[src]?src:G.cells.findIndex(Boolean);G.cells[dst].v+=rest}} // normally the paid lump left a space
    G.ev.push({k:'paid',c:f,over,dst,pulled:src==='reserve'});
    // The first time the reserve goes below zero, the bank gets one emergency loan, repaid at the end with interest.
@@ -396,6 +404,9 @@ function settlePay(G,f,src){
   }
 }
 function moveRest(G,src,dst,f){
+ if(dst==='reserve'&&typeof src==='number'){ // a vault lump banked into the reserve
+  const v=G.cells[src].v;G.cells[src]=null;G.cash+=v;G.held-=v;G.ev.push({k:'banked',amt:v,src,short:Math.max(0,-G.held)});return true;
+ }
  if(dst==='reserve'){ // interest into the reserve
   G.queue.shift();G.cash+=f.amt;G.ev.push({k:'interest',to:'reserve',amt:f.amt});
   if(G.closing)endDay(G);return true;
@@ -432,7 +443,7 @@ function split(G,i){
 }
 function takeBack(G){
  for(const x of G.tray){
-  if(x.from==='reserve'){G.cash+=x.v+x.fee;G.total.pullFees-=x.fee;G.held-=x.v;G.pulls++;continue}
+  if(x.from==='reserve'){G.cash+=x.v+x.fee;G.total.pullFees-=x.fee;G.held-=x.v;if(x.pull!==false)G.pulls++;continue}
   if(!G.cells[x.from])G.cells[x.from]={v:x.v};
   else{const e=G.cells.indexOf(null);if(e>=0)G.cells[e]={v:x.v};else G.cells[x.from].v+=x.v}
  }
@@ -454,7 +465,7 @@ function runForecast(G){
  return {loss:loss+fees,worst,fri,friOwed:G.accounts.filter(a=>a.due===K.DAYS).reduce((t,a)=>t+a.amt,0),
   before:G.accounts.length-fri,beforeOwed:G.accounts.filter(a=>a.due<K.DAYS).reduce((t,a)=>t+a.amt,0),short:p.short};
 }
-const E={K,runWeek,runPlan,runForecast,fee,pullFee,onSale,bestPay,TIERS,SIZES,UPGRADES,rate,tier,rng,weekOf,dayName,createGame,startDay,step,closeDay,reject,openShop,price,level,canBuy,buy,endShop,
+const E={K,emergency,emergFee,runWeek,runPlan,runForecast,fee,pullFee,onSale,bestPay,TIERS,SIZES,UPGRADES,rate,tier,rng,weekOf,dayName,createGame,startDay,step,closeDay,reject,openShop,price,level,canBuy,buy,endShop,
  move,canMove,canSplit,split,takeBack,vaultSum,traySum,owed,profit,dailyRate,tonight,plan,front,isLast};
 if(typeof module!=='undefined')module.exports=E;else window.LSE=E;
 })();
@@ -495,6 +506,8 @@ function floatAt(el,text,color){
 }
 
 // ---- rendering ----
+// The fee the reserve would charge to pay what's still owed: the daily payment, or an emergency one.
+function resFee(need){return G.pulls>0&&G.cash>=need+E.pullFee(need)?E.pullFee(need):E.emergFee(need)}
 function lumpEl(v,opts){
  const d=document.createElement('div');d.className='lump t'+E.tier(v)+(opts&&opts.cls?' '+opts.cls:'');
  const r=E.rate(v,G?G.up.rates:0),x=v*r/100; // what this lump earns a day
@@ -522,7 +535,7 @@ function render(){
   else cell.setAttribute('aria-label','Empty space');
   V.appendChild(cell);
  });
- $('vSum').textContent='· '+money(E.vaultSum(G))+' held, '+money(E.owed(G))+' owed'+(G.held?' (£'+G.held+' is the bank\'s)':'');
+ $('vSum').innerHTML='· '+money(E.vaultSum(G))+' held, '+money(E.owed(G))+' owed'+(G.held>0?' (£'+G.held+' is the bank\'s)':G.held<0?' <b style="color:var(--red)">(£'+(-G.held)+' short: it\'s in the reserve)</b>':'');
  // queue (everyone behind the counter)
  const Q=$('queue');Q.innerHTML='';
  G.queue.slice(1).forEach(c=>{
@@ -555,8 +568,9 @@ function render(){
    h.textContent=G.tray.length?'Handed '+money(E.traySum(G))+' of '+money(f.amt):'Drag or tap lumps onto the counter';
    tr.appendChild(h);
    const bp=E.bestPay(G);
+   if(!bp&&E.emergency(G)){const n=document.createElement('div');n.className='fit bad';n.innerHTML='The vault can\'t cover '+f.name+': there isn\'t enough customers\' money left in it. The reserve must pay in an emergency, for a <b>'+money(E.emergFee(f.amt-E.traySum(G)))+'</b> fee.';tr.appendChild(n)}
    if(bp){const n=document.createElement('div');n.className='fit'+(bp.over?' bad':'');
-    const pf=E.canMove(G,'reserve','counter')?E.pullFee(bp.need):null;
+    const pf=E.canMove(G,'reserve','counter')?resFee(bp.need):null;
     n.innerHTML=bp.over?'Closest you can do: '+money(bp.total)+' (dotted), losing <b>'+money(bp.over)+'</b>'+(pf!=null?', or pay exactly from the reserve for a '+money(pf)+' fee':'')
      :'You can pay exactly: the dotted lump'+(bp.cells.length>1?'s':'')+'.';
     tr.appendChild(n);bestCells=bp.cells}
@@ -618,6 +632,7 @@ function shop(C,pl){
   b.onclick=e=>{e.stopPropagation();doing(()=>E.buy(G,k))};
   d.appendChild(b);box.appendChild(d);
  }
+ {const n=document.createElement('p');n.className='hint';n.innerHTML='Short of cash? Move a vault lump into the reserve (drag it there, or tap it then the reserve). If it\'s customers\' money, you\'ll pay a 20% emergency fee whenever the vault can\'t pay someone back.';box.appendChild(n)}
  const go=document.createElement('button');go.textContent='Open week '+nextW;go.style.marginTop='10px';
  go.onclick=e=>{e.stopPropagation();newStage(()=>{E.endShop(G);sel=null;settle()})};box.appendChild(go);
  C.appendChild(box);
@@ -656,16 +671,17 @@ addEventListener('resize',()=>{if(G)sizeVault()});
 let rtip=false; // the reserve's info popup, opened with its little i button
 function reserve(){
  const R=$('reserve'),f=E.front(G);
- const can=E.canMove(G,'reserve','counter'),left=G.pulls>0&&G.phase==='open',into=f&&f.type==='int';
+ const can=E.canMove(G,'reserve','counter'),em=E.emergency(G),left=(G.pulls>0||em)&&G.phase==='open',into=f&&f.type==='int';
  R.classList.toggle('target',!!into);
  const need=f&&f.type==='wd'?f.amt-E.traySum(G):0;
- R.innerHTML='<div class="box"><div class="cell'+(can?' target':'')+'"><div class="lump'+(G.cash<0?' neg':'')+(left?'':' used')+'" '+(can?'data-src="reserve" role="button" aria-label="Pay £'+need+' from the reserve"':'')+'><b>Reserve</b>'+money(G.cash)+'<small>'+(G.phase!=='open'||f&&f.type==='int'?'':left?(G.pulls+(G.pulls>1?' pulls':' pull')+' today'):'used today')+'</small></div></div></div>'+
+ R.innerHTML='<div class="box"><div class="cell'+(can?' target':'')+'"><div class="lump'+(G.cash<0?' neg':'')+(left?'':' used')+'" '+(can?'data-src="reserve" role="button" aria-label="Pay £'+need+' from the reserve"':'')+'><b>Reserve</b>'+money(G.cash)+'<small>'+(G.phase!=='open'||f&&f.type==='int'?'':em&&!G.pulls?'emergency':left?(G.pulls+(G.pulls>1?' pulls':' pull')+' today'):'used today')+'</small></div></div></div>'+
   '<button class="rinfo" aria-label="About the reserve" aria-expanded="'+rtip+'">i</button>'+
   (into||can?'<div class="sub"><b>'+(into?'Tap or drop':'Tap')+'</b></div>':'')+
   '<div class="rtip"'+(rtip?'':' hidden')+'>'+[
-   into?'Tap or drop the interest here to keep it spendable.':can?'Tap or drag to pay the '+money(need)+' still owed ('+money(E.pullFee(need))+' fee).':need&&left?'Not enough to pay '+money(need)+' plus the fee.':'',
+   into?'Tap or drop the interest here to keep it spendable.':can?'Tap or drag to pay the '+money(need)+' still owed ('+money(resFee(need))+' fee'+(em&&!G.pulls?', an emergency payment: the vault can\'t cover them':'')+').':need&&left?'Not enough to pay '+money(need)+' plus the fee.':'',
    'The bank\'s own money. '+(E.isLast(G)?'Today':'Once a day')+' it can pay '+(E.isLast(G)?G.pulls+' more collectors':'a collector')+' exactly, for a 10% fee.',
-   G.held?'Plus '+money(G.held)+' of the bank\'s in the vault.':'',
+   G.held>0?'Plus '+money(G.held)+' of the bank\'s in the vault.':G.held<0?'<span style="color:var(--red)">'+money(-G.held)+' of it is customers\' money. If the vault can\'t pay someone, the reserve must, for a 20% fee.</span>':'',
+   'Drop a vault lump here to move it into the reserve (to spend in the shop, say).',
    G.loan?'<span style="color:var(--red)">Loan to repay at the end: '+money(G.loan)+'.</span>':'',
    G.phase==='open'&&!E.isLast(G)&&!into&&E.tonight(G)>0?'+'+money(E.tonight(G))+' interest tonight.':''
   ].filter(Boolean).join('<br>')+'</div>';
@@ -709,6 +725,8 @@ function drain(){
   }
   if(e.k==='close'){SFX.bell();setTimeout(G.phase==='done'?finish:summary,400)}
   if(e.k==='loan'){floatAt($('reserve'),'Emergency loan: +'+money(K.LOAN),'#1f8a55');setTimeout(()=>{if(G.phase!=='over')show('<h2>Emergency loan</h2><p>That overpayment took the reserve below £0. This once, the bank\'s backers have lent you <b>'+money(K.LOAN)+'</b>. You\'ll repay '+money(K.LOAN_BACK)+' at the end of the run.</p><p>Next time the reserve drops below £0, the bank goes bust.</p>',[['Carry on',hide,'gold']].concat(hist.length?[['↶ Undo that',undo]]:[]))},700)}
+  if(e.k==='banked'){SFX.paid();floatAt($('reserve'),'+'+money(e.amt)+(e.short?' (£'+e.short+' customers\' money)':''),e.short?'#c8323a':'#1f8a55')}
+  if(e.k==='emergency')floatAt($('reserve'),'Emergency payment: '+money(e.fee)+' fee','#c8323a');
   if(e.k==='bought'){SFX.paid();floatAt($('reserve'),'−'+money(e.price),'#c8323a')}
   if(e.k==='reject'){tone(220,.25,'sawtooth',.07);floatAt($('hRep'),'Turned away: −1 ★','#c8323a');if(G.phase==='over')setTimeout(gameOver,500)}
  }
@@ -783,7 +801,7 @@ window.addEventListener('pointermove',e=>{
   let txt=null,col='#1f8a55';const f=E.front(G);
   if(d==='counter'&&E.canMove(G,drag.src,d)&&f&&f.type==='wd'){
    const need=f.amt-E.traySum(G);
-   if(drag.src==='reserve')txt='Pays £'+need+' exactly (£'+E.pullFee(need)+' fee)';
+   if(drag.src==='reserve')txt='Pays £'+need+' exactly (£'+resFee(need)+' fee'+(E.emergency(G)&&!(G.pulls>0)?', emergency':'')+')';
    else{const v=G.cells[drag.src].v;txt=v<need?'£'+(need-v)+' still to go':v===need?'Exact!':'Overpay: −£'+(v-need);if(v>need)col='#c8323a'}
   }
   if(txt){if(!drag.badge){drag.badge=document.createElement('div');drag.badge.className='prev';document.body.appendChild(drag.badge)}
