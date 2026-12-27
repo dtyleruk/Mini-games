@@ -76,6 +76,25 @@ test('nobody is due back after the last day, and space level 1 brings another de
 test('the last shop is a sale',()=>{
  const G=E.createGame(1);G.phase='shop';G.cash=999;G.day=10;A.strictEqual(E.price(G,'space'),60);G.day=15;A.strictEqual(E.price(G,'space'),42);
 });
+test('the bank run: deposits dry up in week 4, nervous customers come early, and everyone collects on Friday',()=>{
+ const G=E.createGame(7);G.day=15;G.phase='closed';
+ const deps=[];for(let d=0;d<4;d++){G.phase='idle';E.startDay(G);deps.push(G.queue.filter(c=>c.type==='dep').length);G.queue=[];
+  if(d===0){G.accounts=[{id:1,name:'A',amt:10,due:19},{id:2,name:'B',amt:20,due:20},{id:3,name:'C',amt:30,due:20}];}
+  G.closing=true;E.closeDay(G);if(d===0){A.strictEqual(G.today.nervous.length,1);A.strictEqual(G.accounts.filter(a=>a.due===17).length,1)}}
+ A.deepStrictEqual(deps,[2,2,1,0]); // 3 a day tapered: 75%, 50%, 25%, 0
+ G.phase='idle';E.startDay(G);A.ok(E.isLast(G));A.strictEqual(G.queue.filter(c=>c.type==='dep').length,0);
+ A.strictEqual(G.pulls,3);
+});
+test('the run plan pays everyone still owed from the vault as it stands',()=>{
+ const G=E.createGame(1);E.startDay(G);G.cells=[{v:30},{v:50},null,null,null,null];
+ G.accounts=[{id:1,name:'A',amt:30,due:18},{id:2,name:'B',amt:40,due:20},{id:3,name:'C',amt:10,due:20}];
+ const rp=E.runPlan(G);A.strictEqual(rp.over,10);A.strictEqual(rp.short,1);
+});
+test('the plan uses exact single lumps first',()=>{
+ const G=E.createGame(1);E.startDay(G);G.cells=[{v:50},{v:30},{v:20},{v:100},{v:40},{v:10}];
+ G.accounts=[50,30,20,90,40,10].map((amt,i)=>({id:i+1,name:'X',amt,due:20}));
+ const rp=E.runPlan(G);A.strictEqual(rp.short,0);A.strictEqual(rp.over,10);
+});
 test('bestPay finds the smallest covering set of lumps',()=>{
  const G=E.createGame(1);E.startDay(G);G.cells=[{v:50},{v:20},{v:20},{v:10}];G.queue=[{type:'wd',name:'A',amt:30,acct:1}];
  A.deepStrictEqual(E.bestPay(G),{cells:[1,3],total:30,over:0,need:30});
