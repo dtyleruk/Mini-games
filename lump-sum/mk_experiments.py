@@ -130,6 +130,19 @@ const SIZES=[[3,2],""")
 function lumpEl(v,opts){""")
     rep("$('vault').addEventListener('click',e=>{\n if(swallowed()||e.target.closest('[data-src]'))return;const c=e.target.closest('[data-cell]');if(!c)return;\n const cur=selectable();if(cur!=null)act(cur,+c.dataset.cell);",
         "$('vault').addEventListener('click',e=>{\n if(swallowed()||e.target.closest('[data-src]'))return;const c=e.target.closest('[data-cell]');if(!c)return;\n const cur=selectable();if(cur!=null&&!act(cur,+c.dataset.cell))noRoom(cur,+c.dataset.cell);")
+    # an incoming payment (deposit or interest) at the counter, and a dragged lump, show their real shape
+    rep(".vrow{display:flex;",""".counter .lump.fp2{width:160px}.counter .lump.fp4{width:160px;height:160px}
+.lump.ghost.fp2{width:132px}.lump.ghost.fp4{width:132px;height:132px}
+@media(max-width:760px){.counter .lump.fp2{width:130px}.counter .lump.fp4{width:130px;height:130px}}
+.fpnote{font-size:12px;color:var(--muted);align-self:center}
+.vrow{display:flex;""")
+    rep("   const l=lumpEl(f.amt,{cls:(f.type==='int'?'int ':'')+(cur==='counter'?'sel':'')});l.dataset.src='counter';",
+        "   const l=lumpEl(f.amt,{cls:(f.type==='int'?'int ':'')+(cur==='counter'?'sel ':'')+(E.fpSize(f.amt)>1?'fp'+E.fpSize(f.amt):'')});l.dataset.src='counter';")
+    rep("g.classList.remove('sel','pop');g.classList.add('ghost');",
+        "g.classList.remove('sel','pop');g.classList.add('ghost');g.style.width=g.style.height='';{const v=drag.src==='counter'?E.front(G).amt:typeof drag.src==='number'&&G.cells[drag.src]?G.cells[drag.src].v:0,n=E.fpSize(v);if(n>1)g.classList.add('fp'+n)}")
+    # the "No room" message, short enough for a phone
+    rep("if(n>1)floatAt($('vault'),'No room: a '+money(nv)+' lump needs '+(n===4?'a 2×2 block':'2 spaces side by side'),'#c8323a');",
+        "if(n>1)floatAt($('vault'),'No room: '+money(nv)+' needs '+(n===4?'a 2×2 block':'2 spaces'),'#c8323a');")
     # rates strip / help
     rep("  <li>Bigger lumps earn more interest each day","  <li><b>Experiment:</b> big lumps take more room. From £200 a lump fills 2 spaces, and from £1,000 a 2×2 block. If there's no room for it to grow, you can't merge into it."+(" Also, customers grow with your bank: as the bank's worth passes £200, £600 and £1,500, deposits are ×2, ×3 and ×5." if scale else "")+"</li>\n  <li>Bigger lumps earn more interest each day")
     if scale:
