@@ -267,7 +267,7 @@ function next(){
   $('hud').classList.add('tap');
   if(G.balls&&G.balls%E.OVER===0&&G.over.length===E.OVER){const spread=G.over.filter(b=>b===4||b===6).length>1;G.over=[];kind=kinds[(kinds.indexOf(kind)+1+Math.floor(Math.random()*2))%3];field=E.setField(Math.random,field.k,spread);plugged=-1;said='New over';sub=E.BOWLERS[kind].name+(spread?', field spread out':', new field')}
   else if(plugged>=0){said='';sub='Fielder moved to cover that shot'}else{said='';sub=''}
-  ball=E.bowl(level,kind,Math.random);sw=null;res=null;bounced=false;contact=null;$('timing').textContent=G.balls<4?'Gentle swipe: ground. Quick swipe: air':'';hud();to('wait');
+  ball=E.bowl(level,kind,Math.random);sw=null;res=null;bounced=false;contact=null;$('timing').textContent=G.balls<4?'Swipe: ground. Long, fast swipe: air':'';hud();to('wait');
 }
 function bowlNow(){if(phase!=='wait'||paused||T()<.15)return false;$('hud').classList.remove('tap');to('run');return true}   // the short delay ignores a stray double tap
 function hud(){
@@ -344,7 +344,7 @@ function menu(){
     :`Score <b>${E.chaseTarget(level,s)}</b> in ${L.overs} overs with ${L.wkts} wickets. Every win raises the next target.${+store('top-'+level)?` Best run: ${store('top-'+level)} in a row.`:''}`}</p>
   ${m?`<button class="go" data-go="carry">Carry on: ${m.G.runs}/${m.G.wkts} after ${overs(m.G.balls)} overs</button><button class="pill" data-go="start">New match</button>`:'<button class="go" data-go="start">Play</button>'}
   <details${store('seen')?'':' open'}><summary>How to play</summary>
-  <p><b>Tap</b> when you're ready for each ball, then <b>swipe where you want to hit</b>, finishing just as the ball reaches your bat. A <b>gentle swipe</b> goes along the ground, a <b>quick swipe</b> goes in the air.</p>
+  <p><b>Tap</b> when you're ready for each ball, then <b>swipe where you want to hit</b>, finishing just as the ball reaches your bat. A <b>gentle swipe</b> goes along the ground, a <b>long, fast swipe</b> goes in the air. The line turns gold when it's a big hit.</p>
   <p>Up is back past the bowler, left and right are the sides, down is behind you. The map shows the fielders, so <b>aim for the gaps</b>. Tap the score between balls to see the scorecard.</p>
   <p>Short balls go best to the side, full ones straight. Balls in the air can go for six, or get you caught.</p>
   <p>Keyboard: any arrow or Space to start a ball, arrow keys to hit (two together for a diagonal), S to push, hold Space for a big hit, P to pause.</p></details>`);
@@ -365,23 +365,24 @@ function swing(aim,stamp){
   sw={t,aim,len:0,hit:Math.max(t,Math.min(t+E.LEAD,ball.T+.045))};batAt=stamp;snd.swish();return true;
 }
 // The shot is timed from the end of the swipe: when the finger lifts, or stops moving for STILL ms.
-// How fast it went sets the height: at FAST pixels a second or more, at its quickest, it is a big hit.
-const STILL=90,LATE=.075,FAST=1100,MINBIG=40,isBig=()=>!!sw&&sw.aim!==null&&!!sw.big;
+// How fast it went sets the height: at FAST pixels a second or more, at its quickest, it is
+// a big hit, as long as it also went MINBIG pixels. Everyday phone flicks reach 1000 to 1500, so FAST is well above that.
+const STILL=90,LATE=.075,FAST=1900,MINBIG=90,isBig=()=>!!sw&&sw.aim!==null&&!!sw.big;
 let drag=null;
 const dirOf=(dx,dy)=>Math.atan2(dx,-dy)*180/Math.PI;
 const from=e=>Object.assign(drag,{x:e.clientX,y:e.clientY,lx:e.clientX,ly:e.clientY,dx:0,dy:0,len:0,last:e.timeStamp,ball,pts:[[e.timeStamp,e.clientX,e.clientY]],fast:0});
 // When the finger really stopped: now if it was still moving, or its last move if it had come to rest.
 const endOf=t=>t-drag.last>35?drag.last:t;
-// Speed is measured over at least 30 ms, so one jumpy reading can't turn a gentle swipe into a big hit.
+// Speed is measured over at least 40 ms, so one jumpy reading can't turn a gentle swipe into a big hit.
 function clockSpeed(t,x,y){
   const a=drag.pts;if(drag.len<16&&t-drag.last>35)a.push([t-12,drag.lx,drag.ly]);   // it was resting before it set off
-  a.push([t,x,y]);let i=a.length-1;while(i>=0&&t-a[i][0]<30)i--;
+  a.push([t,x,y]);let i=a.length-1;while(i>=0&&t-a[i][0]<40)i--;
   if(i>=0)drag.fast=Math.max(drag.fast,Math.hypot(x-a[i][1],y-a[i][2])/(t-a[i][0])*1000);
 }
 const bigDrag=()=>drag.len>=MINBIG&&drag.fast>=FAST;
 const swiping=()=>!!drag&&!drag.done&&drag.ball===ball&&drag.len>=16;
 function endSwipe(stamp){
-  const d=drag;d.done=true;if(!d.fast)d.fast=d.len/Math.max(30,d.last-d.pts[0][0])*1000;const big=bigDrag();if(!swing(dirOf(d.dx,d.dy),stamp))return;
+  const d=drag;d.done=true;if(!d.fast)d.fast=d.len/Math.max(40,d.last-d.pts[0][0])*1000;const big=bigDrag();if(!swing(dirOf(d.dx,d.dy),stamp))return;
   const b=cv.getBoundingClientRect();Object.assign(sw,{big,len:d.len,dx:d.dx,dy:d.dy,x:d.x-b.left,y:d.y-b.top});
 }
 cv.addEventListener('pointerdown',e=>{audio();if(drag)return;drag={id:e.pointerId,done:false};from(e);if(bowlNow())drag.done=true;try{cv.setPointerCapture(e.pointerId)}catch(_){}});
