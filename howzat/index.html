@@ -59,17 +59,22 @@ const LEAD=.05;                      // seconds from the end of the swipe to the
 const BOUND={x:0,y:9,r:62},OVER=6,STEP=5;
 const LIMITS={chase:{overs:5,wkts:5},t20:{overs:20,wkts:10}};
 const LEVELS={
-  easy:  {name:'Easy',  pace:1.25, win:.23, drop:.18,chase:4, edge:.25,turn:.12,swing:.15,mark:.3,ring:true, hint:true, plug:false,target:30},
-  medium:{name:'Medium',pace:1.02,win:.17, drop:.1, chase:5,edge:.45,turn:.25,swing:.3, mark:.7,ring:true, hint:false,plug:true, target:48},
-  hard:  {name:'Hard',  pace:.82, win:.135,drop:.04,chase:6,edge:.6, turn:.36,swing:.45,mark:1.3,ring:false,hint:false,plug:true,target:60},
+  easy:  {name:'Easy',  pace:1.25, win:.23, drop:.18,chase:4, edge:.25,turn:.12,swing:.15,mark:.3,ring:true, hint:true, target:30},
+  medium:{name:'Medium',pace:1.02,win:.17, drop:.1, chase:5,edge:.45,turn:.25,swing:.3, mark:.7,ring:true, hint:false,target:44},
+  hard:  {name:'Hard',  pace:.82, win:.135,drop:.04,chase:6,edge:.6, turn:.36,swing:.45,mark:1.3,ring:false,hint:false,target:52},
 };
 const BOWLERS={pace:{name:'Pace bowler',t:.92},swing:{name:'Swing bowler',t:1},spin:{name:'Spin bowler',t:1.18}};
-const FIELDS=[   // nine fielders each: [angle, distance]
-  [[15,32],[-15,32],[50,28],[88,28],[-55,28],[-100,28],[150,55],[-140,55],[-35,58]],
-  [[166,12],[128,15],[20,30],[-20,30],[60,27],[95,26],[-62,27],[-135,52],[110,54]],
-  [[10,60],[-25,60],[60,58],[100,55],[-70,58],[-112,55],[35,28],[-45,27],[145,28]],
-  [[12,31],[35,29],[62,29],[90,28],[75,58],[145,54],[-25,31],[-75,29],[-130,54]],
-  [[-12,31],[-35,29],[-62,29],[-92,28],[-75,58],[-140,54],[25,31],[70,29],[135,54]],
+// Nine fielders each: [angle, distance], where ROPE is right back on the boundary. The first four fields have four
+// players back; the last three are spread, with five back (the most the T20 laws allow), for when you're hitting out.
+const ROPE=75,SPREAD=4,MAXDEEP=5;
+const FIELDS=[
+  [[150,ROPE],[70,ROPE],[-55,ROPE],[-140,ROPE],[14,30],[45,28],[95,27],[-18,30],[-95,27]],
+  [[20,ROPE],[110,ROPE],[-25,ROPE],[-95,ROPE],[166,12],[45,28],[80,27],[-58,28],[-140,27]],
+  [[45,ROPE],[90,ROPE],[150,ROPE],[-50,ROPE],[14,30],[64,28],[115,27],[-20,30],[-95,27]],
+  [[55,ROPE],[-45,ROPE],[-90,ROPE],[-145,ROPE],[20,30],[95,27],[-14,30],[-64,28],[-115,27]],
+  [[10,ROPE],[65,ROPE],[130,ROPE],[-45,ROPE],[-110,ROPE],[36,29],[95,27],[-20,30],[-78,27]],
+  [[30,ROPE],[90,ROPE],[150,ROPE],[-30,ROPE],[-90,ROPE],[8,30],[60,28],[-60,28],[-130,27]],
+  [[20,ROPE],[75,ROPE],[-20,ROPE],[-65,ROPE],[-125,ROPE],[46,28],[110,27],[-42,28],[-95,27]],
 ];
 const rad=a=>a*Math.PI/180,clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,u)=>a+(b-a)*u;
 const wrap=a=>((a+180)%360+360)%360-180;
@@ -77,14 +82,17 @@ const at=(a,d)=>({x:Math.sin(rad(a))*d,y:Math.cos(rad(a))*d});
 const outside=p=>Math.hypot(p.x-BOUND.x,p.y-BOUND.y)>=BOUND.r;
 function inside(p){const dx=p.x-BOUND.x,dy=p.y-BOUND.y,d=Math.hypot(dx,dy),m=BOUND.r-4;return d>m?{x:BOUND.x+dx*m/d,y:BOUND.y+dy*m/d}:p}
 
-function setField(rnd,last){
-  let k;do k=Math.floor(rnd()*FIELDS.length);while(k===last);
-  return {k,men:[...FIELDS[k].map(([a,d])=>inside(at(a+(rnd()-.5)*14,d))),{x:.2,y:-11,keeper:true},{x:-1.2,y:16,bowler:true}]};
+const isDeep=m=>Math.hypot(m.x-BOUND.x,m.y-BOUND.y)>BOUND.r-12;
+function setField(rnd,last,spread=false){
+  const lo=spread?SPREAD:0,n=spread?FIELDS.length-SPREAD:SPREAD;let k;do k=lo+Math.floor(rnd()*n);while(k===last);
+  return {k,men:[...FIELDS[k].map(([a,d])=>inside(at(a+(rnd()-.5)*12,d))),{x:.2,y:-11,keeper:true},{x:-1.2,y:16,bowler:true}]};
 }
-// The captain's answer to a boundary: the fielder nearest that line drops back to the rope to cover it.
+// The captain's answer to a boundary: someone covers that part of the rope. If nobody is back near there, a close
+// fielder drops back, unless five are back already, when the nearest of those comes round.
 function plug(field,angle){
-  let best=-1,bd=999;field.men.forEach((m,i)=>{if(m.keeper||m.bowler)return;const d=Math.abs(wrap(Math.atan2(m.x,m.y)*180/Math.PI-angle));if(d<bd){bd=d;best=i}});
-  field.men[best]=inside(at(angle,75));return best;
+  const off=m=>Math.abs(wrap(Math.atan2(m.x,m.y)*180/Math.PI-angle)),men=field.men.map((m,i)=>({m,i,d:off(m)})).filter(o=>!o.m.keeper&&!o.m.bowler).sort((a,b)=>a.d-b.d);
+  const deep=men.filter(o=>isDeep(o.m)),near=men.find(o=>!isDeep(o.m)),who=deep.length&&deep[0].d<20||deep.length>=MAXDEEP||!near?deep[0]:near;
+  field.men[who.i]=inside(at(angle,ROPE));return who.i;
 }
 function bowl(level,kind,rnd){
   const L=LEVELS[level],r=rnd(),len=r<.34?lerp(2,3.8,rnd()):r<.7?lerp(4.6,6.4,rnd()):lerp(7.4,9.4,rnd());
@@ -177,7 +185,7 @@ function score(g,r){
   return g;
 }
 // The other side's T20 innings, a ball at a time: a list of runs and 'W's. With a target they stop once they pass it.
-const THEIRS={easy:{W:.055,6:.035,4:.095,2:.08,1:.38},medium:{W:.05,6:.065,4:.135,2:.08,1:.38},hard:{W:.045,6:.09,4:.15,2:.08,1:.38}};
+const THEIRS={easy:{W:.055,6:.035,4:.095,2:.08,1:.38},medium:{W:.05,6:.055,4:.12,2:.08,1:.38},hard:{W:.045,6:.075,4:.135,2:.08,1:.38}};
 function theirInnings(level,rnd,target=0){
   const list=[],L=LIMITS.t20;let runs=0,wkts=0;
   while(list.length<L.overs*OVER&&wkts<L.wkts&&!(target&&runs>=target)){
@@ -188,7 +196,7 @@ function theirInnings(level,rnd,target=0){
 }
 // Who won when you batted first
 const result=(g,them)=>them.runs>g.runs?'lost':them.runs===g.runs?'tied':'won';
-return{LEAD,BOUND,OVER,LIMITS,STEP,LEVELS,BOWLERS,setField,plug,bowl,ballAt,hitsStumps,lengthName,lineName,natural,fit,flight,fieldBall,play,leave,chaseTarget,innings,score,theirInnings,result,wrap,at,outside,clamp,lerp};
+return{LEAD,BOUND,OVER,LIMITS,STEP,isDeep,LEVELS,BOWLERS,setField,plug,bowl,ballAt,hitsStumps,lengthName,lineName,natural,fit,flight,fieldBall,play,leave,chaseTarget,innings,score,theirInnings,result,wrap,at,outside,clamp,lerp};
 })();
 if(typeof module!=='undefined')module.exports=Engine;
 </script>
@@ -243,7 +251,7 @@ function start(){
 }
 function carryOn(){const m=savedMatch();audio();if(!m)return menu();({G,kind,field,plugged}=m);level=G.level;mode='t20';store('level',level);begin();if(G.done){hud();end()}else next()}
 function next(){
-  if(G.balls&&G.balls%E.OVER===0&&G.over.length===E.OVER){G.over=[];kind=kinds[(kinds.indexOf(kind)+1+Math.floor(Math.random()*2))%3];field=E.setField(Math.random,field.k);plugged=-1;said='New over';sub=E.BOWLERS[kind].name+', new field'}
+  if(G.balls&&G.balls%E.OVER===0&&G.over.length===E.OVER){const spread=G.over.filter(b=>b===4||b===6).length>1;G.over=[];kind=kinds[(kinds.indexOf(kind)+1+Math.floor(Math.random()*2))%3];field=E.setField(Math.random,field.k,spread);plugged=-1;said='New over';sub=E.BOWLERS[kind].name+(spread?', field spread out':', new field')}
   else if(plugged>=0){said='';sub='Fielder moved to cover that shot'}else{said='';sub=''}
   ball=E.bowl(level,kind,Math.random);sw=null;res=null;bounced=false;contact=null;$('timing').textContent=G.balls<4?'Gentle swipe: ground. Quick swipe: air':'';hud();to('wait');
 }
@@ -272,7 +280,7 @@ function finish(){
     res.swung&&res.fit<.45&&!res.runs?`${E.lengthName(ball)}, ${E.lineName(ball)}: hard to hit there`:'';
   if(res.type==='bowled')snd.stumps();if(res.wicket)snd.groan();else if(res.dropped)snd.cheer(.5);
   plugged=-1;
-  if((res.type==='four'||res.type==='six')&&!res.shot.edge){confetti(res.type==='six'?70:35);if(E.LEVELS[level].plug)plugged=E.plug(field={...field,men:field.men.slice()},res.shot.angle)}
+  if((res.type==='four'||res.type==='six')&&!res.shot.edge){confetti(res.type==='six'?70:35);plugged=E.plug(field={...field,men:field.men.slice()},res.shot.angle)}
   saveMatch();hud();to('done');
 }
 function confetti(n){if(calm)return;for(let i=0;i<n;i++)bits.push({x:W/2,y:H*.45,vx:(Math.random()-.5)*W*1.3,vy:-Math.random()*H*.9,c:pick(['#ffd447','#fff','#ff7b6e','#7cc4ff']),r:Math.random()*6,t:0})}

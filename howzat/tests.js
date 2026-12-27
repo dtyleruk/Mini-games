@@ -36,9 +36,15 @@ test('a shot that suits the ball goes further than one that does not',()=>{
   const b=ball({len:9,line:.5,h:1.2}),v=a=>E.play(b,0,a,false,nobody,'easy',()=>.5).shot.v;A.ok(v(88)>v(0));A.ok(v(0)>v(-90));
 });
 test('a tap is never hit in the air',()=>{A.equal(E.play(ball(),0,null,true,nobody,'easy',never).shot.loft,false)});
-test('fields have eleven players inside the rope, and plugging moves just one',()=>{
-  const r=seeded(3);let f=null;for(let i=0;i<60;i++){const n=E.setField(r,f&&f.k);if(f)A.notEqual(n.k,f.k);f=n;A.equal(f.men.length,11);f.men.forEach(m=>A.ok(!E.outside(m)));
-    const was=f.men.slice(),j=E.plug(f,i*6-180);A.ok(!was[j].keeper&&!was[j].bowler);A.equal(f.men.filter((m,k)=>m!==was[k]).length,1);A.ok(!E.outside(f.men[j]))}
+const deep=f=>f.men.filter(m=>!m.keeper&&!m.bowler&&E.isDeep(m)).length;
+test('every field has eleven players, four on the rope or five when spread, and changes each time',()=>{
+  const r=seeded(3);for(const spread of [false,true]){let f=null;for(let i=0;i<60;i++){const n=E.setField(r,f&&f.k,spread);if(f)A.notEqual(n.k,f.k);f=n;
+    A.equal(f.men.length,11);f.men.forEach(m=>A.ok(!E.outside(m)));A.equal(deep(f),spread?5:4)}}
+});
+test('after a boundary one fielder covers that part of the rope, with never more than five back',()=>{
+  const r=seeded(5);for(let i=0;i<40;i++){const f=E.setField(r,null,i%2>0);for(let k=0;k<8;k++){const a=r()*360-180,was=f.men.slice(),j=E.plug(f,a),m=f.men[j];
+    A.ok(!was[j].keeper&&!was[j].bowler);A.equal(f.men.filter((x,n)=>x!==was[n]).length,1);A.ok(E.isDeep(m)&&!E.outside(m));A.ok(deep(f)>=4&&deep(f)<=5);
+    A.ok(f.men.some(x=>E.isDeep(x)&&Math.abs(E.wrap(Math.atan2(x.x,x.y)*180/Math.PI-a))<12))}}
 });
 const run=n=>({type:'field',runs:n}),out={type:'bowled',runs:0,wicket:true},bat=(g,list)=>{list.forEach(x=>E.score(g,x));return g.done},many=(n,x)=>Array(n).fill(x);
 test('chases end on the target, the last ball, a tie or the last wicket',()=>{
@@ -56,7 +62,7 @@ test('a T20 innings lasts 20 overs or 10 wickets, batting first or chasing',()=>
 test('the other side bats a legal innings, scores more on harder levels and stops when it wins',()=>{
   const r=seeded(4),avg={};
   for(const lv of LV){let sum=0;for(let i=0;i<300;i++){const t=E.theirInnings(lv,r);sum+=t.runs;A.ok(t.balls<=120&&t.wkts<=10&&t.balls===t.list.length);A.ok(t.balls===120||t.wkts===10);A.equal(t.runs,t.list.reduce((a,b)=>a+(b==='W'?0:b),0))}avg[lv]=sum/300}
-  A.ok(avg.easy>95&&avg.easy<avg.medium-25&&avg.medium<avg.hard-20&&avg.hard<215,JSON.stringify(avg));
+  A.ok(avg.easy>95&&avg.easy<avg.medium-12&&avg.medium<avg.hard-12&&avg.hard<215,JSON.stringify(avg));
   for(let i=0;i<100;i++){const t=E.theirInnings('hard',r,120);A.ok(t.runs<=125);if(t.runs>=120)A.ok(t.runs-t.list.at(-1)<120)}
   A.deepEqual([99,100,101].map(n=>E.result({runs:100},{runs:n})),['won','tied','lost']);
 });
