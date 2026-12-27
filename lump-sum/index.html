@@ -593,7 +593,7 @@ function render(){
    h.textContent=G.tray.length?'Handed '+money(E.traySum(G))+' of '+money(f.amt):'Drag or tap lumps onto the counter';
    tr.appendChild(h);
    const bp=E.bestPay(G);
-   if(!bp&&E.emergency(G)){const n=document.createElement('div');n.className='fit bad';n.innerHTML='The vault can\'t cover '+f.name+': there isn\'t enough money left in it. The reserve must pay in an emergency, for a <b>'+money(E.emergFee(f.amt-E.traySum(G)))+'</b> fee.';tr.appendChild(n)}
+   if(!bp&&E.emergency(G)){const n=document.createElement('div');n.className='fit bad';n.innerHTML='The vault can\'t cover '+f.name+': there isn\'t enough money left in it. '+(G.pulls>0&&resFee(f.amt-E.traySum(G))<E.emergFee(f.amt-E.traySum(G))?'The reserve can pay them exactly (one of today\'s payments).':'The reserve must pay in an emergency, for a <b>'+money(E.emergFee(f.amt-E.traySum(G)))+'</b> fee.');tr.appendChild(n)}
    if(bp){const n=document.createElement('div');n.className='fit'+(bp.over?' bad':'');
     const pf=E.canMove(G,'reserve','counter')?resFee(bp.need):null;
     n.innerHTML=bp.over?'Closest you can do: '+money(bp.total)+' (dotted), losing <b>'+money(bp.over)+'</b>'+(pf!=null?', or pay exactly from the reserve for a '+money(pf)+' fee':'')
@@ -601,7 +601,7 @@ function render(){
     tr.appendChild(n);bestCells=bp.cells}
    if(E.canMove(G,'reserve','counter')&&!(bp&&!bp.over)){const b=document.createElement('button');b.className='ghost';b.style.cssText='min-height:36px';
     const need=f.amt-E.traySum(G);b.textContent='Pay '+money(need)+' from the reserve ('+money(resFee(need))+' fee)';b.onclick=e=>{e.stopPropagation();act('reserve','counter')};tr.appendChild(b)}
-   if(G.up.change&&(G.splits||splitMode))tr.appendChild(splitBtn('min-height:36px'));
+   if(G.up.change&&(G.splits||splitMode)&&G.cells.some((c,i)=>E.canSplit(G,i)))tr.appendChild(splitBtn('min-height:36px'));
    if(G.tray.length){const b=document.createElement('button');b.className='ghost';b.textContent='Take back';b.style.minHeight='36px';b.onclick=e=>{e.stopPropagation();doing(()=>{E.takeBack(G)})};tr.appendChild(b)}
    C.appendChild(tr);
    if(cur!=null&&E.canMove(G,cur,'counter'))C.classList.add('target');
