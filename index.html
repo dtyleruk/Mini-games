@@ -15,6 +15,15 @@ header{max-width:1100px;margin:auto;padding:40px 20px 12px}
 h1{margin:0;font:700 clamp(40px,9vw,64px)/1 Fredoka,system-ui,sans-serif;letter-spacing:.5px}
 h1 span{color:var(--acc)}
 header p{margin:8px 0 0;color:var(--mute);font-size:18px}
+.find{max-width:1100px;margin:auto;padding:8px 20px 0;display:flex;flex-wrap:wrap;gap:10px}
+.find input,.find select{font:inherit;color:var(--ink);background:var(--card);border:2px solid #3a3f58;border-radius:12px;min-height:46px;padding:0 14px}
+.find input{flex:1 1 240px;min-width:0}
+.find input::placeholder{color:var(--mute);opacity:1}
+.find select{flex:0 1 auto;cursor:pointer}
+.find :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+#count{max-width:1100px;margin:auto;padding:0 20px;color:var(--mute);font-size:15px}
+#count:not(:empty){padding-top:10px}
+[hidden]{display:none!important}
 main{max-width:1100px;margin:auto;padding:16px 20px 48px;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:18px}
 a.card{display:flex;flex-direction:column;background:var(--card);border-radius:18px;overflow:hidden;color:inherit;text-decoration:none;box-shadow:0 10px 30px #0005;transition:transform .15s,box-shadow .15s;outline-offset:3px}
 a.card:hover{transform:translateY(-3px);box-shadow:0 16px 40px #0008}
@@ -34,20 +43,45 @@ footer{max-width:1100px;margin:auto;padding:0 20px 40px;color:var(--mute);font-s
   <h1>Mini<span>-</span>games</h1>
   <p>Small games that run in your browser, on a phone or a computer. Pick one and play.</p>
 </header>
+<form class="find" id="find" role="search" hidden>
+  <input id="q" type="search" placeholder="Search games, like racing or online" aria-label="Search games" autocomplete="off" enterkeyhint="search">
+  <select id="sort" aria-label="Sort games"><option value="new">Newest first</option><option value="az">A to Z</option><option value="played">Recently played</option></select>
+</form>
+<p id="count" role="status" style="margin-block:0"></p>
 <main id="games"></main>
 <footer>Made with Claude. Scores and seasons are saved in your own browser.</footer>
 <script>
 fetch('games.json').then(r=>r.json()).then(list=>{
-  const main=document.getElementById('games');
-  for(const g of list){
+  const $=id=>document.getElementById(id),main=$('games');
+  const plain=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  const words=s=>plain(s).split(/[^a-z0-9]+/).filter(Boolean);
+  const cards=list.map((g,i)=>{
     const a=document.createElement('a');a.className='card';a.href=g.folder+'/';
     const t=document.createElement('div');t.className='thumb';t.style.backgroundImage=`url("${g.folder}/thumb.jpg")`;t.setAttribute('role','img');t.setAttribute('aria-label',g.title+' screenshot');
     const b=document.createElement('div');b.className='body';
     const h=document.createElement('h2');h.textContent=g.title;
     const p=document.createElement('p');p.className='blurb';p.textContent=g.blurb;
     const tg=document.createElement('div');tg.className='tags';for(const x of g.tags||[]){const s=document.createElement('span');s.textContent=x;tg.appendChild(s)}
-    b.append(h,p,tg);a.append(t,b);main.appendChild(a);
+    b.append(h,p,tg);a.append(t,b);
+    return{g,i,a,words:words([g.title,g.blurb,...g.tags||[]].join(' '))};
+  });
+  // games.json lists the games in the order they were added. back.js notes when each was last opened.
+  let played={};
+  const load=()=>{try{played=JSON.parse(localStorage.getItem('mg-played'))||{}}catch(e){played={}}};
+  const newest=(a,b)=>b.i-a.i;
+  const sorts={new:newest,az:(a,b)=>a.g.title.localeCompare(b.g.title),played:(a,b)=>(played[b.g.folder]||0)-(played[a.g.folder]||0)||newest(a,b)};
+  // Every word typed has to start a word in the game's title, description or tags.
+  function show(){
+    const want=words($('q').value),hits=cards.filter(c=>want.every(w=>c.words.some(x=>x.startsWith(w)))).sort(sorts[$('sort').value]);
+    main.replaceChildren(...hits.map(c=>c.a));
+    $('count').textContent=!want.length?'':hits.length?`${hits.length} of ${cards.length} games`:'No games match that. Try a shorter word, or clear the search.';
   }
+  try{const s=localStorage.getItem('mg-sort');if(Object.hasOwn(sorts,s))$('sort').value=s}catch(e){}
+  $('q').oninput=show;
+  $('sort').onchange=()=>{try{localStorage.setItem('mg-sort',$('sort').value)}catch(e){}show()};
+  $('find').onsubmit=e=>{e.preventDefault();$('q').blur()};
+  addEventListener('pageshow',e=>{if(e.persisted){load();show()}});
+  $('find').hidden=false;load();show();
 }).catch(()=>{document.getElementById('games').textContent='Could not load the list of games.'});
 </script>
 </body>
