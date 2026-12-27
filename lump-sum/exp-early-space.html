@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Lump Sum (experiment: footprint)</title>
+<title>Lump Sum (experiment: space bites earlier)</title>
 <meta name="claude:search" content="Lump Sum is a browser banking puzzle. Customers queue at your counter to deposit lumps of money, and you store them in a small vault grid. Merge lumps together so they earn a higher interest rate, but when customers come back to collect you can't split a lump, so you may have to hand over more than they're owed. Run it for four weeks, spending your earnings on upgrades after each one, and grow the bank as much as you can.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
@@ -132,7 +132,7 @@ h1 b{color:var(--gold);font-weight:700}
 <script src="../back.js" defer></script>
 </head>
 <body>
-<header class="top"><div class="wrap"><h1>Lump <b>Sum</b> <small style="font-size:12px;color:#f4c84a">experiment: footprint</small></h1><p>Grow a small bank: merge deposits for interest, pay people back with the right lumps, and survive the bank run.</p><button class="ghost" id="snd">Sound on</button></div></header>
+<header class="top"><div class="wrap"><h1>Lump <b>Sum</b> <small style="font-size:12px;color:#f4c84a">experiment: space bites earlier</small></h1><p>Grow a small bank: merge deposits for interest, pay people back with the right lumps, and survive the bank run.</p><button class="ghost" id="snd">Sound on</button></div></header>
 <main class="wrap">
 <div class="hud">
  <span class="big" id="hDay">Day 1</span>
@@ -158,7 +158,7 @@ h1 b{color:var(--gold);font-weight:700}
  <div class="panel"><h3>How to play</h3><ul>
   <li>You run a bank for four weeks of five days, starting with a small 3×2 vault and £50 of the bank's own money in reserve.</li>
   <li>Customers queue at your counter. Depositors hand you a lump of money, and pay a 5% account fee (at least £1) into the bank's reserve: put the lump in an empty vault space, or drop it on another lump to merge them. The whole day's queue is there each morning, so you can plan ahead.</li>
-  <li><b>Experiment:</b> big lumps take more room. From £200 a lump fills 2 spaces, from £1,000 a 2×2 block, from £2,000 3×2 and from £4,000 3×3. Lumps grow outwards from where they sit and never move by themselves: if there's no room around a lump for it to grow, you can't merge into it.</li>
+  <li>Big lumps take more room. From £200 a lump fills 2 spaces, from £500 a 2×2 block, from £1,000 3×2 and from £2,000 3×3. Lumps grow outwards from where they sit and never move by themselves: if there's no room around a lump for it to grow, you can't merge into it.</li>
   <li>Bigger lumps earn more interest each day (the rates are under the vault). Interest is worked out when you close, on the lumps you have then, and arrives at the counter as a gold lump. Drop it on the reserve to spend it, or put it in the vault, where it earns interest like any other lump (compound interest!). Money is money: what matters is whether the vault holds at least what you owe. Anything above that is <b>spare</b>, and it covers overpays. To spend vault money, drag a lump onto the reserve. If that leaves the vault <b>short</b> of what you owe, anyone it can't pay back is paid from the reserve in an emergency, for a 20% fee.</li>
   <li>Every depositor tells you which day they'll be back (it's under them in the queue). When they come, hand them lumps worth at least what they put in. Lumps don't split (unless you buy a change machine), so anything over is <b>lost</b>. It comes out of any spare money in the vault; past that, the vault is <b>short</b> of what you owe, and when someone comes that it can't pay back, the reserve must pay them in an emergency, for a 20% fee. The counter shows the closest payment the vault can make (dotted lumps), and dragging a lump over the counter shows what it would cost.</li>
   <li>When everyone's been served you can rearrange the vault before closing. Tags show which lumps tomorrow's collectors would take as it stands: green is exact, red means you'd overpay.</li>
@@ -198,11 +198,12 @@ const TIERS=[[1000,25],[500,20],[200,15],[100,10],[50,5],[0,0]]; // lump of at l
 // Better rates adds to every tier that already earns something.
 const rate=(v,bonus)=>{const r=TIERS.find(t=>v>=t[0])[1];return r?r+(bonus||0):0};
 const tier=v=>TIERS.length-1-TIERS.findIndex(t=>v>=t[0]); // 0 (smallest) to 5, for colours
-// EXPERIMENT: big lumps take more room: from £200 a lump fills 2 spaces (side by side or stacked), from
+// Big lumps take more room: from £200 a lump fills 2 spaces (side by side or stacked), from
 // £1,000 a 2x2 block, from £2,000 3x2, from £4,000 3x3. A lump is stored at the top-left space of its block,
 // with its shape (w, h). Lumps never move or turn by themselves: one grows outwards from where it sits,
 // and if there's no room there it can't grow.
-const FP=v=>v>=4000?[3,3]:v>=2000?[3,2]:v>=1000?[2,2]:v>=200?[2,1]:[1,1];
+const FP_AT=[200,500,1000,2000]; // a lump this big fills 2 spaces, a 2x2, a 3x2, a 3x3
+const FP=v=>v>=FP_AT[3]?[3,3]:v>=FP_AT[2]?[3,2]:v>=FP_AT[1]?[2,2]:v>=FP_AT[0]?[2,1]:[1,1];
 const fpSize=v=>{const [a,b]=FP(v);return a*b};
 function owners(G){ // for each space, the index of the lump covering it, or -1
  const n=G.cells.length,rows=n/G.cols,o=Array(n).fill(-1);
@@ -569,7 +570,7 @@ if(typeof module!=='undefined')module.exports=E;else window.LSE=E;
 (function(){
 const E=window.LSE,K=E.K;
 const $=id=>document.getElementById(id);
-const store={get(k,d){try{const v=localStorage.getItem('ls-fp-'+k);return v===null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('ls-fp-'+k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem('ls-fp-'+k)}catch(e){}}};
+const store={get(k,d){try{const v=localStorage.getItem('ls-es-'+k);return v===null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('ls-es-'+k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem('ls-es-'+k)}catch(e){}}};
 const money=v=>(v<0?'−£':'£')+Math.abs(Math.round(v)).toLocaleString('en-GB');
 let G=null,sel=null,bestCells=[];
 

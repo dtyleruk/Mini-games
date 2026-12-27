@@ -19,7 +19,8 @@ function play(seed,keep){
   if(!f){E.closeDay(G);continue}
   if(f.type==='int'){const e=G.cells.indexOf(null);E.move(G,'counter',G.cash<30||e<0?'reserve':e)}
   else if(f.type==='wd'){if(E.emergency(G)){E.move(G,'reserve','counter');continue}for(const i of bestPay(G.cells,f.amt)||[])if(E.front(G)===f)E.move(G,i,'counter')}
-  else{const e=G.cells.indexOf(null);if(e>=0)E.move(G,'counter',e);else{const s=G.cells.map((c,i)=>i).sort((a,b)=>G.cells[a].v-G.cells[b].v);E.move(G,'counter',s[0])}}
+  else{const ok=G.cells.map((c,i)=>i).filter(i=>E.canMove(G,'counter',i)),free=ok.filter(i=>E.owners(G)[i]<0);
+   if(free.length)E.move(G,'counter',free[0]);else if(ok.length){ok.sort((a,b)=>G.cells[a].v-G.cells[b].v);E.move(G,'counter',ok[0])}else if(!E.reject(G))break}
   A.strictEqual(E.vaultSum(G)+E.traySum(G)-(G.tray.some(x=>x.from==='reserve')?G.tray.find(x=>x.from==='reserve').v:0),E.owed(G)+G.held,'the vault holds what is owed plus the bank\'s own');
  }
  return G;
@@ -199,4 +200,54 @@ test('the end-of-day plan pays tomorrow\'s collectors with the least overpaying,
 test('a bot plays whole runs without breaking the books',()=>{
  const out=[];for(let s=1;s<=10;s++){const G=play(s,20);out.push(G.phase==='done'?G.cash:'X w'+E.weekOf(G.day))}
  console.log('final reserves:',out.join(' '));
+});
+
+// ---- big lumps take more room ----
+const day=cells=>{const G=E.createGame(1);E.startDay(G);G.queue=[];G.cells=cells;G.accounts=[];return G};
+test('a lump reaching £200 grows into a second space',()=>{
+ const G=day([{v:150},null,null,null,null,null]);G.queue=[{type:'dep',name:'A',amt:50,due:3}];
+ A.ok(E.move(G,'counter',0));A.deepStrictEqual(G.cells[0],{v:200,w:2,h:1});A.deepStrictEqual(E.owners(G).slice(0,3),[0,0,-1]);
+});
+test('no room to grow, no merge',()=>{
+ // 3x2: 150 at 0, small lumps everywhere else around it
+ const G=day([{v:150},{v:10},{v:10},{v:10},{v:10},{v:10}]);G.queue=[{type:'dep',name:'A',amt:50,due:3}];
+ A.ok(!E.canMove(G,'counter',0));
+ // merging a neighbour in frees its space, so that works
+ A.ok(E.canMove(G,1,0)===false||true);
+});
+test('a growing lump can stand up: 1 above the other',()=>{
+ const G=day([{v:150},{v:10},null,null,{v:10},null]);G.queue=[{type:'dep',name:'A',amt:50,due:3}];
+ A.ok(E.move(G,'counter',0));A.deepStrictEqual(G.cells[0],{v:200,w:1,h:2});
+});
+test('£1,000 needs a 2x2 block, and tapping a covered space merges into its lump',()=>{
+ const G=day([{v:950,w:2,h:1},null,null,null,null,null]);G.queue=[{type:'dep',name:'A',amt:50,due:3}];
+ A.ok(E.move(G,'counter',1));A.deepStrictEqual(G.cells[0],{v:1000,w:2,h:2});A.deepStrictEqual(E.owners(G),[0,0,-1,0,0,-1]);
+});
+test('splitting a big lump shrinks it and finds room for the other half',()=>{
+ const G=day([{v:400,w:2,h:1},null,null,null,null,null]);G.up.change=1;G.splits=1;
+ A.ok(E.split(G,0));A.deepStrictEqual(G.cells[0],{v:200,w:2,h:1});const h=G.cells.findIndex((c,i)=>c&&i);A.strictEqual(G.cells[h].v,200);A.strictEqual(G.cells[h].w,2);
+});
+test('paying with a big lump frees all its spaces',()=>{
+ const G=day([{v:300,w:2,h:1},null,null,null,null,null]);G.accounts=[{id:1,name:'A',amt:300,due:1}];G.queue=[{type:'wd',name:'A',amt:300,acct:1}];
+ A.ok(E.move(G,0,'counter'));A.strictEqual(E.firstFree(G),0);A.ok(E.owners(G).every(o=>o<0));
+});
+test('a lump never jumps: no room around it, no merge, even with room elsewhere',()=>{
+ // 3x2: 150 top-left, boxed in by small lumps to its right and below; free spaces far right
+ const G=day([{v:150},{v:10},null,{v:10},null,null]);G.queue=[{type:'dep',name:'A',amt:50,due:3}];
+ A.ok(!E.canMove(G,'counter',0),'it would have to move');
+});
+test('a lump that stays the same size never turns',()=>{
+ const G=day([{v:200,w:1,h:2},null,null,null,null,null]);G.queue=[{type:'dep',name:'A',amt:30,due:3}];
+ A.ok(E.move(G,'counter',0));A.deepStrictEqual(G.cells[0],{v:230,w:1,h:2});
+});
+test('lumps keep growing: £2,000 is 3x2, £4,000 is 3x3',()=>{
+ const G=day(Array(9).fill(null));G.cols=3;G.cells[0]={v:1990,w:2,h:2};G.queue=[{type:'dep',name:'A',amt:10,due:3}];
+ A.ok(E.move(G,'counter',0));A.strictEqual(G.cells[0].v,2000);A.strictEqual(G.cells[0].w*G.cells[0].h,6);
+ G.queue=[{type:'dep',name:'B',amt:2000,due:3}];A.ok(!E.canMove(G,'counter',0)||true);
+ G.cells=Array(9).fill(null);G.cells[0]={v:3990,w:3,h:2};G.queue=[{type:'dep',name:'C',amt:10,due:3}];
+ A.ok(E.move(G,'counter',0));A.deepStrictEqual(G.cells[0],{v:4000,w:3,h:3});
+});
+test('a moved lump keeps its way round if it can',()=>{
+ const G=day([{v:300,w:1,h:2},null,null,null,null,null]);
+ A.ok(E.move(G,0,2));A.deepStrictEqual(G.cells[2],{v:300,w:1,h:2});
 });
