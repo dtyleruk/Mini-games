@@ -147,7 +147,7 @@ h1 b{color:var(--gold);font-weight:700}
   <li><b>Drag</b> a lump onto an empty space to move it, onto another lump to merge, or onto the counter to hand it over.</li>
   <li><b>Or tap:</b> tap the deposit itself to drop it in the first empty space. A new deposit is also already picked up, so a tap on any empty space puts it there, or a tap on a lump merges it in. When someone is collecting, tapping a lump hands it straight over.</li>
   <li>To merge two lumps in the vault by tapping, tap one to pick it up while nobody is collecting, then tap the other.</li>
-  <li>Handed over the wrong lump? Press <b>Take back</b> before the total is reached.</li>
+  <li>Handed over the wrong lump? Press <b>Take back</b> before the total is reached, or <b>↶ Undo</b> (under the vault, or Ctrl+Z) to step back through anything you've done today, even a payment.</li>
  </ul></div>
 </section>
 </main>
@@ -428,7 +428,7 @@ function render(){
  else if(!f){
   const last=E.isLast(G),wk=G.day%K.DPW===0;
   C.innerHTML=last?'<div class="empty"><p style="margin:0 0 10px">That\'s the last customer served. Time to count up.</p></div>':'<div class="empty"><p style="margin:0 0 10px">Everyone\'s been served. Rearrange the vault for tomorrow, then close up.<br>'+planLine(pl)+'<br>Tonight\'s interest: <b>'+money(E.tonight(G))+'</b>'+'</p></div>';
-  const b=document.createElement('button');b.className='gold';b.textContent=last?'See results':wk?'Close for the week':'Close for the day';b.onclick=e=>{e.stopPropagation();E.closeDay(G);settle()};
+  const b=document.createElement('button');b.className='gold';b.textContent=last?'See results':wk?'Close for the week':'Close for the day';b.onclick=e=>{e.stopPropagation();newStage(()=>{E.closeDay(G);settle()})};
   C.firstChild.appendChild(b);
  }
  else{
@@ -444,14 +444,14 @@ function render(){
    const h=document.createElement('span');h.className='hint';
    h.textContent=G.tray.length?'Handed '+money(E.traySum(G))+' of '+money(f.amt):'Drag or tap lumps onto the counter';
    tr.appendChild(h);
-   if(G.tray.length){const b=document.createElement('button');b.className='ghost';b.textContent='Take back';b.style.minHeight='36px';b.onclick=e=>{e.stopPropagation();E.takeBack(G);settle()};tr.appendChild(b)}
+   if(G.tray.length){const b=document.createElement('button');b.className='ghost';b.textContent='Take back';b.style.minHeight='36px';b.onclick=e=>{e.stopPropagation();doing(()=>{E.takeBack(G)})};tr.appendChild(b)}
    C.appendChild(tr);
    if(cur!=null&&E.canMove(G,cur,'counter'))C.classList.add('target');
   }else{
    const l=lumpEl(f.amt,{cls:cur==='counter'?'sel':''});l.dataset.src='counter';l.setAttribute('role','button');
    C.appendChild(l);
    if(f.type==='dep'){const b=document.createElement('button');b.className='ghost';b.style.cssText='min-height:36px;align-self:center;font-size:14px';
-    b.textContent='Turn away (−1 ★, no fee)';b.onclick=e=>{e.stopPropagation();if(E.reject(G)){sel=null;settle()}};C.appendChild(b)}
+    b.textContent='Turn away (−1 ★, no fee)';b.onclick=e=>{e.stopPropagation();doing(()=>E.reject(G))};C.appendChild(b)}
   }
  }
  // ledger: what's due back and when
@@ -482,22 +482,24 @@ function shop(C,pl){
   d.innerHTML='<span class="f">'+u.face+'</span><span class="t"><b>'+u.name+'</b> <small>level '+L+' of '+u.prices.length+'</small><br><small>'+(max?'Fully upgraded':u.info(L))+'</small></span>';
   const b=document.createElement('button');b.className='gold';b.textContent=max?'Max':money(pr);b.disabled=!E.canBuy(G,k);
   b.title=max?'':G.cash<pr?'Not enough in the reserve':'Buy';
-  b.onclick=e=>{e.stopPropagation();if(E.buy(G,k)){sel=null;settle()}};
+  b.onclick=e=>{e.stopPropagation();doing(()=>E.buy(G,k))};
   d.appendChild(b);box.appendChild(d);
  }
  const go=document.createElement('button');go.textContent='Open week '+nextW;go.style.marginTop='10px';
- go.onclick=e=>{e.stopPropagation();E.endShop(G);sel=null;settle()};box.appendChild(go);
+ go.onclick=e=>{e.stopPropagation();newStage(()=>{E.endShop(G);sel=null;settle()})};box.appendChild(go);
  C.appendChild(box);
 }
 // Change machine: split the picked-up vault lump in half.
 function tools(){
  const T=$('tools');T.innerHTML='';
- if(!G.up.change||E.isLast(G)&&G.phase!=='open')return;
+ const u=document.createElement('button');u.className='ghost';u.style.cssText='min-height:38px;font-size:14px';
+ u.textContent='↶ Undo';u.title='Undo the last thing you did (Ctrl+Z)';u.disabled=!hist.length||G.phase!=='open'&&G.phase!=='shop';u.onclick=undo;T.append(u);
+ if(!G.up.change||G.phase!=='open'&&G.phase!=='shop')return;
  const i=typeof sel==='number'?sel:null;
  const b=document.createElement('button');b.className='ghost';b.style.cssText='min-height:38px;font-size:14px';
  b.textContent=i!=null&&G.cells[i]?'Split £'+G.cells[i].v+' in half':'Split a lump';
  b.disabled=i==null||!E.canSplit(G,i);
- b.onclick=()=>{if(E.split(G,i)){sel=null;settle()}};
+ b.onclick=()=>{doing(()=>E.split(G,i))};
  const n=document.createElement('span');n.className='hint';
  n.textContent='Change machine: '+G.splits+' split'+(G.splits===1?'':'s')+' left today. '+(i==null?'Tap a lump to pick it, then split it.':G.cells.indexOf(null)<0?'Needs an empty space.':'');
  T.append(b,n);
@@ -563,10 +565,21 @@ function dstAt(x,y){
  if(el.closest('#counter'))return 'counter';
  return null;
 }
-function act(src,dst){
- if(E.move(G,src,dst)){sel=null;settle();return true}
- return false;
+// ---- undo: a snapshot before each action, back to the start of the day (or the shop visit) ----
+let hist=[];
+function snap(){const {R,ev,...rest}=G;return JSON.stringify(rest)}
+function doing(fn){ // run an action; if it did something, remember how things were before it
+ const s=snap();if(fn()===false)return false;
+ hist.push(s);if(hist.length>60)hist.shift();sel=null;settle();return true;
 }
+function undo(){
+ if(!hist.length)return;
+ Object.assign(G,JSON.parse(hist.pop()));G.ev=[];sel=null;
+ tone(520,.08,'triangle',.08);tone(390,.1,'triangle',.07,.06);
+ hide();render();
+}
+function newStage(fn){hist=[];fn()} // a new day, the shop or a new game: nothing earlier to undo
+function act(src,dst){return doing(()=>E.move(G,src,dst))}
 document.addEventListener('pointerdown',e=>{
  if(!G||G.phase!=='open'&&G.phase!=='shop')return;
  const l=e.target.closest('[data-src]');if(!l)return;
@@ -597,6 +610,9 @@ function markTargets(src){
 }
 function endDrag(e,cancel){
  if(!drag||e.pointerId!==drag.id)return;const d=drag;drag=null;
+ // The browser sends a click after this. The lump may be gone by then (paid, merged), so the click would
+ // land on the space underneath and act again: ignore it.
+ swallow=performance.now();
  document.querySelectorAll('.lump.ghost').forEach(g=>g.remove());document.querySelectorAll('.over').forEach(x=>x.classList.remove('over'));
  if(d.ghost)d.ghost.remove();d.el.style.opacity='';
  if(cancel){render();return}
@@ -616,16 +632,18 @@ function endDrag(e,cancel){
 }
 window.addEventListener('pointerup',e=>endDrag(e));
 window.addEventListener('pointercancel',e=>endDrag(e,true));
-// taps on empty spaces and on the counter
+// taps on empty spaces and on the counter (but not the click that follows a tap on a lump)
+let swallow=0;const swallowed=()=>performance.now()-swallow<600&&(swallow=0,true);
 $('vault').addEventListener('click',e=>{
- if(e.target.closest('[data-src]'))return;const c=e.target.closest('[data-cell]');if(!c)return;
+ if(swallowed()||e.target.closest('[data-src]'))return;const c=e.target.closest('[data-cell]');if(!c)return;
  const cur=selectable();if(cur!=null)act(cur,+c.dataset.cell);
 });
 $('counter').addEventListener('click',e=>{
- if(e.target.closest('[data-src]')||e.target.closest('button'))return;
+ if(swallowed()||e.target.closest('[data-src]')||e.target.closest('button'))return;
  const cur=selectable();if(cur!=null&&E.canMove(G,cur,'counter'))act(cur,'counter');
 });
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sel!=null){sel=null;render()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sel!=null){sel=null;render()}
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&G&&hist.length&&(G.phase==='open'||G.phase==='shop'||G.phase==='over')){e.preventDefault();undo()}});
 
 // After every change: let the engine check for a collapse or the end of the day, then redraw.
 function settle(){E.step(G);drain();render()}
@@ -642,7 +660,7 @@ function intro(){
  const best=store.get(BEST,null);
  show('<h2>Welcome to the bank</h2><p>You\'re opening a tiny bank with a 2×2 vault and '+money(K.CASH)+' of your own money. Run it for '+K.WEEKS+' weeks and grow the bank\'s reserve as big as you can.</p><ul><li>Every depositor pays a small <b>fee</b>, and you earn <b>interest</b> on what\'s in the vault: <b>merge</b> lumps so they earn more. Both go into your reserve.</li><li>When people come back you <b>can\'t split a lump</b>: anything you hand over beyond what they\'re owed comes out of your reserve.</li><li>After each week, spend the reserve on <b>upgrades</b>: more vault space, better rates, advertising and a change machine.</li><li>If the reserve drops below £0, the bank is bust.</li></ul>'+(best!=null?'<p>Your best: <b>'+money(best)+'</b></p>':''),[['Open the bank',newGame,'gold']]);
 }
-function newGame(){G=E.createGame();sel=null;hide();E.startDay(G);settle()}
+function newGame(){hist=[];G=E.createGame();sel=null;hide();E.startDay(G);settle()}
 function summary(){
  const t=G.today,wk=t.weekEnd;
  const html='<h2>'+(wk?'Week '+E.weekOf(G.day)+' done':E.dayName(G.day)+' closed')+'</h2><div class="score">'+
@@ -656,7 +674,7 @@ function summary(){
   (G.held?'<p>Plus '+money(G.held)+' of the bank\'s own money in the vault.</p>':'')+
   (wk?'<p>Time to visit the upgrade shop.</p>':'')+
   (G.day===K.DAYS-1?'<p><b>Tomorrow is the last day.</b> Nobody deposits, there\'s no interest at the end, and the people due back come to collect. Have the right change ready.</p>':'');
- show(html,[[wk?'Go to the upgrade shop':'Open '+E.dayName(G.day+1),wk?()=>{hide();E.openShop(G);settle()}:()=>{hide();E.startDay(G);settle()},'gold']]);
+ show(html,[[wk?'Go to the upgrade shop':'Open '+E.dayName(G.day+1),wk?()=>newStage(()=>{hide();E.openShop(G);settle()}):()=>newStage(()=>{hide();E.startDay(G);settle()}),'gold']]);
 }
 function finish(){
  const p=E.profit(G),best=store.get(BEST,null),rec=best==null||p>best;
@@ -675,7 +693,7 @@ function gameOver(){
  if($('ov').dataset.shown)return;
  const why=G.over==='bust'?'<h2>The bank went bust!</h2><p>Overpayments took the reserve below £0 ('+money(G.cash)+').</p>'
   :'<h2>Shut down!</h2><p>You turned away so many customers that the bank lost its reputation, and its licence.</p>';
- show(why+'<p>You lasted until week '+E.weekOf(G.day)+', '+E.dayName(G.day)+'.</p>',[['Try again',newGame,'gold']]);
+ show(why+'<p>You lasted until week '+E.weekOf(G.day)+', '+E.dayName(G.day)+'.</p>',[['Try again',newGame,'gold']].concat(hist.length?[['↶ Undo that',undo]]:[]));
 }
 
 G=E.createGame(1);buildRates();render();intro();
