@@ -78,12 +78,12 @@ test('the last shop is a sale',()=>{
 });
 test('the bank run: deposits dry up in week 4, nervous customers come early, and everyone collects on Friday',()=>{
  const G=E.createGame(7);G.day=15;G.phase='closed';
- const deps=[];for(let d=0;d<4;d++){G.phase='idle';E.startDay(G);deps.push(G.queue.filter(c=>c.type==='dep').length);G.queue=[];
+ const deps=[];for(let d=0;d<4;d++){G.phase='idle';E.startDay(G);deps.push(G.queue.filter(c=>c.type==='dep').length);A.ok(G.queue.filter(c=>c.type==='dep').every(c=>c.due===20),'week 4 deposits are due Friday');G.queue=[];
   if(d===0){G.accounts=[{id:1,name:'A',amt:10,due:19},{id:2,name:'B',amt:20,due:20},{id:3,name:'C',amt:30,due:20}];}
-  G.closing=true;E.closeDay(G);if(d===0){A.strictEqual(G.today.nervous.length,1);A.strictEqual(G.accounts.filter(a=>a.due===17).length,1)}}
- A.deepStrictEqual(deps,[2,2,1,0]); // 3 a day tapered: 75%, 50%, 25%, 0
+  G.closing=true;E.closeDay(G);if(d===0){A.strictEqual(G.today.nervous.length,1);A.strictEqual(G.accounts.filter(a=>a.due===17).length,1);A.strictEqual(G.accounts.filter(a=>a.due===20).length,2,'nobody leaves the Friday crowd')}}
+ A.deepStrictEqual(deps,[3,2,2,1]); // 3 a day tapered: 100%, 75%, 50%, 25%
  G.phase='idle';E.startDay(G);A.ok(E.isLast(G));A.strictEqual(G.queue.filter(c=>c.type==='dep').length,0);
- A.strictEqual(G.pulls,3);
+ A.strictEqual(G.pulls,Math.max(3,Math.ceil(G.queue.length/3)));
 });
 test('the run plan pays everyone still owed from the vault as it stands',()=>{
  const G=E.createGame(1);E.startDay(G);G.cells=[{v:30},{v:50},null,null,null,null];
@@ -101,6 +101,15 @@ test('a saved game carries on exactly: the random generator resumes where it was
  const H=Object.assign(E.createGame(1),saved);H.R=E.rng(pos);
  G.queue=[];E.closeDay(G);E.startDay(G);H.queue=[];E.closeDay(H);E.startDay(H);
  A.deepStrictEqual(H.queue,G.queue);
+});
+test('a split puts the second half in the nearest empty space, or hands it over if the vault is full',()=>{
+ const G=E.createGame(1);E.startDay(G);G.up.change=1;G.splits=2;G.queue=[];
+ G.cells=[null,null,{v:100},null,null,null]; // 3 wide: the nearest to cell 2 is cell 5 below or 1 beside
+ A.ok(E.split(G,2));A.strictEqual(G.cells[2].v,50);A.ok(G.cells[1]&&G.cells[1].v===50||G.cells[5]&&G.cells[5].v===50);
+ G.cells=[{v:100},{v:10},{v:10},{v:10},{v:10},{v:10}];G.accounts=[{id:1,name:'A',amt:50,due:1}];
+ A.ok(!E.canSplit(G,0),'full vault and nobody collecting');
+ G.queue=[{type:'wd',name:'A',amt:50,acct:1}];
+ A.ok(E.split(G,0));A.strictEqual(G.cells[0].v,50);A.strictEqual(G.queue.length,0,'the half paid them exactly');A.strictEqual(G.today.over,0);
 });
 test('bestPay finds the smallest covering set of lumps',()=>{
  const G=E.createGame(1);E.startDay(G);G.cells=[{v:50},{v:20},{v:20},{v:10}];G.queue=[{type:'wd',name:'A',amt:30,acct:1}];

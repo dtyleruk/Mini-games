@@ -73,6 +73,7 @@ h1 b{color:var(--gold);font-weight:700}
 .lump.t0{background:#c9b79a}.lump.t1{background:#d99150}.lump.t2{background:#cfd6de}.lump.t3{background:#f4c84a}.lump.t4{background:#43c08a}.lump.t5{background:#9a6af2;color:#fff}
 .lump .tag{position:absolute;top:-7px;left:50%;transform:translateX(-50%);white-space:nowrap;font:800 10px/1 Nunito,sans-serif;padding:3px 5px;border-radius:6px;color:#fff;background:var(--grn);box-shadow:0 1px 2px #0005;max-width:110%;overflow:hidden;text-overflow:ellipsis}
 .lump.need{box-shadow:0 0 0 3px var(--grn),inset 0 -6px 0 #0002}.lump.need-over{box-shadow:0 0 0 3px var(--red),inset 0 -6px 0 #0002}.lump.need-over .tag{background:var(--red)}
+.lump.splitme{box-shadow:0 0 0 3px #fff,0 0 0 6px var(--gold);animation:wob 1s ease-in-out infinite alternate}@keyframes wob{from{transform:rotate(-2deg)}to{transform:rotate(2deg)}}
 .lump.best{outline:3px dashed #2a1d07aa;outline-offset:-7px}
 .lump.int{background:radial-gradient(circle at 35% 30%,#ffe58a,#f4c84a 55%,#d9a520);outline:3px dotted #fff9;outline-offset:-6px}
 .reserve.target .box{box-shadow:inset 0 3px 8px #0006,0 0 0 3px var(--gold)}.reserve.over .box{background:#a5843f}
@@ -119,7 +120,7 @@ h1 b{color:var(--gold);font-weight:700}
 <script src="../back.js" defer></script>
 </head>
 <body>
-<header class="top"><div class="wrap"><h1>Lump <b>Sum</b></h1><p>Grow a tiny bank: merge deposits for interest, but you can't split them to pay people back.</p><button class="ghost" id="snd">Sound on</button></div></header>
+<header class="top"><div class="wrap"><h1>Lump <b>Sum</b></h1><p>Grow a small bank: merge deposits for interest, pay people back with the right lumps, and survive the bank run.</p><button class="ghost" id="snd">Sound on</button></div></header>
 <main class="wrap">
 <div class="hud">
  <span class="big" id="hDay">Day 1</span>
@@ -153,12 +154,13 @@ h1 b{color:var(--gold);font-weight:700}
   <li>The <b>reserve</b> is the gold square beside the vault. Once a day you can drag or tap it onto the counter to pay a collector exactly what's still owed, for a 10% fee (at least £1). The customer's money you didn't hand over stays in the vault, and now belongs to the bank: it covers later overpays before the reserve does, and counts towards your final total.</li>
   <li>The first time overpayments take the reserve below £0, the bank's backers lend you £50, to repay £60 at the end. The second time, the bank is bust.</li>
   <li>Depositors leave their money for 2–3 days at first, then 2–4.</li>
-  <li><b>The bank run.</b> After week 3, the news breaks: banks are expected to collapse next Friday. The last shop has a 30% off panic sale. Through week 4, deposits dry up, a few nervous customers come early (you hear the evening before), and a red banner shows how ready the vault is. On Friday everyone still owed comes at once. Nobody deposits, there's no interest, and the reserve can pay three of them exactly instead of one.</li>
+  <li><b>The bank run.</b> After week 3, the news breaks: banks are expected to collapse next Friday. The last shop has a 30% off panic sale. Through week 4, every new depositor wants their money back on Friday, deposits dry up, and a few nervous customers come a day early (you hear the evening before). A red banner forecasts what Friday would cost as the vault stands, and names the biggest problem. On Friday everyone still owed comes at once: nobody deposits, there's no interest, and the reserve can pay one in three of them exactly (at least three).</li>
  </ul></div>
  <div class="panel"><h3>Controls</h3><ul>
   <li><b>Drag</b> a lump onto an empty space to move it, onto another lump to merge, or onto the counter to hand it over.</li>
   <li><b>Or tap:</b> tap the deposit itself to drop it in the first empty space. A new deposit is also already picked up, so a tap on any empty space puts it there, or a tap on a lump merges it in. When someone is collecting, tapping a lump hands it straight over.</li>
   <li>To merge two lumps in the vault by tapping, tap one to pick it up while nobody is collecting, then tap the other.</li>
+  <li>Got a change machine? Press <b>✂ Split a lump</b> (under the vault, or on the counter while someone's collecting), then tap the lump to split. If the vault is full while someone's collecting, the second half goes straight to them.</li>
   <li>Handed over the wrong lump? Press <b>Take back</b> before the total is reached, or <b>↶ Undo</b> (under the vault, or Ctrl+Z) to step back through anything you've done today, even a payment.</li>
  </ul></div>
 </section>
@@ -172,7 +174,7 @@ h1 b{color:var(--gold);font-weight:700}
 // The vault holds only customers' money. The bank's own money is a cash reserve: interest goes in, upgrades
 // and overpayments come out. Overpay and the difference goes from the reserve back into the vault as a change
 // lump, so the vault always holds exactly what's owed. A reserve below zero and the bank is bust.
-const K={RUN_TAPER:[.75,.5,.25,0,0],NERVOUS:[1,2,2,0,0],WEEKS:4,DPW:5,CASH:50,REP:5,FEE:.05,PULLS:1,LAST_PULLS:3,PULL_FEE:.1,LOAN:50,LOAN_BACK:60,SALE:.7};
+const K={RUN_TAPER:[1,.75,.5,.25,0],NERVOUS:[1,1,1,0,0],WEEKS:4,DPW:5,CASH:50,REP:5,FEE:.05,PULLS:1,LAST_PULLS:3,PULL_FEE:.1,LOAN:50,LOAN_BACK:60,SALE:.7};
 // Paying from the reserve costs a 10% handling fee (at least £1).
 const pullFee=x=>Math.max(1,Math.round(x*K.PULL_FEE));
 const fee=amt=>Math.max(1,Math.round(amt*K.FEE)); // each depositor pays an account fee into the reserve
@@ -272,12 +274,14 @@ function startDay(G){
  const n0=runWeek(G)?Math.round(depositsOn(G)*K.RUN_TAPER[(G.day-1)%K.DPW]):depositsOn(G);
  for(let i=0,n=isLast(G)?0:n0;i<n;i++){
   const amt=pick(G.R,amountPool(G.up.space));
-  S.push({type:'dep',name:freshName(G),face:pick(G.R,FACES),amt,due:Math.min(K.DAYS,G.day+stay(G.R,w))});
+  S.push({type:'dep',name:freshName(G),face:pick(G.R,FACES),amt,due:runWeek(G)?K.DAYS:Math.min(K.DAYS,G.day+stay(G.R,w))}); // week 4's depositors all want out on Friday
  }
  for(const a of G.accounts)if(a.due===G.day)S.push({type:'wd',name:a.name,face:a.face,amt:a.amt,acct:a.id});
  // The whole day's customers are queueing when the doors open, in a random order, behind the interest.
  for(let i=S.length-1;i>0;i--){const j=Math.floor(G.R()*(i+1));[S[i],S[j]]=[S[j],S[i]]}
  G.queue=S;
+ // On the run day the reserve can pay one collector in three exactly (at least three).
+ if(isLast(G))G.pulls=Math.max(K.LAST_PULLS,Math.ceil(S.length/3));
 }
 // (closing is above)
 // Nothing happens on its own now (the vault always covers what's owed); kept so callers can check after each change.
@@ -308,7 +312,7 @@ function endDay(G){
  G.today.nervous=[];
  if(runWeek(G)){
   let k=K.NERVOUS[(G.day-1)%K.DPW];
-  const later=G.accounts.filter(a=>a.due>G.day+1);
+  const later=G.accounts.filter(a=>a.due>G.day+1&&a.due<K.DAYS); // never from the Friday crowd
   while(k-->0&&later.length){const a=later.splice(Math.floor(G.R()*later.length),1)[0];G.today.nervous.push({name:a.name,amt:a.amt,was:a.due});a.due=G.day+1}
  }
  G.phase='closed';G.today.weekEnd=G.day%K.DPW===0;
@@ -362,9 +366,16 @@ function canMove(G,src,dst){
 function move(G,src,dst){
  if(!canMove(G,src,dst))return false;
  const f=front(G);
- if(dst==='counter'){
+ if(dst!=='counter')return moveRest(G,src,dst,f);
+ {
   if(src==='reserve'){const x=f.amt-traySum(G),pf=pullFee(x);G.cash-=x+pf;G.total.pullFees+=pf;G.held+=x;G.pulls--;G.tray.push({v:x,from:'reserve',fee:pf})}
   else{G.tray.push({v:G.cells[src].v,from:src});G.cells[src]=null}
+  settlePay(G,f,src);
+  return true;
+ }
+}
+// Has the collector at the counter been handed enough? Then they're paid; any overpay is settled.
+function settlePay(G,f,src){
   const got=traySum(G);
   if(got>=f.amt){
    // Paid. Anything over comes out of the reserve and goes back into the vault as a change lump.
@@ -373,14 +384,14 @@ function move(G,src,dst){
    G.accounts=G.accounts.filter(a=>a.id!==f.acct);
    // The bank's money held in the vault covers an overpay first; the reserve pays the rest, as a change lump.
    let dst=null;const fromHeld=Math.min(over,G.held);G.held-=fromHeld;const rest=over-fromHeld;
-   if(rest>0){G.cash-=rest;dst=G.cells.indexOf(null);G.cells[dst]={v:rest}} // the paid lump left a space
+   if(rest>0){G.cash-=rest;dst=G.cells.indexOf(null);if(dst>=0)G.cells[dst]={v:rest};else{dst=typeof src==='number'&&G.cells[src]?src:G.cells.findIndex(Boolean);G.cells[dst].v+=rest}} // normally the paid lump left a space
    G.ev.push({k:'paid',c:f,over,dst,pulled:src==='reserve'});
    // The first time the reserve goes below zero, the bank gets one emergency loan, repaid at the end with interest.
    if(G.cash<0&&!G.loanUsed){G.loanUsed=true;G.loan=K.LOAN_BACK;G.cash+=K.LOAN;G.ev.push({k:'loan'})}
    if(G.cash<0){G.phase='over';G.over='bust'}
   }
-  return true;
- }
+}
+function moveRest(G,src,dst,f){
  if(dst==='reserve'){ // interest into the reserve
   G.queue.shift();G.cash+=f.amt;G.ev.push({k:'interest',to:'reserve',amt:f.amt});
   if(G.closing)endDay(G);return true;
@@ -400,11 +411,20 @@ function move(G,src,dst){
  return true;
 }
 // Change machine: split a lump into two halves (the second goes in the first empty space).
-function canSplit(G,i){return working(G)&&G.splits>0&&G.cells[i]&&G.cells[i].v>=2&&G.cells.indexOf(null)>=0}
+// The second half goes in the nearest empty space. If the vault is full and someone is collecting, it's
+// handed straight to them instead.
+function canSplit(G,i){return working(G)&&G.splits>0&&!!G.cells[i]&&G.cells[i].v>=2&&(G.cells.indexOf(null)>=0||paying(front(G)))}
+function nearestEmpty(G,i){
+ let best=-1,bd=1e9;const r=Math.floor(i/G.cols),c=i%G.cols;
+ G.cells.forEach((x,j)=>{if(x)return;const d=Math.abs(Math.floor(j/G.cols)-r)+Math.abs(j%G.cols-c);if(d<bd){bd=d;best=j}});
+ return best;
+}
 function split(G,i){
  if(!canSplit(G,i))return false;
- const v=G.cells[i].v,a=Math.ceil(v/2),e=G.cells.indexOf(null);
- G.cells[i].v=a;G.cells[e]={v:v-a};G.splits--;G.ev.push({k:'split',dst:e});return true;
+ const v=G.cells[i].v,a=Math.ceil(v/2),e=nearestEmpty(G,i);
+ G.cells[i].v=a;G.splits--;
+ if(e>=0){G.cells[e]={v:v-a};G.ev.push({k:'split',dst:e});return true}
+ const f=front(G);G.tray.push({v:v-a,from:i});G.ev.push({k:'split',dst:i,toCounter:true});settlePay(G,f,i);return true;
 }
 function takeBack(G){
  for(const x of G.tray){
@@ -415,7 +435,22 @@ function takeBack(G){
  G.tray=[];
 }
 const runPlan=G=>plan(G,K.DAYS); // how the vault as it stands would cope if everyone still owed came now
-const E={K,runWeek,runPlan,fee,pullFee,onSale,bestPay,TIERS,SIZES,UPGRADES,rate,tier,rng,weekOf,dayName,createGame,startDay,step,closeDay,reject,openShop,price,level,canBuy,buy,endShop,
+// A forecast in pounds: pay everyone still owed from the vault as it stands, then use the run day's exact
+// reserve payments where they save most (anyone left without a lump first, then the biggest overpays).
+// A rough guide: splits and tomorrow's deposits aren't counted.
+function runForecast(G){
+ const p=runPlan(G),fri=G.accounts.filter(a=>a.due===K.DAYS).length;
+ let pulls=isLast(G)?G.pulls:Math.max(K.LAST_PULLS,Math.ceil(fri/3)),fees=0,loss=0;
+ const shortW=p.who.filter(w=>!w.cells.length),paid=p.who.filter(w=>w.cells.length).sort((a,b)=>(b.paid-b.amt)-(a.paid-a.amt));
+ const onRunDay=w=>isLast(G)||w.acct.due===K.DAYS; // run-day payments only help the Friday crowd
+ for(const w of shortW){if(pulls>0&&onRunDay(w)){pulls--;fees+=pullFee(w.amt)}} // the rest get change lumps from the overpays
+ let worstW=null;
+ for(const w of paid){const o=w.paid-w.amt;if(o>0&&pulls>0&&onRunDay(w)&&o>pullFee(w.amt)){pulls--;fees+=pullFee(w.amt)}else{loss+=o;if(o>0&&(!worstW||o>worstW.paid-worstW.amt))worstW=w}}
+ const worst=worstW&&{lump:worstW.paid,cells:worstW.cells.length,name:worstW.acct.name,amt:worstW.amt};
+ return {loss:loss+fees,worst,fri,friOwed:G.accounts.filter(a=>a.due===K.DAYS).reduce((t,a)=>t+a.amt,0),
+  before:G.accounts.length-fri,beforeOwed:G.accounts.filter(a=>a.due<K.DAYS).reduce((t,a)=>t+a.amt,0),short:p.short};
+}
+const E={K,runWeek,runPlan,runForecast,fee,pullFee,onSale,bestPay,TIERS,SIZES,UPGRADES,rate,tier,rng,weekOf,dayName,createGame,startDay,step,closeDay,reject,openShop,price,level,canBuy,buy,endShop,
  move,canMove,canSplit,split,takeBack,vaultSum,traySum,owed,profit,dailyRate,tonight,plan,front,isLast};
 if(typeof module!=='undefined')module.exports=E;else window.LSE=E;
 })();
@@ -476,7 +511,7 @@ function render(){
  G.cells.forEach((c,i)=>{
   const cell=document.createElement('div');cell.className='cell';cell.dataset.cell=i;
   if(cur!=null&&E.canMove(G,cur,i))cell.classList.add('target');
-  if(c){const l=lumpEl(c.v,{cls:(cur===i?'sel ':'')+(bestCells.includes(i)?'best':'')});l.dataset.src=i;l.setAttribute('role','button');l.setAttribute('aria-label','£'+c.v+' lump');cell.appendChild(l);
+  if(c){const l=lumpEl(c.v,{cls:(cur===i?'sel ':'')+(bestCells.includes(i)?'best ':'')+(splitMode&&E.canSplit(G,i)?'splitme':'')});l.dataset.src=i;l.setAttribute('role','button');l.setAttribute('aria-label','£'+c.v+' lump');cell.appendChild(l);
    const w=pl&&pl.byCell[i];
    if(w){l.classList.add(w.paid>w.amt?'need-over':'need');const t=document.createElement('span');t.className='tag';t.textContent=w.paid>w.amt?'↑ £'+w.amt+' (+£'+(w.paid-w.amt)+')':'↑ £'+w.amt;t.title='For '+w.acct.name+', collecting £'+w.amt;l.appendChild(t)}}
   else cell.setAttribute('aria-label','Empty space');
@@ -496,7 +531,7 @@ function render(){
  if(G.phase==='shop')shop(C,pl);
  else if(!f){
   const last=E.isLast(G),wk=G.day%K.DPW===0;
-  C.innerHTML=last?'<div class="empty"><p style="margin:0 0 10px">That\'s the last customer served. Time to count up.</p></div>':'<div class="empty"><p style="margin:0 0 10px">Everyone\'s been served. Rearrange the vault for tomorrow, then close up.<br>'+planLine(pl)+'<br>Closing pays <b>'+money(E.tonight(G))+'</b> interest, to put in the reserve or the vault.'+'</p></div>';
+  C.innerHTML=last?'<div class="empty"><p style="margin:0 0 10px">That\'s the last customer served. Time to count up.</p></div>':'<div class="empty"><p style="margin:0 0 10px">Everyone\'s been served. Rearrange the vault for tomorrow, then close up.<br>'+planLine(pl,E.runWeek(G)?'run':null)+'<br>Closing pays <b>'+money(E.tonight(G))+'</b> interest, to put in the reserve or the vault.'+'</p></div>';
   const b=document.createElement('button');b.className='gold';b.textContent=last?'See results':wk?'Close for the week':'Close for the day';b.onclick=e=>{e.stopPropagation();newStage(()=>{E.closeDay(G);settle()})};
   C.firstChild.appendChild(b);
  }
@@ -520,6 +555,7 @@ function render(){
     n.innerHTML=bp.over?'Closest you can do: '+money(bp.total)+' (dotted), losing <b>'+money(bp.over)+'</b>'+(pf!=null?', or pay exactly from the reserve for a '+money(pf)+' fee':'')
      :'You can pay exactly: the dotted lump'+(bp.cells.length>1?'s':'')+'.';
     tr.appendChild(n);bestCells=bp.cells}
+   if(G.up.change&&(G.splits||splitMode))tr.appendChild(splitBtn('min-height:36px'));
    if(G.tray.length){const b=document.createElement('button');b.className='ghost';b.textContent='Take back';b.style.minHeight='36px';b.onclick=e=>{e.stopPropagation();doing(()=>{E.takeBack(G)})};tr.appendChild(b)}
    C.appendChild(tr);
    if(cur!=null&&E.canMove(G,cur,'counter'))C.classList.add('target');
@@ -549,14 +585,16 @@ function render(){
 function runbar(){
  const R=$('runbar'),show=E.runWeek(G)||G.phase==='shop'&&E.weekOf(G.day)===K.WEEKS-1;
  R.hidden=!show;if(!show)return;
- const rp=E.runPlan(G),n=G.accounts.length,tot=E.owed(G),lumps=G.cells.filter(Boolean).length;
+ const fc=E.runForecast(G),n=G.accounts.length;
+ const fcLine=n?'Forecast: paying everyone from the vault as it stands loses about <b>'+money(fc.loss)+'</b>'+(E.isLast(G)?'':' (after Friday\'s exact reserve payments)')+'. '+
+  (fc.worst?'Biggest problem: '+(fc.worst.cells>1?'lumps worth ':'your ')+money(fc.worst.lump)+(fc.worst.cells>1?'':' lump')+' would go to '+fc.worst.name+' for '+money(fc.worst.amt)+' (<b>−'+money(fc.worst.lump-fc.worst.amt)+'</b>).':fc.loss?'':'Nicely prepared!')+
+  (G.up.change?' You have '+G.up.change+' split'+(G.up.change>1?'s':'')+' a day to fix things.':''):'';
  if(E.isLast(G)){R.className='runbar now';R.innerHTML='<span class="h">🚨 BANK RUN! Everyone wants their money back</span>'+
-  (n?n+' still to pay, '+money(tot)+' in all. The reserve can pay '+G.pulls+' more exactly today.':'Everyone has been paid. The bank survived!');return}
+  (n?n+' still to pay, '+money(E.owed(G))+' in all. The reserve can pay '+G.pulls+' more exactly today. '+fcLine:'Everyone has been paid. The bank survived!');return}
  R.className='runbar';
  const days=K.DAYS-G.day;
  R.innerHTML='<span class="h">🚨 Bank run on Friday'+(G.phase==='shop'?'':' · '+(days===1?'tomorrow!':days+' days to go'))+'</span>'+
-  'Everyone still owed will collect: <b>'+n+' '+(n===1?'customer':'customers')+', '+money(tot)+'</b>. You have <b>'+lumps+' '+(lumps===1?'lump':'lumps')+'</b>. '+
-  (rp.short?'As the vault stands, <b>'+rp.short+' of them</b> would get no lump of their own (each overpay leaves change, but it costs you).':rp.over?'As the vault stands, paying everyone would overpay <b>'+money(rp.over)+'</b>.':n?'As the vault stands, <b>you could pay everyone exactly</b>.':'');
+  'The Friday crowd so far: <b>'+fc.fri+' '+(fc.fri===1?'customer':'customers')+', '+money(fc.friOwed)+'</b>'+(fc.before?' (and '+fc.before+' more due before then, '+money(fc.beforeOwed)+')':'')+'. '+fcLine;
 }
 // When customers are due back: "Wed" this week, "Wk 2 Mon" in another.
 const dueShort=d=>d>K.DAYS?'later':(E.weekOf(d)===E.weekOf(Math.max(1,G.day))?'':'Wk '+E.weekOf(d)+' ')+E.dayName(d);
@@ -580,19 +618,25 @@ function shop(C,pl){
  C.appendChild(box);
 }
 // Change machine: split the picked-up vault lump in half.
+// Split mode: press Split, then tap the lump to split. Works while someone is collecting too, when a tap
+// on a lump would otherwise hand it over.
+let splitMode=false;
+function splitBtn(style){
+ const b=document.createElement('button');b.className=splitMode?'gold':'ghost';b.style.cssText='min-height:38px;font-size:14px;'+(style||'');
+ b.textContent=splitMode?'✂ Tap a lump to split (cancel)':'✂ Split a lump ('+G.splits+' left)';
+ b.disabled=!splitMode&&!G.cells.some((c,i)=>E.canSplit(G,i));
+ b.onclick=e=>{e.stopPropagation();splitMode=!splitMode;sel=null;render()};
+ return b;
+}
 function tools(){
  const T=$('tools');T.innerHTML='';
  const u=document.createElement('button');u.className='ghost';u.style.cssText='min-height:38px;font-size:14px';
  u.textContent='↶ Undo';u.title='Undo the last thing you did (Ctrl+Z)';u.disabled=!hist.length||G.phase!=='open'&&G.phase!=='shop';u.onclick=undo;T.append(u);
  if(!G.up.change||G.phase!=='open'&&G.phase!=='shop')return;
- const i=typeof sel==='number'?sel:null;
- const b=document.createElement('button');b.className='ghost';b.style.cssText='min-height:38px;font-size:14px';
- b.textContent=i!=null&&G.cells[i]?'Split £'+G.cells[i].v+' in half':'Split a lump';
- b.disabled=i==null||!E.canSplit(G,i);
- b.onclick=()=>{doing(()=>E.split(G,i))};
+ if(!G.splits&&!splitMode){const n=document.createElement('span');n.className='hint';n.textContent='Change machine: no splits left today.';T.append(n);return}
  const n=document.createElement('span');n.className='hint';
- n.textContent='Change machine: '+G.splits+' split'+(G.splits===1?'':'s')+' left today. '+(i==null?'Tap a lump to pick it, then split it.':G.cells.indexOf(null)<0?'Needs an empty space.':'');
- T.append(b,n);
+ n.textContent=splitMode?'The second half goes in the nearest empty space'+(G.cells.indexOf(null)<0?' (vault full: it goes to the collector)':'')+'.':'Change machine: split any lump in half.';
+ T.append(splitBtn(),n);
 }
  // The reserve: a gold square beside the vault. Once a day it can pay a collector whatever is still owed.
 // Square spaces, and a vault exactly as wide and tall as its grid. The reserve square sits beside it if
@@ -616,12 +660,12 @@ function reserve(){
   (G.phase==='open'&&!E.isLast(G)&&!into?'<div class="sub">+'+money(E.tonight(G))+' interest tonight</div>':'');
 }
 function planLine(pl,when){
- if(!pl||!pl.who.length)return 'Nobody is due back '+(when?'on '+when:'tomorrow')+'.';
+ if(!pl||!pl.who.length)return when==='run'?'Nobody is owed anything.':'Nobody is due back '+(when?'on '+when:'tomorrow')+'.';
  const n=pl.who.length,tot=pl.who.reduce((t,w)=>t+w.amt,0);
- let r=(when?'On '+when+' ':'Tomorrow ')+n+(n>1?' people collect ':' person collects ')+money(tot)+'. ';
+ let r=(when==='run'?'If everyone still owed came now, ':when?'On '+when+' ':'Tomorrow ')+n+(n>1?' people collect ':' person collects ')+money(tot)+'. ';
  if(pl.short)r+='<b style="color:var(--red)">The vault couldn\'t pay '+pl.short+' of them!</b>';
  else r+=pl.over?'As it stands you\'d overpay <b style="color:var(--red)">'+money(pl.over)+'</b> (red tags).':'<b style="color:var(--grn)">You could pay everyone exactly.</b>';
- return r+' <small>(Before '+(when?'Monday':'tomorrow')+'\'s deposits.)</small>';
+ return r+(when==='run'?'':' <small>(Before '+(when?'Monday':'tomorrow')+'\'s deposits.)</small>');
 }
 function hud(){
  const d=Math.max(1,G.day);$('hDay').textContent='Week '+E.weekOf(d)+' of '+K.WEEKS+' · '+(G.phase==='shop'?'weekend':E.dayName(d));
@@ -641,6 +685,7 @@ function drain(){
   if(e.k==='interestDue')tone(1320,.15,'sine',.08);
   if(e.k==='interest'){if(e.to==='reserve'){SFX.paid();floatAt($('reserve'),'+'+money(e.amt)+' interest','#1f8a55')}else floatAt($('vault'),'+'+money(e.amt)+' interest, earning','#1f8a55')}
   if(e.k==='deposit')floatAt($('reserve'),'+'+money(e.fee)+' fee','#1f8a55');
+  if(e.k==='split'&&e.toCounter)floatAt($('counter'),'Half handed over','#1f8a55');
   if(e.k==='deposit'||e.k==='merge'||e.k==='move'||e.k==='split'||e.k==='interest'&&e.to==='vault'){
    (e.merged?SFX.merge:SFX.place)();
    if(e.merged)requestAnimationFrame(()=>{const l=$('vault').children[e.dst]?.firstChild;if(l){l.classList.add('pop')}});
@@ -673,7 +718,7 @@ function dstAt(x,y){
 let hist=[];
 function snap(){const {R,ev,...rest}=G;return JSON.stringify(rest)}
 function doing(fn){ // run an action; if it did something, remember how things were before it
- const s=snap();if(fn()===false)return false;
+ splitMode=false;const s=snap();if(fn()===false)return false;
  hist.push(s);if(hist.length>60)hist.shift();sel=null;settle();return true;
 }
 // ---- saving: after every change, so closing the tab loses nothing ----
@@ -750,6 +795,7 @@ function endDrag(e,cancel){
  if(cancel){render();return}
  if(d.moved){const t=dstAt(e.clientX,e.clientY);if(t==null||!act(d.src,t)){sel=null;render()}return}
  // a tap on a lump
+ if(splitMode&&typeof d.src==='number'){splitMode=false;if(!doing(()=>E.split(G,d.src))){floatAt(d.el,'Can\'t split that','#c8323a');render()}return}
  const cur=selectable(),f=E.front(G);
  if(cur!=null&&cur!==d.src&&E.canMove(G,cur,d.src)&&typeof d.src==='number'){act(cur,d.src);return}
  // while someone is collecting, a tap hands the lump straight over (drag to merge)
@@ -767,19 +813,22 @@ window.addEventListener('pointerup',e=>endDrag(e));
 window.addEventListener('pointercancel',e=>endDrag(e,true));
 // taps on empty spaces and on the counter (but not the click that follows a tap on a lump)
 let swallow=0;const swallowed=()=>performance.now()-swallow<600&&(swallow=0,true);
+// A new press is a new tap: the click from the last one has either come or isn't coming.
+document.addEventListener('pointerdown',()=>{swallow=0},true);
 $('vault').addEventListener('click',e=>{
  if(swallowed()||e.target.closest('[data-src]'))return;const c=e.target.closest('[data-cell]');if(!c)return;
  const cur=selectable();if(cur!=null)act(cur,+c.dataset.cell);
 });
 $('reserve').addEventListener('click',e=>{
  if(swallowed()||e.target.closest('[data-src]'))return;
+ if(E.canMove(G,'reserve','counter')){act('reserve','counter');return} // a tap anywhere on the panel pays
  const cur=selectable();if(cur!=null&&E.canMove(G,cur,'reserve'))act(cur,'reserve');
 });
 $('counter').addEventListener('click',e=>{
  if(swallowed()||e.target.closest('[data-src]')||e.target.closest('button'))return;
  const cur=selectable();if(cur!=null&&E.canMove(G,cur,'counter'))act(cur,'counter');
 });
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sel!=null){sel=null;render()}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&(sel!=null||splitMode)){sel=null;splitMode=false;render()}
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&G&&hist.length&&(G.phase==='open'||G.phase==='shop'||G.phase==='over')){e.preventDefault();undo()}});
 
 // After every change: let the engine check for a collapse or the end of the day, then redraw.
@@ -805,7 +854,7 @@ function summary(){
   (t.rejected?'<span>Depositors turned away</span><b style="color:var(--red)">'+t.rejected+' (−'+t.rejected+' ★)</b>':'')+
   (t.regained?'<span>Nobody turned away: reputation</span><b style="color:var(--grn)">+1 ★</b>':'')+
   '<span>Account fees</span><b style="color:var(--grn)">+'+money(t.fees)+'</b>'+
-  '<span>Overpaid (from the reserve)</span><b style="color:var(--red)">'+(t.over?'−'+money(t.over):'£0')+'</b>'+
+  '<span>Overpaid</span><b style="color:var(--red)">'+(t.over?'−'+money(t.over):'£0')+'</b>'+
   '<span>Interest earned</span><b style="color:var(--grn)">+'+money(t.interest)+'</b>'+
   '<span class="tot">Reserve</span><b class="tot">'+money(G.cash)+'</b></div>'+
   (G.held?'<p>Plus '+money(G.held)+' of the bank\'s own money in the vault.</p>':'')+
