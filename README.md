@@ -20,7 +20,7 @@ A collection of small browser games made with Claude. Each one is a single page 
 
 - `index.html` is the home page. It builds the grid of game cards from `games.json`, with a search box (title, description and tags) and a choice of order.
 - Each game lives in its own folder as `index.html`, with a `thumb.jpg` for its card.
-- `back.js` adds the "← All games" link to the top of every game page, and notes when the game was opened for the home page's "Recently played" order. Each game loads it with `<script src="../back.js" defer></script>`.
+- `back.js` adds the "← All games" link to the top of every game page, and notes when the game was opened for the home page's "Recently played" order. Each game loads it with `<script src="../back.js" defer></script>`. It also runs the folding "How to play" sections: wrap the instructions in `<details class="mg-fold" data-first><summary>How to play</summary>…</details>` and they are open on someone's first visit and folded after that.
 - `net.js` lets browsers play each other online with a four-letter room code, and `lobby.js` is the online menu and waiting room built on it (Claw Snatch, Redline Ladder, Bubble Drop, Vector Grand Prix and Slot Racer use both). See below.
 - Every game saves to the browser under its own key prefix (`vgp-`, `bd-`, `redline-ladder-`, `st-`, `cs-`, `sr-`, `tt-`, `ss-`, `ge-`, `sm-`, `hz-`), so they don't overwrite each other.
 

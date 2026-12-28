@@ -118,6 +118,7 @@ canvas{display:block;width:100%;height:auto;touch-action:manipulation;cursor:cro
 .rules{max-width:1240px;margin:auto;padding:4px max(3vw,14px) 40px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px}
 .rule{background:var(--deep);border-radius:12px;padding:12px 16px}
 .rule h2{margin:0 0 2px;font-size:22px;line-height:1.1}
+.hows{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px 28px;padding:4px 0 6px}.hows .rule{padding:0}
 .rule p{margin:0;color:var(--mute);font-size:15px}
 .rule.wide{grid-column:1/-1}
 .tracks{margin:4px 0 0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:4px 20px;color:var(--mute);font-size:15px}
@@ -159,13 +160,15 @@ canvas{display:block;width:100%;height:auto;touch-action:manipulation;cursor:cro
 </section>
 
 <section class="rules">
-  <div class="rule wide"><h2>Tracks</h2><ul class="tracks" id="trackList"></ul></div>
+  <div class="rule wide"><details class="mg-fold"><summary><h2>Tracks</h2></summary><ul class="tracks" id="trackList"></ul></details></div>
+  <details class="mg-fold rule wide how" data-first><summary><h2>How to play</h2></summary><div class="hows">
   <div class="rule"><h2><span class="sw" style="background:var(--yel)"></span>The fan</h2><p>Its near edge is full braking, its far edge full throttle. The dashed arc is coasting at your current speed.</p></div>
   <div class="rule"><h2>Speed and steering</h2><p>While you aim, a faint fan shows where you could go the turn after (turn it off with Next fan). If it turns red, every spot in it leaves the track. Accelerate up to +28 or brake up to −40 a turn, top speed 150. The faster you go, the narrower you can turn: ±70° from rest down to ±22° flat out.</p></div>
   <div class="rule"><h2>Off the tarmac</h2><p>If your line leaves the track you spin: you stop just inside the edge, facing down the track, and sit out the next turn.</p></div>
   <div class="rule"><h2><span class="sw" style="background:#2f6fe0"></span><span class="sw" style="background:#f08a24"></span><span class="sw" style="background:#8e5bd6"></span>The grid</h2><p>Up to 49 rivals line up two by two. Choose your slot: back, middle, pole or random. Watch AI puts an AI in your car too and shows the race live, a turn at a time. Each turn the cars move one at a time, leader first, so you wait for everyone ahead of you. Easy rivals look one move ahead, Medium two, Hard three. Mixed gives you Hard, Medium and Easy cars in turn, the hardest nearest the front.</p></div>
   <div class="rule"><h2>Bumping</h2><p>Drive into another car and you stop where you touch, keeping half the speed of that move. The car you hit is unharmed. The leader moves first, so the car behind sees where it went and has to find a way past. A car that has finished leaves the track.</p></div>
   <div class="rule"><h2>Winning</h2><p>AI season runs the same championship with every car driven by the AI, raced live; you can also simulate the rest in one go. It is saved separately from your own season. Championship: a season is 6 races on the original tracks, or 11 on every track. The top ten score 25, 18, 15, 12, 10, 8, 6, 4, 2 and 1. Race 1 starts from a random grid; after that the leader starts last. Ties go to the driver with more wins, then more seconds, and so on. The season is saved on this device, so you can stop between races. When the race ends you can watch a replay of the whole field from the grid. Times are counted in turns. If two cars finish in the same turn, the one that crossed the line first wins (cars move one at a time, leader first). Your best time for each race length is kept on this device.</p></div>
+</div></details>
 </section>
 <style>
 .tests{max-width:1240px;margin:auto;padding:0 max(3vw,14px) 48px}

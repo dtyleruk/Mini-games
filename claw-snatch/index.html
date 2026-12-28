@@ -152,6 +152,8 @@ function leagueScreen(){
   else{const o=oppId();body=`<h1>Round ${L.r+1} of ${L.n-1}</h1><p>Next: you vs ${L.names[o]} (speed rating ${Math.round(100/L.spd[o])}). First to 5 tiles.</p>${tabsL}${view}<button class='go' data-lgplay='1'>Play match</button>`}
   app.innerHTML=`<header><h1>Claw Snatch</h1><button class='ghost-btn' data-menu='1'>Quit</button></header><div class='card' style='max-width:none'>${body}</div>`;
 }
+let howOpen=false; // the menu is redrawn on every choice, so remember whether the instructions are open
+app.addEventListener('toggle',e=>{if(e.target.matches('.mg-fold'))howOpen=e.target.open},true);
 function menu(err){L=null;
   const on=cfg.mode=='online',pill=(k,v,l)=>`<button class='pill ${cfg[k]==v?'on':''}' data-${k}='${v}'>${l}</button>`;
   const quick=`<div class='opts'>${[2,3,4].map(n=>`<button class='pill ${cfg.n==n?'on':''}' data-n='${n}'>${n} players</button>`).join('')}</div>`;
@@ -162,7 +164,7 @@ function menu(err){L=null;
   const diff=`<div class="opts">${Object.keys(DIFF).map(d=>`<button class="pill ${cfg.diff==d?'on':''}" data-diff="${d}">${d}</button>`).join('')}</div>`;
   app.innerHTML=`<header><h1>Claw Snatch</h1></header><div class="cover"><div class="card">
   <h1>Claw Snatch</h1>
-  <p>Two dice roll. Spot the tile showing the same two symbols and tap it before ${on?'everyone else':'the cats'}. Tiles can be stolen, and the owner can defend one by tapping it first. First to ${on?'8 (6 with three or more players)':goal()} wins.</p>
+  <details class="mg-fold" data-first${howOpen?' open':''}><summary>How to play</summary><p>Two dice roll. Spot the tile showing the same two symbols and tap it before ${on?'everyone else':'the cats'}. Tiles can be stolen, and the owner can defend one by tapping it first. First to ${on?'8 (6 with three or more players)':goal()} wins.</p></details>
   <div class='opts'>${pill('mode','quick','Quick game')}${pill('mode','league','League')}${pill('mode','online','Online')}</div>
   ${on?online:cfg.mode=='league'?league:quick}
   ${!on||cfg.oc?diff:''}

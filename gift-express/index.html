@@ -53,7 +53,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;user-select:none;-
 .stars span{color:var(--line)}
 .score{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;margin:8px 0 0;font-variant-numeric:tabular-nums}
 .score b{text-align:right}
-.info{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;margin:18px 0 32px}
+.info{display:grid;align-items:start;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;margin:18px 0 32px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 18px}
 .card h3{font:400 24px/1.1 Chewy,sans-serif;margin:0 0 8px}
 .card p,.card li{font-size:15px}
@@ -82,7 +82,7 @@ kbd{font:700 13px system-ui,sans-serif;border:1px solid var(--line);border-botto
  <button id="pauseBtn" type="button" class="ghost">Pause</button>
 </div>
 <section class="info">
- <div class="card"><h3>How to play</h3><ul>
+ <div class="card"><details class="mg-fold" data-first><summary><h3>How to play</h3></summary><ul>
   <li>The little engine pulls a line of empty wagons slowly towards the tunnel.</li>
   <li>Each wagon has a coloured slot. Fire a gift of the same colour into it to fill it. Fill every slot and the wagon pops away.</li>
   <li>Double and triple wagons are painted in their colour, and are two or three sections long, each with its own slot. A gift goes into the section it hits, so aim at an empty one. A gift that only just misses, landing on the full section's edge next to an empty one, still drops in; anything further off bounces away.</li>
@@ -92,14 +92,14 @@ kbd{font:700 13px system-ui,sans-serif;border:1px solid var(--line);border-botto
   <li>Wagons with a glowing badge are bonus wagons. Pop one for a treat: <b>snowflake</b> freezes every train for a few seconds, <b>cracker</b> pops the wagons either side, <b>rainbow</b> gives you three rainbow gifts, and <b>back up</b> rolls that train back three wagons.</li>
   <li>When a wagon pops, the wagons behind roll up to close the gap. If the two wagons that crash together are the same colour, they both pop, and that can set off a chain. Pop the odd one out between two matching wagons!</li>
   <li>Pop wagons quickly one after another for a combo. Clear the train early for more stars.</li>
- </ul></div>
- <div class="card"><h3>Controls</h3><ul>
+ </ul></details></div>
+ <div class="card"><details class="mg-fold" data-first><summary><h3>Controls</h3></summary><ul>
   <li><b>Touch:</b> press and drag to aim, let go to fire. Tap the cannon to swap gifts, or to get the hook when a gift is stuck.</li>
   <li><b>Mouse:</b> point to aim, click to fire. Right-click to swap. Click the cannon to swap, or to get the hook when a gift is stuck.</li>
   <li><b>Aim: from behind</b> (button under the board): the cannon faces directly away from your finger or mouse, so put your finger behind the cannon to aim and it never covers the target. Let go (or click) to fire.</li>
   <li><b>Keys:</b> <kbd>←</kbd> <kbd>→</kbd> aim, <kbd>Space</kbd> fire, <kbd>X</kbd> or <kbd>↓</kbd> swap, <kbd>H</kbd> hook, <kbd>P</kbd> pause.</li>
   <li>Each gift has a shape as well as a colour: hearts are red, stars blue, trees green, suns yellow, diamonds purple and squares orange.</li>
- </ul></div>
+ </ul></details></div>
 </section>
 </main>
 
