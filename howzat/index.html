@@ -1,0 +1,594 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Howzat!</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef3e6;--panel:#fff;--text:#1d2b22;--muted:#5d6f62;--line:#cfdcc9;--accent:#b3261e;--onacc:#fff;box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root{--bg:#121b16;--panel:#1e2b23;--text:#eef5ec;--muted:#a3b7a8;--line:#35473b;--accent:#ff7b6e;--onacc:#2a0805}}
+*,*:before,*:after{box-sizing:inherit}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:500 16px/1.35 Fredoka,system-ui,sans-serif;display:flex;justify-content:center;overflow:hidden}
+#app{width:100%;max-width:860px;height:calc(100% - 32px);padding:8px 12px 12px;display:flex;flex-direction:column;gap:8px}
+header,.bar{display:flex;align-items:center;justify-content:space-between;gap:8px}
+h1{font-size:24px;margin:0;color:var(--accent)}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.pill{background:var(--panel);border:1px solid var(--line);border-radius:99px;min-height:40px;padding:4px 14px;font-weight:700}
+#scene{position:relative;flex:1 1 auto;min-height:240px;border-radius:18px;overflow:hidden;background:#5da64c}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
+#hud{position:absolute;left:10px;top:10px;background:#10241af0;color:#fff;border-radius:12px;padding:6px 12px;pointer-events:none;font-variant-numeric:tabular-nums;max-width:55%}
+#score{font:700 28px/1.1 Fredoka,sans-serif}
+#need{font-size:14px;color:#ffe08a}
+#overs,#bowler{font-size:14px;color:#cfe3d4}
+#hud.tap{pointer-events:auto;cursor:pointer}
+#bats{margin:3px 0;padding:3px 0;border-block:1px solid #ffffff30;font-size:14px;line-height:1.35}#bats div{display:flex;justify-content:space-between;gap:10px}#bats .on{color:#ffe08a}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:15px}th{color:var(--muted);font-size:13px;font-weight:500}td,th{padding:4px 0 4px 8px;text-align:right;border-bottom:1px solid var(--line)}td:first-child,th:first-child{text-align:left;padding-left:0}td small{color:var(--muted);font-size:13px;margin-left:6px}td b{font-size:16px}
+#balls{display:flex;gap:4px;min-height:28px;align-items:center}
+#balls span{min-width:28px;height:28px;border-radius:14px;background:var(--panel);border:1px solid var(--line);display:grid;place-items:center;font-weight:700;font-size:14px}
+#balls .b4{background:#1f6fb5;color:#fff}#balls .b6{background:#7a3fb0;color:#fff}#balls .bW{background:#b3261e;color:#fff}
+#timing{color:var(--muted);font-weight:700;text-align:right}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.seg button{background:var(--panel);border:2px solid var(--line);border-radius:14px;min-height:50px;font-weight:700}
+.seg button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--onacc)}
+.cover{position:fixed;inset:0;background:color-mix(in srgb,var(--bg) 82%,transparent);display:flex;align-items:center;justify-content:center;padding:16px;z-index:10}
+.cover[hidden]{display:none}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px;max-height:calc(100vh - 80px);overflow:auto;max-width:420px;width:100%;display:flex;flex-direction:column;gap:12px}
+.card h2{margin:0;font-size:32px;line-height:1.1;color:var(--accent)}
+.opts{display:grid;gap:10px}details{color:var(--muted)}summary{cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:center;font-weight:700;text-decoration:underline;text-underline-offset:3px}.card details p+p{margin-top:8px}
+.card p{margin:0;color:var(--muted)}.card p b{color:var(--text)}
+.card .big{font:700 48px/1 Fredoka,sans-serif;color:var(--text)}
+.go{background:var(--accent);color:var(--onacc);border:0;border-radius:14px;min-height:52px;font-weight:700;font-size:20px}
+.three{grid-template-columns:repeat(3,1fr)}
+.seg.menu button{min-height:44px}
+@media(max-height:520px){#scene{min-height:120px}#balls{min-height:22px}#balls span{height:22px;min-width:22px}.card{padding:14px 18px}.card{max-width:640px;gap:8px}.card h2{font-size:24px}.opts{grid-template-columns:1fr 1fr;gap:8px}.go{min-height:46px;flex:none}h1{font-size:18px}#app{gap:5px;padding-top:4px;padding-bottom:6px}.pill{min-height:34px}#score{font-size:20px}#hud{padding:3px 10px;line-height:1.2}#need,#overs,#bowler,#bats{font-size:13px;line-height:1.2}#bats{margin:1px 0;padding:1px 0}}
+</style><script src="../back.js" defer></script>
+</head><body><div id="app">
+<header><h1>Howzat!</h1><div style="display:flex;gap:6px"><button class="pill" id="pause" hidden>Pause</button><button class="pill" id="snd"></button></div></header>
+<div id="scene">
+  <canvas id="cv" aria-label="Cricket pitch. Swipe where you want to hit the ball as it reaches the batter."></canvas>
+  <div id="hud" hidden><div id="score"></div><div id="need"></div><div id="bats"></div><div id="overs"></div><div id="bowler"></div></div>
+</div>
+<div class="bar"><div id="balls" aria-label="This over"></div><div id="timing" role="status"></div></div>
+</div>
+<div class="cover" id="cover"><div class="card" id="card"></div></div>
+
+<script id="engine">
+// Rules and physics, with no drawing, so tests.js can run it in Node.
+// Metres, batter at the origin, bowler up the +y axis. The batter is right-handed, so +x is the off side.
+// Angles are in degrees from straight: 90 is square on the off side, -90 square on the leg side, 180 behind.
+const Engine=(()=>{
+const LEAD=.05;                      // seconds from the end of the swipe to the bat meeting the ball
+const BOUND={x:0,y:9,r:62},OVER=6,STEP=5;
+const LIMITS={chase:{overs:5,wkts:5},t20:{overs:20,wkts:10}};
+const LEVELS={
+  easy:  {name:'Easy',  pace:1.25, win:.23, drop:.18,chase:4, edge:.25,turn:.12,swing:.15,mark:.3,ring:true, hint:true, target:30},
+  medium:{name:'Medium',pace:1.02,win:.17, drop:.1, chase:5,edge:.45,turn:.25,swing:.3, mark:.7,ring:true, hint:false,target:44},
+  hard:  {name:'Hard',  pace:.82, win:.135,drop:.04,chase:6,edge:.6, turn:.36,swing:.45,mark:1.3,ring:false,hint:false,target:52},
+};
+const BOWLERS={pace:{name:'Pace bowler',t:.92},swing:{name:'Swing bowler',t:1},spin:{name:'Spin bowler',t:1.18}};
+// Nine fielders each: [angle, distance], where ROPE is right back on the boundary. The first four fields have four
+// players back; the last three are spread, with five back (the most the T20 laws allow), for when you're hitting out.
+const ROPE=75,SPREAD=4,MAXDEEP=5;
+const FIELDS=[
+  [[150,ROPE],[70,ROPE],[-55,ROPE],[-140,ROPE],[14,30],[45,28],[95,27],[-18,30],[-95,27]],
+  [[20,ROPE],[110,ROPE],[-25,ROPE],[-95,ROPE],[166,12],[45,28],[80,27],[-58,28],[-140,27]],
+  [[45,ROPE],[90,ROPE],[150,ROPE],[-50,ROPE],[14,30],[64,28],[115,27],[-20,30],[-95,27]],
+  [[55,ROPE],[-45,ROPE],[-90,ROPE],[-145,ROPE],[20,30],[95,27],[-14,30],[-64,28],[-115,27]],
+  [[10,ROPE],[65,ROPE],[130,ROPE],[-45,ROPE],[-110,ROPE],[36,29],[95,27],[-20,30],[-78,27]],
+  [[30,ROPE],[90,ROPE],[150,ROPE],[-30,ROPE],[-90,ROPE],[8,30],[60,28],[-60,28],[-130,27]],
+  [[20,ROPE],[75,ROPE],[-20,ROPE],[-65,ROPE],[-125,ROPE],[46,28],[110,27],[-42,28],[-95,27]],
+];
+const rad=a=>a*Math.PI/180,clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,u)=>a+(b-a)*u;
+const wrap=a=>((a+180)%360+360)%360-180;
+const at=(a,d)=>({x:Math.sin(rad(a))*d,y:Math.cos(rad(a))*d});
+const outside=p=>Math.hypot(p.x-BOUND.x,p.y-BOUND.y)>=BOUND.r;
+function inside(p){const dx=p.x-BOUND.x,dy=p.y-BOUND.y,d=Math.hypot(dx,dy),m=BOUND.r-4;return d>m?{x:BOUND.x+dx*m/d,y:BOUND.y+dy*m/d}:p}
+
+const isDeep=m=>Math.hypot(m.x-BOUND.x,m.y-BOUND.y)>BOUND.r-12;
+function setField(rnd,last,spread=false){
+  const lo=spread?SPREAD:0,n=spread?FIELDS.length-SPREAD:SPREAD;let k;do k=lo+Math.floor(rnd()*n);while(k===last);
+  return {k,men:[...FIELDS[k].map(([a,d])=>inside(at(a+(rnd()-.5)*12,d))),{x:.2,y:-11,keeper:true},{x:-1.2,y:16,bowler:true}]};
+}
+// The captain's answer to a boundary: someone covers that part of the rope. If nobody is back near there, a close
+// fielder drops back, unless five are back already, when the nearest of those comes round.
+function plug(field,angle){
+  const off=m=>Math.abs(wrap(Math.atan2(m.x,m.y)*180/Math.PI-angle)),men=field.men.map((m,i)=>({m,i,d:off(m)})).filter(o=>!o.m.keeper&&!o.m.bowler).sort((a,b)=>a.d-b.d);
+  const deep=men.filter(o=>isDeep(o.m)),near=men.find(o=>!isDeep(o.m)),who=deep.length&&deep[0].d<20||deep.length>=MAXDEEP||!near?deep[0]:near;
+  field.men[who.i]=inside(at(angle,ROPE));return who.i;
+}
+function bowl(level,kind,rnd){
+  const L=LEVELS[level],r=rnd(),len=r<.34?lerp(2,3.8,rnd()):r<.7?lerp(4.6,6.4,rnd()):lerp(7.4,9.4,rnd());
+  const q=rnd(),line=q<.42?lerp(-.13,.13,rnd()):q<.78?lerp(.25,.6,rnd()):lerp(-.5,-.24,rnd());
+  const side=rnd()<.5?-1:1;
+  return {kind,len,line,T:L.pace*BOWLERS[kind].t*lerp(.94,1.06,rnd()),
+    turn:kind==='spin'?side*L.turn*lerp(.6,1,rnd()):0,swing:kind==='swing'?side*L.swing*lerp(.5,1,rnd()):0,
+    h:len<4?lerp(.25,.45,(len-2)/2):lerp(.5,1.35,(len-4)/5.4)};
+}
+// Where the ball is t seconds after release. It reaches the bat (y=1) at t=T.
+function ballAt(b,t){
+  const y=19-18*t/b.T,tb=b.T*(19-b.len)/18,bx=b.line-b.turn;
+  if(t<tb){const u=t/tb;return{x:lerp(-.45,bx,u)+b.swing*4*u*(1-u),y,z:2.1*(1-Math.pow(u,1.8))+(b.kind==='spin'?2.4*u*(1-u):0)}}
+  const v=(t-tb)/(b.T-tb),w=Math.min(v,1.3);return{x:lerp(bx,b.line,Math.min(v,1)),y,z:b.h*(1.6*w-.6*w*w),bounced:true};
+}
+const hitsStumps=b=>Math.abs(b.line)<.17&&ballAt(b,b.T*19/18).z<.8;
+const lengthName=b=>b.len<4?'Full':b.len<7?'Good length':'Short';
+const lineName=b=>b.line>.2?'outside off':b.line<-.2?'down leg':'at the stumps';
+// The direction this ball most wants to go: short balls square, full balls straight, on the side they're bowled.
+function natural(b){const sq=b.len<4?18:b.len<7?48:88,s=clamp(b.line/.3,-1,1);return b.len>=7&&Math.abs(b.line)<.2?-75:s*sq}
+const fit=(b,a)=>{const d=Math.abs(wrap(a-natural(b)));return clamp(1.12-d/125,.15,1)};
+
+function groundPath(v,from=0){   // distance rolled after t seconds, slowing with grass and air
+  const k=.32,c=2.2,ts=Math.log(1+k*v/c)/k;
+  return t=>{t=Math.min(t,ts);return from+(v+c/k)*(1-Math.exp(-k*t))/k-c/k*t};
+}
+function flight(shot){
+  const dir=at(shot.angle,1);
+  if(!shot.loft){const s=groundPath(shot.v);return t=>{const d=s(t);return{x:dir.x*d,y:dir.y*d,z:.05,air:false}}}
+  const vh=shot.carry/shot.hang,H=1.2*shot.hang*shot.hang,roll=groundPath(vh*.5,shot.carry);
+  return t=>{const u=t/shot.hang,d=u<1?vh*t:roll(t-shot.hang);
+    return{x:dir.x*d,y:dir.y*d,z:u<1?.8*(1-u)+4*H*u*(1-u):Math.max(.05,1.2*Math.abs(Math.sin((t-shot.hang)*5))*Math.exp(-(t-shot.hang)*1.6)),air:u<1}};
+}
+// Let the ball run and find out who gets to it first: a fielder or the rope.
+function fieldBall(shot,men,level,rnd){
+  const path=flight(shot),res={shot,path,runs:0,type:'field',who:-1,t:0,wicket:false,dropped:false};
+  for(let t=.05;t<14;t+=1/60){
+    const p=path(t);
+    if(outside(p)){res.t=t;res.type=p.air?'six':'four';res.runs=p.air?6:4;res.at=p;return res}
+    if(p.z>2.3)continue;
+    for(let i=0;i<men.length;i++){
+      const m=men[i],react=m.keeper||m.bowler?.5:.4,run=m.bowler?4:p.air?LEVELS[level].chase:6.3,reach=m.bowler||m.keeper||p.air?1:1.5;   // chase: how fast they get under a catch
+      if(Math.hypot(p.x-m.x,p.y-m.y)>reach+run*Math.max(0,t-react))continue;
+      if(p.air){
+        if(rnd()<LEVELS[level].drop){   // spilled: it rolls a few steps on and the same fielder has to fetch it
+          const loose=inside({x:p.x+at(shot.angle,3).x,y:p.y+at(shot.angle,3).y}),home=t+1.7+Math.min(Math.hypot(loose.x,loose.y),Math.hypot(loose.x,loose.y-20))/27;
+          return Object.assign(res,{t,who:i,at:p,loose,dropped:true,home,runs:clamp(Math.floor((home+.35)/2.6),0,3)});
+        }
+        return Object.assign(res,{t,type:'caught',who:i,wicket:true,at:p});
+      }
+      const home=t+.75+Math.min(Math.hypot(p.x,p.y),Math.hypot(p.x,p.y-20))/27;
+      return Object.assign(res,{t,who:i,at:p,home,runs:clamp(Math.floor((home+.35)/2.6),0,3)});
+    }
+  }
+  return res;
+}
+// err is how far from perfect the swing was, in seconds: below 0 is early, above 0 is late.
+// aim null means a tap: a safe push wherever the ball naturally goes.
+function play(b,err,aim,loft,field,level,rnd){
+  const L=LEVELS[level],tap=aim===null;if(tap){aim=natural(b);loft=false}
+  const f=fit(b,aim),w=L.win*(.6+.4*f)*(loft?.62:1),eff=Math.abs(err)/(err>0?Math.min(w,.12):w);   // a big hit needs better timing
+  const grade=eff<.28?'Perfect':eff<.75?(err<0?'A bit early':'A bit late'):err<0?'Too early':'Too late';
+  let r;
+  if(eff>1)r=miss(b);
+  else if(eff>.8){
+    if(loft)r=fieldBall({loft:true,angle:wrap(aim+(rnd()-.5)*90),carry:lerp(14,36,rnd()),hang:3.2,edge:true},field.men,level,rnd);
+    else if(rnd()<L.edge)r={type:'behind',runs:0,wicket:true,shot:{edge:true}};
+    else r=fieldBall({loft:false,angle:(err<0?-1:1)*lerp(135,164,rnd()),v:lerp(15,24,rnd()),edge:true},field.men,level,rnd);
+  }else{
+    const p=clamp(1-Math.max(0,eff-.2)*.95,0,1)*(.55+.45*f),angle=wrap(aim+Math.sign(err)*Math.max(0,eff-.2)*48+(rnd()-.5)*5);
+    r=fieldBall(loft?{loft:true,angle,carry:lerp(8,75,p),hang:lerp(1.7,3.5,p)}:{loft:false,angle,v:tap?lerp(6,15,p):lerp(6,36.5,p)},field.men,level,rnd);
+  }
+  return Object.assign(r,{grade,err,eff,fit:f,swung:true});
+}
+const miss=b=>hitsStumps(b)?{type:'bowled',runs:0,wicket:true}:{type:'beaten',runs:0,wicket:false};
+const leave=b=>Object.assign(miss(b),{grade:'',swung:false});
+
+// Score keeping
+// target is what you need to win; 0 means you are batting first in a T20 match.
+const chaseTarget=(level,streak)=>LEVELS[level].target+STEP*streak;
+// bats is the batting order so far; on and off are the places in it of the batter facing and the one at the other end.
+const newBat=()=>({r:0,b:0,f:0,s:0,out:''});
+function innings(mode,level,target){return{mode,level,target,runs:0,wkts:0,balls:0,fours:0,sixes:0,over:[],done:null,bats:[newBat(),newBat()],on:0,off:1}}
+function score(g,r){
+  if(g.done)return g;
+  if(g.over.length===OVER)g.over=[];
+  g.balls++;g.runs+=r.runs;if(r.type==='four')g.fours++;if(r.type==='six')g.sixes++;if(r.wicket)g.wkts++;
+  g.over.push(r.wicket?'W':r.runs);
+  const L=LIMITS[g.mode],bat=g.bats[g.on];bat.b++;bat.r+=r.runs;if(r.type==='four')bat.f++;if(r.type==='six')bat.s++;
+  if(r.wicket){bat.out=r.type;if(g.wkts<L.wkts){g.bats.push(newBat());g.on=g.bats.length-1}}   // the next batter in faces
+  if((r.runs%2===1)!==(g.balls%OVER===0))[g.on,g.off]=[g.off,g.on];                             // odd runs cross over, and so does the end of an over
+  if(g.target&&g.runs>=g.target)g.done='won';
+  else if(g.wkts>=L.wkts||g.balls>=L.overs*OVER)g.done=!g.target?'closed':g.runs===g.target-1?'tied':'lost';
+  return g;
+}
+// The other side's T20 innings, a ball at a time: a list of runs and 'W's. With a target they stop once they pass it.
+const THEIRS={easy:{W:.055,6:.035,4:.095,2:.08,1:.38},medium:{W:.05,6:.055,4:.12,2:.08,1:.38},hard:{W:.045,6:.075,4:.135,2:.08,1:.38}};
+function theirInnings(level,rnd,target=0){
+  const list=[],L=LIMITS.t20;let runs=0,wkts=0;
+  while(list.length<L.overs*OVER&&wkts<L.wkts&&!(target&&runs>=target)){
+    let q=rnd(),ball=0;for(const k of ['W',6,4,2,1])if((q-=THEIRS[level][k])<0){ball=k;break}
+    list.push(ball);if(ball==='W')wkts++;else runs+=ball;
+  }
+  return{list,runs,wkts,balls:list.length};
+}
+// Who won when you batted first
+const result=(g,them)=>them.runs>g.runs?'lost':them.runs===g.runs?'tied':'won';
+return{LEAD,BOUND,OVER,LIMITS,STEP,isDeep,LEVELS,BOWLERS,setField,plug,bowl,ballAt,hitsStumps,lengthName,lineName,natural,fit,flight,fieldBall,play,leave,chaseTarget,newBat,innings,score,theirInnings,result,wrap,at,outside,clamp,lerp};
+})();
+if(typeof module!=='undefined')module.exports=Engine;
+</script>
+
+<script>
+const E=Engine,{lerp,clamp}=E,$=id=>document.getElementById(id),TAU=Math.PI*2;
+const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem('hz-'+k);localStorage.setItem('hz-'+k,v)}catch(e){return null}};
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+let level=E.LEVELS[store('level')]?store('level'):'easy',mode=['t20','long'].includes(store('mode'))?'t20':'chase',first=store('first')!=='chase';
+
+// ---------- sound ----------
+let AC=null,soundOn=store('sound')!=='off';
+const audio=()=>{try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()}catch(e){}};
+function tone(f,d,type,vol,to,delay=0){if(!AC||!soundOn)return;const t=AC.currentTime+delay,o=AC.createOscillator(),g=AC.createGain();
+  o.type=type;o.frequency.setValueAtTime(f,t);if(to)o.frequency.exponentialRampToValueAtTime(to,t+d);
+  g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+d)}
+function noise(d,vol,freq,swell,delay=0){if(!AC||!soundOn)return;const t=AC.currentTime+delay,n=Math.ceil(AC.sampleRate*d),b=AC.createBuffer(1,n,AC.sampleRate),c=b.getChannelData(0);
+  for(let i=0;i<n;i++)c[i]=Math.random()*2-1;const s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();s.buffer=b;f.type='bandpass';f.frequency.value=freq;f.Q.value=.6;
+  g.gain.setValueAtTime(swell?.0001:vol,t);if(swell)g.gain.exponentialRampToValueAtTime(vol,t+d*.25);g.gain.exponentialRampToValueAtTime(.0001,t+d);s.connect(f).connect(g).connect(AC.destination);s.start(t)}
+const snd={bounce:()=>tone(130,.08,'sine',.16,70),
+  bat:q=>{noise(.05,.2+.35*q,1500);tone(420+260*q,.07,'triangle',.12+.2*q,190)},edge:()=>noise(.04,.16,3200),
+  swish:()=>noise(.14,.06,900,true),stumps:()=>{noise(.08,.4,1900);[0,.05,.11].forEach((d,i)=>tone(900-i*170,.09,'square',.05,420,d))},
+  cheer:n=>{noise(1+n*.6,.05+n*.05,1000,true);noise(1+n*.5,.03+n*.03,1900,true,.08)},groan:()=>tone(240,.5,'sine',.08,130)};
+const drawSnd=()=>{$('snd').textContent=soundOn?'Sound on':'Sound off';$('snd').setAttribute('aria-pressed',soundOn)};
+$('snd').onclick=()=>{soundOn=!soundOn;store('sound',soundOn?'on':'off');audio();drawSnd();$('snd').blur()};drawSnd();
+
+// ---------- layout ----------
+const cv=$('cv'),ctx=cv.getContext('2d');let W=0,H=0,F=1,HZ=0;
+const CAM={y:-5.6,z:2.55};
+function resize(){const r=cv.getBoundingClientRect(),d=Math.min(3,devicePixelRatio||1);W=r.width;H=r.height;cv.width=Math.round(W*d);cv.height=Math.round(H*d);ctx.setTransform(d,0,0,d,0,0);F=1.2*H;HZ=.32*H}
+addEventListener('resize',resize);
+const proj=(x,y,z)=>{const s=F/(y-CAM.y);return{x:W/2+x*s,y:HZ+(CAM.z-z)*s,s}};
+
+// ---------- match ----------
+// Phases of a ball: wait (until the player taps), run (run-up), flight, live (ball in the field), done (a pause to read the result).
+let G=null,phase='menu',t0=0,now=0,paused=0,field=E.setField(Math.random),kind='pace',ball=null,sw=null,res=null,said='',sub='',bits=[],bounced=false,mapG=0,contact=null,batAt=-9,plugged=-1,ended=false;
+const RUN=1.4,SPEED=1.7;
+const T=()=>(now-t0)/1000,to=p=>{phase=p;t0=now};
+const kinds=['pace','swing','spin'];
+const oversOf=b=>`${Math.floor(b/6)}.${b%6}`,overs=b=>oversOf(b).replace('.0',''),plural=(n,w,e='s')=>`${n} ${w}${n===1?'':e}`;
+const NAMES=['Ash','Bailey','Charlie','Dev','Ellis','Frankie','Gopal','Harper','Indy','Jules','Kit'];
+const HOW={caught:'caught',behind:'caught',bowled:'bowled',before:'out'};
+// The scorecard. Batters who were already out when an older saved match was carried on have no scores to show.
+const scorecard=()=>`<table aria-label="Your scorecard"><tr><th>Batter</th><th>Runs</th><th>Balls</th><th>4s</th><th>6s</th></tr>${G.bats.map((b,i)=>`<tr><td>${NAMES[i]}<small>${HOW[b.out]||'not out'}</small></td>${b.out==='before'?'<td>–</td><td>–</td><td>–</td><td>–</td>':`<td><b>${b.r}</b></td><td>${b.b}</td><td>${b.f}</td><td>${b.s}</td>`}</tr>`).join('')}</table>`;
+// A T20 match is saved after every ball, so it can be left and carried on later.
+const saveMatch=()=>{if(G&&G.mode==='t20')store('match',JSON.stringify({G,kind,field,plugged}))},dropMatch=()=>{try{localStorage.removeItem('hz-match')}catch(e){}};
+function savedMatch(){try{const m=JSON.parse(store('match'));
+  if(m&&m.G&&!m.G.bats){const g=m.G;g.bats=Array.from({length:Math.min(g.wkts,9)},()=>({...E.newBat(),out:'before'})).concat([E.newBat(),E.newBat()]);g.on=g.bats.length-2;g.off=g.on+1}   // saved before there were scorecards
+  return m&&m.G&&E.LEVELS[m.G.level]&&m.field.men.length===11&&E.BOWLERS[m.kind]?m:null}catch(e){return null}}
+function begin(){bits=[];res=null;sw=null;ended=false;$('cover').hidden=true;$('pause').hidden=false;$('hud').hidden=false;paused=0;now=performance.now()}
+function start(){
+  audio();store('seen','1');plugged=-1;kind=kinds[Math.floor(Math.random()*3)];field=E.setField(Math.random);
+  if(mode==='t20'){
+    const them=first?null:E.theirInnings(level,Math.random);G=E.innings('t20',level,them?them.runs+1:0);if(them)G.them=them;saveMatch();
+    if(them){phase='over';return show(`<h2>They batted first</h2><div class="big">${them.runs}/${them.wkts}</div><p>in ${overs(them.balls)} overs</p><p>You need <b>${G.target}</b> to win, with 20 overs and 10 wickets to do it.</p><button class="go" data-go="on">Start batting</button>`)}
+  }else G=E.innings('chase',level,E.chaseTarget(level,+store('streak-'+level)||0));
+  begin();next();
+}
+function carryOn(){const m=savedMatch();audio();if(!m)return menu();({G,kind,field,plugged}=m);level=G.level;mode='t20';store('level',level);begin();if(G.done){hud();end()}else next()}
+function next(){
+  $('hud').classList.add('tap');
+  if(G.balls&&G.balls%E.OVER===0&&G.over.length===E.OVER){const spread=G.over.filter(b=>b===4||b===6).length>1;G.over=[];kind=kinds[(kinds.indexOf(kind)+1+Math.floor(Math.random()*2))%3];field=E.setField(Math.random,field.k,spread);plugged=-1;said='New over';sub=E.BOWLERS[kind].name+(spread?', field spread out':', new field')}
+  else if(plugged>=0){said='';sub='Fielder moved to cover that shot'}else{said='';sub=''}
+  ball=E.bowl(level,kind,Math.random);sw=null;res=null;bounced=false;contact=null;$('timing').textContent=G.balls<4?'Swipe: ground. Long, fast swipe: air':'';hud();to('wait');
+}
+function bowlNow(){if(phase!=='wait'||paused||T()<.15)return false;$('hud').classList.remove('tap');to('run');return true}   // the short delay ignores a stray double tap
+function hud(){
+  $('score').textContent=G.runs+'/'+G.wkts;const all=E.LIMITS[G.mode].overs,left=all*E.OVER-G.balls;
+  $('need').textContent=G.target?(G.runs>=G.target?'Target reached':`Need ${G.target-G.runs} from ${left}`):G.balls<6?'Set a target':`On course for ${Math.round(G.runs/G.balls*all*E.OVER)}`;
+  $('bats').innerHTML=[G.on,G.off].sort((a,b)=>a-b).filter(i=>!G.bats[i].out).map(i=>`<div class="${i===G.on?'on':''}"><span>${NAMES[i]}${i===G.on?' *':''}</span><span>${G.bats[i].r} (${G.bats[i].b})</span></div>`).join('');
+  $('overs').textContent=`Over ${oversOf(G.balls)} of ${all}`;
+  $('bowler').textContent=E.BOWLERS[kind].name;
+  $('balls').innerHTML=G.over.map(b=>`<span class="b${b}">${b===0?'•':b}</span>`).join('');
+}
+function resolve(){
+  if(sw){res=E.play(ball,sw.t+E.LEAD-ball.T,sw.aim,isBig(),field,level,Math.random)}else res=E.leave(ball);
+  $('timing').textContent=sw?(sw.aim===null?'Push':isBig()?'Big hit':'Along the ground')+', '+res.grade.toLowerCase():'';
+  contact=E.ballAt(ball,Math.min(flightT,ball.T+.04));
+  if(res.path){snd.bat(clamp(1.1-res.eff,.1,1));if(res.type==='six'||res.type==='four')snd.cheer(res.type==='six'?1.6:.9)}
+  else if(res.type==='behind')snd.edge();
+  to('live');
+}
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+function finish(){
+  const who=G.on,bat=G.bats[who],was=bat.r;E.score(G,res);
+  const w={four:'FOUR!',six:'SIX!',caught:'Caught!',behind:'Caught behind!',bowled:'Bowled!'}[res.type];
+  if(w)said=w;else if(res.type==='beaten')said=res.swung?'Missed it':'Left alone';else said=res.runs===0?'No run':res.runs===1?'1 run':res.runs+' runs';
+  const mark=[100,50].find(n=>was<n&&bat.r>=n);if(mark)snd.cheer(1.8);
+  sub=res.wicket?`${NAMES[who]} is out for ${bat.r} (${plural(bat.b,'ball')})`:mark?`${mark===50?'Fifty':'A hundred'} for ${NAMES[who]}!`:res.dropped?'Dropped! A lucky escape':
+    res.swung&&res.fit<.45&&!res.runs?`${E.lengthName(ball)}, ${E.lineName(ball)}: hard to hit there`:'';
+  if(res.type==='bowled')snd.stumps();if(res.wicket)snd.groan();else if(res.dropped)snd.cheer(.5);
+  plugged=-1;
+  if((res.type==='four'||res.type==='six')&&!res.shot.edge){confetti(res.type==='six'?70:35);plugged=E.plug(field={...field,men:field.men.slice()},res.shot.angle)}
+  saveMatch();hud();to('done');
+}
+function confetti(n){if(calm)return;for(let i=0;i<n;i++)bits.push({x:W/2,y:H*.45,vx:(Math.random()-.5)*W*1.3,vy:-Math.random()*H*.9,c:pick(['#ffd447','#fff','#ff7b6e','#7cc4ff']),r:Math.random()*6,t:0})}
+function end(){
+  if(ended)return;ended=true;phase='over';$('pause').hidden=true;
+  if(G.mode==='t20'){if(G.done==='closed')return closed();return matchOver(G.done,G.them)}
+  const k='streak-'+level,s=+store(k)||0,b=+store('top-'+level)||0,L=E.LIMITS.chase;let head,note;
+  if(G.done==='won'){store(k,s+1);if(s+1>b)store('top-'+level,s+1);head='You win!';note=`Chased ${G.target} with ${plural(L.wkts-G.wkts,'wicket')} and ${plural(L.overs*E.OVER-G.balls,'ball')} to spare. That's ${s+1} in a row. Next target: ${G.target+E.STEP}.`;snd.cheer(2)}
+  else{store(k,0);head=G.done==='tied'?'So close: a tie!':'Chase over';note=`You needed ${G.target}. ${s?`Your run of ${plural(s,'win')} ends.`:'Have another go.'}`}
+  show(`<h2>${head}</h2>${yours()}<p>${note}</p><button class="go" data-go="start">${G.done==='won'?'Next chase':'Play again'}</button><button class="pill" data-go="menu">Menu</button>${scorecard()}`);
+}
+const yours=()=>`<div class="big">${G.runs}/${G.wkts}</div><p>${plural(G.balls,'ball')}, ${plural(G.fours,'four')}, ${plural(G.sixes,'six','es')}</p>`;
+// Batting first: your innings is over, so the other side bats, with their score ticking up.
+function closed(){
+  if(!G.them){G.them=E.theirInnings(level,Math.random,G.runs+1);saveMatch()}   // settled and saved now, so reloading can't change it
+  show(`<h2>${G.wkts>=E.LIMITS.t20.wkts?'All out':'Innings over'}</h2>${yours()}<p>They need <b>${G.runs+1}</b> to win.</p><button class="go" data-go="reply">Watch their innings</button><button class="pill" data-go="menu">Menu</button>${scorecard()}`);
+}
+let ticking=0;
+function reply(){
+  const them=G.them,done=()=>{clearTimeout(ticking);ticking=0;matchOver(E.result(G,them),them)};if(calm)return done();
+  show(`<h2>Their innings</h2><div class="big" id="ts"></div><p id="tn"></p><button class="go" data-go="skip">Skip to the end</button>`);
+  let i=0,runs=0,wkts=0;const n=them.list.length,close=Math.abs(them.runs-G.runs)<12,step=()=>{
+    if(!$('ts'))return;$('ts').textContent=runs+'/'+wkts;$('tn').textContent=runs>G.runs?'They pass your score':`Over ${oversOf(i)} of 20. They need ${G.runs+1-runs} from ${120-i}`;
+    if(i>=n){ticking=setTimeout(done,900);return}
+    const b=them.list[i++];if(b==='W'){wkts++;snd.stumps()}else{runs+=b;if(b>3)snd.bat(.5)}
+    ticking=setTimeout(step,close&&n-i<8?420:b==='W'?160:60)};
+  reply.done=done;step();
+}
+function matchOver(how,them){
+  dropMatch();const add=k=>store(k+level,(+store(k+level)||0)+1),bk='t20best-'+level,rec=G.runs>(+store(bk)||0);add('t20p-');if(how==='won')add('t20w-');if(rec)store(bk,G.runs);
+  const by=how==='tied'?'Scores level.':G.target?(how==='won'?`You win by ${plural(E.LIMITS.t20.wkts-G.wkts,'wicket')}, with ${plural(120-G.balls,'ball')} left.`:`You lose by ${plural(them.runs-G.runs,'run')}.`)
+    :how==='won'?`You win by ${plural(G.runs-them.runs,'run')}.`:`They win by ${plural(E.LIMITS.t20.wkts-them.wkts,'wicket')}, with ${plural(120-them.balls,'ball')} left.`;
+  if(how==='won')snd.cheer(2);else if(how==='lost')snd.groan();G.over=[];
+  show(`<h2>${how==='won'?'You win the match!':how==='tied'?'Match tied!':'Match lost'}</h2>${yours()}<p>They made <b>${them.runs}/${them.wkts}</b> in ${overs(them.balls)} overs. ${by}</p>${rec?'<p><b>Your highest T20 score on '+E.LEVELS[level].name+'!</b></p>':''}<button class="go" data-go="start">New match</button><button class="pill" data-go="menu">Menu</button>${scorecard()}`);
+}
+function show(html){$('card').innerHTML=html;$('cover').hidden=false;$('card').querySelector('.go').focus({preventScroll:true})}
+function menu(){
+  phase='menu';G=null;$('pause').hidden=true;$('hud').hidden=true;$('balls').innerHTML='';$('timing').textContent='';
+  const btn=(k,v,l,on)=>`<button data-${k}="${v}" aria-pressed="${on}">${l}</button>`,s=+store('streak-'+level)||0,t20=mode==='t20',L=E.LIMITS[mode],m=t20&&savedMatch(),n=+store('t20p-'+level)||0;
+  show(`<h2>Howzat!</h2><div class="opts">
+  <div class="seg menu" role="group" aria-label="Game">${btn('mode','chase','Run chase',mode==='chase')}${btn('mode','t20','T20 match',t20)}</div>
+  <div class="seg menu three" role="group" aria-label="Difficulty">${Object.entries(E.LEVELS).map(([k,v])=>btn('level',k,v.name,k===level)).join('')}</div>
+  ${t20?`<div class="seg menu" role="group" aria-label="Who bats first">${btn('first','bat','Bat first',first)}${btn('first','chase','Bat second',!first)}</div>`:''}</div>
+  <p>${t20?`${L.overs} overs, ${L.wkts} wickets. ${first?'Score all you can, then see if they can chase it.':'They set a score, and you chase it.'}${n?` You've won ${+store('t20w-'+level)||0} of ${n}, best score ${store('t20best-'+level)||0}.`:''}`
+    :`Score <b>${E.chaseTarget(level,s)}</b> in ${L.overs} overs with ${L.wkts} wickets. Every win raises the next target.${+store('top-'+level)?` Best run: ${store('top-'+level)} in a row.`:''}`}</p>
+  ${m?`<button class="go" data-go="carry">Carry on: ${m.G.runs}/${m.G.wkts} after ${overs(m.G.balls)} overs</button><button class="pill" data-go="start">New match</button>`:'<button class="go" data-go="start">Play</button>'}
+  <details${store('seen')?'':' open'}><summary>How to play</summary>
+  <p><b>Tap</b> when you're ready for each ball, then <b>swipe where you want to hit</b>, finishing just as the ball reaches your bat. A <b>gentle swipe</b> goes along the ground, a <b>long, fast swipe</b> goes in the air. The line turns gold when it's a big hit.</p>
+  <p>Up is back past the bowler, left and right are the sides, down is behind you. The map shows the fielders, so <b>aim for the gaps</b>. Tap the score between balls to see the scorecard.</p>
+  <p>Short balls go best to the side, full ones straight. Balls in the air can go for six, or get you caught.</p>
+  <p>Keyboard: any arrow or Space to start a ball, arrow keys to hit (two together for a diagonal), S to push, hold Space for a big hit, P to pause.</p></details>`);
+}
+$('card').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.mode||d.level||d.first){if(d.mode)store('mode',mode=d.mode);else if(d.level)store('level',level=d.level);else{store('first',d.first);first=d.first==='bat'}
+    menu();$('card').querySelector(d.mode?`[data-mode=${mode}]`:d.level?`[data-level=${level}]`:`[data-first=${d.first}]`).focus();return}
+  if(d.go==='start')start();else if(d.go==='on'){begin();next()}else if(d.go==='carry')carryOn();else if(d.go==='reply')reply();else if(d.go==='skip')reply.done();else if(d.go==='menu'){paused=0;menu()}else if(d.go==='resume')resume()};
+function pause(){if(paused||!['wait','run','flight','live','done'].includes(phase))return;paused=performance.now();show('<h2>Paused</h2><button class="go" data-go="resume">Carry on</button><button class="pill" data-go="menu">'+(G.mode==='t20'?'Save and leave':'Quit to menu')+'</button>'+scorecard())}
+function resume(){const d=performance.now()-paused;t0+=d;batAt+=d;paused=0;$('cover').hidden=true;
+  if(phase==='run'||phase==='flight'){sw=null;bounced=false;to('wait');$('hud').classList.add('tap')}}   // never resume into a ball already on its way: it is bowled again
+$('pause').onclick=()=>{$('pause').blur();pause()};$('hud').onclick=()=>{if(phase==='wait')pause()};   // tap the score for the scorecard
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
+
+// ---------- input ----------
+function swing(aim,stamp){
+  if(paused||phase!=='flight'||sw)return false;const t=(stamp-t0)/1000;if(t<ball.T*.35)return false;
+  sw={t,aim,len:0,hit:Math.max(t,Math.min(t+E.LEAD,ball.T+.045))};batAt=stamp;snd.swish();return true;
+}
+// The shot is timed from the end of the swipe: when the finger lifts, or stops moving for STILL ms.
+// How fast it went sets the height: at FAST pixels a second or more, at its quickest, it is
+// a big hit, as long as it also went MINBIG pixels. Everyday phone flicks reach 1000 to 1500, so FAST is well above that.
+const STILL=90,LATE=.075,FAST=1900,MINBIG=90,isBig=()=>!!sw&&sw.aim!==null&&!!sw.big;
+let drag=null;
+const dirOf=(dx,dy)=>Math.atan2(dx,-dy)*180/Math.PI;
+const from=e=>Object.assign(drag,{x:e.clientX,y:e.clientY,lx:e.clientX,ly:e.clientY,dx:0,dy:0,len:0,last:e.timeStamp,ball,pts:[[e.timeStamp,e.clientX,e.clientY]],fast:0});
+// When the finger really stopped: now if it was still moving, or its last move if it had come to rest.
+const endOf=t=>t-drag.last>35?drag.last:t;
+// Speed is measured over at least 40 ms, so one jumpy reading can't turn a gentle swipe into a big hit.
+function clockSpeed(t,x,y){
+  const a=drag.pts;if(drag.len<16&&t-drag.last>35)a.push([t-12,drag.lx,drag.ly]);   // it was resting before it set off
+  a.push([t,x,y]);let i=a.length-1;while(i>=0&&t-a[i][0]<40)i--;
+  if(i>=0)drag.fast=Math.max(drag.fast,Math.hypot(x-a[i][1],y-a[i][2])/(t-a[i][0])*1000);
+}
+const bigDrag=()=>drag.len>=MINBIG&&drag.fast>=FAST;
+const swiping=()=>!!drag&&!drag.done&&drag.ball===ball&&drag.len>=16;
+function endSwipe(stamp){
+  const d=drag;d.done=true;if(!d.fast)d.fast=d.len/Math.max(40,d.last-d.pts[0][0])*1000;const big=bigDrag();if(!swing(dirOf(d.dx,d.dy),stamp))return;
+  const b=cv.getBoundingClientRect();Object.assign(sw,{big,len:d.len,dx:d.dx,dy:d.dy,x:d.x-b.left,y:d.y-b.top});
+}
+cv.addEventListener('pointerdown',e=>{audio();if(drag)return;drag={id:e.pointerId,done:false};from(e);if(bowlNow())drag.done=true;try{cv.setPointerCapture(e.pointerId)}catch(_){}});
+cv.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id||drag.done)return;
+  if(phase!=='flight'||drag.ball!==ball)return void from(e);      // a swipe only counts once the ball is on its way
+  if(Math.hypot(e.clientX-drag.lx,e.clientY-drag.ly)<3)return;    // a resting finger wobbles a little
+  clockSpeed(e.timeStamp,e.clientX,e.clientY);drag.lx=e.clientX;drag.ly=e.clientY;drag.last=e.timeStamp;drag.dx=e.clientX-drag.x;drag.dy=e.clientY-drag.y;drag.len=Math.hypot(drag.dx,drag.dy)});
+cv.addEventListener('pointerup',e=>{if(!drag||e.pointerId!==drag.id)return;if(!drag.done&&drag.ball===ball){if(swiping())endSwipe(endOf(e.timeStamp));else swing(null,e.timeStamp)}drag=null});
+cv.addEventListener('pointercancel',()=>drag=null);
+let space=false;const held=new Set(),ARW={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]};
+addEventListener('keydown',e=>{
+  if(!$('cover').hidden){if(e.code==='KeyP'&&paused)resume();return}
+  if(phase==='wait'&&(ARW[e.code]||['Space','Enter','KeyS'].includes(e.code))){e.preventDefault();if(!e.repeat){audio();bowlNow()}return}
+  if(ARW[e.code]){e.preventDefault();if(e.repeat)return;held.add(e.code);let x=0,y=0;held.forEach(k=>{x+=ARW[k][0];y+=ARW[k][1]});if(!x&&!y)return;
+    if(sw&&sw.key&&phase==='flight')sw.aim=dirOf(x,y);else if(swing(dirOf(x,y),e.timeStamp)){sw.key=true;sw.big=space}}
+  else if(e.code==='KeyS'&&!e.repeat)swing(null,e.timeStamp);
+  else if(e.code==='Space'){e.preventDefault();space=true;if(sw&&sw.key&&phase==='flight')sw.big=true}
+  else if(e.code==='KeyP')pause();
+});
+addEventListener('keyup',e=>{held.delete(e.code);if(e.code==='Space')space=false});addEventListener('blur',()=>{held.clear();space=false});
+
+// ---------- drawing: the view from behind the batter ----------
+const rr=(x,y,w,h,r)=>{ctx.beginPath();ctx.roundRect(x,y,w,h,r)};
+const dot=(x,y,r,c)=>{ctx.fillStyle=c;ctx.beginPath();ctx.arc(x,y,r,0,TAU);ctx.fill()};
+function quad(a,b,c,d,col){ctx.fillStyle=col;ctx.beginPath();[a,b,c,d].forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.fill()}
+const flat=(x1,y1,x2,y2,c)=>quad(proj(x1,y1,0),proj(x2,y1,0),proj(x2,y2,0),proj(x1,y2,0),c);
+function limb(pts,w,c){ctx.strokeStyle=c;ctx.lineWidth=w;ctx.lineCap=ctx.lineJoin='round';ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.stroke()}
+function ground(){
+  let g=ctx.createLinearGradient(0,0,0,HZ);g.addColorStop(0,'#6fb7e8');g.addColorStop(1,'#d3ecf7');ctx.fillStyle=g;ctx.fillRect(0,0,W,HZ);
+  // stands and crowd
+  const top=HZ*.62,sh=HZ-top;ctx.fillStyle='#39465c';ctx.fillRect(0,top,W,sh);ctx.fillStyle='#e9eef2';ctx.fillRect(0,top-5,W,6);
+  const cs=['#f2c14e','#e4572e','#f4f1ea','#4d9de0','#d6d9e0','#7bc47f'],hop=res&&(res.type==='four'||res.type==='six')&&!calm;
+  const sz=Math.max(4,sh/9);for(let r=0;r<6;r++)for(let x=(r%2)*sz*.7,i=0;x<W;x+=sz*1.4,i++){const n=(i*7+r*13)%17;if(n<3)continue;dot(x,top+sz*(1.1+r*1.25)-(hop?Math.abs(Math.sin(now/110+n))*sz*.5:0),sz*.42,cs[n%6])}
+  ctx.fillStyle='#fff';ctx.fillRect(0,HZ-3,W,F*.045);
+  const sp=proj(0,70,0);ctx.fillStyle='#f7f7f2';ctx.fillRect(W/2-F*.055,HZ-F*.045,F*.11,F*.075);  // sight screen
+  g=ctx.createLinearGradient(0,sp.y,0,H);g.addColorStop(0,'#6db455');g.addColorStop(1,'#4b9440');ctx.fillStyle=g;ctx.fillRect(0,sp.y,W,H);
+  for(let y=66;y>-4;y-=10)flat(-60,y,60,Math.max(-4.4,y-5),'#ffffff12');
+  flat(-1.55,21.5,1.55,-4.4,'#d9bf8a');flat(-.5,17,.5,3,'#cfb27a');
+  for(const y of [1.2,18.9]){flat(-1.7,y+.05,1.7,y-.05,'#fff')}
+  flat(-1.45,0,1.45,-.06,'#ffffffb0');
+}
+function stumps(y,broken){for(let i=-1;i<2;i++){const a=proj(i*.1,y,0),k=broken?clamp(broken*5,0,1):0,b=proj(i*.1+(i||.4)*k*.35,y,.72-k*.12);limb([[a.x,a.y],[b.x,b.y]],Math.max(1.5,a.s*.04),'#f3d58c')}
+  if(!broken){const a=proj(-.11,y,.74),b=proj(.11,y,.74);limb([[a.x,a.y],[b.x,b.y]],Math.max(1,a.s*.03),'#fff2c9')}
+  else for(const d of [-1,1]){const p=proj(d*broken*1.6,y,Math.max(.03,.75+broken*2.6-broken*broken*6)),l=p.s*.06,a=broken*18*d;limb([[p.x-l*Math.cos(a),p.y-l*Math.sin(a)],[p.x+l*Math.cos(a),p.y+l*Math.sin(a)]],p.s*.03,'#fff2c9')}}
+function man(x,y,c,o={}){   // a fielder or the bowler, facing us
+  const p=proj(x,y,0),s=p.s,st=o.step?Math.sin(o.step*11)*.22:.13,z=v=>p.y-v*s;
+  ctx.fillStyle='#0003';ctx.beginPath();ctx.ellipse(p.x,p.y,s*.4,s*.09,0,0,TAU);ctx.fill();
+  const w=s*.16;limb([[p.x-s*.07,z(.85)],[p.x-s*st,z(.05)]],w,'#f4f4ee');limb([[p.x+s*.07,z(.85)],[p.x+s*st,z(.05)]],w,'#e6e6de');
+  limb([[p.x,z(.95)],[p.x,z(1.32)]],s*.4,c);
+  const arm=o.arm;limb([[p.x+s*.2,z(1.42)],[p.x+s*.4,z(1)]],s*.12,c);
+  if(arm===undefined)limb([[p.x-s*.2,z(1.42)],[p.x-s*.4,z(1)]],s*.12,c);
+  else limb([[p.x-s*.2,z(1.42)],[p.x-s*.2+Math.sin(arm)*s*.62,z(1.42)-Math.cos(arm)*s*.62]],s*.12,c);
+  dot(p.x,z(1.7),s*.15,'#c98d62');ctx.fillStyle=c;ctx.beginPath();ctx.arc(p.x,z(1.74),s*.16,Math.PI,0);ctx.fill();
+}
+const ease=u=>u<0?0:u>1?1:u*u*(3-2*u);
+// The batter is a right-hander seen from behind the stumps, so they stand side-on: left shoulder to the bowler, chest to
+// the off side, head turned down the pitch. Joints are real positions in metres [x, y, z], so the depth looks right.
+const mix=(a,b,u)=>a.map((v,i)=>lerp(v,b[i],u)),mixPose=(a,b,u)=>Object.fromEntries(Object.keys(a).map(k=>[k,mix(a[k],b[k],u)]));
+const batTo=(h,d,l=.84)=>{const n=Math.hypot(...d)||1;return h.map((v,i)=>v+d[i]/n*l)};
+const STANCE={footB:[-.66,.66,.07],footF:[-.5,1.5,.07],kneeB:[-.53,.72,.48],kneeF:[-.33,1.44,.48],hip:[-.66,1.04,.89],shB:[-.52,.86,1.35],shF:[-.4,1.22,1.37],
+  head:[-.36,1.12,1.62],elB:[-.38,.72,1.06],elF:[-.18,1.24,1.08],hand:[-.2,.95,.8],toe:[-.12,.62,.05]};
+const LIFT={...STANCE,kneeB:[-.5,.7,.46],shB:[-.54,.84,1.38],head:[-.35,1.14,1.63],elB:[-.4,.6,1.18],elF:[-.18,1.12,1.1],hand:[-.14,.74,1.08],toe:batTo([-.14,.74,1.08],[.26,-.4,.66])};
+function strike(b){   // bat on ball: a stride towards it, and the bat pointing from the hands to the ball
+  const bx=clamp(b.x,-.5,.62),bz=clamp(b.z,.12,1.4),go=clamp(bx+.2,-.25,.5)*.35,low=bz<.7,h=[clamp(bx-.22,-.42,.3),1.12,clamp(bz+.42,.82,1.2)];
+  return{footB:[-.66,.66,.07],footF:[-.44+go,low?1.72:1.5,.07],kneeB:[-.5+go*.4,.8,.45],kneeF:[-.27+go,low?1.66:1.44,.48],hip:[-.6+go*.6,1.12,.86],shB:[-.44+go,1,1.31],shF:[-.32+go,1.32,1.33],
+    head:[-.22+go,1.3,1.55],elB:[(h[0]-.42+go)/2,.98,1.04],elF:[(h[0]-.3+go)/2+.06,1.3,1.1],hand:h,toe:batTo(h,[bx-h[0],0,bz-h[2]])};
+}
+function finish3(aim,big){   // the follow-through goes the way the ball was hit, and higher for a big hit
+  const a=aim*Math.PI/180,s=Math.sin(a),c=Math.cos(a),hi=big?1.62:1.28,h=[-.18+.42*s,1.28+.16*c,hi];
+  return{footB:[-.62,.72,.09],footF:[-.44,1.62,.07],kneeB:[-.48,.9,.44],kneeF:[-.27,1.58,.5],hip:[-.58,1.14,.9],shB:[-.44+.08*s,1.02,1.4],shF:[-.32+.06*s,1.34,1.41],
+    head:[-.3+.06*s,1.26,1.66],elB:[-.14+.3*s,1.08,lerp(1.2,hi,.4)],elF:[-.2+.2*s,1.4,lerp(1.24,hi,.5)],hand:h,toe:batTo(h,[.9*s-.12,-.3*Math.abs(c),big?.75:.45])};
+}
+function batterPose(){
+  const t=T();
+  if(sw&&['flight','live','done'].includes(phase)){
+    const dt=(now-batAt)/1000,aim=sw.aim===null?E.natural(ball):sw.aim,hit=strike(contact||E.ballAt(ball,ball.T));
+    if(dt<E.LEAD)return mixPose(LIFT,hit,ease(dt/E.LEAD));
+    return mixPose(hit,finish3(aim,isBig()),ease((dt-E.LEAD)/.24)*(sw.aim===null?.35:1));
+  }
+  if(phase==='wait'||phase==='run'||phase==='menu'){   // tapping the bat, then lifting it as the bowler gets to the crease
+    const tap=calm||phase==='menu'?0:Math.max(0,Math.sin(t*9)),p={...STANCE,toe:[-.12+.02*tap,.62-.1*tap,.05+.11*tap]};
+    return phase!=='run'?p:mixPose(p,LIFT,ease((t-(RUN-.45))/.4));
+  }
+  return LIFT;
+}
+function batter(){
+  const J=batterPose(),P=q=>{const a=proj(q[0],q[1],q[2]);return[a.x,a.y]},s=proj(0,1,0).s,bone=(w,c,...q)=>limb(q.map(P),w*s,c),add=(q,x,y,z)=>[q[0]+x,q[1]+y,q[2]+z];
+  const blue='#1d4f91',navy='#163d70',shirt='#ffc62b',shade='#e0a50f',pad='#f8f8f2',padDk='#c9ccc6';
+  const g=proj((J.footB[0]+J.footF[0])/2+.1,1,0);ctx.fillStyle='#0003';ctx.beginPath();ctx.ellipse(g.x,g.y,s*.5,s*.13,0,0,TAU);ctx.fill();
+  const leg=(foot,knee,hip,c)=>{
+    bone(.2,c,hip,knee);bone(.15,c,knee,foot);
+    bone(.1,'#fff',add(foot,-.03,0,-.02),add(foot,.17,0,-.03));                              // shoe, pointing to the off side
+    const k=add(knee,.05,0,.1),f=add(foot,.06,0,.09);bone(.19,padDk,k,f);bone(.15,pad,k,f);   // pad on the front of the shin
+    for(const u of [.25,.55,.85]){const m=mix(k,f,u);bone(.022,'#8f968f',add(m,-.15,0,0),add(m,-.02,0,-.01))}
+  };
+  const sh=mix(J.shB,J.shF,.5),hipB=add(J.hip,.02,-.1,0),hipF=add(J.hip,.04,.12,0);
+  leg(J.footF,J.kneeF,hipF,navy);
+  bone(.12,shade,J.shF,mix(J.shF,J.elF,.7));bone(.09,'#c98d62',mix(J.shF,J.elF,.7),J.elF,J.hand);
+  leg(J.footB,J.kneeB,hipB,blue);
+  bone(.29,blue,J.hip,mix(J.hip,sh,.12));
+  const wst=mix(J.hip,sh,.25),chest=mix(J.hip,sh,.8);bone(.29,shade,wst,chest);bone(.2,shade,J.shB,J.shF,chest);bone(.35,shade,chest,chest);
+  bone(.25,shirt,add(wst,-.015,0,.01),add(chest,-.015,0,.01));bone(.3,shirt,add(chest,-.02,0,.01),add(chest,-.02,0,.01));bone(.16,shirt,J.shB,add(chest,0,0,.02));
+  // head turned to the bowler, away from us: the back of the helmet, with the tip of the peak and grille beyond it
+  const n=P(add(J.head,-.03,0,-.15)),h=P(J.head),r=s*.15;dot(n[0],n[1],s*.07,'#c98d62');
+  ctx.strokeStyle='#c3cad2';ctx.lineWidth=Math.max(1,s*.016);for(const d of [.35,.65]){ctx.beginPath();ctx.moveTo(h[0]+r*.7,h[1]+r*d);ctx.lineTo(h[0]+r*(1.2-d*.15),h[1]+r*(d-.12));ctx.stroke()}
+  ctx.fillStyle=navy;ctx.beginPath();ctx.ellipse(h[0]+r*.62,h[1]-r*.42,r*.6,r*.2,.35,0,TAU);ctx.fill();
+  dot(h[0],h[1],r,blue);
+  ctx.save();ctx.beginPath();ctx.arc(h[0],h[1],r,0,TAU);ctx.clip();ctx.fillStyle=navy;ctx.fillRect(h[0]-r,h[1]+r*.42,r*2,r);        // neck guard
+  ctx.strokeStyle='#ffc62b';ctx.lineWidth=r*.16;ctx.beginPath();ctx.ellipse(h[0]+r*.12,h[1]+r*.42,r*.2,r*1.5,.1,Math.PI,TAU*.75);ctx.stroke();ctx.restore();
+  ctx.fillStyle='#ffc62b';ctx.beginPath();ctx.arc(h[0]+r*.05,h[1]-r*.98,r*.13,0,TAU);ctx.fill();
+  // bat, then the near arm and gloves over it
+  const H1=mix(J.hand,J.toe,-.12),neck=mix(J.hand,J.toe,.3),a=P(neck),b=P(J.toe),L=Math.hypot(b[0]-a[0],b[1]-a[1]),an=Math.atan2(b[1]-a[1],b[0]-a[0]),w=s*.115;
+  bone(.04,'#2b2b2b',H1,neck);
+  ctx.save();ctx.translate(a[0],a[1]);ctx.rotate(an);ctx.fillStyle='#b98d4f';rr(-s*.02,-w/2,L+s*.02,w,s*.035);ctx.fill();ctx.fillStyle='#ecd09a';rr(-s*.02,-w/2,L+s*.02,w*.8,s*.035);ctx.fill();
+  ctx.fillStyle='#b3261e';ctx.fillRect(L*.16,-w/2,L*.2,w*.8);ctx.restore();
+  bone(.09,'#c98d62',mix(J.shB,J.elB,.7),J.elB,J.hand);bone(.14,shirt,J.shB,mix(J.shB,J.elB,.75));
+  const g1=P(J.hand),g2=P(mix(J.hand,J.toe,.13));dot(g2[0],g2[1],s*.066,padDk);dot(g2[0],g2[1],s*.056,'#fff');dot(g1[0],g1[1],s*.07,padDk);dot(g1[0],g1[1],s*.06,'#fff');
+}
+function drawBall(p,r=.075){const q=proj(p.x,p.y,p.z),g=proj(p.x,p.y,0),R=Math.max(3.2,q.s*r);ctx.fillStyle='#0004';ctx.beginPath();ctx.ellipse(g.x,g.y,R,R*.35,0,0,TAU);ctx.fill();dot(q.x,q.y,R+1.5,'#fff');dot(q.x,q.y,R,'#c4161c');if(R>4){ctx.strokeStyle='#fff9';ctx.lineWidth=R*.18;ctx.beginPath();ctx.arc(q.x-R*.6,q.y,R,-.8,.8);ctx.stroke()}}
+function drawPitchView(){
+  const L=E.LEVELS[level],t=T();ground();
+  field.men.map((m,i)=>({...m,i})).filter(m=>m.y>3&&!m.bowler).sort((a,b)=>b.y-a.y).forEach(m=>man(m.x,m.y,'#2b6e6a'));
+  stumps(20);
+  if(phase==='wait'||phase==='menu')man(-.7,30,'#2b6e6a');
+  else if(phase==='run'){const u=t/RUN,y=lerp(30,19.6,ease(u));man(-.7,y,'#2b6e6a',{step:t,arm:u>.8?lerp(-3.6,.1,(u-.8)/.2):undefined})}
+  else if(phase==='flight')man(-.7,lerp(19.6,17.5,clamp(t*2,0,1)),'#2b6e6a',{arm:lerp(.1,2.6,clamp(t*4,0,1)),step:t<.5?t:0});else man(-.9,17.5,'#2b6e6a');
+  // where it will pitch
+  if(ball&&(phase==='flight'&&!bounced||phase==='run'&&t>L.mark)){const p=proj(ball.line-ball.turn,ball.len,0),k=1+.12*Math.sin(now/90);ctx.lineWidth=3;ctx.strokeStyle='#c4161c';ctx.fillStyle='#ffd447cc';ctx.beginPath();ctx.ellipse(p.x,p.y,p.s*.2*k,p.s*.085*k,0,0,TAU);ctx.fill();ctx.stroke()}
+  const hitT=ball?ball.T*19/18:0;
+  const wentOn=res&&(res.type==='bowled'||res.type==='beaten'||res.type==='behind'),bt=phase==='flight'?Math.min(t,sw?sw.hit:swiping()?ball.T+.045:t):phase==='live'&&wentOn?flightT+t:null;
+  const bp=ball&&bt!==null?E.ballAt(ball,bt):null;
+  const broke=res&&res.type==='bowled'?(phase==='live'?Math.max(0,flightT+t-hitT):t+.4):0;
+  if(bp&&bp.y>1)drawBall(bp);
+  if(bp&&L.ring&&!sw&&phase==='flight'){const left=ball.T-E.LEAD-t,q=proj(E.lerp(ball.line-ball.turn,ball.line,1),1,ball.h);if(left<.75&&left>-.06){ctx.strokeStyle=left<.09?'#ffd447':'#fff';ctx.lineWidth=left<.09?6:3;ctx.beginPath();ctx.arc(q.x,q.y,q.s*(.13+Math.max(0,left)*.9),0,TAU);ctx.stroke()}}
+  batter();
+  if(bp&&bp.y<=1&&bp.y>-.1)drawBall(bp);
+  stumps(0,broke);
+  if(bp&&bp.y<=-.1&&res&&res.type!=='bowled'&&bp.y>-4)drawBall(bp);
+}
+let flightT=0;
+
+// ---------- drawing: the field from above ----------
+function fieldRect(g){   // small in the corner while batting, then it opens up to show the ball
+  const d=Math.min(W*.4,H*.34,190),D=Math.min(W,H)*.97;return{x:lerp(W-d/2-8,W/2,g),y:lerp(d/2+8,H/2,g),r:lerp(d,D,g)/2};
+}
+function drawMap(g){
+  if(g>0){ctx.fillStyle=`rgba(44,96,48,${g})`;ctx.fillRect(0,0,W,H)}
+  const c=fieldRect(g),k=c.r/(E.BOUND.r+2),P=(x,y)=>[c.x+(x-E.BOUND.x)*k,c.y-(y-E.BOUND.y)*k];
+  ctx.save();ctx.beginPath();ctx.arc(c.x,c.y,c.r,0,TAU);ctx.fillStyle='#fff';ctx.fill();ctx.clip();
+  dot(c.x,c.y,E.BOUND.r*k,'#5fae4b');ctx.beginPath();ctx.arc(c.x,c.y,E.BOUND.r*k,0,TAU);ctx.clip();
+  ctx.fillStyle='#ffffff14';for(let i=-6;i<7;i+=2)ctx.fillRect(c.x-c.r,c.y+i*c.r/6,c.r*2,c.r/6);
+  const o=P(0,0);
+  if(ball&&E.LEVELS[level].hint&&(phase==='run'&&T()>E.LEVELS[level].mark||phase==='flight')){const a=(E.natural(ball)-90)*Math.PI/180;ctx.fillStyle='#ffe98a88';ctx.beginPath();ctx.moveTo(o[0],o[1]);ctx.arc(o[0],o[1],c.r*2,a-.42,a+.42);ctx.fill()}
+  ctx.setLineDash([4,5]);ctx.strokeStyle='#fff8';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(...P(0,10),30*k,0,TAU);ctx.stroke();ctx.setLineDash([]);
+  const pw=Math.max(4,3*k),a=P(0,21);ctx.fillStyle='#e2c88f';ctx.fillRect(o[0]-pw/2,a[1],pw,o[1]-a[1]+2);
+  const R=lerp(3.4,Math.max(5,c.r*.03),g),live=res&&res.path&&(phase==='live'||phase==='done'),tt=live?(phase==='live'?T()*SPEED:liveEnd):0,ft=live?Math.min(tt,res.t):0;
+  (live?liveMen:field.men).forEach((m,i)=>{let x=m.x,y=m.y;
+    const go=live&&i===res.who&&res.at;
+    if(go){const u=clamp((tt-.3)/Math.max(.1,res.t-.3),0,1);x=lerp(x,go.x,u);y=lerp(y,go.y,u);if(res.dropped){const v=clamp((tt-res.t-.6)/.7,0,1);x=lerp(x,res.loose.x,v);y=lerp(y,res.loose.y,v)}}
+    const q=P(x,y);dot(q[0],q[1],R+1.5,'#fff');dot(q[0],q[1],R,i===plugged&&!live?'#e8801a':'#123f6b')});
+  if(live){
+    ctx.strokeStyle='#fffb';ctx.lineWidth=2.5;ctx.beginPath();for(let i=0;i<=24;i++){const q=res.path(ft*i/24),s=P(q.x,q.y);i?ctx.lineTo(s[0],s[1]):ctx.moveTo(s[0],s[1])}ctx.stroke();
+    // the two batters run between the wickets
+    if(res.type==='field'){const n=res.runs?clamp(tt/res.home,0,1)*res.runs:0,v=n%2<1?n%2:2-n%2;[[-1.8,v],[1.8,1-v]].forEach(([x,w])=>{const q=P(x,w*20);dot(q[0],q[1],R+1,'#5a3b00');dot(q[0],q[1],R*.85,'#ffc62b')})}
+    let q=res.path(ft);const L=res.loose,hold=L?1.4:.6,A=L||res.at;
+    if(L&&tt>res.t){const v=clamp((tt-res.t)/.6,0,1);q={x:lerp(res.at.x,L.x,v),y:lerp(res.at.y,L.y,v),z:1.6*Math.abs(Math.cos(v*4.7))*(1-v)}}
+    if(res.type==='field'&&tt>res.t+hold){const u=clamp((tt-res.t-hold)/Math.max(.1,res.home-res.t-hold),0,1),e=A.y>10?20:0;q={x:lerp(A.x,0,u),y:lerp(A.y,e,u),z:0}}
+    const s=P(q.x,q.y),lift=Math.min(q.z,16)*k*.9;dot(s[0]+lift*.35,s[1]+2,R*.7,'#0005');dot(s[0],s[1]-lift,R*(.85+q.z*.035)+1.5,'#fff');dot(s[0],s[1]-lift,R*(.85+q.z*.035),'#c4161c');
+  }
+  ctx.restore();
+}
+let liveMen=[],liveEnd=0;
+// The swipe itself, drawn as it's made: white along the ground, gold once it's quick enough for a big hit.
+function swipeTrail(){
+  const now=swiping()&&!sw&&phase==='flight',fade=sw&&sw.dx!==undefined&&(phase==='flight'||phase==='live'&&T()<.25);if(!now&&!fade)return;
+  let d=sw,big=isBig();if(now){const b=cv.getBoundingClientRect();d={x:drag.x-b.left,y:drag.y-b.top,dx:drag.dx,dy:drag.dy};big=bigDrag()}
+  const l=[[d.x,d.y],[d.x+d.dx,d.y+d.dy]];ctx.globalAlpha=phase==='live'?1-T()/.25:1;limb(l,big?16:11,'#10241a88');limb(l,big?10:6,big?'#ffd447':'#fff');ctx.globalAlpha=1;
+}
+function words(){
+  let a='',b='',al=1;const t=T();
+  if(phase==='wait'){a=said;b=sub}
+  else if(phase==='done'){a=said;b=sub}
+  else if(phase==='live'&&res.dropped&&T()*SPEED>res.t)a='Dropped!';
+  if(!a&&!b&&phase!=='wait')return;ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
+  const put=(s,y,sz,c)=>{ctx.font=`700 ${sz}px Fredoka,sans-serif`;while(ctx.measureText(s).width>W-24&&sz>12)ctx.font=`700 ${--sz}px Fredoka,sans-serif`;ctx.lineWidth=sz*.22;ctx.strokeStyle='#10241a';ctx.strokeText(s,W/2,y);ctx.fillStyle=c;ctx.fillText(s,W/2,y)};
+  const big=Math.min(W*.13,64),hot=res&&(res.type==='six'||res.type==='four'),pop=phase==='done'&&!calm?1+.35*Math.max(0,1-t*6):1;
+  if(a)put(a,H*.5,big*(hot?1.3:1)*pop,res&&res.wicket&&phase==='done'?'#ff9d92':hot&&phase==='done'?'#ffd447':'#fff');if(b)put(b,H*.5+big*1.05,Math.min(22,W*.05),'#fff');
+  if(phase==='wait'){put('Tap when ready',H*.9,clamp(W*.07,20,30)*(calm?1:1+.04*Math.sin(t*4)),'#ffd447')}
+}
+let prev=0;
+function frame(n){
+  requestAnimationFrame(frame);if(paused)return;const dt=Math.min(.05,(n-prev)/1000);prev=n;now=n;
+  if(!W)resize();
+  const t=T();
+  if(phase==='run'&&t>=RUN)to('flight');
+  else if(phase==='flight'){
+    if(!bounced&&E.ballAt(ball,t).bounced){bounced=true;snd.bounce()}
+    if(!sw&&swiping()){if(n-drag.last>STILL)endSwipe(drag.last);else if(t>=ball.T+LATE)endSwipe(endOf(n))}
+    if(sw?t>=sw.hit:t>=ball.T+(swiping()?LATE:.045)){flightT=sw?sw.hit:t;liveMen=field.men;resolve();liveEnd=res.path?(res.type==='field'?Math.max(res.t+.5,res.home):res.t+.1):0}
+  }else if(phase==='live'){if(t>=(res.path?liveEnd/SPEED:.4))finish()}
+  else if(phase==='done'&&t>(res.wicket||res.runs>3?1.5:1)){if(G.done)end();else next()}
+  const open=res&&res.path&&(phase==='live'&&T()>.12||phase==='done');mapG=calm?(open?1:0):clamp(mapG+(open?dt*5:-dt*5),0,1);
+  ctx.clearRect(0,0,W,H);if(mapG<1)drawPitchView();if(phase!=='menu')drawMap(ease(mapG));
+  bits=bits.filter(b=>(b.t+=dt)<1.8);for(const b of bits){b.vy+=H*1.1*dt;b.x+=b.vx*dt;b.y+=b.vy*dt;ctx.save();ctx.translate(b.x,b.y);ctx.rotate(b.r+b.t*7);ctx.fillStyle=b.c;ctx.fillRect(-4,-2.5,8,5);ctx.restore()}
+  if(G){swipeTrail();words()}
+}
+menu();requestAnimationFrame(frame);
+</script>
+</body></html>

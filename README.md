@@ -14,6 +14,7 @@ A collection of small browser games made with Claude. Each one is a single page 
 | Spider Snatch: tap the spiders before they steal the things on the floor | [`spider-snatch/`](spider-snatch/) |
 | Gift Express: fire matching gifts into a train's wagons before it reaches the tunnel | [`gift-express/`](gift-express/) |
 | Snowman Slalom: roll three snowballs down a mountain and stack them into a snowman | [`snowman-slalom/`](snowman-slalom/) |
+| Howzat!: cricket batting, swipe to hit the ball into the gaps | [`howzat/`](howzat/) |
 
 ## How it fits together
 
@@ -21,7 +22,7 @@ A collection of small browser games made with Claude. Each one is a single page 
 - Each game lives in its own folder as `index.html`, with a `thumb.jpg` for its card.
 - `back.js` adds the "← All games" link to the top of every game page, and notes when the game was opened for the home page's "Recently played" order. Each game loads it with `<script src="../back.js" defer></script>`.
 - `net.js` lets browsers play each other online with a four-letter room code, and `lobby.js` is the online menu and waiting room built on it (Claw Snatch, Redline Ladder, Bubble Drop, Vector Grand Prix and Slot Racer use both). See below.
-- Every game saves to the browser under its own key prefix (`vgp-`, `bd-`, `redline-ladder-`, `st-`, `cs-`, `sr-`, `tt-`, `ss-`, `ge-`, `sm-`), so they don't overwrite each other.
+- Every game saves to the browser under its own key prefix (`vgp-`, `bd-`, `redline-ladder-`, `st-`, `cs-`, `sr-`, `tt-`, `ss-`, `ge-`, `sm-`, `hz-`), so they don't overwrite each other.
 
 ## Slot Racer's track builder
 
