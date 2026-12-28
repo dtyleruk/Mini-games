@@ -61,6 +61,7 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 .card h2{margin:0;font:700 30px Fredoka,sans-serif;color:var(--accent)}
 .card p{margin:0;color:var(--muted)}
 .card .big{font:700 56px/1 Fredoka,sans-serif;color:var(--text)}
+.hows{display:flex;flex-direction:column;gap:14px}
 .keys{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;font-size:14px}
 .keys div{background:var(--bg);border-radius:12px;padding:6px 2px}
 .keys b{display:block;font-size:24px}
@@ -428,13 +429,13 @@ function showCard(html){
 function menu(){
   stopClock();G=null;tb.className='';tb.innerHTML=trollSVG(1+rnd(3));fx.innerHTML='';
   showCard(`<h2>Troll Trouble</h2>
-    <p>Trolls are coming! Look at the number on each troll's tummy and press the friend with the same number.</p>
+    <details class="mg-fold" data-first><summary>How to play</summary><div class="hows"><p>Trolls are coming! Look at the number on each troll's tummy and press the friend with the same number.</p>
     <div class="keys"><div><b>1</b>Fairy<br>distracts</div><div><b>2</b>Princess<br>tells a joke</div><div><b>3</b>Mermaid<br>throws food</div></div>
     <p>Send home as many trolls as you can before the clock runs out. Get one wrong and the game ends.</p>
+    <p style="font-size:14px">Endless has no clock. You can tap the buttons or press 1, 2 and 3 on a keyboard.</p></div></details>
     <div class="mode"><button class="go-btn" id="relax">Play</button>
       <div class="opts" role="group" aria-label="How long">${[[60,'1 min'],[120,'2 mins'],[0,'Endless']].map(([v,t])=>`<button data-len="${v}" class="${v===len?'on':''}" aria-pressed="${v===len}">${t}</button>`).join('')}</div></div>
-    <button class="pill" id="tops">Top 5 scores</button>
-    <p style="font-size:14px">Endless has no clock. You can tap the buttons or press 1, 2 and 3 on a keyboard.</p>`);
+    <button class="pill" id="tops">Top 5 scores</button>`);
   document.querySelectorAll('.opts button').forEach(b=>b.onclick=()=>{
     len=+b.dataset.len;store('len',len);
     document.querySelectorAll('.opts button').forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-pressed',x===b)});

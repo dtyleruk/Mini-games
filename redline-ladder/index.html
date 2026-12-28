@@ -82,7 +82,7 @@ ol .lh{font:700 15px "Barlow Condensed",sans-serif;color:var(--muted);margin-top
 .rec{grid-column:1/-1;margin:2px 0 0;display:flex;gap:6px 18px;flex-wrap:wrap;font-size:14px;color:var(--muted)}
 .rec b{color:var(--ink);font-weight:600}
 .drive{margin:0 0 4px;font-size:15px}
-.how{color:var(--muted);font-size:15px;margin:0 0 12px}
+.how{color:var(--muted);font-size:15px;margin:0 0 12px}.how summary{color:var(--ink);font-size:17px}.how p{margin:0}
 .reset{margin:0 0 28px;font-size:14px;color:var(--muted)}
 .reset summary{cursor:pointer;display:inline-block;padding:6px 0;text-decoration:underline;text-underline-offset:3px}
 .reset div{margin-top:8px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
@@ -112,7 +112,7 @@ ol .lh{font:700 15px "Barlow Condensed",sans-serif;color:var(--muted);margin-top
 <div class="card"><h3>The ladder</h3><ol id="ladder"></ol></div>
 <div class="card wide"><h3>Showroom</h3><div id="show"></div></div>
 </section>
-<p class="how">Ambers light half a second apart, then green follows after a short random pause, so you can't just count it in. Leave before it and you red-light. Shift too early and the engine bogs, too late and you bounce off the limiter. Wins pay the purse; losses still pay a little, and beaten rivals can be raced again for half. Save up in the showroom for a faster car.</p>
+<details class="mg-fold how" data-first><summary>How to play</summary><p>Ambers light half a second apart, then green follows after a short random pause, so you can't just count it in. Leave before it and you red-light. Shift too early and the engine bogs, too late and you bounce off the limiter. Wins pay the purse; losses still pay a little, and beaten rivals can be raced again for half. Save up in the showroom for a faster car.</p></details>
 <details class="reset" id="reset"><summary>Reset progress</summary><div><span>Wipes your cash, cars, upgrades, ladder wins and best time. This can't be undone.</span><button id="wipe">Yes, start over</button><button class="ghost" id="keep">Keep my progress</button></div></details>
 </main>
 <script>

@@ -440,7 +440,7 @@ function wireModes(){document.querySelectorAll('[data-mode]').forEach(b=>b.oncli
 function title(){
  screen='title';man=null;run=null;hudOff();
  show(`<h1 id="boxT">Snowman Slalom</h1><p>Roll three snowballs down the mountain and stack them into a snowman.</p>${modeRow()}
- <ul><li><b>Steer:</b> the ball rolls towards your finger or mouse. Or use the arrow keys.</li><li><b>White powder</b> grows the ball. <b>Grass</b> and fires shrink it.</li><li><b>Gold rings</b> are small enough to smash. <b>Red rings</b> will hurt.</li><li>Each ball should be <b>a bit smaller than the last</b>, or it squashes the one below!</li></ul>
+ <details class="mg-fold" data-first><summary>How to play</summary><ul><li><b>Steer:</b> the ball rolls towards your finger or mouse. Or use the arrow keys.</li><li><b>White powder</b> grows the ball. <b>Grass</b> and fires shrink it.</li><li><b>Gold rings</b> are small enough to smash. <b>Red rings</b> will hurt.</li><li>Each ball should be <b>a bit smaller than the last</b>, or it squashes the one below!</li></ul></details>
  <div class="row"><button class="go" id="play" type="button">Start rolling</button></div>`);
  wireModes();$('play').onclick=begin;
 }

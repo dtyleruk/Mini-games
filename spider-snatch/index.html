@@ -29,6 +29,7 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 .card h2{margin:0;font:700 30px Fredoka,sans-serif;color:var(--accent)}
 .card p{margin:0;color:var(--muted)}
 .card .big{font:700 52px/1 Fredoka,sans-serif;color:var(--text)}
+.hows{display:flex;flex-direction:column;gap:14px}
 .loot{font-size:26px;line-height:1.3;letter-spacing:2px}
 .loot .gone{opacity:.25;filter:grayscale(1)}
 .stars{font-size:38px;letter-spacing:4px;color:#f2b705}
@@ -55,9 +56,11 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
   <h2>Spider Snatch</h2>
   <div class="loot">🍪⚙️🚗🧀🏎️🔑</div>
   <p>Sneaky spiders are crawling down the wall to steal the things on the floor!</p>
+  <details class="mg-fold" data-first><summary>How to play</summary><div class="hows">
   <p><b style="color:var(--text)">Tap a spider</b> to bonk it and make it drop what it grabbed. Big hairy ones need two taps.</p>
   <p>And watch out for the sneaky beetle creeping along the floor!</p>
   <p>Keep as many things safe as you can for 30 seconds.</p>
+  </div></details>
   <div class="opts lvl" role="group" aria-label="Difficulty"></div>
   <p class="lvl-note"></p>
   <button class="go-btn" id="play">Play</button>
