@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pirate Broadside</title>
+<meta name="claude:search" content="Pirate Broadside is a turn-based ship battle for one or two players. Each captain secretly picks a move and a side to fire from, then both turns play out together on a hex map of islands, storms and floating crates. Bright top-down lagoon with sailing ships and cannon smoke. A naval tactics and bluffing game.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;700;800&family=Pirata+One&display=swap" rel="stylesheet">
+<script src="../back.js" defer></script><script src="../net.js"></script><script src="../lobby.js"></script>
+<style>
+:root{color-scheme:light;--sea:#0d8f9c;--deep:#075a6b;--ink:#0b2b35;--soft:#3f6470;--card:#fff;--line:#cfe3e6;--gold:#ffc83d;--port:#d8303a;--star:#12834a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;display:grid;grid-template-rows:minmax(0,1fr);background:var(--deep);color:var(--ink);font:500 17px/1.4 "Alegreya Sans",system-ui,sans-serif;overflow:hidden}
+body:has(>.mg-back){grid-template-rows:auto minmax(0,1fr)}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+[hidden]{display:none!important}
+#app{display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr);position:relative}
+#hud{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:center;padding:8px 14px;background:var(--deep);color:#fff}
+.cap b{display:block;font-size:17px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cap:last-child{text-align:right}
+.hull{display:flex;gap:2px;margin-top:4px}
+.cap:last-child .hull{flex-direction:row-reverse}
+.hull i{flex:0 1 13px;height:13px;border-radius:3px;background:#ffffff2b}
+.hull i.on{background:var(--gold)}.low .hull i.on{background:#ff7a59}
+#turn{text-align:center;font-weight:700;line-height:1.15}
+#turn small{display:block;font-weight:500;font-size:14px;color:#c9ecef}
+#sea{position:relative;overflow:hidden;background:var(--sea)}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:manipulation}
+#say{position:absolute;left:50%;top:10px;transform:translateX(-50%);max-width:calc(100% - 24px);width:max-content;padding:5px 14px;border-radius:18px;background:#063e4bdd;color:#fff;font-weight:700;text-align:center;pointer-events:none}
+#say:empty{display:none}
+#orders{background:#fff;padding:10px 14px max(12px,env(safe-area-inset-bottom,0px));display:grid;gap:8px;align-content:start}
+.set{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.set button{min-height:48px;padding:4px 6px;border:2px solid var(--line);border-radius:12px;background:#fff;font-weight:700;line-height:1.1}
+.set small{display:block;font-weight:500;font-size:14px;color:var(--soft)}
+.set button[aria-pressed=true]{border-color:var(--ink);background:var(--ink);color:#fff}
+.set button[aria-pressed=true] small{color:#fff}
+.set .port[aria-pressed=true]{background:var(--port);border-color:var(--port)}
+.set .star[aria-pressed=true]{background:var(--star);border-color:var(--star)}
+.set button:disabled{background:#eef4f5;color:#5f7d86;cursor:default;border-style:dashed}
+#orders h2{margin:0;font-size:15px;font-weight:700;color:var(--soft)}
+.go{display:block;width:100%;min-height:52px;border:0;border-radius:12px;background:var(--gold);color:#2b1c00;font-weight:800;font-size:20px;box-shadow:0 3px 0 #c78d00}
+.go:active{transform:translateY(2px);box-shadow:0 1px 0 #c78d00}
+.go:disabled{background:#e3ecee;color:#54727b;box-shadow:none;cursor:default;transform:none}
+.ghost{min-height:46px;padding:0 16px;border:2px solid var(--ink);border-radius:12px;background:none;font-weight:700}
+#key{display:none;margin:4px 0 0;font-size:16px;color:var(--soft)}
+#tools{display:flex;gap:8px;justify-content:space-between}
+#tools button{border:0;background:none;padding:0 4px;min-height:44px;font-weight:700;color:var(--soft);text-decoration:underline;text-underline-offset:3px}
+@media(min-width:860px){
+ #app{grid-template:auto minmax(0,1fr)/minmax(0,1fr) 330px}
+ #hud{grid-column:1/-1;padding:10px 24px}
+ #orders{padding:20px;overflow:auto;gap:12px}#key{display:block}
+ .demo #ov{justify-items:start;padding-left:6vw}
+}
+@media(max-height:640px) and (max-width:859px){#orders h2{display:none}#orders{gap:6px;padding-top:6px}.set button{min-height:44px}.go{min-height:44px}}
+.demo #app{grid-template:minmax(0,1fr)/minmax(0,1fr)}.demo #ov{background:none}
+.demo #hud,.demo #orders{display:none}
+#ov{position:absolute;inset:0;display:grid;place-items:center;padding:16px;overflow:auto;background:#04323e66;z-index:5}
+.card{background:var(--card);border-radius:20px;padding:22px;width:min(100%,430px);box-shadow:0 14px 0 #04323e55;display:grid;gap:12px}
+.card h1,.card h2{margin:0;font:400 52px/1 "Pirata One",Georgia,serif}
+.card h2{font-size:38px}
+.card p{margin:0}
+.card .soft{color:var(--soft)}
+.pick{display:grid;gap:8px}
+.pick button{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:54px;padding:6px 14px;text-align:left;border:0;border-radius:12px;background:#e2f3f4;font-weight:800;font-size:18px}
+.pick button>:first-child{white-space:nowrap;flex:none}
+.pick button:hover{background:#cdeaec}
+.pick small{font-weight:500;font-size:15px;color:var(--soft);text-align:right}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.card ul{margin:0;padding-left:20px;display:grid;gap:6px}
+.lbtn{min-height:48px;padding:0 18px;border:0;border-radius:12px;background:var(--gold);color:#2b1c00;font-weight:800}
+.field{width:100%;min-height:48px;padding:0 12px;border:2px solid var(--line);border-radius:12px;background:#fff}
+.code{text-transform:uppercase;letter-spacing:.2em}
+.lrow{display:flex;flex-wrap:wrap;gap:8px}
+.err{color:#b3202a;font-weight:700}
+</style>
+</head>
+<body class="demo">
+<div id="app">
+ <div id="hud"><div class="cap" id="c0"></div><div id="turn"></div><div class="cap" id="c1"></div></div>
+ <div id="sea"><canvas id="cv" role="img" aria-label="The sea. Tap a ghost ship to choose where to sail, or use the left and right arrow keys."></canvas><div id="say" role="status"></div></div>
+ <div id="orders">
+  <div class="set" id="anchor"><button data-m="swingL">Swing left</button><button data-m="stay">Drop anchor</button><button data-m="swingR">Swing right</button></div>
+  <h2>After sailing, fire</h2>
+  <div class="set" id="guns"><button class="port" data-g="-1">Left guns<small></small></button><button data-g="0">Hold fire<small>Stay loaded</small></button><button class="star" data-g="1">Right guns<small></small></button></div>
+  <button class="go" id="go">Give the order</button>
+  <div id="tools"><button id="help">How to play</button><button id="snd"></button><button id="quit">Leave battle</button></div>
+  <p id="key">Your guns can’t reach straight ahead or straight behind. Cannon barrels show which sides are loaded, on both ships. Tap the enemy ship to see where it could go.</p>
+ </div>
+ <div id="ov"></div>
+</div>
+<script id="engine">
+// The rules, with no drawing. Everything here is plain data and gives the same result in every browser, so online
+// players only swap their orders. A ship is {q,r,d,hp,cd:[port,starboard],powder,still}; d is one of six headings.
+const R=4,HULL=10,RANGE=3;
+const DIRS=[[1,0],[0,1],[-1,1],[-1,0],[0,-1],[1,-1]]; // clockwise on screen, on flat-topped hexes
+const mod=d=>(d%6+6)%6;
+const len=(q,r)=>Math.max(Math.abs(q),Math.abs(r),Math.abs(q+r));
+const dist=(a,b)=>len(a.q-b.q,a.r-b.r);
+const CELLS=[];for(let q=-R;q<=R;q++)for(let r=-R;r<=R;r++)if(len(q,r)<=R)CELLS.push([q,r]);
+const isRock=(s,q,r)=>s.rocks.some(k=>k[0]===q&&k[1]===r);
+// The storm closes in: anything further from the middle than this takes a hit at the end of the turn.
+const safeR=t=>t<10?4:t<14?3:t<18?2:t<22?1:-1;
+
+function rand(s){let t=s.rng=(s.rng+0x6D2B79F5)|0;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}
+function newGame(seed){
+  const s={turn:1,rng:seed|0,rocks:[],crate:null,over:false,winner:null,ships:[
+    {q:-1,r:4,d:4,hp:HULL,cd:[0,0],powder:false,still:false},{q:1,r:-4,d:1,hp:HULL,cd:[0,0],powder:false,still:false}]};
+  // Three pairs of islands, each the mirror of the other, so neither side has the better water.
+  for(let tries=0;s.rocks.length<6&&tries<200;tries++){
+    const [q,r]=CELLS[Math.floor(rand(s)*CELLS.length)],l=len(q,r);
+    if(l<2||l>3||s.ships.some(p=>len(p.q-q,p.r-r)<2))continue;
+    if(s.rocks.some(k=>len(k[0]-q,k[1]-r)<2)||len(2*q,2*r)<2)continue;
+    s.rocks.push([q,r],[-q,-r]);
+  }
+  return s;
+}
+// Every move a ship can make. path is one or two steps of [q,r,d].
+function moves(s,i){
+  const p=s.ships[i],{q,r,d}=p,L=mod(d-1),S=mod(d+1),go=(a,h)=>[a[0]+DIRS[h][0],a[1]+DIRS[h][1],h],at=[q,r,d];
+  const f=go(at,d),all=[['ahead',[f]],['full',[f,go(f,d)]],['left',[go(at,L)]],['right',[go(at,S)]],['wideL',[f,go(f,L)]],['wideR',[f,go(f,S)]]];
+  const ok=all.filter(m=>m[1].every(c=>len(c[0],c[1])<=R&&!isRock(s,c[0],c[1])));
+  // At anchor a ship can swing round, but it can't sit still two turns running unless it is boxed in.
+  if(!p.still||!ok.length)ok.push(['stay',[at]],['swingL',[[q,r,L]]],['swingR',[[q,r,S]]]);
+  return ok.map(m=>({k:m[0],path:m[1]}));
+}
+// The hexes a broadside covers: the wedge between the two hex directions on that side. side is -1 (port) or 1 (starboard).
+function cone(p,side){
+  const a=DIRS[mod(p.d+side)],b=DIRS[mod(p.d+2*side)],out=[];
+  for(let n=1;n<=RANGE;n++)for(let j=0;j<=n;j++)out.push({q:p.q+a[0]*(n-j)+b[0]*j,r:p.r+a[1]*(n-j)+b[1]*j,n});
+  return out;
+}
+const xy=(q,r)=>[1.5*q,Math.sqrt(3)*(r+q/2)];
+const ang=d=>Math.PI/6+d*Math.PI/3;
+// Is there an island between two hexes? A line that grazes an edge counts as clear if either side of it is clear.
+function blocked(s,a,b){
+  const n=dist(a,b);if(n<2)return false;
+  const hit=e=>{for(let k=1;k<n;k++){
+    const t=k/n,q=a.q+(b.q-a.q)*t+e,r=a.r+(b.r-a.r)*t+e*.5,z=-q-r;
+    let x=Math.round(q),y=Math.round(r),w=Math.round(z);const dx=Math.abs(x-q),dy=Math.abs(y-r),dz=Math.abs(w-z);
+    if(dx>dy&&dx>dz)x=-y-w;else if(dy>dz)y=-x-w;
+    if(isRock(s,x,y))return true}return false};
+  return hit(1e-4)&&hit(-1e-4);
+}
+const rakes=(p,t)=>{const a=xy(t.q-p.q,t.r-p.r),h=ang(t.d);return Math.abs((a[0]*Math.cos(h)+a[1]*Math.sin(h))/Math.hypot(a[0],a[1]))>.9};
+// Damage from p to t with the guns on one side: 3, 2 or 1 by distance, and 1 more for raking the bow or stern.
+function shot(s,p,t,side){
+  const n=dist(p,t);if(n<1||n>RANGE)return null;
+  const a=DIRS[mod(p.d+side)],b=DIRS[mod(p.d+2*side)],dq=t.q-p.q,dr=t.r-p.r,D=a[0]*b[1]-a[1]*b[0];
+  const u=(dq*b[1]-dr*b[0])/D,v=(a[0]*dr-a[1]*dq)/D;
+  if(u<0||v<0||blocked(s,p,t))return null;
+  const rake=rakes(p,t);
+  return{n,rake,dmg:4-n+(rake?1:0)+(p.powder?2:0)};
+}
+const gun=side=>side<0?0:1;
+const legal=(s,i,o)=>!!o&&moves(s,i).some(m=>m.k===o.m)&&(o.g===0||((o.g===1||o.g===-1)&&!s.ships[i].cd[gun(o.g)]));
+
+// Play one turn. orders: [{m: move name, g: -1 port, 0 hold, 1 starboard}, ...]. Returns the new state and what happened.
+function resolve(s0,orders){
+  const s={...s0,ships:s0.ships.map(p=>({...p,cd:[...p.cd]})),crate:s0.crate&&{...s0.crate}},S=s.ships;
+  const ev={steps:[],ram:null,picks:[],shots:[],storm:[],crate:false};
+  const paths=orders.map((o,i)=>moves(s0,i).find(m=>m.k===o.m).path);
+  const took=()=>{S.forEach((p,i)=>{const c=s.crate;if(c&&p.q===c.q&&p.r===c.r){
+    if(c.kind==='planks')p.hp=Math.min(HULL,p.hp+2);else p.powder=true;
+    ev.picks.push({i,kind:c.kind,step:ev.steps.length});s.crate=null}})};
+  for(let k=0;k<2;k++){
+    if(!paths.some(p=>p[k]))break;
+    const to=paths.map((p,i)=>p[k]||[S[i].q,S[i].r,S[i].d]),same=(a,b)=>a[0]===b[0]&&a[1]===b[1],from=S.map(p=>[p.q,p.r]);
+    if(same(to[0],to[1])||(same(to[0],from[1])&&same(to[1],from[0]))){
+      // A ram stops both ships where they are. The one that was sitting still comes off worse.
+      const moved=to.map((c,i)=>!same(c,from[i])),dmg=[moved[1]?2:1,moved[0]?2:1];
+      S.forEach((p,i)=>p.hp-=dmg[i]);ev.ram={step:k,dmg};break;
+    }
+    S.forEach((p,i)=>{[p.q,p.r,p.d]=to[i]});ev.steps.push(to);took();
+  }
+  const fire=orders.map((o,i)=>{if(!o.g)return null;const h=shot(s,S[i],S[1-i],o.g);return{by:i,side:o.g,hit:!!h,...(h||{})}});
+  fire.forEach((f,i)=>{if(!f)return;if(f.hit)S[1-i].hp-=f.dmg;S[i].powder=false;S[i].cd[gun(f.side)]=2;ev.shots.push(f)});
+  S.forEach((p,i)=>{
+    if(len(p.q,p.r)>safeR(s.turn)){p.hp--;ev.storm.push(i)}
+    p.cd=p.cd.map(c=>Math.max(0,c-1));p.still=/^(stay|swing)/.test(orders[i].m);
+  });
+  // If both go down on the same turn, the less battered ship wins.
+  if(S[0].hp<=0||S[1].hp<=0){s.over=true;s.winner=S[0].hp===S[1].hp?null:S[0].hp>S[1].hp?0:1}
+  S.forEach(p=>p.hp=Math.max(0,p.hp));
+  s.turn++;
+  if(s.crate&&len(s.crate.q,s.crate.r)>safeR(s.turn))s.crate=null;
+  if(!s.over&&!s.crate&&s.turn%3===0&&s.turn<20){
+    // Crates float up somewhere fair: about as far from one ship as from the other.
+    const c=CELLS.filter(([q,r])=>len(q,r)<=Math.min(3,safeR(s.turn+2))&&!isRock(s,q,r)&&S.every(p=>len(p.q-q,p.r-r)>1)&&Math.abs(len(S[0].q-q,S[0].r-r)-len(S[1].q-q,S[1].r-r))<2);
+    if(c.length){const [q,r]=c[Math.floor(rand(s)*c.length)];s.crate={q,r,kind:rand(s)<.5?'planks':'powder'};ev.crate=true}
+  }
+  return{s,ev};
+}
+
+// The computer captain. Orders are secret and simultaneous, so there is no single best move: it scores every pair of
+// orders, lets both sides learn from playing the turn over and over in its head, and draws from the mix that settles.
+function threat(s,i){
+  const p=s.ships[i],me=moves(s,i),foe=moves(s,1-i);let t=0;
+  for(const a of me){const x=a.path[a.path.length-1],P={q:x[0],r:x[1],d:x[2],powder:p.powder};
+    for(const b of foe){const y=b.path[b.path.length-1],T={q:y[0],r:y[1],d:y[2]};
+      let best=0;for(const g of[-1,1])if(!p.cd[gun(g)]){const h=shot(s,P,T,g);if(h&&h.dmg>best)best=h.dmg}t+=best}}
+  return t/(me.length*foe.length);
+}
+function worth(s,i,deep){
+  const a=s.ships[i],b=s.ships[1-i];
+  if(s.over)return s.winner===null?-5:s.winner===i?20:-20;
+  const side=p=>.25*((p.cd[0]?0:1)+(p.cd[1]?0:1))+(p.powder?.7:0)-(len(p.q,p.r)>safeR(s.turn+1)?1:0)-(s.crate?.12*dist(p,s.crate):0);
+  return a.hp-b.hp+side(a)-side(b)-.2*Math.max(0,dist(a,b)-2)+(deep?1.2*(threat(s,i)-threat(s,1-i)):0);
+}
+const orders=(s,i)=>moves(s,i).flatMap(m=>[0,-1,1].filter(g=>!g||!s.ships[i].cd[gun(g)]).map(g=>({m:m.k,g})));
+function think(s,i,level,rnd=Math.random){
+  const A=orders(s,i),B=orders(s,1-i),deep=level>1&&dist(s.ships[0],s.ships[1])<7;
+  const U=[],V=[];
+  for(const a of A){const u=[],v=[];for(const b of B){const n=resolve(s,i?[b,a]:[a,b]).s;u.push(worth(n,i,deep));v.push(worth(n,1-i,deep))}U.push(u);V.push(v)}
+  const pick=w=>{let t=w.reduce((x,y)=>x+y,0)*rnd();for(let k=0;k<w.length;k++)if((t-=w[k])<=0)return k;return w.length-1};
+  if(level===0){ // the easy captain never thinks about what you might do, and is easily distracted
+    const m=U.map(u=>u.reduce((x,y)=>x+y,0)/u.length),top=Math.max(...m);return A[pick(m.map(x=>Math.exp((x-top)*1.6)))];
+  }
+  const ra=A.map(()=>0),rb=B.map(()=>0),sum=A.map(()=>0),mix=r=>{const p=r.map(x=>Math.max(0,x)),t=p.reduce((x,y)=>x+y,0);return t?p.map(x=>x/t):p.map(()=>1/p.length)};
+  for(let n=0;n<300;n++){
+    const x=mix(ra),y=mix(rb),ua=A.map((_,a)=>y.reduce((t,p,b)=>t+(p&&p*U[a][b]),0)),ub=B.map((_,b)=>x.reduce((t,p,a)=>t+(p&&p*V[a][b]),0));
+    const ea=x.reduce((t,p,a)=>t+p*ua[a],0),eb=y.reduce((t,p,b)=>t+p*ub[b],0);
+    ua.forEach((u,a)=>{ra[a]+=u-ea;if(n>60)sum[a]+=x[a]});ub.forEach((u,b)=>rb[b]+=u-eb);
+  }
+  const top=Math.max(...sum);return A[pick(sum.map(x=>x<top*.05?0:x))];
+}
+</script>
+<script>
+{
+const $=i=>document.getElementById(i),cv=$('cv'),X=cv.getContext('2d'),calm=matchMedia('(prefers-reduced-motion:reduce)').matches,TAU=Math.PI*2;
+const CAPS=[['Barnacle Bess','Easy. Shoots first, thinks later'],['Captain Crabb','Medium. Guesses your next move'],['Admiral Dread','Hard. Plans a turn ahead']];
+const LOOK=[{hull:'#a4562a',edge:'#6d3215',deck:'#d99b5b',sail:'#fffdf5',shade:'#d5e3e4',mark:'#e8463f'},{hull:'#3d3346',edge:'#1d1626',deck:'#7a6a7f',sail:'#2a2233',shade:'#151019',mark:'#f4f1ea'}];
+let G=newGame(Date.now()),mode='demo',phase='demo',view=0,names=['',''],turnOf=0,sel=null,g=0,spy=false,run=0,level=1,first=null,pend=[null,null],O=null,theirsIn=0;
+let pose=[],parts=[],shake=0,sink=[0,0],W=0,H=0,Z=30,cx=0,cy=0,bg=null,snd=true,ac=null;
+const store={get:(k,d)=>{try{return localStorage.getItem('pb-'+k)??d}catch(e){return d}},set:(k,v)=>{try{localStorage.setItem('pb-'+k,v)}catch(e){}}};
+snd=store.get('sound','1')==='1';
+
+// ---------- sound
+function noise(t,f,v,type='lowpass'){
+  if(!snd||!ac)return;const n=ac.sampleRate*t|0,b=ac.createBuffer(1,n,ac.sampleRate),d=b.getChannelData(0);
+  for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n)**2.5;
+  const s=ac.createBufferSource(),q=ac.createBiquadFilter(),a=ac.createGain();s.buffer=b;q.type=type;q.frequency.value=f;a.gain.value=v;s.connect(q).connect(a).connect(ac.destination);s.start();
+}
+const boom=()=>noise(.7,300,.9),splash=()=>noise(.5,1300,.12,'bandpass'),crunch=()=>noise(.35,900,.5);
+addEventListener('pointerdown',()=>{if(!ac)try{ac=new AudioContext()}catch(e){}if(ac&&ac.state==='suspended')ac.resume()});
+
+// ---------- where things are on screen
+const px=(q,r)=>{const [x,y]=xy(q,r),f=view?-1:1;return[cx+x*Z*f,cy+y*Z*f]};
+const face=d=>ang(d)+(view?Math.PI:0);
+function hexAt(x,y){let best=null,b=1e9;for(const c of CELLS){const [a,e]=px(...c),n=Math.hypot(a-x,e-y);if(n<b){b=n;best=c}}return b<Z*.95?best:null}
+const hexPath=(c,x,y,s)=>{c.beginPath();for(let k=0;k<6;k++)c.lineTo(x+Math.cos(k*Math.PI/3)*s,y+Math.sin(k*Math.PI/3)*s);c.closePath()};
+function size(){
+  const b=$('sea').getBoundingClientRect(),dpr=Math.min(2.5,devicePixelRatio||1);if(!b.width||!b.height)return;
+  W=b.width;H=b.height;cv.width=W*dpr;cv.height=H*dpr;X.setTransform(dpr,0,0,dpr,0,0);
+  Z=Math.min(W/14.4,(H-52)/15.8);cx=W/2;cy=H/2+20; // room for the message at the top
+  if(mode==='demo'&&W>860)cx=Math.max(W*.68,W-Z*7.4); // beside the menu card
+  paintSea(dpr);
+}
+const seeded=n=>()=>{n=(n*16807)%2147483647;return n/2147483647};
+// The sea, shallows and islands only change with the map, so they are painted once.
+function paintSea(dpr){
+  bg=document.createElement('canvas');bg.width=cv.width;bg.height=cv.height;const c=bg.getContext('2d'),r=seeded(77);c.scale(dpr,dpr);
+  let s=c.createRadialGradient(cx,cy,Z,cx,cy,Math.max(W,H)*.75);s.addColorStop(0,'#27b3b5');s.addColorStop(.55,'#0f93a0');s.addColorStop(1,'#07677a');c.fillStyle=s;c.fillRect(0,0,W,H);
+  c.lineCap='round';c.lineWidth=2;
+  for(let k=0;k<W*H/3800;k++){const x=r()*W,y=r()*H,w=5+r()*9;c.strokeStyle=r()<.5?'#ffffff24':'#04505f38';c.beginPath();c.moveTo(x-w,y);c.quadraticCurveTo(x-w/2,y-4,x,y);c.quadraticCurveTo(x+w/2,y-4,x+w,y);c.stroke()}
+  const blob=(x,y,R0,rr)=>{const n=9,p=[];for(let k=0;k<n;k++){const a=k/n*TAU,l=R0*(.86+rr()*.26);p.push([x+Math.cos(a)*l,y+Math.sin(a)*l])}
+    c.beginPath();for(let k=0;k<n;k++){const a=p[k],b=p[(k+1)%n],m=[(a[0]+b[0])/2,(a[1]+b[1])/2];k?c.quadraticCurveTo(...a,...m):c.moveTo(...m)}c.quadraticCurveTo(...p[0],(p[0][0]+p[1][0])/2,(p[0][1]+p[1][1])/2);c.closePath()};
+  G.rocks.forEach((k,i)=>{const [x,y]=px(...k),n=1000+i*37;
+    for(const [z,f] of[[1.3,'#5fd0c855'],[1.08,'#93e4d688']]){blob(x,y,Z*z,seeded(n));c.fillStyle=f;c.fill()}});
+  c.strokeStyle='#ffffff30';c.lineWidth=1;for(const h of CELLS){hexPath(c,...px(...h),Z);c.stroke()}
+  G.rocks.forEach((k,i)=>{const [x,y]=px(...k),n=1000+i*37;
+    blob(x,y+Z*.08,Z*.76,seeded(n));c.fillStyle='#c98f45';c.fill();blob(x,y,Z*.74,seeded(n));c.fillStyle='#ffdf94';c.fill();
+    if(i%4<2){blob(x-Z*.06,y+Z*.02,Z*.46,seeded(n+5));c.fillStyle='#4c9a3f';c.fill();palm(c,x+Z*.08,y+Z*.16,Z*.85,seeded(n));palm(c,x-Z*.22,y+Z*.3,Z*.6,seeded(n+2))}
+    else for(const [a,b,z] of[[-.2,.05,.36],[.22,.14,.28],[.02,-.2,.24]]){const e=x+a*Z,f=y+b*Z,l=z*Z;
+      c.fillStyle='#5c6670';c.beginPath();c.moveTo(e-l,f+l*.7);c.lineTo(e-l*.6,f-l*.5);c.lineTo(e+l*.1,f-l);c.lineTo(e+l*.8,f-l*.3);c.lineTo(e+l,f+l*.7);c.closePath();c.fill();
+      c.fillStyle='#98a4ab';c.beginPath();c.moveTo(e-l,f+l*.7);c.lineTo(e-l*.6,f-l*.5);c.lineTo(e+l*.1,f-l);c.lineTo(e-l*.1,f+l*.7);c.closePath();c.fill()}
+  });
+}
+function palm(c,x,y,s,r){
+  const tx=x+s*.12,ty=y-s*.62;c.strokeStyle='#8a5a2b';c.lineWidth=s*.09;c.lineCap='round';c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(x-s*.04,y-s*.35,tx,ty);c.stroke();
+  for(let k=0;k<6;k++){const a=k/6*TAU+r()*.4,l=s*.42,ex=tx+Math.cos(a)*l,ey=ty+Math.sin(a)*l*.75+s*.08;c.fillStyle=k%2?'#1f7a3c':'#2f9a4a';
+    c.beginPath();c.moveTo(tx,ty);c.quadraticCurveTo((tx+ex)/2+Math.sin(a)*s*.1,(ty+ey)/2-s*.2,ex,ey);c.quadraticCurveTo((tx+ex)/2,(ty+ey)/2,tx,ty);c.fill()}
+}
+
+// ---------- the ships: drawn pointing along +x, one unit is a hex radius
+function ship(i,x,y,a,{alpha=1,z=1,cd=[0,0],powder=false,t=0,plain=false,scale=1}={}){
+  const L=LOOK[i],u=Z*scale;X.save();X.globalAlpha=alpha;X.translate(x,y);
+  if(!plain){X.save();X.translate(u*.07,u*.12);X.rotate(a);X.scale(u,u);hull();X.fillStyle='#053f4c66';X.fill();X.restore()}
+  X.rotate(a+(calm||plain?0:Math.sin(t/900+i*2)*.025));X.scale(u*z,u*z);
+  function hull(){X.beginPath();X.moveTo(.86,0);X.quadraticCurveTo(.5,-.33,.05,-.32);X.lineTo(-.62,-.27);X.quadraticCurveTo(-.76,0,-.62,.27);X.lineTo(.05,.32);X.quadraticCurveTo(.5,.33,.86,0);X.closePath()}
+  if(!plain)for(const side of[0,1]){const f=side?1:-1,ready=!cd[side];
+    for(const k of[-.42,-.16,.1,.34]){const o=k>.3?.05:0;X.fillStyle=ready?'#15181b':'#15181b88';const l=ready?.17:.05;X.fillRect(k-.045,f>0?.27-o:-.27+o-l,.09,l);
+      if(ready&&powder){X.fillStyle='#ffc83d';X.beginPath();X.arc(k,f*(.45-o),.06,0,TAU);X.fill()}}}
+  hull();X.fillStyle=L.hull;X.fill();X.lineWidth=.07;X.strokeStyle=L.edge;X.stroke();
+  X.save();hull();X.clip();X.fillStyle=L.deck;X.beginPath();X.ellipse(0,0,.68,.2,0,0,TAU);X.fill();X.strokeStyle=L.edge+'66';X.lineWidth=.02;for(const k of[-.1,0,.1]){X.beginPath();X.moveTo(-.7,k);X.lineTo(.7,k);X.stroke()}
+  X.fillStyle=L.edge;X.fillRect(-.7,-.3,.16,.6);X.restore();
+  X.strokeStyle=L.edge;X.lineWidth=.05;X.beginPath();X.moveTo(.8,0);X.lineTo(1.04,0);X.stroke();
+  for(const [m,w] of[[-.32,.4],[.22,.46]]){ // square sails, bellied forward by the wind
+    X.fillStyle=L.shade;X.beginPath();X.moveTo(m-.05,-w);X.quadraticCurveTo(m+.2,-w*.5,m+.2,0);X.quadraticCurveTo(m+.2,w*.5,m-.05,w);X.closePath();X.fill();
+    X.fillStyle=L.sail;X.beginPath();X.moveTo(m-.07,-w);X.quadraticCurveTo(m+.13,-w*.5,m+.13,0);X.quadraticCurveTo(m+.13,w*.5,m-.07,w);X.closePath();X.fill();
+    X.strokeStyle=L.edge;X.lineWidth=.045;X.beginPath();X.moveTo(m-.07,-w-.03);X.lineTo(m-.07,w+.03);X.stroke();
+  }
+  X.fillStyle=L.mark; // a red stripe, or a skull
+  if(i){X.beginPath();X.arc(.25,0,.085,0,TAU);X.fill();X.fillRect(.13,-.05,.1,.1);X.fillStyle=L.sail;X.beginPath();X.arc(.25,-.04,.024,0,TAU);X.arc(.25,.04,.024,0,TAU);X.fill()}
+  else X.fillRect(.17,-.12,.15,.24);
+  X.fillStyle=L.mark;X.beginPath();X.moveTo(-.68,0);X.lineTo(-.95,-.09);X.lineTo(-.88,0);X.lineTo(-.95,.09);X.closePath();X.fill();
+  X.restore();
+}
+function crate(c,t){
+  const [x,y]=px(c.q,c.r),b=calm?0:Math.sin(t/500)*Z*.04;X.save();X.translate(x,y+b);X.scale(Z,Z);X.fillStyle='#ffffff40';X.beginPath();X.ellipse(0,.12,.52,.36,0,0,TAU);X.fill();
+  if(c.kind==='planks'){X.rotate(-.15);X.fillStyle='#b8722f';X.fillRect(-.32,-.28,.64,.56);X.fillStyle='#e0a25a';for(const k of[-.26,-.08,.1])X.fillRect(-.29,k,.58,.14);X.fillStyle='#fff';X.fillRect(-.055,-.2,.11,.4);X.fillRect(-.2,-.055,.4,.11)}
+  else{X.fillStyle='#6b3a1c';X.beginPath();X.ellipse(0,0,.27,.36,0,0,TAU);X.fill();X.fillStyle='#9a5a2c';X.beginPath();X.ellipse(-.05,0,.19,.34,0,0,TAU);X.fill();X.fillStyle='#2b2f33';X.fillRect(-.26,-.2,.52,.07);X.fillRect(-.26,.13,.52,.07);X.fillStyle='#ffc83d';X.beginPath();X.moveTo(.05,-.13);X.lineTo(-.12,.03);X.lineTo(-.01,.03);X.lineTo(-.05,.13);X.lineTo(.12,-.03);X.lineTo(.01,-.03);X.closePath();X.fill()}
+  X.restore();
+}
+const text=(s,x,y,size,fill='#fff',edge='#063e4b')=>{X.font=`800 ${size}px "Alegreya Sans",system-ui,sans-serif`;X.textAlign='center';X.textBaseline='middle';X.lineJoin='round';X.lineWidth=size/4;X.strokeStyle=edge;X.strokeText(s,x,y);X.fillStyle=fill;X.fillText(s,x,y)};
+const puff=(x,y,vx,vy,r,life,col,grow=1.5)=>parts.push({x,y,vx,vy,r,life,max:life,col,grow});
+const float=(x,y,s,col='#fff')=>parts.push({x,y,vx:0,vy:-Z*.55,life:1.5,max:1.5,s,col});
+
+let was=0;
+function draw(t){
+  requestAnimationFrame(draw);const dt=Math.min(.05,(t-was)/1000);was=t;if(!W||!bg)return;
+  X.save();if(shake>0){shake-=dt;if(!calm)X.translate((Math.random()-.5)*Z*.3*shake*3,(Math.random()-.5)*Z*.3*shake*3)}
+  X.drawImage(bg,0,0,W,H);
+  // storm: dark water that already hurts, and a dashed warning on the hexes it takes next
+  const now=safeR(G.turn),next=Math.min(safeR(G.turn+1),safeR(G.turn+2));
+  for(const h of CELLS){const l=len(...h);if(l>now){const [x,y]=px(...h);hexPath(X,x,y,Z);X.fillStyle='#17203ab8';X.fill();
+      X.strokeStyle='#a9c4e066';X.lineWidth=1.5;for(let k=0;k<3;k++){const o=((calm?.3:t/600)+k*.37+h[0]*.3)%1,a=x+(k-1)*Z*.45,b=y-Z*.6+o*Z*1.1;X.beginPath();X.moveTo(a,b);X.lineTo(a-Z*.08,b+Z*.2);X.stroke()}}
+    else if(l>next){const [x,y]=px(...h);hexPath(X,x,y,Z*.88);X.setLineDash([4,5]);X.lineWidth=2;X.strokeStyle='#2a1d4acc';X.stroke();X.setLineDash([])}}
+  if(G.crate)crate(G.crate,t);
+  const planning=phase==='plan',me=turnOf,S=G.ships;
+  if(planning){
+    if(spy)for(const m of moves(G,1-me)){const e=m.path[m.path.length-1],[x,y]=px(e[0],e[1]);if(m.path[0][0]===S[1-me].q&&m.path[0][1]===S[1-me].r)continue;hexPath(X,x,y,Z*.9);X.fillStyle='#1d162640';X.fill();ship(1-me,x,y,face(e[2]),{alpha:.55,scale:.6,plain:true})}
+    const ms=moves(G,me),c=ms.find(m=>m.k===sel);
+    if(c){const e=c.path[c.path.length-1],P={q:e[0],r:e[1],d:e[2],powder:S[me].powder};
+      for(const f of[-1,1])if(!S[me].cd[gun(f)]&&(g===f||!g))for(const h of cone(P,f)){if(len(h.q,h.r)>R||isRock(G,h.q,h.r)||blocked(G,P,h))continue;const [x,y]=px(h.q,h.r);
+        hexPath(X,x,y,Z*.94);X.fillStyle=(f<0?'#e8303c':'#0fae5c')+(g===f?'8c':'30');X.fill();if(g===f)text(4-h.n+(P.powder?2:0),x,y+Z*.55,Math.max(13,Z*.42))}
+      X.strokeStyle='#fff';X.lineWidth=3;X.setLineDash([2,8]);X.beginPath();X.moveTo(...px(S[me].q,S[me].r));for(const q of c.path)X.lineTo(...px(q[0],q[1]));X.stroke();X.setLineDash([])}
+    for(const m of ms){const e=m.path[m.path.length-1];if(/^s/.test(m.k)&&m.k!==sel)continue;const [x,y]=px(e[0],e[1]),on=m.k===sel;
+      if(!on){hexPath(X,x,y,Z*.88);X.fillStyle='#ffffff38';X.fill();X.strokeStyle='#ffffffcc';X.lineWidth=2;X.stroke();ship(me,x,y,face(e[2]),{alpha:.75,scale:.62,plain:true})}
+      else{hexPath(X,x,y,Z*.94);X.strokeStyle='#ffc83d';X.lineWidth=4;X.stroke();if(m.k!=='stay')ship(me,x,y,face(e[2]),{alpha:.92,scale:.95,plain:true})}}
+  }
+  pose.forEach((p,i)=>{if(sink[i]>=1)return;const [x,y]=px(p.q,p.r),k=sink[i],swing=planning&&i===me&&/^swing/.test(sel||'');
+    if(p.wake&&!calm&&Math.random()<.5)puff(x-Math.cos(face(p.d))*Z*.6,y-Math.sin(face(p.d))*Z*.6,(Math.random()-.5)*8,(Math.random()-.5)*8,Z*.12,.9,'#ffffff',2);
+    ship(i,x,y,face(p.d)+k*1.2,{alpha:(1-k)*(swing?.35:1),z:1-k*.5,cd:S[i].cd,powder:S[i].powder,t})});
+  parts=parts.filter(p=>(p.life-=dt)>0);
+  for(const p of parts){p.x+=p.vx*dt;p.y+=p.vy*dt;const k=p.life/p.max;
+    if(p.s){X.globalAlpha=Math.min(1,k*3);text(p.s,Math.max(60,Math.min(W-60,p.x)),p.y,Math.max(17,Z*.62),p.col)}
+    else{X.globalAlpha=k*.85;X.fillStyle=p.col;X.beginPath();X.arc(p.x,p.y,p.r*(1+(1-k)*p.grow),0,TAU);X.fill()}X.globalAlpha=1}
+  X.restore();
+}
+
+// ---------- playing a turn out
+const tween=(ms,f,id)=>new Promise((ok,no)=>{let t0;const go=t=>{if(id!==run)return no(STOP);t0??=t;const k=Math.min(1,(t-t0)/ms);f(k);k<1?requestAnimationFrame(go):ok()};requestAnimationFrame(go)});
+const STOP={stop:1},rest=(ms,id)=>tween(ms,()=>{},id);
+const settle=()=>{pose=G.ships.map(p=>({q:p.q,r:p.r,d:p.d}));sink=G.ships.map(p=>p.hp<=0?1:0)};
+const who=i=>mode==='pass'||mode==='demo'?names[i]:i===view?'You':names[i];
+async function playOut(orders){
+  const id=run,before=G,{s,ev}=resolve(G,orders);phase='anim';sel=null;g=0;spy=false;hud();
+  const hurt=(i,n,why)=>{const p=pose[i];float(...px(p.q,p.r-.6),'−'+n+(why?' '+why:''),'#ffd9d2')};
+  const show=G={...before,ships:before.ships.map(p=>({...p}))};
+  const glide=async(to,ms,back)=>{const a=pose.map(p=>({...p}));pose.forEach((p,i)=>p.wake=to[i][0]!==p.q||to[i][1]!==p.r);
+    await tween(ms,k=>{const e=back?Math.sin(k*Math.PI)*.36:k<.5?2*k*k:1-2*(1-k)*(1-k);
+      pose.forEach((p,i)=>{let dd=to[i][2]-a[i].d;dd=((dd+9)%6)-3;p.q=a[i].q+(to[i][0]-a[i].q)*e;p.r=a[i].r+(to[i][1]-a[i].r)*e;p.d=a[i].d+dd*(back?0:Math.min(1,e*1.3))})},id);
+    pose.forEach((p,i)=>{p.wake=false;if(!back){[p.q,p.r,p.d]=to[i]}else Object.assign(p,a[i])})};
+  const paths=orders.map((o,i)=>moves(before,i).find(m=>m.k===o.m).path),slow=calm?.4:1;
+  say('');
+  for(let k=0;k<ev.steps.length;k++){await glide(ev.steps[k],620*slow);
+    for(const p of ev.picks)if(p.step===k+1){show.crate=null;const c=show.ships[p.i];if(p.kind==='planks')c.hp=Math.min(HULL,c.hp+2);else c.powder=true;hud();
+      float(...px(pose[p.i].q,pose[p.i].r-.5),p.kind==='planks'?'Hull mended':'Extra powder!','#ffe28a')}}
+  if(ev.ram){const to=paths.map((p,i)=>p[ev.ram.step]||[pose[i].q,pose[i].r,pose[i].d]);setTimeout(()=>{if(id===run){shake=.35;crunch()}},180*slow);
+    await glide(to,480*slow,true);ev.ram.dmg.forEach((n,i)=>{show.ships[i].hp=Math.max(0,show.ships[i].hp-n);hurt(i,n)});say('Rammed!');hud();await rest(600*slow,id)}
+  await rest(160,id);
+  if(ev.shots.length){
+    const balls=[];
+    ev.shots.forEach(f=>{const p=pose[f.by],T=pose[1-f.by],[x,y]=px(p.q,p.r),h=face(p.d),out=h+f.side*Math.PI/2,[tx,ty]=px(T.q,T.r);
+      for(let k=0;k<4;k++){const o=(k-1.5)*.27*Z,sx=x+Math.cos(h)*o+Math.cos(out)*Z*.45,sy=y+Math.sin(h)*o+Math.sin(out)*Z*.45;
+        for(let n=0;n<5;n++)puff(sx,sy,Math.cos(out)*Z*(.4+Math.random()*1.6)+(Math.random()-.5)*Z*.5,Math.sin(out)*Z*(.4+Math.random()*1.6)+(Math.random()-.5)*Z*.5,Z*(.1+Math.random()*.12),.7+Math.random()*.8,n?'#f3f6f6':'#ffc070');
+        const a=out+(k-1.5)*.1;balls.push({sx,sy,ex:f.hit?tx+(Math.random()-.5)*Z*.7:sx+Math.cos(a)*Z*4,ey:f.hit?ty+(Math.random()-.5)*Z*.5:sy+Math.sin(a)*Z*4,hit:f.hit})}
+      const c=show.ships[f.by];c.cd[gun(f.side)]=1;c.powder=false});
+    boom();shake=.25;hud();
+    // The balls are drawn as very short-lived dots along their flight.
+    await tween(420,k=>{for(const b of balls)parts.push({x:b.sx+(b.ex-b.sx)*k,y:b.sy+(b.ey-b.sy)*k-Math.sin(k*Math.PI)*Z*.4,vx:0,vy:0,r:Z*.09,life:.03,max:.03,col:'#111417',grow:0})},id);
+    for(const b of balls)for(let n=0;n<4;n++)puff(b.ex,b.ey,(Math.random()-.5)*Z*2,(Math.random()-.5)*Z*2,Z*.08,.6,b.hit?(n%2?'#ff9d42':'#7a4422'):'#e8fbfb',1);
+    const hits=ev.shots.filter(f=>f.hit);if(hits.length){crunch();shake=.3}else splash();
+    hits.forEach(f=>{show.ships[1-f.by].hp=Math.max(0,show.ships[1-f.by].hp-f.dmg);hurt(1-f.by,f.dmg,f.rake?'raked!':'')});
+    say(hits.length===2?'Both broadsides hit!':hits.length?who(hits[0].by)+(who(hits[0].by)==='You'?' hit':' hits')+(hits[0].rake?', raking the length of the deck!':'!'):ev.shots.length===2?'Both broadsides miss':who(ev.shots[0].by)+(who(ev.shots[0].by)==='You'?' miss':' misses'));
+    hud();await rest(1050*slow,id);
+  }else say('Nobody fires');
+  if(ev.storm.length){ev.storm.forEach(i=>{show.ships[i].hp=Math.max(0,show.ships[i].hp-1);hurt(i,1,'storm')});splash();hud();await rest(800*slow,id)}
+  G=s;hud();
+  if(s.over){s.ships.forEach((p,i)=>{if(p.hp<=0){const [x,y]=px(pose[i].q,pose[i].r);for(let n=0;n<26;n++)puff(x+(Math.random()-.5)*Z,y+(Math.random()-.5)*Z,(Math.random()-.5)*Z,(Math.random()-.5)*Z,Z*.1,1+Math.random()*1.4,n%3?'#e8fbfb':'#8a4a22',2)}});splash();
+    await tween(1600,k=>s.ships.forEach((p,i)=>{if(p.hp<=0)sink[i]=k}),id)}
+  else if(!ev.shots.length)await rest(350*slow,id);
+  settle();
+}
+const guard=p=>p.catch(e=>{if(e!==STOP)throw e});
+
+// ---------- the panel and the headings
+const say=t=>$('say').textContent=t;
+function hud(){
+  const order=[view,1-view];
+  order.forEach((i,k)=>{const p=G.ships[i],c=$('c'+k);c.className='cap'+(p.hp<4?' low':'');
+    c.innerHTML='<b></b><div class="hull" role="img" aria-label="Hull '+p.hp+' of '+HULL+'">'+Array.from({length:HULL},(_,n)=>`<i class="${n<p.hp?'on':''}"></i>`).join('')+'</div>';c.firstChild.textContent=names[i]});
+  const now=safeR(G.turn),later=[1,2,3].find(n=>safeR(G.turn+n)<now);
+  $('turn').innerHTML='Turn '+G.turn+'<small>'+(later?'Storm grows in '+later:now<R?'Stay out of the storm':'')+'</small>';
+  const plan=phase==='plan',ms=plan?moves(G,turnOf):[],me=G.ships[turnOf];
+  document.querySelectorAll('#anchor button').forEach(b=>{b.disabled=!ms.some(m=>m.k===b.dataset.m);b.setAttribute('aria-pressed',plan&&sel===b.dataset.m)});
+  document.querySelectorAll('#guns button').forEach(b=>{const f=+b.dataset.g,empty=f&&me.cd[gun(f)];b.disabled=!plan||!!empty;b.setAttribute('aria-pressed',plan&&g===f);if(f)b.lastChild.textContent=empty?'Reloading':me.powder?'Extra powder':'Loaded'});
+  $('go').disabled=!plan||!sel;$('go').textContent=phase==='wait'?'Waiting for '+names[1-view]+'…':plan&&!sel?'Tap where to sail':'Give the order';
+  $('snd').textContent=snd?'Sound on':'Sound off';
+}
+const card=h=>{$('ov').innerHTML='<div class="card">'+h+'</div>';$('ov').hidden=false;$('ov').scrollTop=0};
+const close=()=>{$('ov').hidden=true;$('ov').innerHTML=''};
+const demoLook=on=>{document.body.classList.toggle('demo',on);size()};
+const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+
+// ---------- the flow of a battle
+function plan(i){
+  turnOf=i;phase='plan';sel=null;g=0;spy=false;
+  say(G.turn===1?'Pick a spot, then a side to fire':G.ships[i].still?'Anchor’s up: you have to sail this turn':'');hud();
+}
+function begin(m,seed,nm,v=0){
+  run++;mode=m;view=v;names=nm;G=newGame(seed);first=null;pend=[null,null];theirsIn=0;parts=[];shake=0;settle();say('');close();demoLook(false);nextTurn();
+}
+function nextTurn(){
+  if(G.over)return finish();
+  if(mode==='pass')return cover(0);
+  plan(view);tryGo();
+}
+function cover(i){
+  phase='cover';turnOf=i;say('');hud();
+  card(`<h2>${esc(names[i])}</h2><p>${i?'Your turn to give orders. No peeking, '+esc(names[0])+'.':'Turn '+G.turn+'. Take the helm, and keep your orders secret.'}</p><button class="go" data-a="helm">Take the helm</button>`);
+}
+async function turn(orders){await playOut(orders);nextTurn()}
+function give(){
+  if(phase!=='plan'||!sel)return;const o={m:sel,g};if(!legal(G,turnOf,o))return;
+  if(mode==='ai'){phase='wait';const foe=think(G,1,level);return guard(turn([o,foe]))}
+  if(mode==='pass'){if(turnOf===0){first=o;return cover(1)}return guard(turn([first,o]))}
+  phase='wait';sel=null;say('Orders given');hud();
+  if(O.role==='host'){pend[0]=o;lob.send({t:'set',n:G.turn});tryGo()}else lob.send({t:'ord',n:G.turn,o});
+}
+function finish(){
+  phase='over';hud();const w=G.winner,mine=w===view;let h,p;
+  if(w===null){h='Both ships sink';p='Neither captain gives way, and the sea takes you both.'}
+  else if(mode==='pass'){h=names[w]+' wins';p=G.ships[w].hp?'Still afloat with '+G.ships[w].hp+' hull left.':'Both ships sank, but theirs was the less battered.'}
+  else{h=mine?'Victory!':'You’re sunk';p=!G.ships[w].hp?'Both ships sank, but '+(mine?'yours':'theirs')+' was the less battered.':mine?names[1-view]+' is at the bottom of the lagoon.':names[1-view]+' sails off with '+G.ships[w].hp+' hull left.'}
+  if(mode==='ai'&&mine)store.set('w'+level,+store.get('w'+level,0)+1);
+  h=esc(h);p=esc(p);
+  if(mode==='online'){over=()=>card(`<h2>${h}</h2><p>${p}</p><div class="lrow">${lob.readyHtml('Play again')}</div><button class="ghost" data-a="menu">Leave</button>`);return over()}
+  card(`<h2>${h}</h2><p>${p}</p><button class="go" data-a="again">Battle again</button><button class="ghost" data-a="menu">Main menu</button>`);
+}
+let over=()=>{};
+const seed=()=>Math.random()*2**31|0;
+function menu(){
+  run++;mode='demo';phase='demo';view=0;names=['','Black sails'];G=newGame(seed());parts=[];settle();say('');demoLook(true);
+  card(`<h1>Pirate Broadside</h1><p>You and your enemy give secret orders, then both ships move and fire at once. Guess where they’ll be.</p>
+  <div class="pick">${CAPS.map((c,i)=>{const n=+store.get('w'+i,0);return`<button data-ai="${i}"><span>${c[0]}</span><small>${c[1]}${n?'<br>Beaten '+n+(n===1?' time':' times'):''}</small></button>`}).join('')}</div>
+  <div class="two"><button class="ghost" data-a="pass">Share a screen</button>${lob?'<button class="ghost" data-a="online">Play online</button>':''}</div>
+  <button class="ghost" data-a="rules">How to play</button>`);
+  if(!calm)guard(demo());
+}
+async function demo(){const id=run;await rest(900,id);for(;;){while(!G.over){await playOut([think(G,0,1),think(G,1,1)]);say('');await rest(250,id)}await rest(1200,id);G=newGame(seed());settle();size()}}
+let back=null;
+function rules(){
+  back=mode==='demo'?menu:null;
+  card(`<h2>How to play</h2><ul>
+  <li>Tap a ghost ship to choose where to sail, then choose which side to fire. Both captains’ orders happen together: sail first, then fire.</li>
+  <li>Guns only point sideways and reach 3 hexes. A hit does 3 damage up close, then 2, then 1.</li>
+  <li>Hitting a ship end-on is a <b>raking shot</b>: 1 extra damage.</li>
+  <li>A side that fires spends the next turn reloading. Loaded guns stick out, so watch which side your enemy has empty.</li>
+  <li>Islands block ships and shots. Ramming costs both ships 2 hull, but a rammer hitting a ship that’s sitting still loses only 1.</li>
+  <li>You can anchor or swing round on the spot, but not two turns running.</li>
+  <li>Crates mend 2 hull. Barrels add 2 damage to your next broadside if it hits.</li>
+  <li>From turn 10 a storm closes in. End a turn in it and you lose 1 hull.</li></ul>
+  <button class="go" data-a="close">Got it</button>`);
+}
+
+// ---------- online, on the shared lobby. The host collects both orders and sends them out together.
+const lob=!window.MGLobby?null:MGLobby.create({
+  game:'pb',max:2,auto:true,nameKey:'pb-name',defName:'Captain',
+  show:h=>card(h),
+  onSession:s=>{O=s},
+  onStart:hostStart,onAgain:hostStart,
+  onReady:()=>{if(phase==='over'&&mode==='online')over()},
+  onEnd:()=>{run++;phase='over'},
+  onBack:menu,
+  onMessage(m,id){
+    if(O.role==='host'){if(m.t==='ord'&&id!=='h0'&&m.n===G.turn+(phase==='anim'?1:0)&&!pend[1]){pend[1]={n:m.n,o:m.o};theirsIn=m.n;if(phase==='plan')say(names[1]+' has given orders');tryGo()}return}
+    if(m.t==='start')return begin('online',m.seed,m.names,1);
+    if(m.t==='set'){theirsIn=m.n;if(phase==='plan')say(names[0]+' has given orders')}
+    if(m.t==='go'&&m.n===G.turn&&phase==='wait')guard(turn(m.os));
+  },
+  text:{title:'Battle a friend online',intro:'You each need your own phone or computer.',host:'Host a battle',join:'Or join a friend’s battle:',thing:'battle',share:'Fight me at Pirate Broadside.'},
+  cls:{p:'soft',btn:'lbtn',ghost:'ghost',field:'field',code:'field code',row:'lrow'}
+});
+function hostStart(){
+  lob.begin();const sd=seed(),nm=['h0',O.players.find(p=>p.id!=='h0').id].map(i=>lob.player(i).name);if(nm[0]===nm[1])nm[1]+=' 2';
+  lob.send({t:'start',seed:sd,names:nm});begin('online',sd,nm,0);
+}
+function tryGo(){
+  if(mode!=='online'||phase==='anim')return;
+  if(phase==='plan'&&theirsIn===G.turn)say(names[1-view]+' has given orders');
+  if(!O||O.role!=='host'||!pend[0]||!pend[1]||phase!=='wait')return;
+  let o=pend[1].o;if(pend[1].n!==G.turn||!legal(G,1,o))o={m:moves(G,1)[0].k,g:0};
+  const os=[pend[0],{m:o.m,g:o.g}],n=G.turn;pend=[null,null];lob.send({t:'go',n,os});guard(turn(os));
+}
+
+// ---------- input
+const choose=k=>{sel=k;if(/^Pick|^Anchor/.test($('say').textContent))say('');hud()};
+cv.addEventListener('click',e=>{
+  if(phase!=='plan')return;const b=cv.getBoundingClientRect(),h=hexAt(e.clientX-b.left,e.clientY-b.top);if(!h)return;
+  const me=G.ships[turnOf],foe=G.ships[1-turnOf],ms=moves(G,turnOf),at=m=>m.path[m.path.length-1];
+  const m=ms.find(m=>!/^s/.test(m.k)&&at(m)[0]===h[0]&&at(m)[1]===h[1]);
+  if(foe.q===h[0]&&foe.r===h[1]&&(!m||!spy)){spy=!spy;return}
+  if(m)return choose(m.k);
+  if(me.q===h[0]&&me.r===h[1]&&ms.some(m=>m.k==='stay'))choose('stay');
+});
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.m&&phase==='plan')return choose(d.m);
+  if(d.g!==undefined&&phase==='plan'){g=+d.g;return hud()}
+  if(d.ai){level=+d.ai;return begin('ai',seed(),['You',CAPS[level][0]])}
+  if(b.id==='go')return give();
+  if(b.id==='snd'){snd=!snd;store.set('sound',snd?'1':'0');return hud()}
+  if(b.id==='help')return rules();
+  if(b.id==='quit')return card('<h2>Leave the battle?</h2><button class="go" data-a="close">Keep fighting</button><button class="ghost" data-a="menu">Leave battle</button>');
+  switch(d.a){
+    case'rules':return rules();
+    case'pass':return begin('pass',seed(),['White sails','Black sails']);
+    case'online':run++;return lob.menu();
+    case'helm':close();return plan(turnOf);
+    case'again':return begin(mode,seed(),names);
+    case'menu':return O?lob.leave():menu();
+    case'close':if(back){const f=back;back=null;return f()}if(phase==='over'&&!O&&mode==='online')return menu();close();if(phase==='over')finish();else if(phase==='cover')cover(turnOf);
+  }
+});
+addEventListener('keydown',e=>{
+  if(phase!=='plan'||!$('ov').hidden||e.target.tagName==='INPUT')return;const ms=moves(G,turnOf),k=ms.findIndex(m=>m.k===sel),n=ms.length;
+  if(e.key==='ArrowRight')choose(ms[(k+1)%n].k);else if(e.key==='ArrowLeft')choose(ms[(k<0?n:k)-1<0?n-1:(k<0?n:k)-1].k);
+  else if(e.key==='Enter'&&e.target.tagName!=='BUTTON')give();else return;e.preventDefault();
+});
+const ro=new ResizeObserver(size);ro.observe($('sea'));
+menu();requestAnimationFrame(draw);
+if(lob&&lob.invited){run++;lob.menu()}
+}
+</script>
+</body>
+</html>
