@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Fleabag</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#ffd35c;--rug:#2f8f83;--rug2:#287d72;--panel:#fff6df;--text:#3a2015;--muted:#7b5a45;--accent:#c93a1e;--onacc:#fff;--line:#3a2015;box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root{--bg:#2b1a14;--rug:#1f5f58;--rug2:#1a524c;--panel:#40291f;--text:#ffeccb;--muted:#d1b094;--accent:#ff8a5c;--onacc:#2b1a14;--line:#150c08}}
+*,*:before,*:after{box-sizing:inherit}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:500 16px/1.35 Fredoka,system-ui,sans-serif;overflow:hidden}
+#app{max-width:720px;margin:0 auto;height:calc(100% - 32px);padding:10px 12px 14px;display:flex;flex-direction:column;gap:10px}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+h1,h2{font:400 24px/1.1 'Bowlby One',Fredoka,sans-serif;margin:0;color:var(--accent)}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--text);outline-offset:2px}
+.btns{display:flex;gap:6px}
+.pill{background:var(--panel);border:0;border-radius:99px;padding:6px 14px;min-height:40px;font-weight:700}
+#seats{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}
+.seat{background:var(--panel);border-radius:12px;padding:6px 8px;border:3px solid transparent;min-width:0}
+.seat.on{border-color:var(--c)}
+.seat .nm{display:flex;justify-content:space-between;gap:4px;font-weight:700;font-size:15px}
+.seat .nm span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.seat .hand{display:flex;height:22px;align-items:center}
+.seat .hand svg{width:22px;height:22px;flex:0 1 22px;min-width:5px;overflow:visible}
+#stage{position:relative;flex:1 1 auto;min-height:0;border-radius:20px;background:repeating-linear-gradient(90deg,var(--rug) 0 14px,var(--rug2) 14px 28px)}
+#dog{position:absolute;inset:0;width:100%;height:100%;overflow:visible;touch-action:none;user-select:none;-webkit-user-select:none}
+#dial{position:absolute;left:12px;top:10px;color:#fff;font-weight:700;font-size:14px;pointer-events:none}
+#dial div{display:flex;gap:5px;margin-top:4px}
+#dial i{width:11px;height:11px;border-radius:50%;border:2px solid #fff}
+#dial i.on{background:#fff}
+footer{display:flex;align-items:center;gap:10px;min-height:52px}
+#msg{flex:1;font-weight:700;font-size:17px;line-height:1.25}
+.go{background:var(--accent);color:var(--onacc);border:0;border-radius:14px;padding:12px 18px;min-height:48px;font-weight:700;font-size:18px}
+.go:disabled{opacity:.35;cursor:default}
+.spot{cursor:pointer;outline:none}
+.pick .spot:focus-visible .hole{fill:#fff;stroke:#c93a1e;stroke-width:5}
+.spot .hole{fill:#0002;stroke:#3a201555;stroke-width:1.5}
+.pick .spot.free .hole{fill:#fff7;stroke:#3a2015;stroke-width:2}
+.pick .spot.free:hover .hole{fill:#fffc}
+#tail{cursor:grab}
+#ring{opacity:0}
+.crank #ring{opacity:1}
+.cover{position:fixed;inset:0;background:color-mix(in srgb,var(--bg) 88%,transparent);display:flex;padding:16px;z-index:10;overflow:auto}
+.card{margin:auto;background:var(--panel);border-radius:20px;padding:20px;max-width:400px;width:100%;display:flex;flex-direction:column;gap:14px}
+.card h2{font-size:32px}
+.card p{margin:0}
+.card .mut{color:var(--muted)}
+.hows{display:flex;flex-direction:column;gap:10px;padding-bottom:6px}
+.pickers{display:grid;gap:6px}
+.pickers button{display:flex;align-items:center;gap:10px;background:var(--bg);border:0;border-radius:12px;padding:6px 12px;min-height:46px;font-weight:700;text-align:left}
+.pickers button svg{width:28px;height:28px}
+.pickers button b{margin-left:auto}
+.pickers button.off{opacity:.55}
+.opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.opts button{background:var(--bg);border:3px solid transparent;border-radius:12px;min-height:46px;font-weight:700}
+.opts button[aria-pressed=true]{border-color:var(--accent)}
+@media(orientation:landscape) and (max-height:520px){ /* phone on its side: dog on the left, everything else beside it */
+  #app{display:grid;grid-template:auto 1fr auto/minmax(0,1fr) minmax(0,1.1fr);max-width:900px;padding:6px 12px}
+  #stage{grid-area:1/1/4/2}header,#seats,footer{grid-column:2}
+  #seats{grid-auto-flow:row;grid-template-columns:1fr 1fr;align-content:start}
+}
+.hidden{display:none!important}
+</style><script src="../back.js" defer></script>
+</head><body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <g id="flea-legs" fill="none" stroke="#3a2015" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M-9 4l-6 3 3 6M9 4l6 3-3 6M-5 8l-3 6M5 8l3 6M-4-10l-4-6M4-10l4-6"/></g>
+  <g id="flea-face"><circle cx="-4.5" cy="-4" r="4" fill="#fff"/><circle cx="4.5" cy="-4" r="4" fill="#fff"/><circle cx="-3.8" cy="-3.4" r="1.9" fill="#201008"/><circle cx="3.8" cy="-3.4" r="1.9" fill="#201008"/></g>
+</defs></svg>
+<div id="app">
+<header><h1>Fleabag</h1><div class="btns"><button class="pill" id="menu">Menu</button><button class="pill" id="snd"></button></div></header>
+<div id="seats"></div>
+<div id="stage">
+  <svg id="dog" viewBox="0 0 400 600" role="group" aria-label="Biscuit the dog">
+    <ellipse cx="200" cy="560" rx="185" ry="26" fill="#0003"/>
+    <g id="tail">
+      <g id="ring"><circle cx="200" cy="92" r="70" fill="none" stroke="#fff" stroke-width="4" stroke-dasharray="9 9"/></g>
+      <g id="tailspin"><path d="M200 96C192 66 208 48 226 32" fill="none" stroke="#3a2015" stroke-width="35" stroke-linecap="round"/><path d="M200 96C192 66 208 48 226 32" fill="none" stroke="#e39a4a" stroke-width="28" stroke-linecap="round"/><path d="M219 39L226 32" fill="none" stroke="#fff3da" stroke-width="28" stroke-linecap="round"/></g>
+      <circle cx="200" cy="80" r="80" fill="transparent"/>
+    </g>
+    <g id="body" stroke="#3a2015" stroke-width="4" stroke-linejoin="round">
+      <path d="M62 398c-34 8-52 48-44 98 4 26 26 38 52 36 28-2 42-18 40-44z" fill="#d1863a"/>
+      <path d="M338 398c34 8 52 48 44 98-4 26-26 38-52 36-28-2-42-18-40-44z" fill="#d1863a"/>
+      <path d="M200 88c96 0 158 74 158 178 0 112-62 190-158 190S42 378 42 266C42 162 104 88 200 88z" fill="#e39a4a"/>
+      <path d="M212 91c84 4 142 72 145 165-34 28-88 14-112-28-22-40-48-92-33-137zM45 300c36-14 76 8 82 52 4 32-8 58-24 72-34-28-54-72-58-124z" fill="#b8692b" stroke="none"/>
+      <path d="M200 88c96 0 158 74 158 178 0 112-62 190-158 190S42 378 42 266C42 162 104 88 200 88z" fill="none"/>
+    </g>
+    <g id="spots"></g>
+    <g id="head" stroke="#3a2015" stroke-width="4" stroke-linejoin="round">
+      <path d="M112 540c-10 34 10 48 38 48s40-14 36-42M288 540c10 34-10 48-38 48s-40-14-36-42" fill="#fff3da"/>
+      <path d="M200 396c62 0 98 38 98 86 0 50-42 82-98 82s-98-32-98-82c0-48 36-86 98-86z" fill="#e39a4a"/>
+      <path d="M200 398c-14 26-16 54-14 76h28c2-22 0-50-14-76z" fill="#fff3da" stroke="none"/>
+      <g id="earL"><path d="M128 418c-34-8-62 20-62 62 0 32 14 56 30 54 22-4 26-44 46-72z" fill="#8a4a1d"/></g>
+      <g id="earR"><path d="M272 418c34-8 62 20 62 62 0 32-14 56-30 54-22-4-26-44-46-72z" fill="#8a4a1d"/></g>
+      <path d="M200 476c34 0 54 18 54 42s-24 40-54 40-54-16-54-40 20-42 54-42z" fill="#fff3da"/>
+      <g id="eyesOpen" stroke-width="3"><circle cx="162" cy="458" r="13" fill="#fff"/><circle cx="238" cy="458" r="13" fill="#fff"/><circle id="pupL" cx="162" cy="455" r="6.5" fill="#201008" stroke="none"/><circle id="pupR" cx="238" cy="455" r="6.5" fill="#201008" stroke="none"/><path id="lids" fill="#c57f36" stroke="none"/></g>
+      <g id="eyesShut" fill="none" stroke-linecap="round" style="display:none"><path d="M150 450l22 9-22 9M250 450l-22 9 22 9"/></g>
+      <path d="M182 488c0-8 36-8 36 0s-10 16-18 16-18-8-18-16z" fill="#3a2015"/>
+      <path id="mouth" d="M200 504v10M176 516c6 12 20 10 24-2 4 12 18 14 24 2" fill="none" stroke-linecap="round"/>
+      <path id="tongue" d="M190 526c0 26 20 26 20 0z" fill="#e8636f" stroke-width="3"/>
+    </g>
+    <g id="fleas"></g>
+  </svg>
+  <div id="dial" aria-hidden="true">Tail clicks<div></div></div>
+</div>
+<footer><div id="msg" role="status"></div><button class="go" id="crank" disabled>Turn the tail</button></footer>
+</div>
+
+<div class="cover" id="start"><div class="card">
+  <h2>Fleabag</h2>
+  <p>Biscuit is a very itchy dog. Be the first to get rid of all your fleas.</p>
+  <details class="mg-fold" data-first><summary>How to play</summary><div class="hows">
+    <p><b>Place a flea</b> on any free spot on Biscuit's back, then <b>turn the tail</b>: tap it, or drag it round.</p>
+    <p>If any fleas jump off, you have to take them all, whatever colour they are. If you run out of fleas and nothing jumps, you win.</p>
+    <p><b>Sharp eyes help.</b> The tail has seven clicks, and each click always twitches the same few spots. Watch where the fur bumps up and you can work out what's coming.</p>
+    <p>Biscuit gets sleepier as the game goes on, and a sleepy dog twitches off fewer fleas.</p>
+  </div></details>
+  <div class="pickers" id="pickers"></div>
+  <div><p class="mut" style="margin-bottom:6px">Computer players</p><div class="opts" id="lvl" role="group" aria-label="Computer skill"></div></div>
+  <button class="go" id="play">Play</button>
+</div></div>
+<div class="cover hidden" id="end"><div class="card">
+  <h2 id="endT"></h2><p id="endP"></p><p class="mut" id="endS"></p>
+  <button class="go" id="again">Play again</button><button class="pill" id="change" style="background:var(--bg)">Change players</button>
+</div></div>
+
+<script id="engine">
+// The rules, with no drawing. The tail is a wheel with CLICKS positions. Every spot on the back is wired to one of them,
+// shuffled each game, and twitches whenever the wheel reaches it. A flea on a twitching spot usually jumps.
+// Biscuit also gets sleepier with every round, so fewer fleas jump and careful players can't keep a game going for ever.
+const CLICKS=7, JUMP=.92, NAP=14, each=n=>n===2?5:4, ROWS=[3,4,5,4,3];
+const SPOTS=ROWS.flatMap((n,r)=>Array.from({length:n},(_,i)=>({x:200+(i-(n-1)/2)*58,y:142+r*53})));
+function shuffle(a,rand){for(let i=a.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+// colours: the flea colour (0-3) of each player, in turn order
+function newGame(colours,rand=Math.random,first=0){
+  const clicks=shuffle([...Array(CLICKS).keys()],rand),wire=shuffle(SPOTS.map((_,i)=>clicks[i%CLICKS]),rand);
+  return {rand,n:colours.length,hands:colours.map(c=>Array(each(colours.length)).fill(c)),back:SPOTS.map(()=>null),wire,
+    click:Math.floor(rand()*CLICKS),turn:first,placed:null,winner:null,turns:0};
+}
+// Put a flea down, or move the one just placed.
+function place(G,s){
+  if(G.winner!==null||!SPOTS[s]||G.back[s]!==null)return false;
+  if(G.placed!==null){G.back[s]=G.back[G.placed];G.back[G.placed]=null}
+  else G.back[s]=G.hands[G.turn].pop();
+  G.placed=s;return true;
+}
+// 0 wide awake, 1 fast asleep
+const sleepy=G=>Math.min(1,G.turns/G.n/NAP);
+function turnTail(G){
+  if(G.placed===null||G.winner!==null)return null;
+  const who=G.turn,click=G.click,odds=JUMP*(1-.9*sleepy(G)),kicked=[],jumped=[],clung=[];
+  G.wire.forEach((c,s)=>{if(c!==click)return;kicked.push(s);if(G.back[s]!==null)(G.rand()<odds?jumped:clung).push(s)});
+  const out=jumped.map(s=>({s,c:G.back[s]}));
+  for(const {s,c} of out){G.back[s]=null;G.hands[who].push(c)}
+  G.click=(click+1)%CLICKS;G.placed=null;G.turns++;
+  if(!G.hands[who].length)G.winner=who;else G.turn=(who+1)%G.n;
+  return {who,click,kicked,jumped:out,clung};
+}
+// Computer players only know what they have seen twitch. recall is the chance of remembering each spot they see.
+const newMemory=()=>({spot:{},seen:{}});
+function watch(M,r,recall,rand=Math.random){
+  let all=true;
+  for(const s of r.kicked)if(M.spot[s]===undefined){if(rand()<recall)M.spot[s]=r.click;else all=false}
+  if(all)M.seen[r.click]=true;
+}
+function choose(G,M,recall,rand=Math.random){
+  const free=SPOTS.map((_,s)=>s).filter(s=>G.back[s]===null);
+  if(!recall)return free[Math.floor(rand()*free.length)];
+  const last=G.hands[G.turn].length===1,unseen=CLICKS-Object.keys(M.seen).length;
+  let best=null,bs=-1e9;
+  for(const s of free){
+    const c=M.spot[s];let v=rand()*.02;
+    if(c===undefined)v-=M.seen[G.click]?0:1/Math.max(1,unseen);
+    else{const d=(c-G.click+CLICKS)%CLICKS;
+      if(!d)v-=1;else if(!last)v+=(d%G.n?.2:-.3)*(1-d/CLICKS)} // leave it to jump on someone else's turn
+    if(v>bs){bs=v;best=s}
+  }
+  return best;
+}
+if(typeof module!=='undefined')module.exports={CLICKS,each,sleepy,SPOTS,newGame,place,turnTail,newMemory,watch,choose};
+</script>
+<script>
+const $=id=>document.getElementById(id),calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem('fb-'+k);localStorage.setItem('fb-'+k,v)}catch(e){return null}};
+const COL=[['Red','#e4412f'],['Green','#4fae3d'],['Yellow','#ffd21f'],['Blue','#3f8be0']];
+// each colour has its own marking too, so they can be told apart without the colour
+const MARK=['','<path d="M-9 6h18M-7 10h14" stroke="#fff" stroke-width="2.2"/>','<g fill="#3a2015"><circle cx="-5" cy="6" r="1.8"/><circle cx="5" cy="6" r="1.8"/><circle cy="9" r="1.8"/></g>','<path d="M0 2l2 3.6 4 .6-3 2.8.8 4L0 11l-3.8 2 .8-4-3-2.8 4-.6z" fill="#fff"/>'];
+const fleaG=c=>`<use href="#flea-legs"/><ellipse cy="1" rx="11" ry="13" fill="${COL[c][1]}" stroke="#3a2015" stroke-width="2.4"/>${MARK[c]}<use href="#flea-face"/>`;
+const fleaSvg=c=>`<svg viewBox="-18 -18 36 36" aria-hidden="true">${fleaG(c)}</svg>`;
+const LEVELS=[['Dozy',0],['Alert',.55],['Sharp',1]],KINDS=['Person','Computer','Not playing'];
+let kinds=(store('seats')||'').split(',').map(Number);if(kinds.length!==4||kinds.some(k=>!(k>=0&&k<3))||kinds.filter(k=>k<2).length<2)kinds=[0,1,1,2];
+let level=store('level')===null?1:+store('level');if(!LEVELS[level])level=1;
+let G=null,P=[],mem=[],busy=true,gid=0,muted=store('mute')==='1',starter=0;
+
+// ---- sound
+let AC=null;
+function wake(){if(!AC)try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}if(AC&&AC.state==='suspended')AC.resume()}
+function tone(f,f2,d,type='sine',g=.15,dl=0){if(!AC||muted)return;const t=AC.currentTime+dl,o=AC.createOscillator(),v=AC.createGain();o.type=type;
+  o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f2,t+d);v.gain.setValueAtTime(g,t);v.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(v).connect(AC.destination);o.start(t);o.stop(t+d)}
+const sfx={put:()=>tone(500,260,.08,'triangle',.25),tick:()=>tone(1500,900,.03,'square',.05),boing:i=>tone(170,760,.32,'triangle',.22,i*.07),
+  yelp:()=>{tone(420,880,.09,'sawtooth',.07);tone(880,380,.14,'sawtooth',.07,.09)},ok:()=>{tone(520,520,.1,'sine',.13);tone(780,780,.16,'sine',.13,.1)},
+  win:()=>[392,440,523,659,784].forEach((f,i)=>tone(f,f,.28,'triangle',.18,i*.12))}; 
+function sndUI(){$('snd').textContent=muted?'Sound off':'Sound on'}
+$('snd').onclick=()=>{muted=!muted;store('mute',muted?1:0);sndUI();wake()};sndUI();
+document.addEventListener('pointerdown',wake);
+
+// ---- drawing
+const NS='http://www.w3.org/2000/svg';
+SPOTS.forEach((p,i)=>{const g=document.createElementNS(NS,'g');g.setAttribute('class','spot');g.dataset.i=i;g.setAttribute('role','button');
+  g.innerHTML=`<circle class="hole" cx="${p.x}" cy="${p.y}" r="19"/>`;$('spots').append(g)});
+const spotEl=i=>$('spots').children[i];
+$('dial').lastElementChild.innerHTML='<i></i>'.repeat(CLICKS);
+function drawSeats(){
+  $('seats').innerHTML=P.map((p,i)=>`<div class="seat ${G.winner===null&&G.turn===i?'on':''}" style="--c:${COL[p.c][1]}"><div class="nm"><span>${p.name}</span><b>${G.hands[i].length}</b></div><div class="hand">${G.hands[i].map(fleaSvg).join('')}</div></div>`).join('');
+}
+const at=(x,y,sx=1,sy=sx,r=0)=>`translate(${x} ${y}) rotate(${r}) scale(${sx} ${sy})`;
+function addFlea(c,x,y){const g=document.createElementNS(NS,'g');g.innerHTML=fleaG(c);g.setAttribute('transform',at(x,y,1.25));g.style.pointerEvents='none';$('fleas').append(g);return g}
+let fleaAt=[];
+function draw(){
+  $('fleas').innerHTML='';fleaAt=G.back.map((c,s)=>c===null?null:addFlea(c,SPOTS[s].x,SPOTS[s].y-4));
+  const me=!busy&&G.winner===null&&P[G.turn].human,pick=me&&G.placed===null,crank=me&&G.placed!==null;
+  $('dog').classList.toggle('pick',me);$('dog').classList.toggle('crank',crank);$('crank').disabled=!crank;
+  G.back.forEach((c,s)=>{const e=spotEl(s),f=c===null;e.classList.toggle('free',f);e.setAttribute('tabindex',me&&f?0:-1);e.setAttribute('aria-label',`Spot ${s+1}, ${f?'free':COL[c][0].toLowerCase()+' flea'}`)});
+  [...$('dial').lastElementChild.children].forEach((d,i)=>d.classList.toggle('on',i===G.click));
+  lids(sleepy(G));drawSeats();
+  if(pick)say(solo()?'Your turn. Put a flea on Biscuit.':`${P[G.turn].name}, put a flea on Biscuit.`);
+  if(crank)say('Now turn the tail.');
+}
+const say=t=>{$('msg').textContent=t};
+const solo=()=>P.filter(p=>p.human).length===1;
+function face(f){const o=f==='ow';$('eyesOpen').style.display=o?'none':'';$('eyesShut').style.display=o?'':'none';$('tongue').style.display=f==='happy'?'':'none'}
+// eyelids come down as Biscuit gets sleepier
+function lids(z){const y=446+z*20,w=Math.sqrt(Math.max(0,169-(y-458)**2));$('lids').setAttribute('d',z<.08?'':[162,238].map(x=>`M${x-w} ${y}A13 13 0 ${y>458?1:0} 1 ${x+w} ${y}z`).join(''))}
+let angle=0;const spin=a=>{angle=a;$('tailspin').setAttribute('transform',`rotate(${a} 200 92)`)};
+// resolves false if the game was left while it ran
+function anim(ms,fn){const id=gid;return new Promise(res=>{const t0=performance.now();(function f(){if(id!==gid)return res(false);const k=Math.min(1,(performance.now()-t0)/ms);fn(k);k<1?requestAnimationFrame(f):res(true)})()})}
+const wait=ms=>anim(ms,()=>{});
+// middle of a player's hand, in the drawing's own units
+function handAt(i){const r=$('seats').children[i].querySelector('.hand').getBoundingClientRect(),m=$('dog').getScreenCTM().inverse(),p=new DOMPoint(r.left+r.width/2,r.top+11).matrixTransform(m);return p}
+
+// ---- play
+function begin(){
+  gid++;const cs=[0,1,2,3].filter(i=>kinds[i]<2),people=cs.filter(c=>kinds[c]===0).length;
+  P=cs.map(c=>({c,human:kinds[c]===0,name:kinds[c]===0&&people===1?'You':COL[c][0]}));
+  G=newGame(cs,Math.random,starter++%cs.length);mem=P.map(newMemory);busy=false;press=null;
+  $('start').classList.add('hidden');$('end').classList.add('hidden');face('happy');spin(0);next();
+}
+async function next(){
+  const p=P[G.turn];busy=!p.human;draw();if(p.human)return;
+  say(`${p.name} is choosing a spot…`);
+  if(!await wait(calm?500:750))return;
+  await put(choose(G,mem[G.turn],LEVELS[level][1]));
+  if(!await wait(350))return;
+  crankIt();
+}
+async function put(s){
+  const was=busy;if(!place(G,s))return;
+  sfx.put();busy=true;draw();const f=fleaAt[s],q=SPOTS[s];
+  if(!await anim(calm?1:170,k=>f.setAttribute('transform',at(q.x,q.y-4-(1-k)*46,1.25,1.25*(k<1?1:.98)))))return;
+  busy=was;if(!busy)draw();
+}
+async function crankIt(){
+  if(G.placed===null)return;
+  busy=true;press=null;const r=turnTail(G),who=P[r.who],from=angle,to=from<0?-360:360;let tk=0;
+  $('dog').classList.remove('pick','crank');$('crank').disabled=true;say(who.human?'Click, click…':`${who.name} turns the tail…`);
+  if(!await anim(Math.max(150,(calm?300:750)*(1-Math.abs(from)/360)),k=>{spin(from+(to-from)*k);const t=Math.floor(k*8);if(t>tk){tk=t;sfx.tick()}}))return;
+  spin(0);P.forEach((p,i)=>{if(!p.human)watch(mem[i],r,LEVELS[level][1])});
+  if(r.jumped.length){face('ow');sfx.yelp();r.jumped.forEach((_,i)=>sfx.boing(i))}
+  const target=handAt(r.who),jumps=new Set(r.jumped.map(j=>j.s));
+  // the fur bumps up on every twitching spot, empty or not: that's the clue
+  const bumps=anim(calm?900:650,k=>{const b=calm?(k<1?1:0):Math.sin(Math.PI*k);
+    for(const s of r.kicked){const h=spotEl(s).firstChild,q=SPOTS[s];h.style.cssText=k<1?'fill:#fff3da;stroke:#c93a1e;stroke-width:4':'';h.setAttribute('r',19+5*b);
+      if(r.clung.includes(s))fleaAt[s].setAttribute('transform',at(q.x,q.y-4-8*b,1.25,1.25,calm?0:Math.sin(k*25)*16*(1-k)))}});
+  const n=r.jumped.length;
+  say(n?`${n} flea${n>1?'s':''} jumped off! ${who.name==='You'?'You take':who.name+' takes'} ${n>1?'them':'it'}.`:r.clung.length?'A flea wobbled, but it hung on!':'Nobody jumped.');
+  const fly=anim(!n?1:calm?500:850,k=>{for(const s of jumps){const q=SPOTS[s],e=calm?(k<.5?0:1):k*k*(3-2*k),z=calm?0:Math.sin(Math.PI*k);
+    fleaAt[s].setAttribute('transform',at(q.x+(target.x-q.x)*e,q.y-4+(target.y-q.y+4)*e-z*70,1.25+z*.7-.5*k,undefined,calm?0:k*540))}});
+  if(!(await Promise.all([bumps,fly])).every(Boolean))return;
+  if(!n)sfx.ok();
+  drawSeats();
+  if(G.winner!==null)return finish();
+  if(!await wait(n?650:350))return;
+  face('happy');next();
+}
+async function finish(){
+  draw();sfx.win();const w=P[G.winner],you=w.name==='You';
+  say(you?'You win!':`${w.name} wins!`);
+  if(!await anim(calm?600:1300,k=>calm||spin(Math.sin(k*40)*25*(1-k))))return;
+  $('endT').textContent=you?'You win!':`${w.name} wins!`;
+  $('endP').textContent=`Every flea gone in ${G.turns} turns of the tail. Biscuit is still itchy.`;
+  $('endS').textContent='';
+  if(solo()&&P.length>1){const k='wins'+level,g='games'+level,W=(+store(k)||0)+(you?1:0),N=(+store(g)||0)+1;store(k,W);store(g,N);
+    $('endS').textContent=`You have won ${W} of ${N} against ${LEVELS[level][0].toLowerCase()} computer players.`}
+  $('end').classList.remove('hidden');$('again').focus();
+}
+
+// ---- input
+const pt=e=>new DOMPoint(e.clientX,e.clientY).matrixTransform($('dog').getScreenCTM().inverse());
+const mine=()=>G&&!busy&&G.winner===null&&P[G.turn].human;
+let press=null;
+$('dog').addEventListener('pointerdown',e=>{
+  e.preventDefault();if(!mine()||press||e.button)return;const p=pt(e);
+  // the nearest free spot, so small fingers don't have to be exact
+  let best=-1,bd=34;SPOTS.forEach((q,i)=>{const d=Math.hypot(q.x-p.x,q.y-p.y);if(d<bd&&G.back[i]===null){bd=d;best=i}});
+  if(best>=0&&p.y>112)return void put(best);
+  if(!$('tail').contains(e.target))return;
+  if(G.placed===null)return say('Put a flea down first, then turn the tail.');
+  press={id:e.pointerId,a:Math.atan2(p.y-92,p.x-200),sum:0,tick:0};$('dog').setPointerCapture(e.pointerId);
+});
+$('dog').addEventListener('pointermove',e=>{
+  if(!press||e.pointerId!==press.id)return;const p=pt(e),a=Math.atan2(p.y-92,p.x-200);let d=a-press.a;
+  if(d>Math.PI)d-=2*Math.PI;if(d<-Math.PI)d+=2*Math.PI;press.a=a;press.sum+=d*180/Math.PI;
+  const t=Math.floor(Math.abs(press.sum)/45);if(t!==press.tick){press.tick=t;sfx.tick()}
+  spin(Math.max(-340,Math.min(340,press.sum)));if(Math.abs(press.sum)>=340)crankIt();
+});
+$('dog').addEventListener('pointerup',e=>{if(press&&e.pointerId===press.id)crankIt()}); // a tap, or letting go early, finishes the turn
+$('dog').addEventListener('pointercancel',()=>{if(press){press=null;spin(0)}});
+$('spots').addEventListener('keydown',e=>{const s=e.target.closest('.spot');if(s&&mine()&&(e.key==='Enter'||e.key===' ')){e.preventDefault();put(+s.dataset.i).then(()=>$('crank').focus())}});
+$('crank').onclick=()=>{if(mine())crankIt()};
+
+// ---- menu
+function menuUI(){
+  $('pickers').innerHTML=kinds.map((k,i)=>`<button data-i="${i}" class="${k===2?'off':''}">${fleaSvg(i)}${COL[i][0]}<b>${KINDS[k]}</b></button>`).join('');
+  $('lvl').innerHTML=LEVELS.map((l,i)=>`<button data-i="${i}" aria-pressed="${i===level}">${l[0]}</button>`).join('');
+  const n=kinds.filter(k=>k<2).length;$('play').disabled=n<2;$('play').textContent=n<2?'Pick at least 2 players':'Play';
+}
+$('pickers').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i;kinds[i]=(kinds[i]+1)%3;menuUI();$('pickers').children[i].focus()};
+$('lvl').onclick=e=>{const b=e.target.closest('button');if(!b)return;level=+b.dataset.i;menuUI();$('lvl').children[level].focus()};
+$('play').onclick=()=>{store('seats',kinds.join());store('level',level);wake();begin()};
+$('again').onclick=begin;
+const menu=()=>{gid++;busy=true;$('end').classList.add('hidden');$('start').classList.remove('hidden');menuUI()};
+$('menu').onclick=$('change').onclick=menu;
+menuUI();
+// a quiet scene behind the menu
+P=[{c:0,name:'Red'},{c:1,name:'Green'}];G=newGame([0,1]);draw();
+</script>
+</body></html>
