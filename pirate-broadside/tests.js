@@ -17,15 +17,26 @@ test('shot() and cone() agree on what a broadside can reach',()=>{
     assert.equal(c.size,9);
     for(const [q,r] of E.CELLS)if(q||r)assert.equal(!!E.shot(sea(p,p),p,ship(q,r,0),side),c.has(q+','+r),`${d} ${side} ${q},${r}`)}
 });
-test('damage falls with distance, raking adds one, islands block',()=>{
+test('odds fall with distance, raking and powder add cannonballs, islands block',()=>{
   const p=ship(0,0,0); // starboard covers headings 1 and 2
-  assert.equal(E.shot(sea(p,p),p,ship(0,1,0),1).dmg,3);
-  assert.equal(E.shot(sea(p,p),p,ship(0,2,0),1).dmg,2);
-  assert.equal(E.shot(sea(p,p),p,ship(0,3,0),1).dmg,1);
-  assert.equal(E.shot(sea(p,p),p,ship(0,2,1),1).dmg,3);
+  const is=(h,balls,odds)=>assert.deepEqual([h.balls,h.odds],[balls,odds]);
+  is(E.shot(sea(p,p),p,ship(0,1,0),1),3,.85);
+  is(E.shot(sea(p,p),p,ship(0,2,0),1),3,.6);
+  is(E.shot(sea(p,p),p,ship(0,3,0),1),3,.35);
+  is(E.shot(sea(p,p),p,ship(0,2,1),1),4,.6);
   assert.equal(E.shot(sea(p,p),p,ship(0,2,0),-1),null);
   assert.equal(E.shot(sea(p,p,{rocks:[[0,1]]}),p,ship(0,2,0),1),null);
-  assert.equal(E.shot(sea(p,p),ship(0,0,0,{powder:true}),ship(0,2,0),1).dmg,4);
+  is(E.shot(sea(p,p),ship(0,0,0,{powder:true}),ship(0,2,0),1),5,.6);
+});
+test('each cannonball that hits does 1 damage, about as often as the odds say',()=>{
+  for(const [n,odds] of [[1,.85],[2,.6],[3,.35]]){let hits=0;
+    for(let i=0;i<4000;i++){const {s,ev}=E.resolve(sea(ship(0,0,0),ship(0,n,0),{rng:i*7919}),[{m:'stay',g:1},hold]);
+      assert.equal(10-s.ships[1].hp,ev.shots[0].dmg);hits+=ev.shots[0].dmg}
+    assert(Math.abs(hits/12000-odds)<.02,`${n}: ${hits/12000}`)}
+});
+test('the computer plans on averages, so the dice to come make no difference to it',()=>{
+  const at=n=>sea(ship(0,0,0),ship(0,2,0),{rng:n}),o=[{m:'stay',g:1},hold];
+  for(let i=0;i<50;i++){assert.deepEqual(E.resolve(at(i),o,true).s.ships,E.resolve(at(0),o,true).s.ships);assert.deepEqual(E.think(at(i),0,2,rng(5)),E.think(at(0),0,2,rng(5)))}
 });
 test('a side that fires is empty for exactly one turn',()=>{
   let s=sea(ship(-3,0,0),ship(3,0,0));
@@ -44,9 +55,11 @@ test('crates mend the hull or load extra powder',()=>{
   const run=(kind,hp)=>E.resolve(sea(ship(0,0,0,{hp}),ship(-3,0,0),{crate:{q:1,r:0,kind}}),[{m:'full',g:0},hold]).s;
   assert.equal(run('planks',5).ships[0].hp,7);assert.equal(run('planks',9).ships[0].hp,10);assert(run('powder',5).ships[0].powder);
 });
-test('both ships can go down together, and the storm ends every game',()=>{
-  const s=E.resolve(sea(ship(0,0,0,{hp:1}),ship(0,1,0,{hp:1})),[{m:'stay',g:1},{m:'stay',g:-1}]).s;
-  assert(s.over);assert.equal(s.winner,null);
+test('sunk is sunk: if both ships go down on one turn nobody wins',()=>{
+  const seen=new Set();
+  for(let i=0;i<300;i++){const s=E.resolve(sea(ship(0,0,0,{hp:2}),ship(0,1,3,{hp:1}),{rng:i*7919}),[{m:'stay',g:1},{m:'stay',g:1}]).s,[a,b]=s.ships.map(p=>p.hp);
+    assert.equal(s.over,!a||!b);assert.equal(s.winner,s.over&&(a||b)?(a?0:1):null);seen.add(!a&&!b)}
+  assert(seen.has(true));
 });
 test('random games: always a legal move, never two ships on one hex or on an island, always finishes',()=>{
   const r=rng(42);
