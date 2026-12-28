@@ -5,7 +5,8 @@
 <style>
 :root{--bg:#ffd35c;--rug:#2f8f83;--rug2:#287d72;--panel:#fff6df;--text:#3a2015;--muted:#7b5a45;--accent:#c93a1e;--onacc:#fff;--line:#3a2015;box-sizing:border-box;
   padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media(prefers-color-scheme:dark){:root{--bg:#2b1a14;--rug:#1f5f58;--rug2:#1a524c;--panel:#40291f;--text:#ffeccb;--muted:#d1b094;--accent:#ff8a5c;--onacc:#2b1a14;--line:#150c08}}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#2b1a14;--rug:#1f5f58;--rug2:#1a524c;--panel:#40291f;--text:#ffeccb;--muted:#d1b094;--accent:#ff8a5c;--onacc:#2b1a14;--line:#150c08}}
+:root[data-theme=dark]{--bg:#2b1a14;--rug:#1f5f58;--rug2:#1a524c;--panel:#40291f;--text:#ffeccb;--muted:#d1b094;--accent:#ff8a5c;--onacc:#2b1a14;--line:#150c08}
 *,*:before,*:after{box-sizing:inherit}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--text);font:500 16px/1.35 Fredoka,system-ui,sans-serif;overflow:hidden}
@@ -60,8 +61,17 @@ footer{display:flex;align-items:center;gap:10px;min-height:52px}
   #stage{grid-area:1/1/4/2}header,#seats,footer{grid-column:2}
   #seats{grid-auto-flow:row;grid-template-columns:1fr 1fr;align-content:start}
 }
+.alt{background:var(--bg);border:0;border-radius:14px;padding:12px 18px;min-height:48px;font-weight:700}
+.fld{font:700 18px Fredoka,system-ui,sans-serif;color:var(--text);background:var(--bg);border:2px solid var(--muted);border-radius:12px;min-height:48px;padding:0 12px;width:100%}
+.fld:focus-visible{outline:3px solid var(--text)}
+.fld.code{text-transform:uppercase;letter-spacing:.25em;text-align:center}
+.bigcode{font:400 48px/1.1 'Bowlby One',Fredoka,sans-serif;letter-spacing:.14em;text-align:center;color:var(--accent)}
+.row{display:flex;gap:8px}.row:empty{display:none}.row>*{flex:1}
+.err{color:var(--accent);font-weight:700}
+#onCard .mgl-who,#onCard .mgl-join,#onCard #lobName{margin:0}
+#endR{display:flex;flex-direction:column;gap:10px}#endR:empty{display:none}
 .hidden{display:none!important}
-</style><script src="../back.js" defer></script>
+</style><script src="../back.js" defer></script><script src="../net.js"></script><script src="../lobby.js"></script>
 </head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
   <g id="flea-legs" fill="none" stroke="#3a2015" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
@@ -119,9 +129,11 @@ footer{display:flex;align-items:center;gap:10px;min-height:52px}
   <div class="pickers" id="pickers"></div>
   <div><p class="mut" style="margin-bottom:6px">Computer players</p><div class="opts" id="lvl" role="group" aria-label="Computer skill"></div></div>
   <button class="go" id="play">Play</button>
+  <button class="alt" id="onl">Play friends online</button>
 </div></div>
+<div class="cover hidden" id="online"><div class="card" id="onCard"></div></div>
 <div class="cover hidden" id="end"><div class="card">
-  <h2 id="endT"></h2><p id="endP"></p><p class="mut" id="endS"></p>
+  <h2 id="endT"></h2><p id="endP"></p><p class="mut" id="endS"></p><div id="endR"></div>
   <button class="go" id="again">Play again</button><button class="pill" id="change" style="background:var(--bg)">Change players</button>
 </div></div>
 
@@ -191,6 +203,8 @@ const fleaSvg=c=>`<svg viewBox="-18 -18 36 36" aria-hidden="true">${fleaG(c)}</s
 const LEVELS=[['Dozy',0],['Alert',.55],['Sharp',1]],KINDS=['Person','Computer','Not playing'];
 let kinds=(store('seats')||'').split(',').map(Number);if(kinds.length!==4||kinds.some(k=>!(k>=0&&k<3))||kinds.filter(k=>k<2).length<2)kinds=[0,1,1,2];
 let level=store('level')===null?1:+store('level');if(!LEVELS[level])level=1;
+// O is the online session (null when playing on one screen). moving: a flea or the tail is being animated.
+let O=null,moving=false;
 let G=null,P=[],mem=[],busy=true,gid=0,muted=store('mute')==='1',starter=0;
 
 // ---- sound
@@ -212,7 +226,7 @@ SPOTS.forEach((p,i)=>{const g=document.createElementNS(NS,'g');g.setAttribute('c
 const spotEl=i=>$('spots').children[i];
 $('dial').lastElementChild.innerHTML='<i></i>'.repeat(CLICKS);
 function drawSeats(){
-  $('seats').innerHTML=P.map((p,i)=>`<div class="seat ${G.winner===null&&G.turn===i?'on':''}" style="--c:${COL[p.c][1]}"><div class="nm"><span>${p.name}</span><b>${G.hands[i].length}</b></div><div class="hand">${G.hands[i].map(fleaSvg).join('')}</div></div>`).join('');
+  $('seats').innerHTML=P.map((p,i)=>`<div class="seat ${G.winner===null&&G.turn===i?'on':''}" style="--c:${COL[p.c][1]}"><div class="nm"><span>${lob.esc(p.name)}</span><b>${G.hands[i].length}</b></div><div class="hand">${G.hands[i].map(fleaSvg).join('')}</div></div>`).join('');
 }
 const at=(x,y,sx=1,sy=sx,r=0)=>`translate(${x} ${y}) rotate(${r}) scale(${sx} ${sy})`;
 function addFlea(c,x,y){const g=document.createElementNS(NS,'g');g.innerHTML=fleaG(c);g.setAttribute('transform',at(x,y,1.25));g.style.pointerEvents='none';$('fleas').append(g);return g}
@@ -233,39 +247,55 @@ function face(f){const o=f==='ow';$('eyesOpen').style.display=o?'none':'';$('eye
 // eyelids come down as Biscuit gets sleepier
 function lids(z){const y=446+z*20,w=Math.sqrt(Math.max(0,169-(y-458)**2));$('lids').setAttribute('d',z<.08?'':[162,238].map(x=>`M${x-w} ${y}A13 13 0 ${y>458?1:0} 1 ${x+w} ${y}z`).join(''))}
 let angle=0;const spin=a=>{angle=a;$('tailspin').setAttribute('transform',`rotate(${a} 200 92)`)};
+// the next frame, or soon after if the tab is in the background: an online host who looks away must not freeze everyone
+const frame=f=>{let d=0;const g=()=>{if(!d){d=1;f()}};requestAnimationFrame(g);setTimeout(g,200)};
 // resolves false if the game was left while it ran
-function anim(ms,fn){const id=gid;return new Promise(res=>{const t0=performance.now();(function f(){if(id!==gid)return res(false);const k=Math.min(1,(performance.now()-t0)/ms);fn(k);k<1?requestAnimationFrame(f):res(true)})()})}
+function anim(ms,fn){const id=gid;return new Promise(res=>{const t0=performance.now();(function f(){if(id!==gid)return res(false);const k=Math.min(1,(performance.now()-t0)/ms);fn(k);k<1?frame(f):res(true)})()})}
 const wait=ms=>anim(ms,()=>{});
 // middle of a player's hand, in the drawing's own units
 function handAt(i){const r=$('seats').children[i].querySelector('.hand').getBoundingClientRect(),m=$('dog').getScreenCTM().inverse(),p=new DOMPoint(r.left+r.width/2,r.top+11).matrixTransform(m);return p}
 
 // ---- play
 function begin(){
-  gid++;const cs=[0,1,2,3].filter(i=>kinds[i]<2),people=cs.filter(c=>kinds[c]===0).length;
-  P=cs.map(c=>({c,human:kinds[c]===0,name:kinds[c]===0&&people===1?'You':COL[c][0]}));
-  G=newGame(cs,Math.random,starter++%cs.length);mem=P.map(newMemory);busy=false;press=null;
-  $('start').classList.add('hidden');$('end').classList.add('hidden');face('happy');spin(0);next();
+  const cs=[0,1,2,3].filter(i=>kinds[i]<2),people=cs.filter(c=>kinds[c]===0).length;
+  P=cs.map(c=>{const human=kinds[c]===0,me=human&&people===1;return {c,human,me,ai:!human,name:me?'You':COL[c][0]}});
+  G=newGame(cs,Math.random,starter++%cs.length);open();
+}
+function open(){
+  gid++;mem=P.map(newMemory);busy=moving=false;press=null;
+  for(const id of ['start','end','online'])$(id).classList.add('hidden');
+  $('menu').textContent=O?'Leave':'Menu';face('happy');spin(0);next();
 }
 async function next(){
-  const p=P[G.turn];busy=!p.human;draw();if(p.human)return;
-  say(`${p.name} is choosing a spot…`);
+  const p=P[G.turn];moving=false;p.took=false;busy=!p.human;draw();if(p.human)return;
+  say(p.ai?`${p.name} is choosing a spot…`:`${p.name}'s turn.`);
+  if(!p.ai||O&&O.role==='guest')return drain(); // someone else's browser plays this turn
   if(!await wait(calm?500:750))return;
-  await put(choose(G,mem[G.turn],LEVELS[level][1]));
+  if(G.placed===null)await put(choose(G,mem[G.turn],LEVELS[level][1]));
   if(!await wait(350))return;
   crankIt();
 }
-async function put(s){
-  const was=busy;if(!place(G,s))return;
-  sfx.put();busy=true;draw();const f=fleaAt[s],q=SPOTS[s];
-  if(!await anim(calm?1:170,k=>f.setAttribute('transform',at(q.x,q.y-4-(1-k)*46,1.25,1.25*(k<1?1:.98)))))return;
-  busy=was;if(!busy)draw();
+// from: the online player whose browser this came from, if it wasn't this one
+async function put(s,from){
+  const was=busy,p=P[G.turn];if(!place(G,s))return;
+  share({t:'put',s},from);
+  sfx.put();busy=moving=true;draw();const f=fleaAt[s],q=SPOTS[s];
+  if(!await anim(calm?1:170,k=>f.setAttribute('transform',at(q.x,q.y-4-(1-k)*46,1.25))))return;
+  busy=was;moving=false;if(!busy)draw();
+  if(p.took)return next();
+  drain();
 }
-async function crankIt(){
+function crankIt(){
   if(G.placed===null)return;
-  busy=true;press=null;const r=turnTail(G),who=P[r.who],from=angle,to=from<0?-360:360;let tk=0;
+  if(O&&O.role==='guest'){busy=true;press=null;$('crank').disabled=true;$('dog').classList.remove('pick','crank');return lob.send({t:'crank'})}
+  const r=turnTail(G);share({t:'turn',r,g:pub(G)});playTurn(r);
+}
+// Show a turn of the tail. G already holds the result.
+async function playTurn(r){
+  busy=moving=true;press=null;const who=P[r.who],from=angle,to=from<0?-360:360;let tk=0;
   $('dog').classList.remove('pick','crank');$('crank').disabled=true;say(who.human?'Click, click…':`${who.name} turns the tail…`);
   if(!await anim(Math.max(150,(calm?300:750)*(1-Math.abs(from)/360)),k=>{spin(from+(to-from)*k);const t=Math.floor(k*8);if(t>tk){tk=t;sfx.tick()}}))return;
-  spin(0);P.forEach((p,i)=>{if(!p.human)watch(mem[i],r,LEVELS[level][1])});
+  spin(0);mem.forEach(m=>watch(m,r,LEVELS[level][1]));
   if(r.jumped.length){face('ow');sfx.yelp();r.jumped.forEach((_,i)=>sfx.boing(i))}
   const target=handAt(r.who),jumps=new Set(r.jumped.map(j=>j.s));
   // the fur bumps up on every twitching spot, empty or not: that's the clue
@@ -273,7 +303,7 @@ async function crankIt(){
     for(const s of r.kicked){const h=spotEl(s).firstChild,q=SPOTS[s];h.style.cssText=k<1?'fill:#fff3da;stroke:#c93a1e;stroke-width:4':'';h.setAttribute('r',19+5*b);
       if(r.clung.includes(s))fleaAt[s].setAttribute('transform',at(q.x,q.y-4-8*b,1.25,1.25,calm?0:Math.sin(k*25)*16*(1-k)))}});
   const n=r.jumped.length;
-  say(n?`${n} flea${n>1?'s':''} jumped off! ${who.name==='You'?'You take':who.name+' takes'} ${n>1?'them':'it'}.`:r.clung.length?'A flea wobbled, but it hung on!':'Nobody jumped.');
+  say(n?`${n} flea${n>1?'s':''} jumped off! ${who.me?'You take':who.name+' takes'} ${n>1?'them':'it'}.`:r.clung.length?'A flea wobbled, but it hung on!':'Nobody jumped.');
   const fly=anim(!n?1:calm?500:850,k=>{for(const s of jumps){const q=SPOTS[s],e=calm?(k<.5?0:1):k*k*(3-2*k),z=calm?0:Math.sin(Math.PI*k);
     fleaAt[s].setAttribute('transform',at(q.x+(target.x-q.x)*e,q.y-4+(target.y-q.y+4)*e-z*70,1.25+z*.7-.5*k,undefined,calm?0:k*540))}});
   if(!(await Promise.all([bumps,fly])).every(Boolean))return;
@@ -284,15 +314,15 @@ async function crankIt(){
   face('happy');next();
 }
 async function finish(){
-  draw();sfx.win();const w=P[G.winner],you=w.name==='You';
+  draw();sfx.win();const w=P[G.winner],you=!!w.me;
   say(you?'You win!':`${w.name} wins!`);
   if(!await anim(calm?600:1300,k=>calm||spin(Math.sin(k*40)*25*(1-k))))return;
   $('endT').textContent=you?'You win!':`${w.name} wins!`;
   $('endP').textContent=`Every flea gone in ${G.turns} turns of the tail. Biscuit is still itchy.`;
   $('endS').textContent='';
-  if(solo()&&P.length>1){const k='wins'+level,g='games'+level,W=(+store(k)||0)+(you?1:0),N=(+store(g)||0)+1;store(k,W);store(g,N);
+  if(!O&&solo()){const k='wins'+level,g='games'+level,W=(+store(k)||0)+(you?1:0),N=(+store(g)||0)+1;store(k,W);store(g,N);
     $('endS').textContent=`You have won ${W} of ${N} against ${LEVELS[level][0].toLowerCase()} computer players.`}
-  $('end').classList.remove('hidden');$('again').focus();
+  ended();$('end').classList.remove('hidden');if(!O)$('again').focus();
 }
 
 // ---- input
@@ -329,10 +359,79 @@ $('pickers').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i
 $('lvl').onclick=e=>{const b=e.target.closest('button');if(!b)return;level=+b.dataset.i;menuUI();$('lvl').children[level].focus()};
 $('play').onclick=()=>{store('seats',kinds.join());store('level',level);wake();begin()};
 $('again').onclick=begin;
-const menu=()=>{gid++;busy=true;$('end').classList.add('hidden');$('start').classList.remove('hidden');menuUI()};
-$('menu').onclick=$('change').onclick=menu;
+const menu=()=>{gid++;busy=true;press=null;$('menu').textContent='Menu';$('end').classList.add('hidden');$('online').classList.add('hidden');$('start').classList.remove('hidden');menuUI()};
+$('change').onclick=menu;
+let sure=0;
+$('menu').onclick=()=>{if(!O)return menu();
+  if(Date.now()-sure<3000){sure=0;return lob.leave()}
+  sure=Date.now();$('menu').textContent='Sure?';setTimeout(()=>{if(O)$('menu').textContent='Leave'},3000)};
+
+// ---- Online: two to four people, each on their own device, with computer players in the empty seats if the host
+// wants. The host's browser is the referee: only it knows which spots twitch when. A guest sends where its flea goes and
+// when it turns the tail; the host sends everyone each flea and the result of each turn, which they play in order.
+// The shared lobby (../lobby.js) handles the menu, codes, who's in, leaving and playing again.
+const pub=G=>({hands:G.hands,back:G.back,click:G.click,turn:G.turn,placed:G.placed,winner:G.winner,turns:G.turns});
+let fill=store('fill')==='1';
+const lob=MGLobby.create({
+  game:'fb',max:4,nameKey:'fb-name',defName:'Player',
+  show(h){gid++;for(const id of ['start','end'])$(id).classList.add('hidden');$('onCard').innerHTML=h;$('online').classList.remove('hidden')},
+  text:{title:'Play friends online',host:'Host a game',join:"Or join a friend's game:",thing:'game',start:()=>`Start game`,share:'Play Fleabag with me.',
+    intro:'Up to 4 people, each on their own phone or computer. One of you hosts and gets a code; the others join with it.'},
+  cls:{h:'h2',btn:'go',ghost:'alt',field:'fld',code:'fld code',big:'bigcode',err:'err',row:'row'},
+  extra:()=>`<div><p class="mut" style="margin-bottom:6px">If you host, empty seats are</p><div class="opts" style="grid-template-columns:1fr 1fr"><button data-fill="0" aria-pressed="${!fill}">Left out</button><button data-fill="1" aria-pressed="${fill}">Computers</button></div></div>`+
+    (fill?`<div class="opts" role="group" aria-label="Computer skill">${LEVELS.map((l,i)=>`<button data-skill="${i}" aria-pressed="${i===level}">${l[0]}</button>`).join('')}</div>`:''),
+  dot:(p,i)=>COL[i][1],
+  onSession:s=>{O=s;if(s)s.q=[]},
+  onStart:()=>hostGame(),onAgain:()=>hostGame(),
+  onMessage:(m,id)=>onNet(m,id),
+  onLeave:id=>{
+    const p=P.find(x=>x.id===id);if(!p||p.ai)return ended();
+    p.ai=true;p.name+=' (computer)';
+    if(G.winner!==null)return ended();
+    drawSeats();
+    if(O.role==='host'&&P[G.turn]===p){if(moving)p.took=true;else next()}
+  },
+  onReady:()=>ended(),
+  onEnd:()=>{gid++;busy=true;$('menu').textContent='Menu'},
+  onBack:()=>menu(),
+});
+$('onCard').addEventListener('click',e=>{const b=e.target.closest('[data-fill],[data-skill]');if(!b)return;
+  if(b.dataset.fill){fill=b.dataset.fill==='1';store('fill',+fill)}else{level=+b.dataset.skill;store('level',level)}lob.menu()});
+$('onl').onclick=()=>{wake();lob.menu()};
+// the buttons on the end card
+function ended(){
+  $('again').classList.toggle('hidden',!!O);$('change').classList.toggle('hidden',!!O);
+  $('endR').innerHTML=O?lob.readyHtml('Play again')+'<button class="alt" data-lob="leave">Leave</button>':'';
+}
+// host: tell every guest, except the one it came from. guest: tell the host about your own flea.
+function share(m,from){if(!O)return;if(O.role==='host')lob.each(id=>{if(id!==from)lob.send(m,id)});else if(P[G.turn].human&&m.t==='put')lob.send(m)}
+const seat=p=>({...p,human:p.id===O.me,me:p.id===O.me,name:p.id===O.me?'You':p.name});
+function hostGame(){
+  lob.begin();O.q=[];
+  const all=O.players.map((p,c)=>({c,id:p.id,name:p.name}));
+  if(fill)for(let c=all.length;c<4;c++)all.push({c,ai:true,name:COL[c][0]});
+  G=newGame(all.map(p=>p.c),Math.random,starter++%all.length);
+  lob.send({t:'game',P:all,g:pub(G)});P=all.map(seat);open();
+}
+function onNet(m,from){
+  if(m.t==='game'&&O.role==='guest'){O.q=[];P=m.P.map(seat);G=Object.assign(newGame(P.map(p=>p.c)),m.g,{wire:null});return open()}
+  if(m.t!=='put'&&m.t!==(O.role==='host'?'crank':'turn')||!G||!O.inGame)return;
+  O.q.push({...m,from});drain();
+}
+// Moves wait until whatever is on screen has finished, then play in order.
+function drain(){
+  if(!O||moving||!O.q.length||G.winner!==null)return;
+  const m=O.q.shift();
+  if(O.role==='host'){
+    if(P[G.turn].id!==m.from||m.t==='put'&&(!Number.isInteger(m.s)||G.back[m.s]!==null)||m.t==='crank'&&G.placed===null)return drain();
+    return m.t==='put'?put(m.s,m.from):crankIt();
+  }
+  if(m.t==='put')return put(m.s);
+  Object.assign(G,m.g);playTurn(m.r);
+}
 menuUI();
 // a quiet scene behind the menu
 P=[{c:0,name:'Red'},{c:1,name:'Green'}];G=newGame([0,1]);draw();
+if(lob.invited)lob.menu();
 </script>
 </body></html>
