@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pirate Broadside</title>
-<meta name="claude:search" content="Pirate Broadside is a turn-based ship battle for one or two players. Each captain secretly picks a move and a side to fire from, then both turns play out together on a hex map of islands, storms and floating crates. Bright top-down lagoon with sailing ships and cannon smoke. A naval tactics and bluffing game.">
+<meta name="claude:search" content="Pirate Broadside is a turn-based ship battle for one or two players, one against one or in fleets of up to five ships a side. Each captain secretly picks a move and a side to fire from, then both turns play out together on a hex map of islands, storms and floating crates. Bright top-down lagoon with sailing ships and cannon smoke. A naval tactics and bluffing game.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;700;800&family=Pirata+One&display=swap" rel="stylesheet">
 <script src="../back.js" defer></script><script src="../net.js"></script><script src="../lobby.js"></script>
@@ -26,6 +26,14 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 .cap:last-child .hull{flex-direction:row-reverse}
 .hull i{flex:0 1 13px;height:13px;border-radius:3px;background:#ffffff2b}
 .hull i.on{background:var(--gold)}.low .hull i.on{background:#ff7a59}
+#auto{min-height:44px}#auto:disabled{opacity:.6;cursor:default}
+.fleet{display:flex;gap:4px;margin-top:4px}.cap:last-child .fleet{justify-content:flex-end}
+.fleet button{flex:0 1 44px;height:34px;padding:0 0 5px;border:2px solid transparent;border-radius:8px;background:#ffffff24;color:#fff;font-weight:800;font-size:16px;position:relative;overflow:hidden}
+.fleet small{font-size:13px;font-weight:700;margin-left:3px;color:#c9ecef}
+.fleet button i{position:absolute;left:0;bottom:0;height:5px;background:var(--gold)}
+.cap:last-child .fleet i{background:#e6dcf2}
+.fleet button:disabled{cursor:default}.fleet .gone{opacity:.4;text-decoration:line-through}
+.fleet .set1{background:#ffffff66}.fleet [aria-pressed=true]{border-color:var(--gold)}
 #turn{text-align:center;font-weight:700;line-height:1.15}
 #turn small{display:block;font-weight:500;font-size:14px;color:#c9ecef}
 #sea{position:relative;overflow:hidden;background:var(--sea)}
@@ -87,6 +95,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
   <h2>After sailing, fire</h2>
   <div class="set" id="guns"><button class="port" data-g="-1">Left guns<small></small></button><button data-g="0">Hold fire<small>Stay loaded</small></button><button class="star" data-g="1">Right guns<small></small></button></div>
   <button class="go" id="go">Give the order</button>
+  <button class="ghost" id="auto" hidden>Let the crews decide the rest</button>
   <div id="tools"><button id="help">How to play</button><button id="snd"></button><button id="quit">Leave battle</button></div>
   <p id="key">Your guns can’t reach straight ahead or straight behind. Cannon barrels show which sides are loaded, on both ships. Tap the enemy ship to see where it could go.</p>
  </div>
@@ -95,25 +104,30 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
 <script id="engine">
 // The rules, with no drawing. Everything here is plain data and gives the same result in every browser, so online
 // players only swap their orders. A ship is {q,r,d,hp,cd:[port,starboard],powder,still}; d is one of six headings.
-const R=4,HULL=10,RANGE=3;
+// Ships 0, 2, 4... are one team and 1, 3, 5... the other. A sunk ship stays in the list with hp 0.
+const HULL=10,RANGE=3;
 const ODDS=[0,.85,.6,.35]; // the chance each cannonball hits, by distance
 const DIRS=[[1,0],[0,1],[-1,1],[-1,0],[0,-1],[1,-1]]; // clockwise on screen, on flat-topped hexes
 const mod=d=>(d%6+6)%6;
 const len=(q,r)=>Math.max(Math.abs(q),Math.abs(r),Math.abs(q+r));
 const dist=(a,b)=>len(a.q-b.q,a.r-b.r);
-const CELLS=[];for(let q=-R;q<=R;q++)for(let r=-R;r<=R;r++)if(len(q,r)<=R)CELLS.push([q,r]);
+const seas={},cells=R=>{if(!seas[R]){seas[R]=[];for(let q=-R;q<=R;q++)for(let r=-R;r<=R;r++)if(len(q,r)<=R)seas[R].push([q,r])}return seas[R]};
+const team=i=>i%2,up=p=>p.hp>0;
 const isRock=(s,q,r)=>s.rocks.some(k=>k[0]===q&&k[1]===r);
 // The storm closes in: anything further from the middle than this takes a hit at the end of the turn.
-const safeR=t=>t<10?4:t<14?3:t<18?2:t<22?1:-1;
+const safeR=(t,R)=>{const k=t<10?0:1+Math.floor((t-10)/(R>4?3:4));return R-k<1?-1:R-k};
 
 function rand(s){let t=s.rng=(s.rng+0x6D2B79F5)|0;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}
-function newGame(seed){
-  const s={turn:1,rng:seed|0,rocks:[],crate:null,over:false,winner:null,ships:[
-    {q:-1,r:4,d:4,hp:HULL,cd:[0,0],powder:false,still:false},{q:1,r:-4,d:1,hp:HULL,cd:[0,0],powder:false,still:false}]};
-  // Three pairs of islands, each the mirror of the other, so neither side has the better water.
-  for(let tries=0;s.rocks.length<6&&tries<200;tries++){
-    const [q,r]=CELLS[Math.floor(rand(s)*CELLS.length)],l=len(q,r);
-    if(l<2||l>3||s.ships.some(p=>len(p.q-q,p.r-r)<2))continue;
+// n ships a side. Bigger fleets get a bigger sea and more islands, and start a little way in so the fight begins soon.
+function newGame(seed,n=1){
+  const R=n<2?4:n<4?5:6,s={R,n,turn:1,rng:seed|0,rocks:[],crate:null,over:false,winner:null,ships:[]};
+  for(let k=0;k<n;k++){const q=n<2?-1:2*k-n+1,r=R-Math.max(0,q)-[0,0,1,1,2,2][n],p={hp:HULL,cd:[0,0],powder:false,still:false};
+    s.ships.push({q,r,d:4,...p},{q:-q,r:-r,d:1,...p,cd:[0,0]})}
+  // Islands come in pairs, each the mirror of the other, so neither side has the better water.
+  const C=cells(R);
+  for(let tries=0;s.rocks.length<[6,8,12][R-4]&&tries<300;tries++){
+    const [q,r]=C[Math.floor(rand(s)*C.length)],l=len(q,r);
+    if(l<2||l>R-1||s.ships.some(p=>len(p.q-q,p.r-r)<2))continue;
     if(s.rocks.some(k=>len(k[0]-q,k[1]-r)<2)||len(2*q,2*r)<2)continue;
     s.rocks.push([q,r],[-q,-r]);
   }
@@ -123,7 +137,7 @@ function newGame(seed){
 function moves(s,i){
   const p=s.ships[i],{q,r,d}=p,L=mod(d-1),S=mod(d+1),go=(a,h)=>[a[0]+DIRS[h][0],a[1]+DIRS[h][1],h],at=[q,r,d];
   const f=go(at,d),all=[['ahead',[f]],['full',[f,go(f,d)]],['left',[go(at,L)]],['right',[go(at,S)]],['wideL',[f,go(f,L)]],['wideR',[f,go(f,S)]]];
-  const ok=all.filter(m=>m[1].every(c=>len(c[0],c[1])<=R&&!isRock(s,c[0],c[1])));
+  const ok=all.filter(m=>m[1].every(c=>len(c[0],c[1])<=s.R&&!isRock(s,c[0],c[1])));
   // At anchor a ship can swing round, but it can't sit still two turns running unless it is boxed in.
   if(!p.still||!ok.length)ok.push(['stay',[at]],['swingL',[[q,r,L]]],['swingR',[[q,r,S]]]);
   return ok.map(m=>({k:m[0],path:m[1]}));
@@ -160,47 +174,59 @@ function shot(s,p,t,side){
 const gun=side=>side<0?0:1;
 const legal=(s,i,o)=>!!o&&moves(s,i).some(m=>m.k===o.m)&&(o.g===0||((o.g===1||o.g===-1)&&!s.ships[i].cd[gun(o.g)]));
 
-// Play one turn. orders: [{m: move name, g: -1 port, 0 hold, 1 starboard}, ...]. Returns the new state and what happened.
+// The guns fire at the nearest enemy they can reach, and at the better shot if two are as near.
+function aim(s,i,side){
+  let best=null;s.ships.forEach((t,j)=>{if(team(j)===team(i)||!t.live)return;const h=shot(s,s.ships[i],t,side);
+    if(h&&(!best||h.n<best.n||(h.n===best.n&&h.balls>best.balls)))best={...h,at:j}});
+  return best;
+}
+// Play one turn. orders: one {m: move name, g: -1 port, 0 hold, 1 starboard} for each ship, null for sunk ones. Returns the new state and what happened.
 // With average on, shots do their average damage and no dice are rolled, so the computer can't see what's coming.
 function resolve(s0,orders,average){
-  const s={...s0,ships:s0.ships.map(p=>({...p,cd:[...p.cd]})),crate:s0.crate&&{...s0.crate}},S=s.ships;
-  const ev={steps:[],ram:null,picks:[],shots:[],storm:[],crate:false};
-  const paths=orders.map((o,i)=>moves(s0,i).find(m=>m.k===o.m).path);
-  const took=()=>{S.forEach((p,i)=>{const c=s.crate;if(c&&p.q===c.q&&p.r===c.r){
-    if(c.kind==='planks')p.hp=Math.min(HULL,p.hp+2);else p.powder=true;
-    ev.picks.push({i,kind:c.kind,step:ev.steps.length});s.crate=null}})};
+  const s={...s0,ships:s0.ships.map(p=>({...p,cd:[...p.cd],live:up(p)})),crate:s0.crate&&{...s0.crate}},S=s.ships;
+  const ev={steps:[],picks:[],shots:[],storm:[],sunk:[],crate:false},same=(a,b)=>a[0]===b[0]&&a[1]===b[1];
+  const paths=orders.map((o,i)=>S[i].live?moves(s0,i).find(m=>m.k===o.m).path:[]),stop=S.map(()=>false);
   for(let k=0;k<2;k++){
-    if(!paths.some(p=>p[k]))break;
-    const to=paths.map((p,i)=>p[k]||[S[i].q,S[i].r,S[i].d]),same=(a,b)=>a[0]===b[0]&&a[1]===b[1],from=S.map(p=>[p.q,p.r]);
-    if(same(to[0],to[1])||(same(to[0],from[1])&&same(to[1],from[0]))){
-      // A ram stops both ships where they are. The one that was sitting still comes off worse.
-      const moved=to.map((c,i)=>!same(c,from[i])),dmg=[moved[1]?2:1,moved[0]?2:1];
-      S.forEach((p,i)=>p.hp-=dmg[i]);ev.ram={step:k,dmg};break;
-    }
-    S.forEach((p,i)=>{[p.q,p.r,p.d]=to[i]});ev.steps.push(to);took();
+    if(!paths.some((p,i)=>p[k]&&!stop[i]))break;
+    const from=S.map(p=>[p.q,p.r,p.d]),tried=paths.map((p,i)=>p[k]&&!stop[i]?p[k]:from[i]),to=[...tried],rams=[];
+    // Ships that would share a hex, or swap, both stop. Enemies also hurt each other: a ship that was sitting still comes
+    // off worse. Stopping one ship can put it in the way of another, so go round until nothing clashes.
+    for(let clash=true;clash;){clash=false;
+      for(let i=0;i<S.length;i++)for(let j=i+1;j<S.length;j++){
+        if(!S[i].live||!S[j].live||!(same(to[i],to[j])||(same(to[i],from[j])&&same(to[j],from[i]))))continue;
+        const mi=!same(to[i],from[i]),mj=!same(to[j],from[j]);
+        if(team(i)!==team(j)){const a=mj?2:1,b=mi?2:1;S[i].hp-=a;S[j].hp-=b;rams.push({i,j,dmg:[a,b]})}
+        to[i]=from[i];to[j]=from[j];stop[i]=stop[j]=clash=true;
+      }}
+    S.forEach((p,i)=>{[p.q,p.r,p.d]=to[i]});ev.steps.push({to,tried,rams});
+    const c=s.crate,i=c?S.findIndex(p=>p.live&&p.q===c.q&&p.r===c.r):-1;
+    if(i>=0){if(c.kind==='planks')S[i].hp=Math.min(HULL,S[i].hp+2);else S[i].powder=true;ev.picks.push({i,kind:c.kind,step:k});s.crate=null}
   }
-  const fire=orders.map((o,i)=>{if(!o.g)return null;const h=shot(s,S[i],S[1-i],o.g);const f={by:i,side:o.g,aimed:!!h,rolls:[],dmg:0,...(h||{})};
+  orders.forEach((o,i)=>{if(!S[i].live||!o.g)return;
+    const h=aim(s,i,o.g),f={by:i,side:o.g,aimed:!!h,rolls:[],dmg:0,...(h||{})};
     if(h&&!average){f.rolls=Array.from({length:h.balls},()=>rand(s)<h.odds);f.dmg=f.rolls.filter(x=>x).length}
-    f.hit=f.dmg>0;return f});
-  fire.forEach((f,i)=>{if(!f)return;if(f.hit)S[1-i].hp-=f.dmg;S[i].powder=false;S[i].cd[gun(f.side)]=2;ev.shots.push(f)});
-  S.forEach((p,i)=>{
-    if(len(p.q,p.r)>safeR(s.turn)){p.hp--;ev.storm.push(i)}
-    p.cd=p.cd.map(c=>Math.max(0,c-1));p.still=/^(stay|swing)/.test(orders[i].m);
-  });
-  // Sunk is sunk: if both go down on the same turn, nobody wins.
-  if(S[0].hp<=0||S[1].hp<=0){s.over=true;s.winner=S[0].hp<=0&&S[1].hp<=0?null:S[0].hp>0?0:1}
-  S.forEach(p=>p.hp=Math.max(0,p.hp));
+    f.hit=f.dmg>0;ev.shots.push(f)});
+  for(const f of ev.shots){const p=S[f.by];if(f.aimed)S[f.at].hp-=f.dmg;p.powder=false;p.cd[gun(f.side)]=2}
+  S.forEach((p,i)=>{if(p.live){
+    if(len(p.q,p.r)>safeR(s.turn,s.R)){p.hp--;ev.storm.push(i)}
+    p.cd=p.cd.map(c=>Math.max(0,c-1));p.still=/^(stay|swing)/.test(orders[i].m);p.hp=Math.max(0,p.hp);if(!p.hp)ev.sunk.push(i)}
+    delete p.live});
+  // Sunk is sunk: if the last ships on both sides go down on the same turn, nobody wins.
+  const left=[0,1].map(t=>S.some((p,i)=>team(i)===t&&up(p)));
+  if(!left[0]||!left[1]){s.over=true;s.winner=left[0]?0:left[1]?1:null}
   s.turn++;
-  if(s.crate&&len(s.crate.q,s.crate.r)>safeR(s.turn))s.crate=null;
-  if(!s.over&&!s.crate&&s.turn%3===0&&s.turn<20){
-    // Crates float up somewhere fair: about as far from one ship as from the other.
-    const c=CELLS.filter(([q,r])=>len(q,r)<=Math.min(3,safeR(s.turn+2))&&!isRock(s,q,r)&&S.every(p=>len(p.q-q,p.r-r)>1)&&Math.abs(len(S[0].q-q,S[0].r-r)-len(S[1].q-q,S[1].r-r))<2);
+  const safe=safeR(s.turn,s.R);
+  if(s.crate&&len(s.crate.q,s.crate.r)>safe)s.crate=null;
+  if(!s.over&&!s.crate&&s.turn%(s.n>2?2:3)===0&&safe>0){
+    // Crates float up somewhere fair: about as far from one side as from the other.
+    const near=(t,q,r)=>Math.min(...S.map((p,i)=>team(i)===t&&up(p)?len(p.q-q,p.r-r):99));
+    const c=cells(s.R).filter(([q,r])=>{const a=near(0,q,r),b=near(1,q,r);return len(q,r)<=Math.min(s.R-1,safeR(s.turn+2,s.R))&&!isRock(s,q,r)&&a>1&&b>1&&Math.abs(a-b)<2});
     if(c.length){const [q,r]=c[Math.floor(rand(s)*c.length)];s.crate={q,r,kind:rand(s)<.5?'planks':'powder'};ev.crate=true}
   }
   return{s,ev};
 }
 
-// The computer captain. Orders are secret and simultaneous, so there is no single best move: it scores every pair of
+// The computer captain, one against one. Orders are secret and simultaneous, so there is no single best move: it scores every pair of
 // orders, lets both sides learn from playing the turn over and over in its head, and draws from the mix that settles.
 function threat(s,i){
   const p=s.ships[i],me=moves(s,i),foe=moves(s,1-i);let t=0;
@@ -212,7 +238,7 @@ function threat(s,i){
 function worth(s,i,deep){
   const a=s.ships[i],b=s.ships[1-i];
   if(s.over)return s.winner===null?-5:s.winner===i?20:-20;
-  const side=p=>.25*((p.cd[0]?0:1)+(p.cd[1]?0:1))+(p.powder?.7:0)-(len(p.q,p.r)>safeR(s.turn+1)?1:0)-(s.crate?.12*dist(p,s.crate):0);
+  const side=p=>.25*((p.cd[0]?0:1)+(p.cd[1]?0:1))+(p.powder?.7:0)-Math.max(0,len(p.q,p.r)-Math.max(1,safeR(s.turn+1,s.R)))-(s.crate?.12*dist(p,s.crate):0);
   return a.hp-b.hp+side(a)-side(b)-.2*Math.max(0,dist(a,b)-2)+(deep?1.2*(threat(s,i)-threat(s,1-i)):0);
 }
 const orders=(s,i)=>moves(s,i).flatMap(m=>[0,-1,1].filter(g=>!g||!s.ships[i].cd[gun(g)]).map(g=>({m:m.k,g})));
@@ -233,14 +259,42 @@ function think(s,i,level,rnd=Math.random){
   }
   const top=Math.max(...sum);return A[pick(sum.map(x=>x<top*.05?0:x))];
 }
+
+// The computer admiral, for fleets. Scoring every set of orders for ten ships is far too much, so each ship keeps a guess
+// at where every other ship will go, and the guesses are improved together over a few rounds before anyone decides.
+function planTeam(s,side,level,rnd=Math.random){
+  const N=s.ships.length,on=s.ships.map(up),opt=s.ships.map((p,i)=>on[i]?moves(s,i).map(m=>{const e=m.path[m.path.length-1];return{k:m.k,path:m.path,q:e[0],r:e[1],d:e[2],powder:p.powder}}):[]);
+  const foes=i=>s.ships.map((_,j)=>j).filter(j=>on[j]&&team(j)!==team(i));
+  const D=opt.map((O,i)=>O.map(a=>opt.map((T,j)=>team(i)===team(j)?null:T.map(b=>[-1,1].map(g=>{if(s.ships[i].cd[gun(g)])return 0;const h=shot(s,a,b,g);return h?h.dmg:0})))));
+  const safe=Math.max(1,safeR(s.turn+1,s.R)); // the deeper in the storm, the worse, so ships head out of it
+  const base=opt.map((O,i)=>O.map(a=>-.3*Math.max(0,Math.min(...foes(i).map(j=>dist(a,s.ships[j])))-2)-1.3*Math.max(0,len(a.q,a.r)-safe)-(len(a.q,a.r)>safeR(s.turn,s.R)?1.3:0)
+    +(s.crate&&a.q===s.crate.q&&a.r===s.crate.r?1.5:0)));
+  let P=opt.map(O=>O.map(()=>1/O.length));
+  // How good each move is for ship i, with the best thing to do with the guns after it.
+  const score=i=>opt[i].map((a,x)=>{
+    let hurt=0;const by=[-1,1].map((g,z)=>{let top=0,sum=0;for(const j of foes(i)){let e=0;D[i][x][j].forEach((v,y)=>e+=P[j][y]*v[z]);if(s.ships[j].hp<4)e*=1.4;top=Math.max(top,e);sum+=e}return top+.25*(sum-top)});
+    if(level)for(const j of foes(i))opt[j].forEach((_,y)=>{const v=D[j][y][i][x];hurt+=P[j][y]*Math.max(v[0],v[1])});
+    const z=by[1]>by[0]?1:0,fire=by[z]>.35;
+    return{v:base[i][x]+(fire?by[z]:0)-.6*hurt,g:fire?(z?1:-1):0}});
+  const soft=(v,b)=>{const m=Math.max(...v),e=v.map(x=>Math.exp((x-m)*b)),t=e.reduce((x,y)=>x+y,0);return e.map(x=>x/t)};
+  for(let n=0;n<[0,2,8][level];n++)P=P.map((p,i)=>{if(!on[i])return p;const q=soft(score(i).map(x=>x.v),2);return p.map((x,k)=>(x+q[k])/2)});
+  const out=s.ships.map(()=>null),taken=[];
+  for(let i=side;i<N;i+=2){if(!on[i])continue;
+    const sc=score(i),w=soft(sc.map((x,k)=>x.v-(taken.some(t=>t[0]===opt[i][k].q&&t[1]===opt[i][k].r)?6:0)-(s.ships.some((p,j)=>j>i&&on[j]&&team(j)===side&&p.q===opt[i][k].q&&p.r===opt[i][k].r)?.8:0)),[1.2,2.2,4][level]);
+    let u=rnd(),k=0;while(k<w.length-1&&(u-=w[k])>0)k++;
+    out[i]={m:opt[i][k].k,g:sc[k].g};opt[i][k].path.forEach(c=>taken.push(c))}
+  return out;
+}
 </script>
 <script>
 {
 const $=i=>document.getElementById(i),cv=$('cv'),X=cv.getContext('2d'),calm=matchMedia('(prefers-reduced-motion:reduce)').matches,TAU=Math.PI*2;
 const CAPS=[['Barnacle Bess','Easy. Shoots first, thinks later'],['Captain Crabb','Medium. Guesses your next move'],['Admiral Dread','Hard. Plans a turn ahead']];
 const LOOK=[{hull:'#a4562a',edge:'#6d3215',deck:'#d99b5b',sail:'#fffdf5',shade:'#d5e3e4',mark:'#e8463f'},{hull:'#3d3346',edge:'#1d1626',deck:'#7a6a7f',sail:'#2a2233',shade:'#151019',mark:'#f4f1ea'}];
-let G=newGame(Date.now()),mode='demo',phase='demo',view=0,names=['',''],turnOf=0,sel=null,g=0,spy=false,run=0,level=1,first=null,pend=[null,null],O=null,theirsIn=0;
-let pose=[],parts=[],shake=0,sink=[0,0],W=0,H=0,Z=30,cx=0,cy=0,bg=null,snd=true,ac=null;
+// cur is the ship being given orders, plans the orders given so far, mates what the computer crews on your side will do.
+let cur=0,plans={},mates={},cmd='one',helm=[0,1];
+let G=newGame(Date.now()),mode='demo',phase='demo',view=0,names=['',''],turnOf=0,sel=null,g=0,spy=null,run=0,level=1,first=null,pend=[null,null],O=null,theirsIn=0;
+let pose=[],parts=[],shake=0,sink=[],W=0,H=0,Z=30,cx=0,cy=0,bg=null,snd=true,ac=null;
 const store={get:(k,d)=>{try{return localStorage.getItem('pb-'+k)??d}catch(e){return d}},set:(k,v)=>{try{localStorage.setItem('pb-'+k,v)}catch(e){}}};
 snd=store.get('sound','1')==='1';
 
@@ -256,13 +310,13 @@ addEventListener('pointerdown',()=>{if(!ac)try{ac=new AudioContext()}catch(e){}i
 // ---------- where things are on screen
 const px=(q,r)=>{const [x,y]=xy(q,r),f=view?-1:1;return[cx+x*Z*f,cy+y*Z*f]};
 const face=d=>ang(d)+(view?Math.PI:0);
-function hexAt(x,y){let best=null,b=1e9;for(const c of CELLS){const [a,e]=px(...c),n=Math.hypot(a-x,e-y);if(n<b){b=n;best=c}}return b<Z*.95?best:null}
+function hexAt(x,y){let best=null,b=1e9;for(const c of cells(G.R)){const [a,e]=px(...c),n=Math.hypot(a-x,e-y);if(n<b){b=n;best=c}}return b<Z*.95?best:null}
 const hexPath=(c,x,y,s)=>{c.beginPath();for(let k=0;k<6;k++)c.lineTo(x+Math.cos(k*Math.PI/3)*s,y+Math.sin(k*Math.PI/3)*s);c.closePath()};
 function size(){
   const b=$('sea').getBoundingClientRect(),dpr=Math.min(2.5,devicePixelRatio||1);if(!b.width||!b.height)return;
   W=b.width;H=b.height;cv.width=W*dpr;cv.height=H*dpr;X.setTransform(dpr,0,0,dpr,0,0);
-  Z=Math.min(W/14.4,(H-52)/15.8);cx=W/2;cy=H/2+20; // room for the message at the top
-  if(mode==='demo'&&W>860)cx=Math.max(W*.68,W-Z*7.4); // beside the menu card
+  Z=Math.min(W/(3*G.R+2.4),(H-52)/(Math.sqrt(3)*(2*G.R+1)+.2));cx=W/2;cy=H/2+20; // room for the message at the top
+  if(mode==='demo'&&W>860)cx=Math.max(W*.68,W-Z*(1.5*G.R+1.4)); // beside the menu card
   paintSea(dpr);
 }
 const seeded=n=>()=>{n=(n*16807)%2147483647;return n/2147483647};
@@ -276,7 +330,7 @@ function paintSea(dpr){
     c.beginPath();for(let k=0;k<n;k++){const a=p[k],b=p[(k+1)%n],m=[(a[0]+b[0])/2,(a[1]+b[1])/2];k?c.quadraticCurveTo(...a,...m):c.moveTo(...m)}c.quadraticCurveTo(...p[0],(p[0][0]+p[1][0])/2,(p[0][1]+p[1][1])/2);c.closePath()};
   G.rocks.forEach((k,i)=>{const [x,y]=px(...k),n=1000+i*37;
     for(const [z,f] of[[1.3,'#5fd0c855'],[1.08,'#93e4d688']]){blob(x,y,Z*z,seeded(n));c.fillStyle=f;c.fill()}});
-  c.strokeStyle='#ffffff30';c.lineWidth=1;for(const h of CELLS){hexPath(c,...px(...h),Z);c.stroke()}
+  c.strokeStyle='#ffffff30';c.lineWidth=1;for(const h of cells(G.R)){hexPath(c,...px(...h),Z);c.stroke()}
   G.rocks.forEach((k,i)=>{const [x,y]=px(...k),n=1000+i*37;
     blob(x,y+Z*.08,Z*.76,seeded(n));c.fillStyle='#c98f45';c.fill();blob(x,y,Z*.74,seeded(n));c.fillStyle='#ffdf94';c.fill();
     if(i%4<2){blob(x-Z*.06,y+Z*.02,Z*.46,seeded(n+5));c.fillStyle='#4c9a3f';c.fill();palm(c,x+Z*.08,y+Z*.16,Z*.85,seeded(n));palm(c,x-Z*.22,y+Z*.3,Z*.6,seeded(n+2))}
@@ -293,7 +347,7 @@ function palm(c,x,y,s,r){
 
 // ---------- the ships: drawn pointing along +x, one unit is a hex radius
 function ship(i,x,y,a,{alpha=1,z=1,cd=[0,0],powder=false,t=0,plain=false,scale=1}={}){
-  const L=LOOK[i],u=Z*scale;X.save();X.globalAlpha=alpha;X.translate(x,y);
+  const L=LOOK[team(i)],u=Z*scale;X.save();X.globalAlpha=alpha;X.translate(x,y);
   if(!plain){X.save();X.translate(u*.07,u*.12);X.rotate(a);X.scale(u,u);hull();X.fillStyle='#053f4c66';X.fill();X.restore()}
   X.rotate(a+(calm||plain?0:Math.sin(t/900+i*2)*.025));X.scale(u*z,u*z);
   function hull(){X.beginPath();X.moveTo(.86,0);X.quadraticCurveTo(.5,-.33,.05,-.32);X.lineTo(-.62,-.27);X.quadraticCurveTo(-.76,0,-.62,.27);X.lineTo(.05,.32);X.quadraticCurveTo(.5,.33,.86,0);X.closePath()}
@@ -310,7 +364,7 @@ function ship(i,x,y,a,{alpha=1,z=1,cd=[0,0],powder=false,t=0,plain=false,scale=1
     X.strokeStyle=L.edge;X.lineWidth=.045;X.beginPath();X.moveTo(m-.07,-w-.03);X.lineTo(m-.07,w+.03);X.stroke();
   }
   X.fillStyle=L.mark; // a red stripe, or a skull
-  if(i){X.beginPath();X.arc(.25,0,.085,0,TAU);X.fill();X.fillRect(.13,-.05,.1,.1);X.fillStyle=L.sail;X.beginPath();X.arc(.25,-.04,.024,0,TAU);X.arc(.25,.04,.024,0,TAU);X.fill()}
+  if(team(i)){X.beginPath();X.arc(.25,0,.085,0,TAU);X.fill();X.fillRect(.13,-.05,.1,.1);X.fillStyle=L.sail;X.beginPath();X.arc(.25,-.04,.024,0,TAU);X.arc(.25,.04,.024,0,TAU);X.fill()}
   else X.fillRect(.17,-.12,.15,.24);
   X.fillStyle=L.mark;X.beginPath();X.moveTo(-.68,0);X.lineTo(-.95,-.09);X.lineTo(-.88,0);X.lineTo(-.95,.09);X.closePath();X.fill();
   X.restore();
@@ -331,26 +385,38 @@ function draw(t){
   X.save();if(shake>0){shake-=dt;if(!calm)X.translate((Math.random()-.5)*Z*.3*shake*3,(Math.random()-.5)*Z*.3*shake*3)}
   X.drawImage(bg,0,0,W,H);
   // storm: dark water that already hurts, and a dashed warning on the hexes it takes next
-  const now=safeR(G.turn),next=Math.min(safeR(G.turn+1),safeR(G.turn+2));
-  for(const h of CELLS){const l=len(...h);if(l>now){const [x,y]=px(...h);hexPath(X,x,y,Z);X.fillStyle='#17203ab8';X.fill();
+  const now=safeR(G.turn,G.R),next=Math.min(safeR(G.turn+1,G.R),safeR(G.turn+2,G.R));
+  for(const h of cells(G.R)){const l=len(...h);if(l>now){const [x,y]=px(...h);hexPath(X,x,y,Z);X.fillStyle='#17203ab8';X.fill();
       X.strokeStyle='#a9c4e066';X.lineWidth=1.5;for(let k=0;k<3;k++){const o=((calm?.3:t/600)+k*.37+h[0]*.3)%1,a=x+(k-1)*Z*.45,b=y-Z*.6+o*Z*1.1;X.beginPath();X.moveTo(a,b);X.lineTo(a-Z*.08,b+Z*.2);X.stroke()}}
     else if(l>next){const [x,y]=px(...h);hexPath(X,x,y,Z*.88);X.setLineDash([4,5]);X.lineWidth=2;X.strokeStyle='#2a1d4acc';X.stroke();X.setLineDash([])}}
   if(G.crate)crate(G.crate,t);
-  const planning=phase==='plan',me=turnOf,S=G.ships;
+  const planning=phase==='plan',me=cur,S=G.ships,end=m=>m.path[m.path.length-1];
   if(planning){
-    if(spy)for(const m of moves(G,1-me)){const e=m.path[m.path.length-1],[x,y]=px(e[0],e[1]);if(m.path[0][0]===S[1-me].q&&m.path[0][1]===S[1-me].r)continue;hexPath(X,x,y,Z*.9);X.fillStyle='#1d162640';X.fill();ship(1-me,x,y,face(e[2]),{alpha:.55,scale:.6,plain:true})}
+    if(spy!==null)for(const m of moves(G,spy)){const e=m.path[m.path.length-1],[x,y]=px(e[0],e[1]);if(m.path[0][0]===S[spy].q&&m.path[0][1]===S[spy].r)continue;hexPath(X,x,y,Z*.9);X.fillStyle='#1d162640';X.fill();ship(spy,x,y,face(e[2]),{alpha:.55,scale:.6,plain:true})}
+    // where the rest of your side is heading
+    for(const [k,o] of Object.entries({...mates,...plans})){if(+k===me)continue;const m=moves(G,+k).find(m=>m.k===o.m),e=end(m),[x,y]=px(e[0],e[1]);
+      X.lineCap='round';X.strokeStyle='#ffe066';X.lineWidth=4;X.setLineDash([1,8]);X.beginPath();X.moveTo(...px(S[k].q,S[k].r));for(const q of m.path)X.lineTo(...px(q[0],q[1]));X.stroke();X.setLineDash([]);
+      hexPath(X,x,y,Z*.86);X.strokeStyle='#ffe066';X.lineWidth=3;X.stroke();
+      if(o.g){const a=face(e[2])+o.g*Math.PI/2;X.strokeStyle=o.g<0?'#ff4d58':'#19d273';X.lineWidth=5;X.beginPath();X.arc(x,y,Z*.72,a-.6,a+.6);X.stroke()} // the side it will fire
+      if(m.path[0][0]!==S[k].q||m.path[0][1]!==S[k].r)ship(+k,x,y,face(e[2]),{alpha:.5,scale:.7,plain:true})}
     const ms=moves(G,me),c=ms.find(m=>m.k===sel);
     if(c){const e=c.path[c.path.length-1],P={q:e[0],r:e[1],d:e[2],powder:S[me].powder};
-      for(const f of[-1,1])if(!S[me].cd[gun(f)]&&(g===f||!g))for(const h of cone(P,f)){if(len(h.q,h.r)>R||isRock(G,h.q,h.r)||blocked(G,P,h))continue;const [x,y]=px(h.q,h.r);
+      for(const f of[-1,1])if(!S[me].cd[gun(f)]&&(g===f||!g))for(const h of cone(P,f)){if(len(h.q,h.r)>G.R||isRock(G,h.q,h.r)||blocked(G,P,h))continue;const [x,y]=px(h.q,h.r);
         hexPath(X,x,y,Z*.94);X.fillStyle=(f<0?'#e8303c':'#0fae5c')+(g===f?'8c':'30');X.fill();if(g===f)text(Math.round(ODDS[h.n]*100)+'%',x,y+Z*.55,Math.max(13,Z*.4))}
       X.strokeStyle='#fff';X.lineWidth=3;X.setLineDash([2,8]);X.beginPath();X.moveTo(...px(S[me].q,S[me].r));for(const q of c.path)X.lineTo(...px(q[0],q[1]));X.stroke();X.setLineDash([])}
     for(const m of ms){const e=m.path[m.path.length-1];if(/^s/.test(m.k)&&m.k!==sel)continue;const [x,y]=px(e[0],e[1]),on=m.k===sel;
       if(!on){hexPath(X,x,y,Z*.88);X.fillStyle='#ffffff38';X.fill();X.strokeStyle='#ffffffcc';X.lineWidth=2;X.stroke();ship(me,x,y,face(e[2]),{alpha:.75,scale:.62,plain:true})}
       else{hexPath(X,x,y,Z*.94);X.strokeStyle='#ffc83d';X.lineWidth=4;X.stroke();if(m.k!=='stay')ship(me,x,y,face(e[2]),{alpha:.92,scale:.95,plain:true})}}
   }
+  if(planning&&G.n>1){const [x,y]=px(S[me].q,S[me].r);hexPath(X,x,y,Z*.97);X.fillStyle='#ffc83d55';X.fill()}
   pose.forEach((p,i)=>{if(sink[i]>=1)return;const [x,y]=px(p.q,p.r),k=sink[i],swing=planning&&i===me&&/^swing/.test(sel||'');
     if(p.wake&&!calm&&Math.random()<.5)puff(x-Math.cos(face(p.d))*Z*.6,y-Math.sin(face(p.d))*Z*.6,(Math.random()-.5)*8,(Math.random()-.5)*8,Z*.12,.9,'#ffffff',2);
-    ship(i,x,y,face(p.d)+k*1.2,{alpha:(1-k)*(swing?.35:1),z:1-k*.5,cd:S[i].cd,powder:S[i].powder,t})});
+    ship(i,x,y,face(p.d)+k*1.2,{alpha:(1-k)*(swing?.35:1),z:1-k*.5,cd:S[i].cd,powder:S[i].powder,t});
+    });
+  if(G.n>1)pose.forEach((p,i)=>{if(sink[i]>0)return;const [x,y]=px(p.q,p.r),w=Z*1.15,h=Math.max(4,Z*.15),b=y+Z*.62,f=S[i].hp/HULL; // number and hull under each ship
+    X.fillStyle='#04323ecc';X.fillRect(x-w/2-1,b-1,w+2,h+2);X.fillStyle=f<.4?'#ff7a59':team(i)?'#e6dcf2':'#ffc83d';X.fillRect(x-w/2,b,w*f,h);
+    text((i>>1)+1,x-w/2-Z*.05,b-Z*.08,Math.max(12,Z*.42),team(i)?'#e6dcf2':'#ffe28a');
+    text(S[i].hp,x+w/2+Z*.05,b-Z*.08,Math.max(13,Z*.46),f<.4?'#ffb09a':'#fff')});
   parts=parts.filter(p=>(p.life-=dt)>0);
   for(const p of parts){p.x+=p.vx*dt;p.y+=p.vy*dt;const k=p.life/p.max;
     if(p.s){X.globalAlpha=Math.min(1,k*3);text(p.s,Math.max(60,Math.min(W-60,p.x)),p.y,Math.max(17,Z*.62),p.col)}
@@ -363,62 +429,78 @@ const tween=(ms,f,id)=>new Promise((ok,no)=>{let t0;const go=t=>{if(id!==run)ret
 const STOP={stop:1},rest=(ms,id)=>tween(ms,()=>{},id);
 const settle=()=>{pose=G.ships.map(p=>({q:p.q,r:p.r,d:p.d}));sink=G.ships.map(p=>p.hp<=0?1:0)};
 const who=i=>mode==='pass'||mode==='demo'?names[i]:i===view?'You':names[i];
+const fleets=()=>G.n>1;
+// what to call a ship in a fleet: 'Your 2', 'Enemy 3', or 'White 2' on a shared screen
+const tag=(i,mid)=>{const s=mode==='pass'?names[team(i)].split(' ')[0]:team(i)===view?'Your':'Enemy';return(mid&&mode!=='pass'?s.toLowerCase():s)+' '+((i>>1)+1)};
 async function playOut(orders){
-  const id=run,before=G,{s,ev}=resolve(G,orders);phase='anim';sel=null;g=0;spy=false;hud();
-  const hurt=(i,n,why)=>{const p=pose[i];float(...px(p.q,p.r-.6),'−'+n+(why?' '+why:''),'#ffd9d2')};
-  const show=G={...before,ships:before.ships.map(p=>({...p}))};
-  const glide=async(to,ms,back)=>{const a=pose.map(p=>({...p}));pose.forEach((p,i)=>p.wake=to[i][0]!==p.q||to[i][1]!==p.r);
-    await tween(ms,k=>{const e=back?Math.sin(k*Math.PI)*.36:k<.5?2*k*k:1-2*(1-k)*(1-k);
-      pose.forEach((p,i)=>{let dd=to[i][2]-a[i].d;dd=((dd+9)%6)-3;p.q=a[i].q+(to[i][0]-a[i].q)*e;p.r=a[i].r+(to[i][1]-a[i].r)*e;p.d=a[i].d+dd*(back?0:Math.min(1,e*1.3))})},id);
-    pose.forEach((p,i)=>{p.wake=false;if(!back){[p.q,p.r,p.d]=to[i]}else Object.assign(p,a[i])})};
-  const paths=orders.map((o,i)=>moves(before,i).find(m=>m.k===o.m).path),slow=calm?.4:1;
-  say('');
-  for(let k=0;k<ev.steps.length;k++){await glide(ev.steps[k],620*slow);
-    for(const p of ev.picks)if(p.step===k+1){show.crate=null;const c=show.ships[p.i];if(p.kind==='planks')c.hp=Math.min(HULL,c.hp+2);else c.powder=true;hud();
-      float(...px(pose[p.i].q,pose[p.i].r-.5),p.kind==='planks'?'Hull mended':'Extra powder!','#ffe28a')}}
-  if(ev.ram){const to=paths.map((p,i)=>p[ev.ram.step]||[pose[i].q,pose[i].r,pose[i].d]);setTimeout(()=>{if(id===run){shake=.35;crunch()}},180*slow);
-    await glide(to,480*slow,true);ev.ram.dmg.forEach((n,i)=>{show.ships[i].hp=Math.max(0,show.ships[i].hp-n);hurt(i,n)});say('Rammed!');hud();await rest(600*slow,id)}
+  const id=run,before=G,{s,ev}=resolve(G,orders);phase='anim';sel=null;g=0;spy=null;plans={};mates={};
+  const show=G={...before,ships:before.ships.map(p=>({...p,cd:[...p.cd]}))},slow=calm?.4:1;hud();say('');
+  const hurt=(i,n,why)=>{const p=pose[i];show.ships[i].hp=Math.max(0,show.ships[i].hp-n);float(...px(p.q,p.r-.6),'−'+n+(why?' '+why:''),'#ffd9d2')};
+  for(let k=0;k<ev.steps.length;k++){
+    const {to,tried,rams}=ev.steps[k],a=pose.map(p=>({...p})),bump=to.map((c,i)=>c[0]!==tried[i][0]||c[1]!==tried[i][1]);
+    pose.forEach((p,i)=>p.wake=tried[i][0]!==p.q||tried[i][1]!==p.r);
+    if(rams.length)setTimeout(()=>{if(id===run){shake=.35;crunch()}},300*slow);
+    await tween(620*slow,k=>{const e=k<.5?2*k*k:1-2*(1-k)*(1-k),b=Math.sin(k*Math.PI)*.36;
+      pose.forEach((p,i)=>{const c=tried[i],f=bump[i]?b:e;let dd=c[2]-a[i].d;dd=((dd+9)%6)-3;
+        p.q=a[i].q+(c[0]-a[i].q)*f;p.r=a[i].r+(c[1]-a[i].r)*f;p.d=a[i].d+dd*(bump[i]?0:Math.min(1,e*1.3))})},id);
+    pose.forEach((p,i)=>{p.wake=false;[p.q,p.r,p.d]=to[i]});
+    if(rams.length){const n={};rams.forEach(m=>{n[m.i]=(n[m.i]||0)+m.dmg[0];n[m.j]=(n[m.j]||0)+m.dmg[1]});for(const i in n)hurt(+i,n[i]);say(fleets()?tag(rams[0].i)+' and '+tag(rams[0].j,1)+' ram'+(rams.length>1?', and more!':'!'):'Rammed!');hud();await rest(600*slow,id)}
+    for(const p of ev.picks)if(p.step===k){show.crate=null;const c=show.ships[p.i];if(p.kind==='planks')c.hp=Math.min(HULL,c.hp+2);else c.powder=true;hud();
+      float(...px(pose[p.i].q,pose[p.i].r-.5),p.kind==='planks'?'Hull mended':'Extra powder!','#ffe28a')}
+  }
   await rest(160,id);
+  // In a fleet each ship fires in turn, so you can see who hit whom. It all still counts as happening at once.
+  const volleys=fleets()?ev.shots.map(f=>[f]):ev.shots.length?[ev.shots]:[],p0=i=>before.ships[i].powder||ev.picks.some(p=>p.i===i&&p.kind==='powder');
   if(ev.shots.length){
-    const balls=[],p0=i=>before.ships[i].powder||ev.picks.some(p=>p.i===i&&p.kind==='powder');
-    ev.shots.forEach(f=>{const p=pose[f.by],T=pose[1-f.by],[x,y]=px(p.q,p.r),h=face(p.d),out=h+f.side*Math.PI/2,[tx,ty]=px(T.q,T.r);
-      const N=f.aimed?f.balls:p0(f.by)?5:3;for(let k=0;k<N;k++){const j=k-(N-1)/2,on=f.rolls[k],o=j*Math.min(.27,1/N)*Z,sx=x+Math.cos(h)*o+Math.cos(out)*Z*.45,sy=y+Math.sin(h)*o+Math.sin(out)*Z*.45;
-        for(let n=0;n<5;n++)puff(sx,sy,Math.cos(out)*Z*(.4+Math.random()*1.6)+(Math.random()-.5)*Z*.5,Math.sin(out)*Z*(.4+Math.random()*1.6)+(Math.random()-.5)*Z*.5,Z*(.1+Math.random()*.12),.7+Math.random()*.8,n?'#f3f6f6':'#ffc070');
-        // Balls that hit land on the ship. Ones that miss splash down beside it, or far off if it was never in reach.
-        const a=f.aimed?Math.random()*TAU:out+j*.1,m=on?Z*.3*Math.random():f.aimed?Z*(.95+Math.random()*.35):Z*4;
-        balls.push({sx,sy,ex:(f.aimed?tx:sx)+Math.cos(a)*m,ey:(f.aimed?ty:sy)+Math.sin(a)*m,hit:on})}
-      const c=show.ships[f.by];c.cd[gun(f.side)]=1;c.powder=false});
-    boom();shake=.25;hud();
-    // The balls are drawn as very short-lived dots along their flight.
-    await tween(420,k=>{for(const b of balls)parts.push({x:b.sx+(b.ex-b.sx)*k,y:b.sy+(b.ey-b.sy)*k-Math.sin(k*Math.PI)*Z*.4,vx:0,vy:0,r:Z*.09,life:.03,max:.03,col:'#111417',grow:0})},id);
-    for(const b of balls)for(let n=0;n<4;n++)puff(b.ex,b.ey,(Math.random()-.5)*Z*2,(Math.random()-.5)*Z*2,Z*.08,.6,b.hit?(n%2?'#ff9d42':'#7a4422'):'#e8fbfb',1);
-    const hits=ev.shots.filter(f=>f.hit);if(hits.length){crunch();shake=.3}else splash();
-    hits.forEach(f=>{show.ships[1-f.by].hp=Math.max(0,show.ships[1-f.by].hp-f.dmg);hurt(1-f.by,f.dmg,f.rake?'raked!':'')});
-    ev.shots.filter(f=>f.aimed&&!f.hit).forEach(f=>{const p=pose[1-f.by];float(...px(p.q,p.r-.6),'All missed!')});
-    say(hits.length===2?'Both broadsides hit!':hits.length?who(hits[0].by)+(who(hits[0].by)==='You'?' hit':' hits')+' with '+hits[0].dmg+' of '+hits[0].balls+(hits[0].rake?', raking the deck!':'!'):ev.shots.length===2?'Both broadsides miss':who(ev.shots[0].by)+(who(ev.shots[0].by)==='You'?' miss':' misses'));
-    hud();await rest(1050*slow,id);
+    for(const V of volleys){
+      const balls=[];
+      V.forEach(f=>{const p=pose[f.by],T=f.aimed?pose[f.at]:p,[x,y]=px(p.q,p.r),h=face(p.d),out=h+f.side*Math.PI/2,[tx,ty]=px(T.q,T.r);
+        const N=f.aimed?f.balls:p0(f.by)?5:3;for(let k=0;k<N;k++){const j=k-(N-1)/2,on=f.rolls[k],o=j*Math.min(.27,1/N)*Z,sx=x+Math.cos(h)*o+Math.cos(out)*Z*.45,sy=y+Math.sin(h)*o+Math.sin(out)*Z*.45;
+          for(let n=0;n<5;n++)puff(sx,sy,Math.cos(out)*Z*(.4+Math.random()*1.6)+(Math.random()-.5)*Z*.5,Math.sin(out)*Z*(.4+Math.random()*1.6)+(Math.random()-.5)*Z*.5,Z*(.1+Math.random()*.12),.7+Math.random()*.8,n?'#f3f6f6':'#ffc070');
+          // Balls that hit land on the ship. Ones that miss splash down beside it, or far off if nothing was in reach.
+          const a=f.aimed?Math.random()*TAU:out+j*.1,m=on?Z*.3*Math.random():f.aimed?Z*(.95+Math.random()*.35):Z*4;
+          balls.push({sx,sy,ex:(f.aimed?tx:sx)+Math.cos(a)*m,ey:(f.aimed?ty:sy)+Math.sin(a)*m,hit:on})}
+        const c=show.ships[f.by];c.cd[gun(f.side)]=1;c.powder=false});
+      boom();shake=.25;hud();
+      // The balls are drawn as very short-lived dots along their flight.
+      await tween(fleets()?320:420,k=>{for(const b of balls)parts.push({x:b.sx+(b.ex-b.sx)*k,y:b.sy+(b.ey-b.sy)*k-Math.sin(k*Math.PI)*Z*.4,vx:0,vy:0,r:Z*.09,life:.03,max:.03,col:'#111417',grow:0})},id);
+      for(const b of balls)for(let n=0;n<4;n++)puff(b.ex,b.ey,(Math.random()-.5)*Z*2,(Math.random()-.5)*Z*2,Z*.08,.6,b.hit?(n%2?'#ff9d42':'#7a4422'):'#e8fbfb',1);
+      const hits=V.filter(f=>f.hit),you=w=>w==='You';if(hits.length){crunch();shake=.3}else splash();
+      V.forEach(f=>{if(f.hit)hurt(f.at,f.dmg,f.rake?'raked!':'');else if(f.aimed)float(...px(pose[f.at].q,pose[f.at].r-.6),'All missed!')});
+      if(fleets()){const f=V[0];say(tag(f.by)+(f.hit?' hits '+tag(f.at,1)+' with '+f.dmg+' of '+f.balls+(f.rake?', raking!':''):f.aimed?' misses '+tag(f.at,1):' fires at nothing'))}
+      else say(hits.length===2?'Both broadsides hit!':hits.length?who(hits[0].by)+(you(who(hits[0].by))?' hit':' hits')+' with '+hits[0].dmg+' of '+hits[0].balls+(hits[0].rake?', raking the deck!':'!'):V.length===2?'Both broadsides miss':who(V[0].by)+(you(who(V[0].by))?' miss':' misses'));
+      hud();await rest((fleets()?(V[0].aimed?800:350):1050)*slow,id);
+    }
   }else say('Nobody fires');
-  if(ev.storm.length){ev.storm.forEach(i=>{show.ships[i].hp=Math.max(0,show.ships[i].hp-1);hurt(i,1,'storm')});splash();hud();await rest(800*slow,id)}
+  if(ev.storm.length){ev.storm.forEach(i=>hurt(i,1,'storm'));splash();hud();await rest(800*slow,id)}
   G=s;hud();
-  if(s.over){s.ships.forEach((p,i)=>{if(p.hp<=0){const [x,y]=px(pose[i].q,pose[i].r);for(let n=0;n<26;n++)puff(x+(Math.random()-.5)*Z,y+(Math.random()-.5)*Z,(Math.random()-.5)*Z,(Math.random()-.5)*Z,Z*.1,1+Math.random()*1.4,n%3?'#e8fbfb':'#8a4a22',2)}});splash();
-    await tween(1600,k=>s.ships.forEach((p,i)=>{if(p.hp<=0)sink[i]=k}),id)}
-  else if(!ev.shots.length)await rest(350*slow,id);
+  if(ev.sunk.length){
+    for(const i of ev.sunk){const [x,y]=px(pose[i].q,pose[i].r);for(let n=0;n<26;n++)puff(x+(Math.random()-.5)*Z,y+(Math.random()-.5)*Z,(Math.random()-.5)*Z,(Math.random()-.5)*Z,Z*.1,1+Math.random()*1.4,n%3?'#e8fbfb':'#8a4a22',2)}
+    if(fleets())say(ev.sunk.length>1?ev.sunk.length+' ships go down!':tag(ev.sunk[0])+' goes down!');
+    splash();await tween(s.over?1600:1000,k=>ev.sunk.forEach(i=>sink[i]=k),id);
+  }else if(!ev.shots.length)await rest(350*slow,id);
   settle();
 }
 const guard=p=>p.catch(e=>{if(e!==STOP)throw e});
 
 // ---------- the panel and the headings
 const say=t=>$('say').textContent=t;
+const own=t=>G.ships.map((_,i)=>i).filter(i=>team(i)===t&&up(G.ships[i])&&(cmd==='all'||i===helm[t]));
+const todo=()=>own(turnOf).filter(i=>i!==cur&&!plans[i]);
 function hud(){
-  const order=[view,1-view];
-  order.forEach((i,k)=>{const p=G.ships[i],c=$('c'+k);c.className='cap'+(p.hp<4?' low':'');
-    c.innerHTML='<b></b><div class="hull" role="img" aria-label="Hull '+p.hp+' of '+HULL+'">'+Array.from({length:HULL},(_,n)=>`<i class="${n<p.hp?'on':''}"></i>`).join('')+'</div>';c.firstChild.textContent=names[i]});
-  const now=safeR(G.turn),later=[1,2,3].find(n=>safeR(G.turn+n)<now);
-  $('turn').innerHTML='Turn '+G.turn+'<small>'+(later?'Storm grows in '+later:now<R?'Stay out of the storm':'')+'</small>';
-  const plan=phase==='plan',ms=plan?moves(G,turnOf):[],me=G.ships[turnOf];
-  document.querySelectorAll('#anchor button').forEach(b=>{b.disabled=!ms.some(m=>m.k===b.dataset.m);b.setAttribute('aria-pressed',plan&&sel===b.dataset.m)});
-  document.querySelectorAll('#guns button').forEach(b=>{const f=+b.dataset.g,empty=f&&me.cd[gun(f)];b.disabled=!plan||!!empty;b.setAttribute('aria-pressed',plan&&g===f);if(f)b.lastChild.textContent=empty?'Reloading':me.powder?'Extra powder':'Loaded'});
-  $('go').disabled=!plan||!sel;$('go').textContent=phase==='wait'?'Waiting for '+names[1-view]+'…':plan&&!sel?'Tap where to sail':'Give the order';
+  const planning=phase==='plan';
+  [view,1-view].forEach((t,k)=>{const c=$('c'+k),mine=G.ships.map((p,i)=>({...p,i})).filter(p=>team(p.i)===t),hp=mine.reduce((x,p)=>x+p.hp,0);c.className='cap'+(!fleets()&&hp<4?' low':'');
+    c.innerHTML='<b></b>'+(!fleets()?'<div class="hull" role="img" aria-label="Hull '+hp+' of '+HULL+'">'+Array.from({length:HULL},(_,n)=>`<i class="${n<hp?'on':''}"></i>`).join('')+'</div>':
+      '<div class="fleet">'+mine.map(p=>{const can=planning&&t===turnOf&&own(t).includes(p.i);return`<button data-ship="${p.i}" ${can?'':'disabled'} class="${p.hp?'':'gone'}${can&&plans[p.i]?' set1':''}" aria-pressed="${planning&&p.i===cur}" aria-label="Ship ${(p.i>>1)+1}, hull ${p.hp}">${(p.i>>1)+1}<small>${p.hp||'✕'}</small><i style="width:${p.hp*10}%"></i></button>`}).join('')+'</div>');
+    c.firstChild.textContent=names[t]});
+  const now=safeR(G.turn,G.R),later=[1,2,3].find(n=>safeR(G.turn+n,G.R)<now);
+  $('turn').innerHTML='Turn '+G.turn+'<small>'+(later?'Storm grows in '+later:now<G.R?'Stay out of the storm':'')+'</small>';
+  const ms=planning?moves(G,cur):[],me=G.ships[cur],more=planning?todo():[],all=planning&&fleets()&&cmd==='all';
+  document.querySelectorAll('#anchor button').forEach(b=>{b.disabled=!ms.some(m=>m.k===b.dataset.m);b.setAttribute('aria-pressed',planning&&sel===b.dataset.m)});
+  document.querySelectorAll('#guns button').forEach(b=>{const f=+b.dataset.g,empty=f&&me.cd[gun(f)];b.disabled=!planning||!!empty;b.setAttribute('aria-pressed',planning&&g===f);if(f)b.lastChild.textContent=empty?'Reloading':me.powder?'Extra powder':'Loaded'});
+  const label=all?'Ship '+((cur>>1)+1)+': ':'';
+  $('go').disabled=!planning||!sel;$('go').textContent=phase==='wait'?'Waiting for '+names[1-view]+'…':planning&&!sel?label+'Tap where to sail'.replace(/^T/,all?'t':'T'):more.length?'Next ship ('+more.length+' to go)':all?'Give the orders':'Give the order';
+  $('auto').hidden=!(fleets()&&cmd==='all');$('auto').disabled=!planning;
   $('snd').textContent=snd?'Sound on':'Sound off';
 }
 const card=h=>{$('ov').innerHTML='<div class="card">'+h+'</div>';$('ov').hidden=false;$('ov').scrollTop=0};
@@ -427,12 +509,16 @@ const demoLook=on=>{document.body.classList.toggle('demo',on);size()};
 const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 
 // ---------- the flow of a battle
-function plan(i){
-  turnOf=i;phase='plan';sel=null;g=0;spy=false;
-  say(G.turn===1?'Pick a spot, then a side to fire':G.ships[i].still?'Anchor’s up: you have to sail this turn':'');hud();
+function select(i){if(sel)plans[cur]={m:sel,g};cur=i;const o=plans[i];sel=o?o.m:null;g=o?o.g:0;hud()}
+function plan(t){
+  turnOf=t;phase='plan';sel=null;g=0;spy=null;plans={};mates={};let lost='';
+  if(!up(G.ships[helm[t]])){helm[t]=G.ships.findIndex((p,i)=>team(i)===t&&up(p));if(cmd==='one')lost='Your ship is lost. You take over ship '+((helm[t]>>1)+1)}
+  cur=own(t)[0];
+  if(fleets()&&cmd==='one')planTeam(G,t,mode==='ai'?level:1).forEach((o,i)=>{if(o&&i!==cur)mates[i]=o});
+  say(lost||(G.turn===1?(!fleets()?'Pick a spot, then a side to fire':cmd==='one'?'You sail ship '+((cur>>1)+1)+'. Yellow shows your crewmates’ plans':'Give each ship its orders'):!fleets()&&G.ships[cur].still?'Anchor’s up: you have to sail this turn':''));hud();
 }
-function begin(m,seed,nm,v=0){
-  run++;mode=m;view=v;names=nm;G=newGame(seed);first=null;pend=[null,null];theirsIn=0;parts=[];shake=0;settle();say('');close();demoLook(false);nextTurn();
+function begin(m,seed,nm,v=0,n=1,c='one'){
+  run++;mode=m;view=v;names=nm;G=newGame(seed,n);cmd=n>1?c:'one';const mid=n>>1;helm=[mid*2,mid*2+1];cur=helm[v];first=null;pend=[null,null];theirsIn=0;parts=[];shake=0;plans={};mates={};settle();say('');close();demoLook(false);nextTurn();
 }
 function nextTurn(){
   if(G.over)return finish();
@@ -444,19 +530,23 @@ function cover(i){
   card(`<h2>${esc(names[i])}</h2><p>${i?'Your turn to give orders. No peeking, '+esc(names[0])+'.':'Turn '+G.turn+'. Take the helm, and keep your orders secret.'}</p><button class="go" data-a="helm">Take the helm</button>`);
 }
 async function turn(orders){await playOut(orders);nextTurn()}
-function give(){
-  if(phase!=='plan'||!sel)return;const o={m:sel,g};if(!legal(G,turnOf,o))return;
-  if(mode==='ai'){phase='wait';const foe=think(G,1,level);return guard(turn([o,foe]))}
-  if(mode==='pass'){if(turnOf===0){first=o;return cover(1)}return guard(turn([first,o]))}
-  phase='wait';sel=null;say('Orders given');hud();
+function give(auto){
+  if(phase!=='plan')return;
+  if(auto){if(sel)plans[cur]={m:sel,g};const o=planTeam(G,turnOf,1);own(turnOf).forEach(i=>plans[i]??=o[i])}
+  else{if(!sel||!legal(G,cur,{m:sel,g}))return;plans[cur]={m:sel,g};const next=todo();if(next.length)return select(next.find(i=>i>cur)??next[0])}
+  const mine={...mates,...plans},all=x=>G.ships.map((p,i)=>up(p)?x[i]:null);
+  if(mode==='ai'){phase='wait';const foe=fleets()?planTeam(G,1,level):[null,think(G,1,level)];return guard(turn(all({...foe,...mine})))}
+  if(mode==='pass'){if(turnOf===0){first=mine;return cover(1)}return guard(turn(all({...first,...mine})))}
+  const o=mine[cur];phase='wait';sel=null;say('Orders given');hud();
   if(O.role==='host'){pend[0]=o;lob.send({t:'set',n:G.turn});tryGo()}else lob.send({t:'ord',n:G.turn,o});
 }
 function finish(){
   phase='over';hud();const w=G.winner,mine=w===view;let h,p;
-  if(w===null){h='Both ships sink';p='Neither captain gives way, and the sea takes you both.'}
-  else if(mode==='pass'){h=names[w]+' wins';p='Still afloat with '+G.ships[w].hp+' hull left.'}
-  else{h=mine?'Victory!':'You’re sunk';p=mine?names[1-view]+' is at the bottom of the lagoon.':names[1-view]+' sails off with '+G.ships[w].hp+' hull left.'}
-  if(mode==='ai'&&mine)store.set('w'+level,+store.get('w'+level,0)+1);
+  const F=fleets(),left=w===null?0:G.ships.filter((q,i)=>team(i)===w&&up(q)),rest=!left?'':F?left.length+(left.length===1?' ship':' ships')+' still afloat':left[0].hp+' hull left';
+  if(w===null){h=F?'Both fleets sink':'Both ships sink';p='Neither captain gives way, and the sea takes you both.'}
+  else if(mode==='pass'){h=names[w]+' win'+(F?'':'s');p=F?'With '+rest+'.':'Still afloat with '+rest+'.'}
+  else{h=mine?'Victory!':F?'Your fleet is sunk':'You’re sunk';p=mine?(F?names[1-view]+'’s fleet is at the bottom of the lagoon, with '+rest+' on your side.':names[1-view]+' is at the bottom of the lagoon.'):names[1-view]+' sails off with '+rest+'.'}
+  if(mode==='ai'&&mine&&!F)store.set('w'+level,+store.get('w'+level,0)+1);
   h=esc(h);p=esc(p);
   if(mode==='online'){over=()=>card(`<h2>${h}</h2><p>${p}</p><div class="lrow">${lob.readyHtml('Play again')}</div><button class="ghost" data-a="menu">Leave</button>`);return over()}
   card(`<h2>${h}</h2><p>${p}</p><button class="go" data-a="again">Battle again</button><button class="ghost" data-a="menu">Main menu</button>`);
@@ -464,14 +554,21 @@ function finish(){
 let over=()=>{};
 const seed=()=>Math.random()*2**31|0;
 function menu(){
-  run++;mode='demo';phase='demo';view=0;names=['','Black sails'];G=newGame(seed());parts=[];settle();say('');demoLook(true);
+  run++;mode='demo';phase='demo';view=0;names=['','Black sails'];G=newGame(seed());parts=[];plans={};mates={};cmd='one';helm=[0,1];cur=0;settle();say('');demoLook(true);
   card(`<h1>Pirate Broadside</h1><p>You and your enemy give secret orders, then both ships move and fire at once. Guess where they’ll be.</p>
   <div class="pick">${CAPS.map((c,i)=>{const n=+store.get('w'+i,0);return`<button data-ai="${i}"><span>${c[0]}</span><small>${c[1]}${n?'<br>Beaten '+n+(n===1?' time':' times'):''}</small></button>`}).join('')}</div>
   <div class="two"><button class="ghost" data-a="pass">Share a screen</button>${lob?'<button class="ghost" data-a="online">Play online</button>':''}</div>
-  <button class="ghost" data-a="rules">How to play</button>`);
+  <div class="two"><button class="ghost" data-a="fleet">Fleet battle</button><button class="ghost" data-a="rules">How to play</button></div>`);
   if(!calm)guard(demo());
 }
 async function demo(){const id=run;await rest(900,id);for(;;){while(!G.over){await playOut([think(G,0,1),think(G,1,1)]);say('');await rest(250,id)}await rest(1200,id);G=newGame(seed());settle();size()}}
+// Fleet battles: how many ships, whether you give orders to one or all of them, and who you fight.
+const fo={n:+store.get('fn','2'),c:store.get('fc','all'),l:+store.get('fl','1')};
+function fleetMenu(){
+  const seg=(k,list)=>'<div class="set" style="grid-template-columns:repeat('+list.length+',minmax(0,1fr))">'+list.map(([v,a,b])=>`<button data-f="${k}" data-v="${v}" aria-pressed="${String(fo[k])===String(v)}">${a}${b?'<small>'+b+'</small>':''}</button>`).join('')+'</div>';
+  card('<h2>Fleet battle</h2><p>The last fleet afloat wins.</p>'+seg('n',[2,3,4,5].map(n=>[n,n+'v'+n]))+seg('c',[['one','One ship','Crewmates sail the rest'],['all','Whole fleet','You order every ship']])+seg('l',[[0,'Easy'],[1,'Medium'],[2,'Hard']])+
+    '<button class="go" data-a="fgo">Battle the computer</button><button class="ghost" data-a="fpass">Share a screen</button><button class="ghost" data-a="menu">Back</button>');
+}
 let back=null;
 function rules(){
   back=mode==='demo'?menu:null;
@@ -483,7 +580,8 @@ function rules(){
   <li>Islands block ships and shots. Ramming costs both ships 2 hull, but a rammer hitting a ship that’s sitting still loses only 1.</li>
   <li>You can anchor or swing round on the spot, but not two turns running.</li>
   <li>Crates mend 2 hull. Barrels add 2 cannonballs to your next broadside.</li>
-  <li>From turn 10 a storm closes in. End a turn in it and you lose 1 hull.</li></ul>
+  <li>From turn 10 a storm closes in. End a turn in it and you lose 1 hull.</li>
+  <li>In a fleet, guns fire at the nearest enemy they can reach and never hit your own side. Friends who bump just stop.</li></ul>
   <button class="go" data-a="close">Got it</button>`);
 }
 
@@ -521,10 +619,11 @@ function tryGo(){
 const choose=k=>{sel=k;if(/^Pick|^Anchor/.test($('say').textContent))say('');hud()};
 cv.addEventListener('click',e=>{
   if(phase!=='plan')return;const b=cv.getBoundingClientRect(),h=hexAt(e.clientX-b.left,e.clientY-b.top);if(!h)return;
-  const me=G.ships[turnOf],foe=G.ships[1-turnOf],ms=moves(G,turnOf),at=m=>m.path[m.path.length-1];
+  const me=G.ships[cur],ms=moves(G,cur),there=G.ships.findIndex(p=>up(p)&&p.q===h[0]&&p.r===h[1]),at=m=>m.path[m.path.length-1];
   const m=ms.find(m=>!/^s/.test(m.k)&&at(m)[0]===h[0]&&at(m)[1]===h[1]);
-  if(foe.q===h[0]&&foe.r===h[1]&&(!m||!spy)){spy=!spy;return}
+  if(there>=0&&team(there)!==turnOf&&(!m||spy!==there)){spy=spy===there?null:there;return}
   if(m)return choose(m.k);
+  if(there!==cur&&own(turnOf).includes(there))return select(there);
   if(me.q===h[0]&&me.r===h[1]&&ms.some(m=>m.k==='stay'))choose('stay');
 });
 document.addEventListener('click',e=>{
@@ -533,21 +632,27 @@ document.addEventListener('click',e=>{
   if(d.g!==undefined&&phase==='plan'){g=+d.g;return hud()}
   if(d.ai){level=+d.ai;return begin('ai',seed(),['You',CAPS[level][0]])}
   if(b.id==='go')return give();
+  if(b.id==='auto')return give(true);
+  if(d.ship)return phase==='plan'&&select(+d.ship);
+  if(d.f){fo[d.f]=d.f==='c'?d.v:+d.v;store.set('f'+d.f,d.v);return fleetMenu()}
   if(b.id==='snd'){snd=!snd;store.set('sound',snd?'1':'0');return hud()}
   if(b.id==='help')return rules();
   if(b.id==='quit')return card('<h2>Leave the battle?</h2><button class="go" data-a="close">Keep fighting</button><button class="ghost" data-a="menu">Leave battle</button>');
   switch(d.a){
     case'rules':return rules();
     case'pass':return begin('pass',seed(),['White sails','Black sails']);
+    case'fleet':run++;return fleetMenu();
+    case'fgo':level=fo.l;return begin('ai',seed(),['You',CAPS[level][0]],0,fo.n,fo.c);
+    case'fpass':return begin('pass',seed(),['White sails','Black sails'],0,fo.n,fo.c);
     case'online':run++;return lob.menu();
     case'helm':close();return plan(turnOf);
-    case'again':return begin(mode,seed(),names);
+    case'again':return begin(mode,seed(),names,0,G.n,cmd);
     case'menu':return O?lob.leave():menu();
     case'close':if(back){const f=back;back=null;return f()}if(phase==='over'&&!O&&mode==='online')return menu();close();if(phase==='over')finish();else if(phase==='cover')cover(turnOf);
   }
 });
 addEventListener('keydown',e=>{
-  if(phase!=='plan'||!$('ov').hidden||e.target.tagName==='INPUT')return;const ms=moves(G,turnOf),k=ms.findIndex(m=>m.k===sel),n=ms.length;
+  if(phase!=='plan'||!$('ov').hidden||e.target.tagName==='INPUT')return;const ms=moves(G,cur),k=ms.findIndex(m=>m.k===sel),n=ms.length;
   if(e.key==='ArrowRight')choose(ms[(k+1)%n].k);else if(e.key==='ArrowLeft')choose(ms[(k<0?n:k)-1<0?n-1:(k<0?n:k)-1].k);
   else if(e.key==='Enter'&&e.target.tagName!=='BUTTON')give();else return;e.preventDefault();
 });
