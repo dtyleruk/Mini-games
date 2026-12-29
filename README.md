@@ -17,6 +17,7 @@ A collection of small browser games made with Claude. Each one is a single page 
 | Howzat!: cricket batting, swipe to hit the ball into the gaps | [`howzat/`](howzat/) |
 | Fleabag: put your fleas on an itchy dog, turn the tail, and take back any that jump | [`fleabag/`](fleabag/) |
 | Potting Shed: snooker with a pull-back cue, spin, and a ladder of fifteen opponents | [`potting-shed/`](potting-shed/) |
+| Flipping Burgers: grill, flip and serve burgers from a van before the queue loses patience | [`flipping-burgers/`](flipping-burgers/) |
 
 ## How it fits together
 
@@ -24,7 +25,7 @@ A collection of small browser games made with Claude. Each one is a single page 
 - Each game lives in its own folder as `index.html`, with a `thumb.jpg` for its card.
 - `back.js` adds the "← All games" link to the top of every game page, and notes when the game was opened for the home page's "Recently played" order. Each game loads it with `<script src="../back.js" defer></script>`. It also runs the folding "How to play" sections: wrap the instructions in `<details class="mg-fold" data-first><summary>How to play</summary>…</details>` and they are open on someone's first visit and folded after that.
 - `net.js` lets browsers play each other online with a four-letter room code, and `lobby.js` is the online menu and waiting room built on it (Claw Snatch, Redline Ladder, Bubble Drop, Vector Grand Prix, Slot Racer, Fleabag and Potting Shed use both). See below.
-- Every game saves to the browser under its own key prefix (`vgp-`, `bd-`, `redline-ladder-`, `st-`, `cs-`, `sr-`, `tt-`, `ss-`, `ge-`, `sm-`, `hz-`, `fb-`, `ps-`), so they don't overwrite each other.
+- Every game saves to the browser under its own key prefix (`vgp-`, `bd-`, `redline-ladder-`, `st-`, `cs-`, `sr-`, `tt-`, `ss-`, `ge-`, `sm-`, `hz-`, `fb-`, `ps-`, `bg-`), so they don't overwrite each other.
 
 ## Slot Racer's track builder
 
