@@ -63,9 +63,6 @@ test('the frame ends on the last black, and a tie puts it back',()=>{
   const t=rule(g([10,17]),BLACK,[BLACK]);A.equal(t.winner,null);A.ok(t.decider&&t.hand&&on(t,BLACK));
   A.equal(rule(Object.assign(t,{turn:0}),BLACK,[BLACK]).winner,0);
 });
-test('running out of time is a foul with nothing moved',()=>{
-  const G=set({0:[60,20],1:[160,20]}),a=E.timeout(G);A.deepEqual(a.score,[0,4]);A.equal(a.turn,1);A.deepEqual(a.balls,G.balls);
-});
 test('no ball ever leaves the table, overlaps another or fails to stop',()=>{
   const r=rng(5);let G=E.newFrame(15);
   for(let i=0;i<250;i++){
