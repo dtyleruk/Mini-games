@@ -97,3 +97,13 @@ test('every computer level finishes frames, and better ones win',()=>{
   }
   A.ok(wins[1]>=6,wins.join());
 });
+test('the power guide shows where the balls really stop',()=>{
+  const G=set({0:[60,30],1:[90,31]},{gone:E.COLS});let n=0,last=0;
+  for(let v=20;v<330;v+=10)for(const sy of [-.5,0,.5]){
+    const shot={a:0,v,sx:0,sy},g=E.reach(G.balls,shot),S=E.Sim(G.balls,shot).run();
+    if(g.short){A.equal(S.first,null);A.ok(Math.hypot(g.short.x-S.b[0].x,g.short.y-S.b[0].y)<.01);continue}
+    if(!sy){A.ok(g.obj.run>last);last=g.obj.run}
+    for(const [o,i] of [[g.cue,0],[g.obj,1]])if(o.free){n++;A.ok(Math.hypot(o.x-S.b[i].x,o.y-S.b[i].y)<.01)}
+  }
+  A.ok(n>10);A.ok(E.reach(G.balls,{a:0,v:20,sx:0,sy:0}).short);
+});

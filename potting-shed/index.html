@@ -181,7 +181,7 @@ function Sim(balls,shot){
         const out=-vn*CUSH,slip=vt-p.w,give=clamp(-slip*2/7,.22*vn,-.22*vn);   // the cloth grips the ball: side turns into angle
         const nt=vt+give;p.w=(p.w-give*2.5)*.7;
         p.vx=nx*out+tx*nt;p.vy=ny*out+ty*nt;p.ux=nx*out*.5+tx*nt;p.uy=ny*out*.5+ty*nt;
-        S.cush++;S.hits.push(['c',-vn]);
+        S.cush++;S.hits.push(['c',-vn,A]);
       }else{
         const q=b[B],l=hyp(q.x-p.x,q.y-p.y)||1,nx=(q.x-p.x)/l,ny=(q.y-p.y)/l,k=((p.vx-q.vx)*nx+(p.vy-q.vy)*ny)*(1+BALL)/2;
         p.vx-=k*nx;p.vy-=k*ny;q.vx+=k*nx;q.vy+=k*ny;p.m=q.m=true;
@@ -214,6 +214,23 @@ function trace(balls,a,skip=0){
   if(hit!==null){const o=balls[hit],nx=(o.x-g.x)/(2*R),ny=(o.y-g.y)/(2*R),n=dx*nx+dy*ny;
     g.ox=nx;g.oy=ny;g.full=n;g.cx=dx-n*nx;g.cy=dy-n*ny}
   return g;
+}
+
+// How far a shot carries, as if only the cue ball and the ball it hits were on the table. short: where the cue ball dies if it
+// never gets there. cue and obj: how far each runs after that contact (run), and where it stops (x, y) if no cushion or
+// pocket comes first.
+function reach(balls,shot){
+  const hit=trace(balls,shot.a).hit,S=Sim(hit===null?[balls[0]]:[balls[0],balls[hit]],shot),out={hit,short:null,cue:null,obj:null};
+  let going=false;const T=S.b.map(o=>({run:0,free:true,x:o.x,y:o.y}));
+  for(let more=true;more;){
+    more=S.step();
+    if(going)S.b.forEach((o,i)=>{T[i].run+=hyp(o.x-T[i].x,o.y-T[i].y)});
+    for(const h of S.hits)if(h[0]!=='b'&&(going||h[0]==='p'))T[h[2]].free=false;
+    S.b.forEach((o,i)=>{T[i].x=o.x;T[i].y=o.y});
+    if(S.first!==null||S.cush)going=true;
+  }
+  if(!going)out.short={x:T[0].x,y:T[0].y};else{out.cue=T[0];out.obj=T[1]||null}
+  return out;
 }
 
 // ---- Rules. G is plain data, so it can be sent to another browser as it is.
@@ -395,7 +412,7 @@ function* plan(G,lv,rnd){
 function wobble(shot,lv,rnd){const L=LEVELS[lv];return Object.assign({},shot,{a:shot.a+gauss(rnd)*L.sigma,v:clamp(shot.v*(1+gauss(rnd)*L.pow),15,330)})}
 function choose(G,lv,rnd){const g=plan(G,lv,rnd);let r;do r=g.next();while(!r.done);return wobble(r.value,lv,rnd)}
 
-return {W,H,R,DT,BX,DR,CJ,CA,MJ,MB,SPOT,COLS,POCKETS,JAWS,LEVELS,val,isRed,name,Sim,trace,newFrame,redsLeft,lowest,ballsOn,needsNom,left,canPlace,inD,snookered,judge,play,timeout,plan,wobble,choose,clamp,copy,respot};
+return {W,H,R,DT,BX,DR,CJ,CA,MJ,MB,SPOT,COLS,POCKETS,JAWS,LEVELS,val,isRed,name,Sim,trace,reach,newFrame,redsLeft,lowest,ballsOn,needsNom,left,canPlace,inD,snookered,judge,play,timeout,plan,wobble,choose,clamp,copy,respot};
 })();
 if(typeof module!=='undefined')module.exports=Engine;
 </script>
@@ -509,7 +526,7 @@ const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 function card(h){$('card').innerHTML=h;$('cover').hidden=false;$('card').scrollTop=0;open=true;drag=null;if(mine()){view.pow=0;power()}}
 function hide(){$('cover').hidden=true;open=false}
 const HOW=`<ul class="how"><li><b>Aim:</b> drag round the cue ball, or tap where you want it to go. The strip on the right makes tiny changes.</li>
-<li><b>Shoot:</b> pull the cue down on the left, then let go. Slide it back up to cancel.</li>
+<li><b>Shoot:</b> pull the cue down on the left, then let go. Slide it back up to cancel. As you pull, the lines grow with the power, and a band shows where each ball will stop: yellow for the ball you hit, white for the cue ball. No band means it reaches a cushion or a pocket.</li>
 <li><b>Spin:</b> tap the white ball at the top right. Top makes the cue ball run on, bottom brings it back, and the sides change how it leaves a cushion.</li>
 <li>Pot a <b>red</b> (1), then any <b>colour</b>, then a red, and so on. Colours come back until the reds are gone. Then clear them in order: yellow 2, green 3, brown 4, blue 5, pink 6, black 7.</li>
 <li>The colour you aim at is the one you are going for. To choose a different one, for a shot off a cushion, tap the panel at the top.</li>
@@ -762,6 +779,22 @@ function ball(i,x,y,k=1,al=1){
 }
 let demoB=null;const demo=()=>{demoB=E.newFrame(15).balls;demoB[0]={x:36,y:57,on:true}};
 function line(x,y,x2,y2,c,w=1.6){cx.strokeStyle=c;cx.lineWidth=w;cx.beginPath();cx.moveTo(...toScreen(x,y));cx.lineTo(...toScreen(x2,y2));cx.stroke()}
+// While the cue is pulled back, how far the shot in hand would carry. Worked out again only when something changes.
+let rk='',rv=null;
+function reachNow(){
+  if(!mine()||view.pow<.02)return null;
+  const c=G.balls[0],k=[G.n,c.x,c.y,view.a,view.pow,view.sx,view.sy].join();
+  if(k!==rk){rk=k;rv=E.reach(G.balls,{a:view.a,v:speed(view.pow),sx:view.sx*.8*myCue().spin,sy:view.sy*myCue().spin})}
+  return rv;
+}
+// A soft arc where a ball will come to rest: it shows how far, and only roughly which way.
+function stopArc(from,to,c){
+  const d=Math.hypot(to.x-from.x,to.y-from.y);if(d<R)return;
+  const a=Math.atan2(to.y-from.y,to.x-from.x),w=Math.min(.6,11/d);
+  cx.save();tableT(cx);cx.beginPath();cx.rect(0,0,W,H);cx.clip();cx.lineCap='round';cx.strokeStyle=c;
+  cx.globalAlpha=.25;cx.lineWidth=2*R;cx.beginPath();cx.arc(from.x,from.y,d,a-w,a+w);cx.stroke();
+  cx.globalAlpha=.95;cx.lineWidth=.6;cx.beginPath();cx.arc(from.x,from.y,d,a-w,a+w);cx.stroke();cx.restore();
+}
 function draw(now){
   cx.setTransform(1,0,0,1,0,0);cx.drawImage(bg,0,0);cx.setTransform(DPR,0,0,DPR,0,0);
   const bs=sim?sim.b:G?G.balls:demoB;if(!bs)return;const rs=R*T.s,aiming=G&&/^(aim|ai|wait|strike)$/.test(st);
@@ -769,12 +802,20 @@ function draw(now){
   cx.fillStyle='#0005';bs.forEach((o,i)=>{if(!o.on)return;const [X,Y]=toScreen(o.x,o.y);cx.beginPath();cx.ellipse(X+rs*.22,Y+rs*.32,rs*1.02,rs*.98,0,0,7);cx.fill()});
   for(const d of drops){const p=POCKETS[d.k],u=Math.min(1,d.t/.22);ball(d.i,d.x+(p.x-d.x)*u,d.y+(p.y-d.y)*u,1-.3*u,d.t>.22?1-(d.t-.22)/.12:1)}
   if(aiming&&st!=='strike'){
-    const c=bs[0],g=E.trace(bs,view.a),me=mine(),ok=!me||legal(g.hit),L=myCue().line,dx=Math.cos(view.a),dy=Math.sin(view.a);
+    const c=bs[0],g=E.trace(bs,view.a),me=mine(),ok=!me||legal(g.hit),L=myCue().line,dx=Math.cos(view.a),dy=Math.sin(view.a),far=reachNow();
+    // the lines past the contact grow with the power, and never run further than the ball will
+    const grow=(q,b)=>b?Math.min(b.run,L*(.2+b.run/130)):q;
+    if(far&&far.short){   // too soft to get there
+      const p=far.short,[X,Y]=toScreen(p.x,p.y);line(c.x+dx*R,c.y+dy*R,p.x,p.y,'#ffffffd0');cx.setLineDash([3,6]);line(p.x,p.y,g.x,g.y,'#ffffff60');cx.setLineDash([]);
+      cx.fillStyle='#ffffff50';cx.strokeStyle='#fff';cx.beginPath();cx.arc(X,Y,rs-.8,0,7);cx.fill();cx.stroke();
+    }else{
+    if(far){if(far.obj&&far.obj.free&&ok)stopArc(bs[g.hit],far.obj,'#ffd65c');if(far.cue.free&&(ok||g.hit===null))stopArc(g,far.cue,'#ffffff')}
     line(c.x+dx*R,c.y+dy*R,g.x-dx*R*(g.t>2*R?1:0),g.y-dy*R*(g.t>2*R?1:0),'#ffffffd0');
     const [X,Y]=toScreen(g.x,g.y);cx.strokeStyle=ok||g.hit===null?'#fff':'#ff5a4d';cx.lineWidth=1.6;cx.beginPath();cx.arc(X,Y,rs-.8,0,7);cx.stroke();
     if(g.hit!==null){
-      if(ok){const o=bs[g.hit],q=L*(.35+.65*g.full);line(o.x+g.ox*R,o.y+g.oy*R,o.x+g.ox*(R+q),o.y+g.oy*(R+q),'#ffffffd0');const z=Math.hypot(g.cx,g.cy);if(z>.02)line(g.x+g.cx/z*R,g.y+g.cy/z*R,g.x+g.cx/z*R+g.cx*L*.8,g.y+g.cy/z*R+g.cy*L*.8,'#ffffff80')}
+      if(ok){const o=bs[g.hit],q=grow(L*(.35+.65*g.full),far&&far.obj);line(o.x+g.ox*R,o.y+g.oy*R,o.x+g.ox*(R+q),o.y+g.oy*(R+q),'#ffffffd0');const z=Math.hypot(g.cx,g.cy);if(z>.02){const u=R+grow(z*L*.8,far&&far.cue);line(g.x+g.cx/z*R,g.y+g.cy/z*R,g.x+g.cx/z*u,g.y+g.cy/z*u,'#ffffff80')}}
       else{const k=rs*.62;cx.beginPath();cx.moveTo(X-k,Y-k);cx.lineTo(X+k,Y+k);cx.stroke()}
+    }
     }
     const n=me?nomNow():goal?goal.n:null;if(n){const [A,B]=toScreen(bs[n].x,bs[n].y);cx.strokeStyle='#ffe07a';cx.lineWidth=2;cx.beginPath();cx.arc(A,B,rs+3+Math.sin(now/220),0,7);cx.stroke()}
   }
