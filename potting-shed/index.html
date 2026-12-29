@@ -42,6 +42,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 #wheel{flex:1;min-height:60px;border-radius:14px;border:2px solid var(--panel2);touch-action:none;cursor:ns-resize;background:linear-gradient(#0b0f1cee,#0b0f1c00 35% 65%,#0b0f1cee),repeating-linear-gradient(#5b688f 0 2px,#2a3350 2px 10px);background-position:0 0,0 var(--w,0px)}
 .ic{width:46px;height:44px;border-radius:12px;background:var(--panel);font-weight:700;font-size:16px;padding:0}
 .off #pow,.off #spin,.off #wheel{opacity:.4}
+#back{position:absolute;transform:translate(-50%,-50%);z-index:3;min-height:44px;padding:4px 18px;border-radius:99px;background:var(--gold);color:#2a1d00;font-weight:700;white-space:nowrap;box-shadow:0 2px 8px #0008}#back[hidden]{display:none}
 #toast{position:absolute;left:50%;top:36%;transform:translate(-50%,-50%);background:#0b0f1ce8;border-radius:14px;padding:10px 22px;text-align:center;font-weight:700;font-size:26px;line-height:1.15;pointer-events:none;transition:opacity .25s;opacity:0;max-width:80%;z-index:4}
 #toast.show{opacity:1}#toast small{display:block;font-size:18px;font-weight:500;color:var(--muted)}#toast.bad{color:#ff9d92}
 .cover{position:fixed;inset:calc(32px + env(safe-area-inset-top,0px)) 0 0;background:#0a0e1acc;display:flex;align-items:center;justify-content:center;padding:14px;z-index:1010}
@@ -91,6 +92,7 @@ ul.how{margin:0 0 8px;padding-left:20px;color:var(--muted);display:grid;gap:5px}
   <div id="tbl"></div>
   <div id="right"><button id="spin" aria-label="Spin"><i></i></button><div id="wheel" aria-label="Fine aim"></div><button class="ic" id="chat" hidden>Say</button><button class="ic" id="menuB">Menu</button></div>
 </div>
+<button id="back" hidden></button>
 <div id="toast" role="status"></div>
 </div>
 <div class="cover" id="cover"><div class="card" id="card"></div></div>
@@ -295,11 +297,14 @@ function foul(G,pts,why){
   G.phase=redsLeft(G)?'red':'clear';G.free=false;
   if(lastBlack&&!G.solo)return finish(G,G.n);
   if(!G.hand&&snookered(G))G.free=true;
+  G.putIn=!G.solo;
 }
+// After a foul, the other player can make whoever fouled play again from where the balls are, with no free ball.
+function putBack(G0){const G=copy(G0);G.n++;G.last={who:G.turn,back:true,foul:false,pts:0,potted:[]};G.turn=1-G.turn;G.free=G.putIn=false;return G}
 // The state after a shot: end is where the balls stopped, S what happened on the way.
 function judge(G0,shot,S){
   const G=copy(G0),was=G.balls,b=G.balls=S.b.map(o=>({x:o.x,y:o.y,on:o.on})),nom=shot.nom,pots=S.potted.filter(i=>i),inOff=S.potted.includes(0);
-  G.n++;G.hand=false;
+  G.n++;G.hand=G.putIn=false;
   const phase=G.phase,low=COLS.find(c=>was[c].on),base=phase==='red'?1:phase==='clear'?val(low):val(nom);
   const free=G.free&&nom&&needsNom(G0,nom)?nom:null,okFirst=i=>phase==='colour'?i===nom:free?i===free:phase==='red'?isRed(i):i===low;
   const okPot=i=>phase==='colour'?i===nom:i===free||(phase==='red'?isRed(i):i===low);
@@ -415,10 +420,12 @@ function* plan(G,lv,rnd){
   }
   return safe||top||mk(spotsC[0],rnd()*6.28,120,on[0]);
 }
+// Would the computer rather you played again? Only good players think of it, and only when there is nothing on for them.
+const wantsBack=(G,lv)=>lv>=1.7&&!G.free&&!G.hand&&best(G,levelOf(lv).sigma)<.2&&best(G,.01)<.3;
 function wobble(shot,lv,rnd){const L=levelOf(lv);return Object.assign({},shot,{a:shot.a+gauss(rnd)*L.sigma,v:clamp(shot.v*(1+gauss(rnd)*L.pow),15,330)})}
 function choose(G,lv,rnd){const g=plan(G,lv,rnd);let r;do r=g.next();while(!r.done);return wobble(r.value,lv,rnd)}
 
-return {W,H,R,DT,BX,DR,CJ,CA,MJ,MB,SPOT,COLS,POCKETS,JAWS,LEVELS,val,isRed,name,Sim,trace,reach,newFrame,redsLeft,lowest,ballsOn,needsNom,left,canPlace,inD,snookered,judge,play,plan,wobble,choose,clamp,copy,respot};
+return {W,H,R,DT,BX,DR,CJ,CA,MJ,MB,SPOT,COLS,POCKETS,JAWS,LEVELS,val,isRed,name,Sim,trace,reach,newFrame,redsLeft,lowest,ballsOn,needsNom,left,canPlace,inD,snookered,judge,play,putBack,wantsBack,plan,wobble,choose,clamp,copy,respot};
 })();
 if(typeof module!=='undefined')module.exports=Engine;
 </script>
@@ -487,10 +494,18 @@ function begin(){
   if(human(G.turn)){st='aim';aimNearest()}
   else if(M.kind==='hall'){
     const d=G.score[0]-G.score[1];if(!G.decider&&d>E.left(G)+18&&E.redsLeft(G)<2){say(1,'I’ll leave it there');return later(()=>concede(1),1100)}
+    if(G.putIn&&E.wantsBack(G,M.lv)){st='pause';hud();return later(sendBack,900)}
     st='ai';ai={g:E.plan(G,M.lv,Math.random),t:0,phase:'think'};
   }else st='wait';
   hud();pump();
 }
+// Make whoever just fouled play again.
+function sendBack(){
+  if(!G||!G.putIn||G.winner!==null)return;
+  const by=name(G.turn),who=name(1-G.turn);drag=null;G=E.putBack(G);keep(G);st='pause';view.pow=0;
+  toast(by==='You'?`You put ${who} back in`:`${by} puts ${who==='You'?'you':who} back in`);hud();later(()=>begin(),1100);
+}
+$('back').onclick=()=>{if(!mine()||open||!G.putIn)return;if(M.kind==='online')lob.send({t:'back'});sendBack()};
 function aimNearest(){
   const c=G.balls[0],on=E.ballsOn(G);let b=null,m=1e9;
   for(const i of on){const o=G.balls[i],d=Math.hypot(o.x-c.x,o.y-c.y),a0=Math.atan2(o.y-c.y,o.x-c.x);
@@ -571,6 +586,7 @@ const HOW=`<ul class="how"><li><b>Aim:</b> drag round the cue ball, or tap where
 <li>The colour you aim at is the one you are going for. To choose a different one, for a shot off a cushion, tap the panel at the top.</li>
 <li><b>Fouls</b> give the other player 4 to 7 points: missing, hitting the wrong ball first, or potting the cue ball or the wrong ball.</li>
 <li>If a foul leaves you snookered you get a <b>free ball</b>: any ball counts as the one you need.</li>
+<li>After a foul you can <b>put your opponent back in</b>, so they play again from where the balls are. Or just take your shot. From the Riverside Snooker Hall on, opponents will do it to you too.</li>
 <li><b>Keyboard:</b> left and right to aim (with Shift for tiny changes), up and down for power, Space to shoot.</li></ul>`;
 const redsSeg=()=>`<div class="seg" role="group" aria-label="Number of reds">${[6,10,15].map(n=>`<button data-reds="${n}" aria-pressed="${n===reds}">${n} reds</button>`).join('')}</div>`;
 let again=null;
@@ -653,6 +669,9 @@ function hud(){
     p.querySelector('.nm div').textContent=name(i);p.querySelector('b').textContent=G.score[i];
     const s=p.querySelector('.av span');s.textContent=(name(i)||' ')[0];s.style.setProperty('--c',side(i)?'#b4513f':'#3d73c9');
   }
+  // the button sits on the edge of the table, clear of the pockets
+  const bk=$('back');bk.hidden=!(mine()&&G.putIn);
+  if(!bk.hidden){bk.textContent=`Put ${name(1-G.turn)} back in`;const [x,y]=T.up?toScreen(0,50):toScreen(150,H),a=$('app');bk.style.left=x+'px';bk.style.top=Math.min(y+(EDGE+RAIL)*T.s*.6,a.clientHeight-26)+'px'}
   const n=mine()?nomNow():lock,on=G.phase==='colour'?(n?[n,cap(E.name(n))]:[null,'Colour']):G.free?(n?[n,'Free ball']:[null,'Free ball']):G.phase==='red'?[1,'Red']:[E.lowest(G),cap(E.name(E.lowest(G)||21))];
   const h=(on[0]?dot(on[0]):'')+on[1];if($('on').innerHTML!==h)$('on').innerHTML=h;
   $('sub').textContent=G.brk?`Break ${G.brk}`:`${E.left(G)} left`;
@@ -735,7 +754,7 @@ const lob=MGLobby.create({
     if(m.t==='aim'){if(st==='wait')goal=m}
     else if(m.t==='say'){if(SAYS[m.k])say(1-M.me,SAYS[m.k])}
     else if(m.t==='quit')concede(1-M.me);
-    else if(m.t==='shot'){Q.push(m);pump()}
+    else if(m.t==='shot'||m.t==='back'){Q.push(m);pump()}
   },
   onReady:()=>{if(M&&st==='over'&&open)result()},
   onEnd:()=>{gid++;st='menu'},onBack:()=>menu(),
@@ -744,7 +763,7 @@ function host(){lob.begin();const who=O.players.map(p=>p.name),cs=O.players.map(
 function online(g,me,who,cs){start({kind:'online',me,names:who.map((n,i)=>i===me?'You':n),cues:cs},g)}
 function pump(){
   if(st!=='wait'||!Q.length)return;const m=Q.shift();goal=null;
-  strike(m.shot,m.after,m.p);
+  if(m.t==='back')sendBack();else strike(m.shot,m.after,m.p);
 }
 
 // ---- sound
@@ -778,7 +797,7 @@ function layout(){
   T.up=s2>s1;T.s=Math.max(s1,s2);const w=(T.up?H:W)*T.s,h=(T.up?W:H)*T.s;T.ox=r.left-a.left+(r.width-w)/2;T.oy=r.top-a.top+(r.height-h)/2;
   sprites={};paintTable();
 }
-new ResizeObserver(layout).observe($('app'));
+new ResizeObserver(()=>{layout();hud()}).observe($('app'));
 const mix=(c,k)=>{const n=parseInt(c.slice(1),16),f=v=>Math.round(k<0?v*(1+k):v+(255-v)*k);return`rgb(${f(n>>16)},${f(n>>8&255)},${f(n&255)})`};
 const tableT=c=>T.up?c.setTransform(0,-T.s*DPR,T.s*DPR,0,T.ox*DPR,(T.oy+W*T.s)*DPR):c.setTransform(T.s*DPR,0,0,T.s*DPR,T.ox*DPR,T.oy*DPR);
 function paintTable(){

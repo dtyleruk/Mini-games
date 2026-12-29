@@ -63,6 +63,20 @@ test('the frame ends on the last black, and a tie puts it back',()=>{
   const t=rule(g([10,17]),BLACK,[BLACK]);A.equal(t.winner,null);A.ok(t.decider&&t.hand&&on(t,BLACK));
   A.equal(rule(Object.assign(t,{turn:0}),BLACK,[BLACK]).winner,0);
 });
+test('after a foul the other player can be put back in, without a free ball',()=>{
+  let G=set({0:[60,50],1:[140,50]});G.balls[BLUE]={x:70,y:50,on:true};G=rule(G,null,[]);A.ok(G.putIn&&G.free);A.equal(G.turn,1);
+  const b=E.putBack(G);A.equal(b.turn,0);A.ok(!b.free&&!b.putIn);A.deepEqual(b.score,G.score);A.deepEqual(b.balls,G.balls);A.equal(b.phase,'red');
+  const in1=rule(set({0:[60,20],1:[160,20]}),1,[0]);A.ok(E.putBack(in1).hand,'still in hand after an in-off');
+  A.ok(!rule(G,1,[]).putIn,'gone once they play');
+  A.ok(!rule(set({0:[60,20],1:[160,20]}),1,[]).putIn,'only after a foul');
+  A.ok(!rule(set({0:[60,20],1:[160,20]},{g:{solo:true}}),null,[]).putIn);
+  A.ok(!rule(set({0:[60,20]},{gone:[Y,GR,BR,BLUE,PINK],g:{phase:'clear',score:[30,10]}}),null,[]).putIn,'not when the frame is over');
+});
+test('the computer puts you back in only when it has nothing on, and weaker ones never do',()=>{
+  const easy=set({0:[150,50],1:[185,15]},{g:{putIn:true}}),hard=set({0:[20,3],1:[100,97.5]},{g:{putIn:true}});
+  A.ok(!E.wantsBack(easy,4));A.ok(E.wantsBack(hard,4));A.ok(!E.wantsBack(hard,1.4));
+  A.ok(!E.wantsBack(Object.assign(hard,{free:true}),4));
+});
 test('no ball ever leaves the table, overlaps another or fails to stop',()=>{
   const r=rng(5);let G=E.newFrame(15);
   for(let i=0;i<250;i++){
