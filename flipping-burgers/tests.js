@@ -12,9 +12,10 @@ function move(G){
   for(const {m,i} of hot)if(E.tapDoes(G,m)!=='take')return E.tapGrill(G,i);
   // Finish the most urgent order that some board could still become.
   for(const {c} of cust){
-    const b=G.boards.findIndex(b=>b.p.length<=c.o.p&&(b.p.length||hot.length)&&b.t.every(t=>c.o.t.includes(t)));if(b<0)continue;
+    const b=G.boards.findIndex(b=>!b.bun&&b.p.length<=c.o.p&&(b.p.length||hot.length)&&b.t.every(t=>c.o.t.includes(t)));if(b<0)continue;
     if(G.sel!==b)return E.select(G,b);
     if(G.boards[b].p.length<c.o.p){if(hot.length)return E.tapGrill(G,hot[0].i);continue}
+    if(b>=0&&c.o.t.every(t=>G.boards[b].t.includes(t)))return E.bunUp(G);
     return E.topping(G,c.o.t.find(t=>!G.boards[b].t.includes(t)));
   }
   const need=cust.reduce((s,x)=>s+x.c.o.p,0),have=G.grill.filter(Boolean).length+G.boards.reduce((s,b)=>s+b.p.length,0);
@@ -22,7 +23,7 @@ function move(G){
 }
 function play(day,seed,pace){const G=E.newGame(day,rng(seed));let t=0;while(!G.over&&G.time<3000){E.tick(G,.05);if((t+=.05)>=pace){t=0;move(G)}G.ev.length=0}return G}
 
-test('a patty cooks, flips, and goes in the bun on three taps',()=>{
+test('a patty cooks, flips, and goes on the board on three taps',()=>{
   const G=E.newGame(0,rng(1)),c=G.d.cook;E.addPatty(G);run(G,c+.1);A.equal(E.tapGrill(G,0),'flip');run(G,c+.1);A.equal(E.tapGrill(G,0),'take');A.deepEqual(G.boards[0].p,[true]);A.equal(G.grill[0],null);
 });
 test('flipping too soon only costs time',()=>{
@@ -34,16 +35,24 @@ test('a forgotten patty burns, can only be binned, and costs 50p',()=>{
 });
 test('only an exact match can be served',()=>{
   const G=E.newGame(5,rng(2));G.slots[0]={id:0,o:{p:2,t:['cheese']},wait:40,left:20};
-  const b=G.boards[0];b.p=[true];b.t=['cheese'];A.ok(!E.serve(G,0));b.p=[true,false];b.t=['cheese','lettuce'];A.ok(!E.serve(G,0));
+  const b=G.boards[0];b.bun=true;b.p=[true];b.t=['cheese'];A.ok(!E.serve(G,0));b.p=[true,false];b.t=['cheese','lettuce'];A.ok(!E.serve(G,0));
   E.topping(G,'lettuce');A.ok(E.serve(G,0));A.equal(G.cash,550+100+50);A.equal(G.boards[0].p.length,0);A.equal(G.slots[0],null);
 });
-test('a burger on any board can be served',()=>{
-  const G=E.newGame(0,rng(2));G.slots[1]={id:0,o:{p:1,t:[]},wait:40,left:40};G.boards[2].p=[false];A.ok(E.serve(G,1));A.equal(G.cash,500);
+test('a burger on any board can be served, once it has a bun',()=>{
+  const G=E.newGame(0,rng(2));G.slots[1]={id:0,o:{p:1,t:[]},wait:40,left:40};G.boards[2].p=[false];A.ok(!E.serve(G,1));A.ok(G.ev.at(-1).bun);E.bunUp(G,2);A.ok(!E.serve(G,1,0));A.ok(E.serve(G,1,2));A.ok(!G.boards[2].bun);A.equal(G.cash,500);
 });
-test('a full bun sends the patty to an empty one, and it stays on the grill if there is none',()=>{
+test('a full board sends a tapped patty to an empty one, and it stays on the grill if there is none',()=>{
   const G=E.newGame(0,rng(1)),ripe=()=>({s:[6,6],down:0});
   for(let b=0;b<3;b++){G.grill[0]=ripe();E.tapGrill(G,0);A.equal(G.boards[b].p.length,1)}
   G.grill[0]=ripe();A.equal(E.tapGrill(G,0),null);A.ok(G.grill[0]);
+});
+test('a dragged patty comes off the grill only when both sides are cooked, onto the board it is dropped on',()=>{
+  const G=E.newGame(0,rng(1));E.addPatty(G,2);A.ok(G.grill[2]);run(G,G.d.cook+.1);A.ok(!E.dragPatty(G,2,1));A.ok(G.grill[2]);
+  E.tapGrill(G,2);run(G,G.d.cook+.1);G.boards[0].p=[true];A.ok(!E.dragPatty(G,2,0));A.ok(E.dragPatty(G,2,1));A.equal(G.boards[1].p.length,1);A.equal(G.grill[2],null);
+});
+test('a second tap takes a bun or topping off, but a second drag does not',()=>{
+  const G=E.newGame(1,rng(1));E.bunUp(G);E.bunUp(G);A.ok(!G.boards[0].bun);E.bunUp(G,1);E.bunUp(G,1);A.ok(G.boards[1].bun);
+  E.topping(G,'cheese',2);E.topping(G,'cheese',2);A.deepEqual(G.boards[2].t,['cheese']);E.topping(G,'cheese');A.deepEqual(G.boards[2].t,[]);
 });
 test('doing nothing earns nothing and every customer leaves',()=>{
   for(let d=0;d<E.DAYS.length;d++){const G=play(d,d,Infinity);A.ok(G.over);A.equal(G.lost,G.d.n);A.equal(E.stars(G),0)}

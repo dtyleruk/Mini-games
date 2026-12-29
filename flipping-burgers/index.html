@@ -66,8 +66,8 @@ h1,h2{font:400 28px/1.05 'Titan One',Nunito,sans-serif;margin:0}
 #msg:empty{display:none}
 
 /* counter with three boards */
-#boards{background:linear-gradient(#f3f6f7,#bcc8cd);border-top:5px solid #fff;border-bottom:5px solid #8b9ba1;padding:7px 12px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;justify-content:center}
-.bd{position:relative;height:100%}
+#boards{background:linear-gradient(#f3f6f7,#bcc8cd);border-top:5px solid #fff;border-bottom:5px solid #8b9ba1;padding:7px 12px;display:grid;grid-template:minmax(0,1fr)/repeat(3,minmax(0,1fr));gap:10px}
+.bd{position:relative;height:100%;min-height:0}
 .board{width:100%;height:100%;background:#c98f52;border-radius:12px;box-shadow:inset 0 -6px 0 #a36d37,inset 0 0 0 2px #a36d37;padding:4px 6px 9px;display:block}
 .board svg{width:100%;height:100%}
 .bd.on .board{box-shadow:inset 0 -6px 0 #a36d37,0 0 0 4px var(--must),0 0 0 7px var(--ink)}
@@ -83,12 +83,16 @@ h1,h2{font:400 28px/1.05 'Titan One',Nunito,sans-serif;margin:0}
 #tops button{flex:1 1 0;max-width:150px;height:62px;border-radius:10px;background:linear-gradient(#5a686e,#39454a);border:3px solid var(--steel);color:#fff;font-size:13px;line-height:1.1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:4px}
 #tops svg{height:32px;width:100%}
 #tops button[aria-pressed=true]{border-color:var(--must);background:linear-gradient(#7d6a2c,#5c4b17)}
-#tops button:active,#tray:active{transform:translateY(2px)}
+#tops button:active,#tray:active,#buns:active{transform:translateY(2px)}
 
 /* grill */
-#cook{display:grid;grid-template-columns:minmax(84px,.42fr) minmax(0,1fr);gap:10px;padding:10px 12px 12px}
-#tray{background:var(--red);border-radius:14px;box-shadow:inset 0 -7px 0 var(--redd);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6px 4px 12px;line-height:1.1;font-size:15px;text-align:center}
-#tray svg{flex:0 1 110px;min-height:0;width:100%}
+#cook{display:grid;grid-template:minmax(0,1fr)/minmax(84px,.42fr) minmax(0,1fr);gap:10px;padding:10px 12px 12px}
+#store,#store>*,#grill,.sp{min-height:0}
+#store{display:grid;grid-template-rows:repeat(2,minmax(0,1fr));gap:10px}
+#buns{background:#fff3d6;border-radius:14px;box-shadow:inset 0 -7px 0 #d9bf8c;color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:6px 4px 11px;line-height:1.1;font-size:15px}
+#buns svg{flex:0 1 70px;min-height:0;width:100%}
+#tray{background:var(--red);border-radius:14px;box-shadow:inset 0 -7px 0 var(--redd);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px 4px 11px;line-height:1.1;font-size:15px;text-align:center}
+#tray svg{flex:0 1 84px;min-height:0;width:100%}
 .hint{animation:hint 1s infinite}
 @keyframes hint{50%{outline:5px solid var(--must);outline-offset:2px}}
 #grill{border-radius:14px;border:5px solid #6d777b;background:repeating-linear-gradient(90deg,#3d4245 0 7px,#1b1d1f 7px 16px);display:grid;grid-template:repeat(2,minmax(0,1fr))/repeat(var(--cols,2),minmax(0,1fr));padding:2px;overflow:hidden}
@@ -102,6 +106,16 @@ h1,h2{font:400 28px/1.05 'Titan One',Nunito,sans-serif;margin:0}
 .smk{animation:smk 1.3s infinite ease-out;opacity:0}
 .smk:nth-child(2){animation-delay:.45s}.smk:nth-child(3){animation-delay:.9s}
 @keyframes smk{0%{transform:translateY(0);opacity:.65}to{transform:translateY(-34px);opacity:0}}
+
+/* dragging */
+#tray,#buns,#tops button,.sp,.board{touch-action:none}
+.ghost{position:fixed;left:0;top:0;z-index:15;pointer-events:none;width:96px;height:80px;margin:-40px 0 0 -48px;filter:drop-shadow(0 7px 0 #0004)}
+.ghost.touch{margin-top:-62px}
+.ghost svg{width:100%;height:100%;overflow:visible}
+.lift .meat,.board.lift svg{opacity:.25}
+.over .board{outline:5px solid #46c25d;outline-offset:3px}
+.over .bub{border-color:#1d7a37;box-shadow:0 0 0 4px #fff}
+#grill.over{border-color:#46c25d}
 
 /* covers */
 .cover{position:fixed;inset:0;z-index:20;background:#0b4850e0;display:flex;padding:44px 14px 14px;overflow:auto}
@@ -151,17 +165,17 @@ h1,h2{font:400 28px/1.05 'Titan One',Nunito,sans-serif;margin:0}
   </div>
   <div id="boards"></div>
   <div id="tops"></div>
-  <div id="cook"><button id="tray" aria-label="Put a patty on the grill"></button><div id="grill"></div></div>
+  <div id="cook"><div id="store"><button id="buns" aria-label="Put a bun on the chosen board"></button><button id="tray" aria-label="Put a patty on the grill"></button></div><div id="grill"></div></div>
 </div>
 
 <div class="cover" id="menu"><div class="card">
   <div class="top"><span id="logo" style="flex:0 0 34%"></span><div><h2>Flipping Burgers</h2><p>Cook, flip and serve before the queue loses patience.</p></div></div>
   <details class="mg-fold" data-first><summary>How to play</summary><div class="hows">
-    <p><b>Grill it.</b> Tap the patties to put one on the grill. When the ring reaches green, tap the patty to flip it. When the other side is green too, tap again to put it in a bun.</p>
-    <p><b>Build it.</b> Tap toppings to add them to the board with the yellow edge. Tap another board to switch to it.</p>
-    <p><b>Serve it.</b> A customer's bubble turns green when their burger is ready. Tap them to hand it over.</p>
-    <p>Quick service earns a bigger tip, and so does a patty cooked just right on both sides. Past the red, a patty is burnt. Every patty you throw away costs 50p.</p>
-    <p class="keys">Keys: Space for a new patty, 1 to 6 for the grill, left and right to change board, Q W E R to serve, and C L T O K for cheese, lettuce, tomato, onion and ketchup.</p>
+    <p><b>Grill it.</b> Drag a patty onto the grill. When the ring reaches green, tap to flip it. When both sides are done, drag it to the counter. Past the red, it's burnt.</p>
+    <p><b>Bun it up.</b> Drag on a bun from the bun area, and any toppings.</p>
+    <p><b>Serve it.</b> When a customer's bubble turns green, drag them their burger. Quick service and well-cooked patties earn bigger tips. Every patty you throw away costs 50p.</p>
+    <p>Tapping works too, and uses the board with the yellow edge.</p>
+    <p class="keys">Keys: Space for a new patty, 1 to 6 for the grill, left and right to change board, Q W E R to serve, B for a bun, and C L T O K for cheese, lettuce, tomato, onion and ketchup.</p>
   </div></details>
   <div id="days"></div>
   <button class="alt" id="rush"></button>
@@ -176,17 +190,17 @@ const TOPS=['cheese','onion','tomato','lettuce','ketchup'],BOARDS=3,WASTE=50,PAT
 // n customers, one every gap seconds, at most slots at the hatch, each waiting for wait seconds. A side is done after
 // cook seconds and burnt after burn. Orders have up to max of the first tops, and the chance of a second patty is dbl.
 const DAYS=[
-  {name:'Opening day',n:6,gap:9,slots:3,wait:48,cook:5,burn:12,grill:4,tops:[],max:0,dbl:0},
-  {name:'Say cheese',n:8,gap:8,slots:3,wait:46,cook:5,burn:11.5,grill:4,tops:['cheese'],max:1,dbl:0},
-  {name:'Salad days',n:9,gap:7.5,slots:3,wait:44,cook:5,burn:11,grill:4,tops:['cheese','lettuce'],max:2,dbl:0},
-  {name:'Lunch rush',n:12,gap:6,slots:4,wait:42,cook:5,burn:11,grill:4,tops:['cheese','lettuce'],max:2,dbl:0},
-  {name:'Saucy',n:12,gap:6,slots:4,wait:42,cook:5,burn:10.5,grill:4,tops:['cheese','lettuce','ketchup'],max:3,dbl:0},
-  {name:'Double trouble',n:12,gap:7,slots:4,wait:44,cook:5,burn:10.5,grill:6,tops:['cheese','lettuce','ketchup'],max:3,dbl:.4},
-  {name:'Match day',n:16,gap:5.7,slots:4,wait:42,cook:5,burn:10.5,grill:6,tops:['cheese','lettuce','tomato','ketchup'],max:3,dbl:.25},
-  {name:'Hot coals',n:14,gap:5.8,slots:4,wait:36,cook:3.4,burn:7,grill:6,tops:['cheese','lettuce','tomato','ketchup'],max:3,dbl:.3},
-  {name:'The works',n:16,gap:6.2,slots:4,wait:42,cook:4.6,burn:9.6,grill:6,tops:TOPS,max:5,dbl:.3},
-  {name:'Festival',n:22,gap:5.2,slots:4,wait:38,cook:4.4,burn:9,grill:6,tops:TOPS,max:4,dbl:.3}];
-const RUSH={name:'Endless rush',n:Infinity,gap:7.5,slots:4,wait:44,cook:4.8,burn:10,grill:6,tops:TOPS,max:4,dbl:.3};
+  {name:'Opening day',n:6,gap:10,slots:3,wait:55,cook:5,burn:13,grill:4,tops:[],max:0,dbl:0},
+  {name:'Say cheese',n:8,gap:9.5,slots:3,wait:54,cook:5,burn:13,grill:4,tops:['cheese'],max:1,dbl:0},
+  {name:'Salad days',n:9,gap:9.5,slots:3,wait:52,cook:5,burn:13,grill:4,tops:['cheese','lettuce'],max:2,dbl:0},
+  {name:'Lunch rush',n:12,gap:8,slots:4,wait:50,cook:5,burn:12.5,grill:4,tops:['cheese','lettuce'],max:2,dbl:0},
+  {name:'Saucy',n:12,gap:8.3,slots:4,wait:50,cook:5,burn:12.5,grill:4,tops:['cheese','lettuce','ketchup'],max:3,dbl:0},
+  {name:'Double trouble',n:12,gap:9.5,slots:4,wait:52,cook:5,burn:12.5,grill:6,tops:['cheese','lettuce','ketchup'],max:3,dbl:.4},
+  {name:'Match day',n:16,gap:7.8,slots:4,wait:50,cook:5,burn:12.5,grill:6,tops:['cheese','lettuce','tomato','ketchup'],max:3,dbl:.25},
+  {name:'Hot coals',n:14,gap:8.3,slots:4,wait:46,cook:3.4,burn:9.5,grill:6,tops:['cheese','lettuce','tomato','ketchup'],max:3,dbl:.3},
+  {name:'The works',n:16,gap:8.8,slots:4,wait:52,cook:4.6,burn:12,grill:6,tops:TOPS,max:5,dbl:.3},
+  {name:'Festival',n:22,gap:7.4,slots:4,wait:48,cook:4.4,burn:11.5,grill:6,tops:TOPS,max:4,dbl:.3}];
+const RUSH={name:'Endless rush',n:Infinity,gap:9.5,slots:4,wait:52,cook:4.8,burn:12,grill:6,tops:TOPS,max:4,dbl:.3};
 const price=o=>300+200*(o.p-1)+50*o.t.length;
 function order(d,i,rand){
   const pool=d.tops.slice(),t=[];
@@ -197,12 +211,12 @@ function order(d,i,rand){
 }
 function newGame(day,rand=Math.random){
   const d=day==='rush'?RUSH:DAYS[day],G={day,d,rand,time:0,cash:0,next:1,made:0,served:0,lost:0,perfect:0,waste:0,tips:0,sel:0,over:false,ev:[],
-    slots:Array(d.slots).fill(null),grill:Array(d.grill).fill(null),boards:Array.from({length:BOARDS},()=>({p:[],t:[]})),orders:[]};
+    slots:Array(d.slots).fill(null),grill:Array(d.grill).fill(null),boards:Array.from({length:BOARDS},()=>({p:[],t:[],bun:false})),orders:[]};
   if(d.n<Infinity){for(let i=0;i<d.n;i++)G.orders.push(order(d,i,rand));G.max=G.orders.reduce((s,o)=>s+price(o)+PATIENCE_TIP+PERFECT_TIP*o.p,0);G.goals=STARS.map(x=>Math.round(G.max*x/50)*50)}
   return G;
 }
 const stars=G=>G.goals?G.goals.filter(g=>G.cash>=g).length:0;
-const hurry=G=>G.day==='rush'?Math.max(.5,1-G.made*.012):1;   // the endless rush gets quicker with every customer
+const hurry=G=>G.day==='rush'?Math.max(.35,1-G.made*.012):1;   // the endless rush gets quicker with every customer
 const pay=(G,x)=>{G.cash=Math.max(0,G.cash+x)};
 const burnt=(G,m)=>Math.max(...m.s)>=G.d.burn,done=(G,x)=>x>=G.d.cook,sweet=G=>(G.d.cook+G.d.burn)/2;
 // What a tap on this patty would do: 'flip', 'take' or 'bin'.
@@ -219,13 +233,13 @@ function tick(G,dt){
   if(G.slots.every(c=>!c))G.next=Math.min(G.next,1.2);
   if(G.next<=0&&G.made<G.d.n){
     const free=G.slots.map((c,i)=>c?-1:i).filter(i=>i>=0);
-    if(free.length){const i=free[Math.floor(G.rand()*free.length)],o=G.orders[G.made]||order(G.d,G.made,G.rand),wait=G.d.wait*Math.max(.7,hurry(G));
+    if(free.length){const i=free[Math.floor(G.rand()*free.length)],o=G.orders[G.made]||order(G.d,G.made,G.rand),wait=G.d.wait*Math.max(.5,hurry(G));
       G.slots[i]={id:G.made++,o,wait,left:wait};G.next=G.d.gap*hurry(G);G.ev.push({k:'in',i})}
   }
   if(G.made>=G.d.n&&G.slots.every(c=>!c))G.over=true;
 }
-function addPatty(G){
-  const i=G.grill.indexOf(null);if(G.over)return-1;if(i<0){G.ev.push({k:'gfull'});return-1}
+function addPatty(G,at=-1){   // at: the grill spot it was dropped on, if it was dragged
+  const i=G.grill[at]===null?at:G.grill.indexOf(null);if(G.over)return-1;if(i<0){G.ev.push({k:'gfull'});return-1}
   G.grill[i]={s:[0,0],down:0};G.ev.push({k:'sizzle',i});return i;
 }
 function tapGrill(G,i){
@@ -234,29 +248,44 @@ function tapGrill(G,i){
   if(does==='flip'){const early=!done(G,m.s[m.down]);m.down=1-m.down;G.ev.push({k:'flip',i,early})}
   else if(does==='bin'){G.grill[i]=null;waste(G,1)}
   else{
-    // It goes in the chosen bun, or in the first empty one if that has all the patties anyone orders today.
-    const most=G.d.dbl?2:1;let b=G.sel;
-    if(G.boards[b].p.length>=most)b=G.boards.findIndex(x=>!x.p.length);
+    // It goes on the chosen board, or the first with no patty if that has all the patties anyone orders today.
+    let b=G.sel;
+    if(G.boards[b].p.length>=most(G))b=G.boards.findIndex(x=>!x.p.length);
     if(b<0){G.ev.push({k:'bfull'});return null}
-    G.grill[i]=null;G.boards[b].p.push(m.s.every(x=>x<=sweet(G)));G.sel=b;G.ev.push({k:'bun',b});
+    dragPatty(G,i,b);
   }
   return does;
 }
+const most=G=>G.d.dbl?2:1;
+// A patty dragged from the grill to a board. It only comes off once both sides are cooked, and stays put otherwise.
+function dragPatty(G,i,b){
+  const m=G.grill[i];if(!m||G.over)return false;
+  const does=tapDoes(G,m);
+  if(does!=='take'){G.ev.push({k:does==='bin'?'black':'raw',i});return false}
+  if(G.boards[b].p.length>=most(G)){G.ev.push({k:'stacked',b});return false}
+  G.grill[i]=null;G.boards[b].p.push(m.s.every(x=>x<=sweet(G)));G.sel=b;G.ev.push({k:'put',b});return true;
+}
 function waste(G,n){G.waste+=n;pay(G,-WASTE*n);G.ev.push({k:'waste',n})}
 function select(G,b){G.sel=(b+BOARDS)%BOARDS}
-function topping(G,t){if(G.over||!G.d.tops.includes(t))return;const a=G.boards[G.sel].t,i=a.indexOf(t);if(i<0)a.push(t);else a.splice(i,1);G.ev.push({k:'top',b:G.sel})}
-function bin(G,b){const n=G.boards[b].p.length;G.boards[b]={p:[],t:[]};if(n)waste(G,n)}
-const matches=(b,o)=>b.p.length===o.p&&b.t.length===o.t.length&&o.t.every(t=>b.t.includes(t));
+// With no board given these are taps on the chosen board, where a second tap takes it off again. A drag only ever adds.
+function topping(G,t,b=-1){
+  if(G.over||!G.d.tops.includes(t))return;
+  if(b>=0)G.sel=b;const a=G.boards[G.sel].t,i=a.indexOf(t);
+  if(i<0)a.push(t);else if(b<0)a.splice(i,1);G.ev.push({k:'top',b:G.sel});
+}
+function bunUp(G,b=-1){if(G.over)return;if(b>=0)G.sel=b;const x=G.boards[G.sel];x.bun=b>=0||!x.bun;G.ev.push({k:'bun',b:G.sel})}
+function bin(G,b){const n=G.boards[b].p.length;G.boards[b]={p:[],t:[],bun:false};if(n)waste(G,n)}
+const filled=(b,o)=>b.p.length===o.p&&b.t.length===o.t.length&&o.t.every(t=>b.t.includes(t)),matches=(b,o)=>b.bun&&filled(b,o);
 // The board that holds this customer's order, the chosen board first, or -1.
 const boardFor=(G,c)=>matches(G.boards[G.sel],c.o)?G.sel:G.boards.findIndex(b=>matches(b,c.o));
-function serve(G,i){
+function serve(G,i,from=-1){   // from: the board that was dragged over, if one was
   const c=G.slots[i];if(!c||G.over)return false;
-  const b=boardFor(G,c);if(b<0){G.ev.push({k:'no',i});return false}
+  const b=from<0?boardFor(G,c):matches(G.boards[from],c.o)?from:-1;if(b<0){G.ev.push({k:'no',i,bun:G.boards.some((x,j)=>!x.bun&&filled(x,c.o)&&(from<0||from===j))});return false}
   const good=G.boards[b].p.filter(Boolean).length,tip=Math.round(PATIENCE_TIP*c.left/c.wait/10)*10+good*PERFECT_TIP,got=price(c.o)+tip;
-  pay(G,got);G.tips+=tip;G.perfect+=good;G.served++;G.slots[i]=null;G.boards[b]={p:[],t:[]};G.ev.push({k:'sold',i,c,got,perfect:good===c.o.p});
+  pay(G,got);G.tips+=tip;G.perfect+=good;G.served++;G.slots[i]=null;G.boards[b]={p:[],t:[],bun:false};G.ev.push({k:'sold',i,c,got,perfect:good===c.o.p});
   return true;
 }
-if(typeof module!=='undefined')module.exports={TOPS,DAYS,BOARDS,LIVES,newGame,tick,addPatty,tapGrill,tapDoes,select,topping,bin,serve,boardFor,matches,price,stars,burnt,sweet};
+if(typeof module!=='undefined')module.exports={TOPS,DAYS,BOARDS,LIVES,newGame,tick,addPatty,tapGrill,tapDoes,dragPatty,bunUp,select,topping,bin,serve,boardFor,matches,price,stars,burnt,sweet};
 </script>
 <script>
 {
@@ -278,11 +307,11 @@ const LAYER={
   lettuce:[7,y=>`<path d="M7 ${y-5}q7-5 14 0t14 0 14 0 14 0 14 0 14 0 12 0q2 7-5 7-5 5-10 0-6 5-11 0-6 5-11 0-6 5-11 0-6 5-11 0-6 5-11 0-6 5-11 0-8 1-5-7z" fill="#58b32f"/><path d="M12 ${y-4}q7-4 14 0t14 0 14 0 14 0 14 0 12 0" fill="none" stroke="#a5e063" stroke-width="2"/>`],
   ketchup:[4,y=>`<path d="M12 ${y-4}h86q3 5-3 5-3 0-5 0-1 9-5 9t-5-9H50q-1 6-4 6t-4-6H28q-1 11-5 11t-5-11q-9 1-6-5z" fill="#c4161c"/>`],
   lid:[27,y=>`<path d="M12 ${y}q-3-27 43-27t43 27z" fill="#e2a04a"/><path d="M21 ${y-9}q5-13 30-14" fill="none" stroke="#f6cb84" stroke-width="5" stroke-linecap="round"/><g fill="#fff0c9"><ellipse cx="46" cy="${y-19}" rx="3" ry="1.800"/><ellipse cx="62" cy="${y-21}" rx="3" ry="1.800"/><ellipse cx="76" cy="${y-15}" rx="3" ry="1.800"/><ellipse cx="60" cy="${y-12}" rx="3" ry="1.800"/><ellipse cx="86" cy="${y-8}" rx="3" ry="1.800"/></g>`]};
-function burger(p,t,lid,min=0,side='xMid'){
-  const has=x=>t.includes(x),ls=['base'];
+function burger(p,t,bun,min=0,side='xMid'){
+  const has=x=>t.includes(x),ls=bun?['base']:[];
   if(p)ls.push('patty');if(has('cheese'))ls.push('cheese');if(p>1)ls.push('patty');
   for(const x of ['onion','tomato','lettuce','ketchup'])if(has(x))ls.push(x);
-  if(lid)ls.push('lid');
+  if(bun)ls.push('lid');
   const h=Math.max(min,ls.reduce((s,l)=>s+LAYER[l][0],0));let y=h,out='';
   // Upper layers are drawn last so drips hang over what is below.
   for(const l of ls){out+=LAYER[l][1](y);y-=LAYER[l][0]}
@@ -330,7 +359,8 @@ $('street').innerHTML=`<defs><linearGradient id="sk" x2="0" y2="1"><stop stop-co
   ${[0,1,2,3,4,5].map(i=>{const x=i*136-8,c=['#e9886a','#f3d6a2','#7fb6c9','#d96a5d','#f0e3cf','#9d8ac2'][i];return `<path d="M${x-4} 214l64-52 64 52z" fill="#5b4a57"/><rect x="${x+84}" y="164" width="16" height="34" fill="#8b5a4a"/><rect x="${x}" y="212" width="120" height="150" fill="${c}"/><path d="M${x+96} 212h24v150h-24z" fill="#0001"/><g fill="#fdf6e0"><rect x="${x+14}" y="228" width="30" height="36" rx="2"/><rect x="${x+68}" y="228" width="30" height="36" rx="2"/><rect x="${x+14}" y="290" width="38" height="40" rx="2"/></g><g fill="#7fb9d4"><path d="M${x+18} 232h22v28h-22zM${x+72} 232h22v28h-22zM${x+18} 294h30v32h-30z"/></g><rect x="${x+68}" y="288" width="30" height="74" rx="3" fill="${['#1f5d73','#b3332b','#30452e','#f0c040','#3d5fa0','#fff'][i]}"/>`}).join('')}
   <rect y="350" width="800" height="50" fill="#c9bfae"/><rect y="350" width="800" height="5" fill="#a89d8b"/>
   <g><path d="M262 360V250" stroke="#6b4a31" stroke-width="10"/><circle cx="262" cy="226" r="40" fill="#3f9a52"/><circle cx="246" cy="212" r="20" fill="#62ba62"/><path d="M536 360V250" stroke="#6b4a31" stroke-width="10"/><circle cx="536" cy="222" r="44" fill="#3f9a52"/><circle cx="520" cy="206" r="21" fill="#62ba62"/></g>`;
-$('tray').innerHTML=`<svg viewBox="0 0 100 84" aria-hidden="true"><path d="M8 74h84" stroke="#0003" stroke-width="10" stroke-linecap="round"/>${[66,50,34].map(y=>`<path d="M14 ${y-8}v8a36 12 0 0 0 72 0v-8z" fill="#c25a50"/><ellipse cx="50" cy="${y-8}" rx="36" ry="12" fill="#ea8d80"/>`).join('')}<path d="M34 24q12-6 26-2" stroke="#f9b9ac" stroke-width="4" stroke-linecap="round" fill="none"/></svg>New patty`;
+$('tray').innerHTML=`<svg viewBox="0 0 100 84" aria-hidden="true"><path d="M8 74h84" stroke="#0003" stroke-width="10" stroke-linecap="round"/>${[66,50,34].map(y=>`<path d="M14 ${y-8}v8a36 12 0 0 0 72 0v-8z" fill="#c25a50"/><ellipse cx="50" cy="${y-8}" rx="36" ry="12" fill="#ea8d80"/>`).join('')}<path d="M34 24q12-6 26-2" stroke="#f9b9ac" stroke-width="4" stroke-linecap="round" fill="none"/></svg>Patties`;
+$('buns').innerHTML=burger(0,[],true)+'Buns';
 $('logo').innerHTML=burger(2,TOPS,true);
 
 /* ---------- sound ---------- */
@@ -355,18 +385,48 @@ $('snd').onclick=()=>{muted=!muted;save('mute',muted);sndUI();if(siz)siz.gain.va
 // Taps act on the way down, so the grill feels quick. Keyboard and assistive clicks have no pointer and come through click.
 function press(el,fn){el.addEventListener('pointerdown',e=>{if(e.button)return;e.preventDefault();audio();fn()});el.addEventListener('click',e=>{if(e.detail===0)fn()})}
 const act=fn=>()=>{if(mode==='play'){fn();events();draw()}};
+// Things that can be dragged. A press that hardly moves is a tap. pic() gives the picture to carry, or nothing if there is
+// nothing to pick up; drop(kind, index) gets 'board', 'cust' or 'grill', whichever of `to` it was let go over.
+function drag(el,{pic,to,drop,tap}){
+  let d=null;
+  const over=e=>{const x=document.elementFromPoint(e.clientX,e.clientY);if(!x)return null;
+    if(to==='cust'){const t=x.closest('.slot'),i=slotEl.indexOf(t);return i>=0&&G.slots[i]?{t,i}:null}
+    if(to==='grill'){const t=x.closest('#grill');return t&&{t,i:spotEl.indexOf(x.closest('.sp'))}}
+    let t=x.closest('.bd');
+    // Anywhere on the counter will do: it goes to the nearest board.
+    if(!t&&x.closest('#boards'))t=boardEl.slice().sort((a,b)=>gap(a,e)-gap(b,e))[0];
+    return t&&{t,i:boardEl.indexOf(t)}};
+  const gap=(b,e)=>{const q=b.getBoundingClientRect();return Math.abs(q.left+q.width/2-e.clientX)};
+  const end=()=>{if(!d)return;d.g?.remove();d.at?.t.classList.remove('over');el.classList.remove('lift');d=null};
+  el.addEventListener('pointerdown',e=>{if(e.button||d||mode!=='play')return;e.preventDefault();audio();d={id:e.pointerId,x:e.clientX,y:e.clientY,pic:pic(),G};try{el.setPointerCapture(e.pointerId)}catch(_){}});
+  el.addEventListener('pointermove',e=>{
+    if(!d||e.pointerId!==d.id)return;
+    if(!d.g){if(!d.pic||Math.hypot(e.clientX-d.x,e.clientY-d.y)<9)return;d.g=document.createElement('div');d.g.className='ghost'+(e.pointerType==='touch'?' touch':'');d.g.innerHTML=d.pic;document.body.append(d.g);el.classList.add('lift')}
+    d.g.style.transform=`translate(${e.clientX}px,${e.clientY}px)`;
+    const at=over(e);if(at?.t!==d.at?.t){d.at?.t.classList.remove('over');at?.t.classList.add('over')}d.at=at;
+  });
+  el.addEventListener('pointerup',e=>{
+    if(!d||e.pointerId!==d.id)return;
+    const {g,G:was}=d,at=g&&over(e);end();
+    if(was!==G)return;if(!g)act(tap)();else if(at)act(()=>drop(at.i))();
+  });
+  el.addEventListener('pointercancel',end);el.addEventListener('lostpointercapture',end);
+  el.addEventListener('click',e=>{if(e.detail===0)act(tap)()});
+}
+const wrap=(box,x)=>`<svg viewBox="${box}" aria-hidden="true">${x}</svg>`,rawPic=(c='#e2766c')=>wrap('0 0 100 84',`<circle cx="50" cy="42" r="36" fill="${c}"/><circle cx="50" cy="42" r="36" fill="none" stroke="#0003" stroke-width="4"/>`);
 let slotEl=[],spotEl=[],boardEl=[],topEl={},seen={},msgT=0;
 function say(t,secs=2.5){$('msg').innerHTML=t?`<span>${t}</span>`:'';msgT=secs}
 function build(){
+  document.querySelectorAll('.ghost').forEach(g=>g.remove());$('grill').classList.remove('over');
   seen={};$('app').classList.toggle('plain',!G.d.tops.length);
   $('queue').innerHTML=G.slots.map(()=>'<div class="slot"></div>').join('');slotEl=[...$('queue').children];
   $('grill').style.setProperty('--cols',G.d.grill/2);
   $('grill').innerHTML=G.grill.map(()=>'<button class="sp"><svg viewBox="0 0 100 100"></svg><b></b></button>').join('');spotEl=[...$('grill').children];
-  spotEl.forEach((el,i)=>press(el,act(()=>tapGrill(G,i))));
+  spotEl.forEach((el,i)=>drag(el,{to:'board',tap:()=>tapGrill(G,i),drop:b=>dragPatty(G,i,b),pic:()=>{const m=G.grill[i];return m&&!burnt(G,m)&&rawPic(cooked(m.s[1-m.down]))}}));
   $('boards').innerHTML=G.boards.map((_,i)=>`<div class="bd"><button class="board"></button><button class="bin" aria-label="Empty board ${i+1} into the bin"><span><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></span></button></div>`).join('');boardEl=[...$('boards').children];
-  boardEl.forEach((el,i)=>{press(el.children[0],act(()=>select(G,i)));press(el.children[1],act(()=>bin(G,i)))});
+  boardEl.forEach((el,i)=>{drag(el.children[0],{to:'cust',tap:()=>select(G,i),drop:c=>serve(G,c,i),pic:()=>{const b=G.boards[i];return(b.p.length||b.t.length||b.bun)&&burger(b.p.length,b.t,b.bun,62)}});press(el.children[1],act(()=>bin(G,i)))});
   $('tops').innerHTML='';topEl={};
-  for(const t of G.d.tops){const b=document.createElement('button');b.innerHTML=`<svg viewBox="0 0 80 32" aria-hidden="true">${icon(t)}</svg>${t[0].toUpperCase()+t.slice(1)}`;press(b,act(()=>topping(G,t)));$('tops').append(b);topEl[t]=b}
+  for(const t of G.d.tops){const b=document.createElement('button');b.innerHTML=`<svg viewBox="0 0 80 32" aria-hidden="true">${icon(t)}</svg>${t[0].toUpperCase()+t.slice(1)}`;drag(b,{to:'board',tap:()=>topping(G,t),drop:x=>topping(G,t,x),pic:()=>wrap('0 0 80 32',icon(t))});$('tops').append(b);topEl[t]=b}
   $('dayN').textContent=G.day==='rush'?'Rush':'Day '+(G.day+1);
   $('track').classList.toggle('hidden',!G.goals);
   $('track').querySelectorAll('svg').forEach(s=>s.remove());
@@ -393,7 +453,7 @@ function draw(){
     put('r'+i,boardFor(G,c)>=0,r=>b.classList.toggle('ready',r));
   });
   G.boards.forEach((b,i)=>{
-    put('b'+i,b.p.length+b.t.join(),()=>{const e=boardEl[i].children[0];e.innerHTML=burger(b.p.length,b.t,false,62,'xMin');e.setAttribute('aria-label',`Board ${i+1}: `+(b.p.length||b.t.length?`${b.p.length} patties ${b.t.join(' ')}`:'empty bun'));boardEl[i].children[1].classList.toggle('hidden',!b.p.length&&!b.t.length)});
+    put('b'+i,b.p.length+b.t.join()+b.bun,()=>{const e=boardEl[i].children[0];e.innerHTML=burger(b.p.length,b.t,b.bun,62,'xMin');e.setAttribute('aria-label',`Board ${i+1}: `+(b.p.length||b.t.length||b.bun?`${b.p.length} patties ${b.t.join(' ')}${b.bun?', in a bun':', no bun'}`:'empty'));boardEl[i].children[1].classList.toggle('hidden',!b.p.length&&!b.t.length&&!b.bun)});
     put('s'+i,G.sel===i,on=>boardEl[i].classList.toggle('on',on));
   });
   for(const t in topEl)put('t'+t,G.boards[G.sel].t.includes(t),on=>topEl[t].setAttribute('aria-pressed',on));
@@ -401,13 +461,14 @@ function draw(){
   // On the first day, point at the patties until everyone waiting has one on the way.
   const meat=G.grill.filter(Boolean).length+G.boards.filter(b=>b.p.length).length;
   put('hint',G.day===0&&G.served<2&&meat<G.slots.filter(Boolean).length,h=>$('tray').classList.toggle('hint',h));
+  put('hintB',G.day===0&&G.served<2&&G.boards.some(b=>b.p.length&&!b.bun),h=>$('buns').classList.toggle('hint',h));
 }
 const R=44,arc=(a,b)=>{const p=x=>{const t=x*Math.PI*2-Math.PI/2;return(50+R*Math.cos(t)).toFixed(1)+' '+(50+R*Math.sin(t)).toFixed(1)};return `M${p(a)}A${R} ${R} 0 ${b-a>.5?1:0} 1 ${p(Math.min(b,.9999))}`};
 function drawSpot(m,i){
   const el=spotEl[i],svg=el.firstChild,lab=el.lastChild;
   if(!m){put('g'+i,null,()=>{svg.innerHTML='';lab.textContent='';el.classList.remove('flip');el.setAttribute('aria-label',`Grill spot ${i+1}, empty`)});return}
   const {cook:g,burn:b}=G.d,x=m.s[m.down],up=m.s[1-m.down],does=tapDoes(G,m),bad=does==='bin',ready=x>=g;
-  const word=bad?'Burnt!':does==='take'?'Take it':ready?'Flip':'';
+  const word=bad?'Burnt!':does==='take'?'Ready':ready?'Flip':'';
   put('g'+i,m.down+does+ready,()=>{
     const marks=up>=g*.6?`<g stroke="#0006" stroke-width="5" stroke-linecap="round"><path d="M32 34v32M44 28v44M56 28v44M68 34v32"/></g>`:'<g fill="#fff3"><circle cx="38" cy="40" r="3"/><circle cx="58" cy="36" r="3"/><circle cx="48" cy="58" r="3"/><circle cx="64" cy="56" r="3"/></g>';
     svg.innerHTML=`${bad?'':`<g fill="none" stroke-width="8"><circle cx="50" cy="50" r="${R}" stroke="#111b"/><path d="${arc(0,g/b)}" stroke="#737d81"/><path d="${arc(g/b,(g+b)/2/b)}" stroke="#46c25d"/><path d="${arc((g+b)/2/b,1)}" stroke="#e8442f"/></g>`}
@@ -426,17 +487,20 @@ function leave(i,c,mood){
 }
 function events(){
   for(const e of G.ev.splice(0)){
-    if(e.k==='in'){tone(660,0,.1);tone(880,.09,.14);if(G.day===0&&G.made===1)say('Tap the patties to start one cooking',7)}
+    if(e.k==='in'){tone(660,0,.1);tone(880,.09,.14);if(G.day===0&&G.made===1)say('Drag a patty onto the grill',7)}
     if(e.k==='sizzle'){tone(180,0,.1,'sawtooth',.06,90);seen['h'+e.i]=null}
     if(e.k==='flip'){spotEl[e.i].classList.remove('flip');void spotEl[e.i].offsetWidth;spotEl[e.i].classList.add('flip');seen['h'+e.i]=null;tone(300,0,.14,'sine',.14,620);if(e.early)say('Too soon! That side needs more cooking')}
-    if(e.k==='done'){tone(1320,0,.25,'sine',.12);if(G.day===0&&G.served===0)say(tapDoes(G,G.grill[e.i])==='take'?'Both sides done. Tap to put it in the bun':'Green means done. Tap it to flip it',5)}
+    if(e.k==='done'){tone(1320,0,.25,'sine',.12);if(G.day===0&&G.served===0)say(tapDoes(G,G.grill[e.i])==='take'?'Both sides done. Drag it to the counter':'Green means done. Tap it to flip it',5)}
     if(e.k==='burnt'){tone(160,0,.5,'sawtooth',.1,70)}
-    if(e.k==='bun'||e.k==='top'){tone(e.k==='bun'?220:420,0,.08,'sine',.18);const b=boardEl[e.b];b.classList.remove('pop');void b.offsetWidth;b.classList.add('pop');
-      if(e.k==='bun'&&G.day===0&&G.served===0)say('Ready! Tap the customer to serve',6)}
+    if(e.k==='put'||e.k==='bun'||e.k==='top'){tone(e.k==='put'?220:e.k==='bun'?320:420,0,.08,'sine',.18);const b=boardEl[e.b];b.classList.remove('pop');void b.offsetWidth;b.classList.add('pop');
+      if(e.k!=='top'&&G.day===0&&G.served===0){const x=G.boards[e.b];if(x.p.length)say(x.bun?'Ready! Drag it to the customer':'Now drag a bun onto it',6)}}
+    if(e.k==='raw')say('Not yet! Both sides need to be green');
+    if(e.k==='black')say('That one’s burnt. Tap it to bin it');
+    if(e.k==='stacked')say('That one has enough patties');
     if(e.k==='waste'){tone(140,0,.2,'square',.05,80);say(`In the bin: −${e.n*50===100?'£1':'50p'}`)}
     if(e.k==='gfull')say('The grill is full.');
-    if(e.k==='bfull')say('No empty bun. Serve or bin a burger');
-    if(e.k==='no'){tone(200,0,.18,'square',.05,150);const c=slotEl[e.i].querySelector('.cust:not(.gone)');c.classList.remove('no','in');void c.offsetWidth;c.classList.add('no');say('Not ready. It must match exactly')}
+    if(e.k==='bfull')say('No free board. Serve or bin a burger');
+    if(e.k==='no'){tone(200,0,.18,'square',.05,150);const c=slotEl[e.i].querySelector('.cust:not(.gone)');c.classList.remove('no','in');void c.offsetWidth;c.classList.add('no');say(e.bun?'It needs a bun!':'Not ready. It must match exactly')}
     if(e.k==='sold'){[660,830,990].forEach((f,i)=>tone(f,i*.07,.16));leave(e.i,e.c,0);floatText(e.i,money(e.got)+(e.perfect?'<small>Cooked just right!</small>':''));if(G.day===0)say('')}
     if(e.k==='walk'){tone(330,0,.4,'sawtooth',.07,150);leave(e.i,e.c,2);floatText(e.i,'Too slow!',true)}
   }
@@ -480,7 +544,8 @@ const pause=()=>{if(mode==='play'&&!G.over){mode='pause';show('paused')}};
 $('pause').onclick=()=>{$('pause').blur();pause()};$('resume').onclick=()=>{mode='play';show(null);$('resume').blur();audio()};
 $('restart').onclick=()=>start(G.day);$('quit').onclick=$('all').onclick=menu;$('again').onclick=()=>start(G.day);$('rush').onclick=()=>start('rush');
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
-press($('tray'),act(()=>addPatty(G)));
+drag($('tray'),{to:'grill',tap:()=>addPatty(G),drop:i=>addPatty(G,i),pic:()=>rawPic()});
+drag($('buns'),{to:'board',tap:()=>bunUp(G),drop:b=>bunUp(G,b),pic:()=>burger(0,[],true)});
 const KEYS={c:'cheese',l:'lettuce',t:'tomato',o:'onion',k:'ketchup'};
 addEventListener('keydown',e=>{
   if(e.ctrlKey||e.metaKey||e.altKey||e.repeat)return;
@@ -492,6 +557,7 @@ addEventListener('keydown',e=>{
   else if(k>='1'&&k<='6'&&k.length===1)f=()=>tapGrill(G,k-1);
   else if(k==='arrowleft'||k==='arrowright')f=()=>select(G,G.sel+(k==='arrowleft'?-1:1));
   else if('qwer'.includes(k)&&k.length===1)f=()=>serve(G,'qwer'.indexOf(k));
+  else if(k==='b')f=()=>bunUp(G);
   else if(KEYS[k])f=()=>topping(G,KEYS[k]);
   if(f){e.preventDefault();audio();act(f)()}
 });
