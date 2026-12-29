@@ -34,8 +34,11 @@ const SLIP_CFG={
     chargeDrain:.8        // s for it to empty in clean air
   },
   sling:{
-    gain:.15,             // fraction of extra target speed on pulling into clean air with a full meter
-    tau:2.5,              // s for the slingshot to fade away
+    kick:.045,            // fraction of top speed added in a quick burst on pulling into clean air with a full meter...
+    kickTime:.5,          // ...spread over this many s, so you feel it
+    kickWorth:2.5,        // how the AI rates the burst against the lingering part when weighing a pull-out
+    gain:.06,             // then this much extra target speed lingers...
+    tau:3,                // ...fading away over this many s
     minCharge:.25         // below this the pull-out gives nothing
   },
   start:{
@@ -57,7 +60,7 @@ const SLIP_CFG={
     followCars:2,         // how far up the line that car can be, in car spacings
     midAggro:1.4,         // aggression builds to this by the start of the last lap
     passCars:2,           // most cars in its own line ahead an AI will try to pass in clean air
-    slingTrust:.25,       // how much of a slingshot the AI counts on when weighing a pull-out (it fades, so not much)
+    slingTrust:.21,       // how much of a slingshot the AI counts on when weighing a pull-out (it fades, so not much)
     gapGain:.35,          // m/s of closing speed per m of extra gap when an AI holds station behind a car
     liftTau:.6,           // s: how quickly an AI can feather the throttle to hold that gap
     commit:10,            // s an AI waits after a move before the next (each temperament's rest overrides this)

@@ -16,7 +16,7 @@ const SlipSim=(()=>{
       const temper=player?(opts.playerBrain||null):cfg.ai.field[k%cfg.ai.field.length];
       cars.push({i:k,player,temper,s:-row*G.rowGap-side*G.stagger,x:lane,lane,from:lane,lt:1,queued:0,
         v:G.speed,vTop:cfg.car.topSpeed*(player?1:1+(rng()*2-1)*cfg.car.topSpeedSpread),
-        draft:0,push:0,charge:0,sling:0,exitCharge:0,slingChecked:true,
+        draft:0,push:0,charge:0,sling:0,kick:0,kickRate:0,exitCharge:0,slingChecked:true,
         ahead:-1,gapA:Infinity,behind:-1,gapB:Infinity,nA:0,nB:0,
         stuck:0,hold:0,think:rng()*cfg.ai.think[1],blocked:0,finished:false,finishT:0,place:0});
     }
@@ -99,7 +99,7 @@ const SlipSim=(()=>{
       val=Math.min(drafted,(ahead.v-vT)/vT+D.closeGain*.5);
     }else{
       val=0;
-      if(L!==c.lane&&c.charge>S.cfg.sling.minCharge)val+=S.cfg.sling.gain*c.charge*S.cfg.ai.slingTrust;
+      if(L!==c.lane&&c.charge>S.cfg.sling.minCharge)val+=(S.cfg.sling.gain+S.cfg.sling.kick*S.cfg.sling.kickWorth)*c.charge*S.cfg.ai.slingTrust;
     }
     if(behind&&gB<D.pushRange){
       const size=2+behind.nB+(ahead&&gA<D.chainGap?1+ahead.nA:0);
@@ -188,8 +188,12 @@ const SlipSim=(()=>{
       if(!c.slingChecked&&c.lt>=.5){
         c.slingChecked=true;
         if(!hasDraft(S,c,c.lane,1)&&c.exitCharge>cfg.sling.minCharge){
-          c.sling=cfg.sling.gain*(c.exitCharge-cfg.sling.minCharge)/(1-cfg.sling.minCharge);
-          c.charge=0;S.events.push({type:'sling',car:c.i,power:c.sling/cfg.sling.gain});
+          const power=(c.exitCharge-cfg.sling.minCharge)/(1-cfg.sling.minCharge);
+          c.sling=cfg.sling.gain*power;                        // the part that lingers and fades
+          c.kick=cfg.sling.kick*c.vTop*power;c.kickRate=c.kick/cfg.sling.kickTime; // the quick burst
+          c.charge=0;S.events.push({type:'sling',car:c.i,power,v:c.v});
+        }else if(!hasDraft(S,c,c.lane,1)&&c.exitCharge>.05){
+          S.events.push({type:'slingLow',car:c.i});             // into clean air, but the meter wasn't full enough
         }
       }
       c.charge+=(c.draft-c.charge)*dt/(c.draft>c.charge?D.chargeTau:D.chargeDrain);
@@ -210,6 +214,7 @@ const SlipSim=(()=>{
       }
       if(c.finished)target=Math.min(target,vT*.75);
       c.v+=(target-c.v)*dt/(tau||(target>c.v?K.tauUp:K.tauDown));
+      if(c.kick>0){const dv=Math.min(c.kick,c.kickRate*dt);c.v+=dv;c.kick-=dv}
       // stuck in a line?
       if(a&&c.gapA<D.chainGap&&c.lt>=1)c.stuck+=dt;else c.stuck=Math.max(0,c.stuck-2*dt);
     }
