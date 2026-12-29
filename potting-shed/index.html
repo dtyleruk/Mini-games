@@ -49,7 +49,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .card{background:var(--panel);border-radius:20px;padding:18px;width:100%;max-width:440px;max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:12px}
 .card h2{margin:0;font-size:32px;line-height:1.05}.card p{margin:0;color:var(--muted)}.card p b,.card li b{color:var(--text)}
 .hd{display:flex;justify-content:space-between;align-items:center;gap:10px}
-.mut{color:var(--muted)}
+.mut{color:var(--muted)}.word{color:var(--gold)!important;font-size:22px;letter-spacing:.08em;-webkit-user-select:text;user-select:text}.wide{grid-column:1/-1}
 .go,.alt,.hall{min-height:48px;border-radius:12px;font-weight:700;font-size:20px;padding:6px 14px;background:var(--panel2)}
 .go{background:var(--go);color:#08210f}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -446,6 +446,8 @@ const CUES=[
 ];
 // The ladder: three opponents in each hall, each a little better than the last. Beat one to meet the next. Clearing a hall
 // earns the next cue. rung is how many you have beaten.
+// Beating someone reveals their code. Typing it in on another device marks them, and everyone before them, as beaten.
+const CODES=['BISCUIT','WHIPPET','CONKER','PASTY','BINGO','FLATCAP','COBRA','TURBO','CHIMNEY','TIARA','VELVET','PANTHER','CYCLONE','ANVIL','MAXIMUM'];
 const RUNGS=HALLS.flatMap((h,i)=>h.who.map(name=>({name,hall:i}))),TOP=RUNGS.length,lvOf=i=>i*4/(TOP-1);
 const SAYS=['Good shot!','Unlucky','Well played','Oops','Nice break','Good luck'];
 const CLOCK=45;
@@ -527,6 +529,7 @@ function over(){
     if(cuesWon()>had){cue=cuesWon()-1;store('cue',cue);M.news+=`<p>You have won a new cue: <b>${CUES[cue].name}</b>.</p>`}
   }
   if(won)sfx.clap(2);
+  if(M.kind==='hall'&&won)M.news+=`<p>${name(1)}’s code: <b class="word">${CODES[M.rung]}</b></p>`;
   later(result,900);
 }
 function result(){
@@ -562,7 +565,8 @@ function menu(){
   ${redsSeg()}
   <div class="list">${HALLS.map((h,i)=>`<div class="rung" style="--b:${h.baize}"><div>${h.name}<small>${h.note}</small></div><div class="who">${h.who.map((w,k)=>{const n=i*3+k;
     return `<button data-rung="${n}" class="${n<rung?'done':n===rung?'next':''}" ${n>rung?'disabled':''} aria-label="${w}${n<rung?', beaten':n>rung?', not reached yet':', next'}">${n<rung?'✓ ':''}${w}</button>`}).join('')}</div></div>`).join('')}</div>
-  <div class="two"><button class="alt" data-do="online">Play a friend online</button><button class="alt" data-do="two">Two players, one screen</button><button class="alt" data-do="solo">Practise alone</button><button class="alt" data-do="cues">Cues</button></div>
+  <div class="two"><button class="alt wide" data-do="online">Play a friend online</button><button class="alt" data-do="two">Two players, one screen</button><button class="alt" data-do="solo">Practise alone</button><button class="alt" data-do="cues">Cues</button><button class="alt" data-do="code">Enter a code</button></div>
+  ${rung?`<p>Your latest code: <b class="word">${CODES[rung-1]}</b><br>Enter it on another device to carry on from here.</p>`:''}
   <details class="mg-fold" data-first><summary>How to play</summary>${HOW}</details>
   ${stats.played||stats.best?`<p>Frames won: <b>${stats.won}</b> of ${stats.played}. Highest break: <b>${stats.best}</b></p>`:''}`);
 }
@@ -571,6 +575,20 @@ function cues(){
   card(`<h2>Cues</h2><p>Clear a hall to win the next cue.</p><div class="list">${CUES.map((c,i)=>{const own=i<cuesWon();
     return `<button class="hall" data-cue="${i}" ${own?'':'disabled'}><i style="--b:linear-gradient(${c.c.join()})"></i><span>${c.name}${own?'':`<small>Clear ${HALLS[i-1].name}</small>`}<span class="bars">${bar('Power',(c.v-200)/130)}${bar('Aim line',c.line/68)}${bar('Spin',c.spin)}</span></span><span>${i===cue?'In use':own?'Use':''}</span></button>`}).join('')}</div><button class="alt" data-do="menu">Back</button>`);
 }
+function codeCard(err=''){
+  card(`<h2>Enter a code</h2><p>You get a code for each opponent you beat. Enter your latest one to carry on from there.</p>
+  <input class="fld code" id="psCode" maxlength="12" placeholder="CODE" aria-label="Code" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false">
+  <p class="err" role="alert">${err}</p><div class="two"><button class="go" data-do="useCode">Enter</button><button class="alt" data-do="menu">Back</button></div>`);$('psCode').focus();
+}
+function useCode(){
+  const i=CODES.indexOf($('psCode').value.toUpperCase().replace(/[^A-Z]/g,''));
+  if(i<0)return codeCard('That isn’t one of the codes. Check the spelling and try again.');
+  if(i<rung)return codeCard(`You have already beaten ${RUNGS[i].name} here.`);
+  rung=i+1;store('rung',rung);cue=cuesWon()-1;store('cue',cue);sfx.win();
+  card(`<h2>Code accepted</h2><p>${rung===TOP?'<b>You are the champion of the world!</b> Everyone on the ladder is beaten.':`You have beaten <b>${RUNGS[i].name}</b>${i?' and everyone before':''}. Next up: <b>${RUNGS[rung].name}</b> at ${HALLS[RUNGS[rung].hall].name}.`}</p><p>Your cue: <b>${CUES[cue].name}</b></p>
+  <div class="two">${rung<TOP?`<button class="go" data-rung="${rung}">Play ${RUNGS[rung].name}</button>`:''}<button class="alt" data-do="menu">Menu</button></div>`);
+}
+$('card').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='psCode'){e.preventDefault();useCode()}});
 function pick(t){
   if(!G||!mine())return;
   card(`<h2>${t||'Choose a colour'}</h2><div class="cols">${COLS.map(c=>`<button data-nom="${c}" ${G.balls[c].on?'':'disabled'}>${dot(c)}${cap(E.name(c))} ${val(c)}</button>`).join('')}</div><button class="alt" data-nom="">Whichever I aim at</button>`);
@@ -594,7 +612,7 @@ $('card').addEventListener('click',e=>{
   if('nom' in d){lock=d.nom?+d.nom:null;hide();return hud()}
   if(d.say){hide();say(M.me,SAYS[d.say]);return lob.send({t:'say',k:+d.say})}
   const f={online:()=>lob.menu(),two:()=>{again=f.two;start({kind:'two',names:['Player 1','Player 2'],cues:[cue,cue]},E.newFrame(reds,starter++%2))},
-    solo:()=>{again=f.solo;start({kind:'solo',names:['You',''],cues:[cue,cue]},E.newFrame(reds,0,true))},cues,menu,close:hide,
+    solo:()=>{again=f.solo;start({kind:'solo',names:['You',''],cues:[cue,cue]},E.newFrame(reds,0,true))},cues,code:()=>codeCard(),useCode,menu,close:hide,
     centre:()=>{view.sx=view.sy=0;spinUI()},again:()=>again(),snd:()=>{muted=muted?0:1;store('mute',muted);pauseCard()},
     concede:()=>{hide();if(M.kind==='online'){lob.send({t:'quit'});concede(M.me)}else concede(0)}}[d.do];
   if(f)f();
