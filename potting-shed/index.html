@@ -49,7 +49,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .card{background:var(--panel);border-radius:20px;padding:18px;width:100%;max-width:440px;max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:12px}
 .card h2{margin:0;font-size:32px;line-height:1.05}.card p{margin:0;color:var(--muted)}.card p b,.card li b{color:var(--text)}
 .hd{display:flex;justify-content:space-between;align-items:center;gap:10px}
-.mut{color:var(--muted)}.word{color:var(--gold)!important;font-size:22px;letter-spacing:.08em;-webkit-user-select:text;user-select:text}.wide{grid-column:1/-1}
+.mut{color:var(--muted)}.word{color:var(--gold)!important;font-size:22px;letter-spacing:.08em;-webkit-user-select:text;user-select:text}.keep{background:var(--gold);color:#2a1d00;line-height:1.1}.keep small{display:block;font-size:16px;font-weight:600}.wide{grid-column:1/-1}
 .go,.alt,.hall{min-height:48px;border-radius:12px;font-weight:700;font-size:20px;padding:6px 14px;background:var(--panel2)}
 .go{background:var(--go);color:#08210f}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -462,12 +462,31 @@ const mine=()=>st==='aim',human=i=>M.kind==='two'||(M.kind==='online'?i===M.me:i
 const myCue=()=>CUES[M?M.cues[G.turn]:cue],timed=()=>M.kind==='hall'||M.kind==='online';
 const later=(fn,ms)=>{const g=gid;setTimeout(()=>{if(g===gid)fn()},ms)};
 const speed=p=>14+(myCue().v-14)*Math.pow(p,1.6);
+// Frames save themselves, one for each way of playing on this device: the ladder (hall), two players and practice. A shot is
+// saved as it is played, with its result, so leaving while the balls roll never gives it back.
+const KINDS=['hall','two','solo'];
+function keep(g){if(M&&KINDS.includes(M.kind))store('save-'+M.kind,{rung:M.rung,g})}
+const drop=k=>{try{localStorage.removeItem('ps-save-'+k)}catch(e){}};
+function saved(k){const s=load('save-'+k,null),g=s&&s.g;return g&&Array.isArray(g.balls)&&g.balls.length===22&&g.n>0&&(k!=='hall'||s.rung>=0&&s.rung<=rung&&RUNGS[s.rung])?s:null}
+const PLAY={
+  hall:(i,g)=>{const {name,hall}=RUNGS[i];again=()=>PLAY.hall(i);start({kind:'hall',rung:i,hall,lv:lvOf(i),names:['You',name],cues:[cue,hall]},g||E.newFrame(reds,starter++%2))},
+  two:(i,g)=>{again=()=>PLAY.two();start({kind:'two',names:['Player 1','Player 2'],cues:[cue,cue]},g||E.newFrame(reds,starter++%2))},
+  solo:(i,g)=>{again=()=>PLAY.solo();start({kind:'solo',names:['You',''],cues:[cue,cue]},g||E.newFrame(reds,0,true))},
+};
+const about=(k,s)=>k==='hall'?`${RUNGS[s.rung].name}, ${s.g.score[0]}–${s.g.score[1]}`:k==='two'?`Two players, ${s.g.score[0]}–${s.g.score[1]}`:`Practice, ${s.g.score[0]} points`;
+// Start a new frame from the menu, checking first if that would lose a saved one.
+function newFrom(k,i){
+  const s=saved(k);if(!s)return PLAY[k](i);
+  card(`<h2>Start a new frame?</h2><p>You have one saved: <b>${about(k,s)}</b>. Starting a new one replaces it.</p>
+  <button class="go" data-resume="${k}">Carry on with the saved one</button><div class="two"><button class="alt" data-new="${k}" data-i="${i??''}">Start new</button><button class="alt" data-do="menu">Back</button></div>`);
+}
 function start(m,g){gid++;M=m;G=g;Q=[];sim=pending=ai=null;drops=[];hide();theme();$('chat').hidden=M.kind!=='online';
-  toast(M.kind==='solo'?'Practice':name(G.turn)+(name(G.turn)==='You'?' break':' to break'),M.hall!=null?HALLS[M.hall].name:'');orient=null;begin()}
+  toast(G.n?'Carrying on':M.kind==='solo'?'Practice':name(G.turn)+(name(G.turn)==='You'?' break':' to break'),M.hall!=null?HALLS[M.hall].name:'');orient=null;begin()}
 const name=i=>M.names[i];
 function begin(){
   view.pow=0;view.sx=view.sy=0;lock=null;goal=null;clock=CLOCK;
   if(G.winner!==null)return over();
+  keep(G);
   if(human(G.turn)){st='aim';aimNearest()}
   else if(M.kind==='hall'){
     const d=G.score[0]-G.score[1];if(!G.decider&&d>E.left(G)+18&&E.redsLeft(G)<2){say(1,'I’ll leave it there');return later(()=>concede(1),1100)}
@@ -494,6 +513,7 @@ function shoot(p){
   strike(shot,r,p);
 }
 function strike(shot,after,p){
+  keep(after);
   if(open&&!$('cover').hidden&&M.kind!=='online')hide();
   st='strike';view.a=shot.a;view.pow=p;pending={shot,after,p};strikeT=0;if(G.hand){G.balls[0].x=shot.c[0];G.balls[0].y=shot.c[1]}lock=shot.nom;hud();
 }
@@ -516,7 +536,7 @@ function tell(L,was){
 }
 function concede(i){if(!G||G.winner!==null)return;sim=pending=null;G.winner=1-i;G.quit=i;over()}
 function over(){
-  st='over';gid++;hud();const w=G.winner,me=M.kind==='online'?M.me:0,won=M.kind==='solo'||M.kind==='two'||w===me;
+  st='over';gid++;hud();drop(M.kind);const w=G.winner,me=M.kind==='online'?M.me:0,won=M.kind==='solo'||M.kind==='two'||w===me;
   const best=M.kind==='two'?Math.max(...G.hi):G.hi[me];
   if(M.kind!=='two')stats.best=Math.max(stats.best,best);
   if(M.kind==='hall'||M.kind==='online'){stats.played++;if(won)stats.won++}
@@ -561,6 +581,7 @@ function menu(){
   gid++;st='menu';M=null;G=null;sim=pending=ai=null;drops=[];
   demo();theme();hud();again=menu;
   card(`<div class="hd"><h2>Potting Shed</h2><span class="mut">${rung} of ${TOP} beaten</span></div>
+  ${KINDS.map(k=>[k,saved(k)]).filter(q=>q[1]).map(([k,s])=>`<button class="go keep" data-resume="${k}">Carry on<small>${about(k,s)}</small></button>`).join('')}
   ${rung<TOP?`<button class="go" data-rung="${rung}">Play ${RUNGS[rung].name}</button>`:'<p><b>You are the champion of the world!</b> Play anyone again.</p>'}
   ${redsSeg()}
   <div class="list">${HALLS.map((h,i)=>`<div class="rung" style="--b:${h.baize}"><div>${h.name}<small>${h.note}</small></div><div class="who">${h.who.map((w,k)=>{const n=i*3+k;
@@ -601,27 +622,25 @@ function pauseCard(){
   if(!M)return;
   card(`<h2>${M.hall!=null?HALLS[M.hall].name:M.kind==='solo'?'Practice':'Menu'}</h2><button class="go" data-do="close">Carry on</button>
   <button class="alt" data-do="snd">${muted?'Sound is off':'Sound is on'}</button>
-  ${M.kind==='solo'?'<button class="alt" data-do="again">Start again</button><button class="alt" data-do="menu">Leave</button>':G.winner===null&&M.kind!=='two'?'<button class="alt" data-do="concede">Concede the frame</button>':M.kind==='two'?'<button class="alt" data-do="menu">Leave the frame</button>':''}
+  ${M.kind!=='online'&&G.winner===null?`<button class="alt" data-do="menu">${G.n||pending?'Save and leave':'Leave'}</button>`:''}
+  ${M.kind==='solo'?'<button class="alt" data-do="again">Start again</button>':G.winner===null&&M.kind!=='two'?'<button class="alt" data-do="concede">Concede the frame</button>':''}
   <details class="mg-fold"><summary>How to play</summary>${HOW}</details>`);
 }
 $('card').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.reds){reds=+d.reds;store('reds',reds);const inLob=!!b.closest('[data-lobby]');return inLob?lob.menu():menu()}
-  if(d.rung)return climb(+d.rung);
+  if(d.rung)return newFrom('hall',+d.rung);
+  if(d.resume){const s=saved(d.resume);return s?PLAY[d.resume](s.rung,s.g):menu()}
+  if(d.new)return PLAY[d.new](+d.i);
   if(d.cue){cue=+d.cue;store('cue',cue);return cues()}
   if('nom' in d){lock=d.nom?+d.nom:null;hide();return hud()}
   if(d.say){hide();say(M.me,SAYS[d.say]);return lob.send({t:'say',k:+d.say})}
-  const f={online:()=>lob.menu(),two:()=>{again=f.two;start({kind:'two',names:['Player 1','Player 2'],cues:[cue,cue]},E.newFrame(reds,starter++%2))},
-    solo:()=>{again=f.solo;start({kind:'solo',names:['You',''],cues:[cue,cue]},E.newFrame(reds,0,true))},cues,code:()=>codeCard(),useCode,menu,close:hide,
+  const f={online:()=>lob.menu(),two:()=>newFrom('two'),solo:()=>newFrom('solo'),cues,code:()=>codeCard(),useCode,menu,close:hide,
     centre:()=>{view.sx=view.sy=0;spinUI()},again:()=>again(),snd:()=>{muted=muted?0:1;store('mute',muted);pauseCard()},
     concede:()=>{hide();if(M.kind==='online'){lob.send({t:'quit'});concede(M.me)}else concede(0)}}[d.do];
   if(f)f();
 });
 $('cover').addEventListener('click',e=>{if(e.target===$('cover')&&M&&st!=='over'&&(M.kind!=='online'||O))hide()});
-function climb(i){
-  if(i>rung)return menu();const {name,hall}=RUNGS[i];again=()=>climb(i);
-  start({kind:'hall',rung:i,hall,lv:lvOf(i),names:['You',name],cues:[cue,hall]},E.newFrame(reds,starter++%2));
-}
 $('menuB').onclick=pauseCard;$('spin').onclick=spinCard;
 $('mid').onclick=()=>{if(G&&mine()&&(G.phase==='colour'||G.free))pick()};
 $('chat').onclick=()=>{if(O)card(`<h2>Say something</h2><div class="two">${SAYS.map((s,i)=>`<button class="alt" data-say="${i}">${s}</button>`).join('')}</div>`)};
@@ -654,7 +673,7 @@ setInterval(()=>{
   }
   for(let i=0;i<2;i++){const a=$(side(i)?'p2':'p1').querySelector('.av'),t=timed()&&G.turn===i&&/aim|ai|wait/.test(st)?clock/CLOCK:0;a.style.setProperty('--t',t);a.style.setProperty('--tc',t<.2?'var(--red)':t<.5?'var(--gold)':'var(--go)')}
 },200);
-function late(){const was=G;G=E.timeout(G);st='pause';tell(G.last,was);hud();later(()=>begin(),1500)}
+function late(){const was=G;G=E.timeout(G);keep(G);st='pause';tell(G.last,was);hud();later(()=>begin(),1500)}
 
 // ---- controls
 let drag=null;
