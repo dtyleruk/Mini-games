@@ -133,7 +133,8 @@ footer{display:flex;align-items:center;gap:10px;min-height:52px}
 <script id="engine">
 // The rules, with no drawing. This is a game of pure luck: every turn of the tail twitches spots picked at random, with no
 // pattern to learn, so it makes no difference where a flea goes. A flea on a twitching spot usually jumps.
-const TWITCH=3, JUMP=.92, each=n=>n===2?5:4, ROWS=[3,4,5,4,3];
+// Usually three spots twitch, now and then two or four.
+const twitches=x=>x<.15?2:x<.85?3:4, JUMP=.92, each=n=>n===2?5:4, ROWS=[3,4,5,4,3];
 const SPOTS=ROWS.flatMap((n,r)=>Array.from({length:n},(_,i)=>({x:200+(i-(n-1)/2)*58,y:142+r*53})));
 function shuffle(a,rand){for(let i=a.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 // colours: the flea colour (0-3) of each player, in turn order
@@ -150,7 +151,7 @@ function place(G,s){
 }
 function turnTail(G){
   if(G.placed===null||G.winner!==null)return null;
-  const who=G.turn,kicked=shuffle(SPOTS.map((_,s)=>s),G.rand).slice(0,TWITCH),jumped=[],clung=[];
+  const who=G.turn,kicked=shuffle(SPOTS.map((_,s)=>s),G.rand).slice(0,twitches(G.rand())),jumped=[],clung=[];
   for(const s of kicked)if(G.back[s]!==null)(G.rand()<JUMP?jumped:clung).push(s);
   const out=jumped.map(s=>({s,c:G.back[s]}));
   for(const {s,c} of out){G.back[s]=null;G.hands[who].push(c)}
@@ -164,7 +165,7 @@ function choose(G,rand=Math.random){
   const free=SPOTS.map((_,s)=>s).filter(s=>G.back[s]===null);
   return free[Math.floor(rand()*free.length)];
 }
-if(typeof module!=='undefined')module.exports={TWITCH,each,SPOTS,newGame,place,turnTail,choose};
+if(typeof module!=='undefined')module.exports={twitches,each,SPOTS,newGame,place,turnTail,choose};
 </script>
 <script>
 const $=id=>document.getElementById(id),calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
