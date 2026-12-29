@@ -1,0 +1,99 @@
+// Potting Shed engine tests. Run from the repo root with Node 18+:  node --test potting-shed/tests.js
+const test=require('node:test'),A=require('node:assert'),fs=require('node:fs'),path=require('node:path');
+const src=fs.readFileSync(path.join(__dirname,'index.html'),'utf8').match(/<script id="engine">([\s\S]*?)<\/script>/)[1];
+const mod={exports:{}};new Function('module',src)(mod);const E=mod.exports;
+const rng=s=>()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const Y=16,GR=17,BR=18,BLUE=19,PINK=20,BLACK=21;
+// A frame with only the balls given, {id:[x,y]}. Colours not named sit on their spots unless gone.
+function set(balls,o={}){
+  const G=E.newFrame(6);G.hand=false;for(let i=0;i<16;i++)G.balls[i].on=false;
+  for(const c of o.gone||[])G.balls[c].on=false;
+  for(const i in balls)G.balls[i]={x:balls[i][0],y:balls[i][1],on:true};
+  return Object.assign(G,o.g);
+}
+// What the rules make of a shot, given what it hit first and what went in.
+function rule(G,first,potted,nom=null){const b=E.copy(G).balls;for(const i of potted)b[i].on=false;return E.judge(G,{nom},{b,first,potted})}
+const on=(G,i)=>G.balls[i].on;
+
+test('a red then a colour then a red, and the colour comes back',()=>{
+  let G=set({0:[60,20],1:[160,20],2:[170,80]});
+  G=rule(G,1,[1]);A.deepEqual(G.score,[1,0]);A.equal(G.phase,'colour');A.equal(G.turn,0);A.ok(!on(G,1));
+  G=rule(G,BLACK,[BLACK],BLACK);A.deepEqual(G.score,[8,0]);A.equal(G.phase,'red');A.ok(on(G,BLACK));A.equal(G.brk,8);
+  G=rule(G,2,[]);A.equal(G.turn,1);A.equal(G.brk,0);A.deepEqual(G.hi,[8,0]);
+});
+test('the colour after the last red comes back, then the colours go in order',()=>{
+  let G=rule(set({0:[60,20],1:[160,20]}),1,[1]);G=rule(G,PINK,[PINK],PINK);A.equal(G.phase,'clear');A.ok(on(G,PINK));
+  let n=7;for(const c of [Y,GR,BR,BLUE,PINK,BLACK]){A.equal(E.lowest(G),c);G=rule(G,c,[c]);n+=E.val(c);A.equal(G.score[0],n);A.ok(!on(G,c))}
+  A.equal(G.winner,0);
+});
+test('fouls give the higher of 4 and the ball involved, and end the turn',()=>{
+  const G=set({0:[60,20],1:[160,20]});
+  for(const [first,pot,pts] of [[null,[],4],[BLUE,[],5],[Y,[],4],[1,[BLACK],7],[1,[0],4],[1,[1,PINK],6]]){
+    const a=rule(G,first,pot);A.ok(a.last.foul);A.deepEqual(a.score,[0,pts]);A.equal(a.turn,1);
+    for(const c of E.COLS)A.ok(on(a,c));A.equal(a.hand,pot.includes(0));
+  }
+  const c=Object.assign(E.copy(G),{phase:'colour'});
+  A.deepEqual(rule(c,Y,[],BLACK).score,[0,7]);A.deepEqual(rule(c,Y,[1],Y).score,[0,4]);A.deepEqual(rule(c,1,[],PINK).score,[0,6]);
+  const r=rule(c,BLUE,[1,BLUE],BLUE);A.ok(r.last.foul);A.ok(!on(r,1),'a red potted on a foul stays down');
+});
+test('only a colour can be the ball you choose, never a red',()=>{
+  const G=set({0:[60,20],1:[160,20]},{g:{phase:'colour'}});A.ok(!E.needsNom(G,1));A.ok(E.needsNom(G,BLACK));
+  const F=set({0:[60,20],1:[160,20]},{g:{free:true}});A.ok(!E.needsNom(F,1));A.ok(E.needsNom(F,BLUE));
+});
+test('two reds at once count, and a colour returns to the highest free spot',()=>{
+  let G=set({0:[60,20],1:[160,20],2:[170,80],3:[181.8,50]},{gone:[BLACK],g:{phase:'red'}});
+  G=rule(G,1,[1,2]);A.equal(G.score[0],2);
+  G.balls[BLUE]={x:150,y:80,on:true};G.balls[PINK]={x:120,y:80,on:true};G.balls[BLACK]={x:30,y:20,on:true};
+  G=rule(G,BLACK,[BLACK],BLACK);A.deepEqual([G.balls[BLACK].x,G.balls[BLACK].y],E.SPOT[PINK]);
+});
+test('snookered after a foul means a free ball, worth a red, that comes back',()=>{
+  let G=set({0:[60,50],1:[140,50]});G.balls[BLUE]={x:70,y:50,on:true};A.ok(E.snookered(G));
+  G=rule(G,null,[]);A.ok(G.free);A.ok(E.ballsOn(G).includes(BLUE));
+  const p=rule(G,BLUE,[BLUE],BLUE);A.equal(p.score[1],5);A.ok(on(p,BLUE));A.equal(p.phase,'colour');A.ok(!p.free);
+  A.ok(rule(G,PINK,[],BLUE).last.foul);A.ok(rule(G,BLUE,[],BLUE).last.foul,'left behind the free ball');
+  const q=set({0:[60,50],1:[160,50]},{gone:[BLUE,PINK]});A.ok(!E.snookered(q));
+});
+test('a free ball on the colours scores the ball on, which stays if it was not potted',()=>{
+  const G=set({0:[60,20]},{g:{phase:'clear',free:true},gone:[Y]});const a=rule(G,BLACK,[BLACK],BLACK);
+  A.equal(a.score[0],3);A.ok(on(a,BLACK)&&on(a,GR));A.equal(a.phase,'clear');
+});
+test('the frame ends on the last black, and a tie puts it back',()=>{
+  const g=(s,x)=>set({0:[60,20]},{gone:[Y,GR,BR,BLUE,PINK],g:Object.assign({phase:'clear',score:s},x)});
+  A.equal(rule(g([10,30]),BLACK,[BLACK]).winner,1);A.equal(rule(g([30,10]),null,[]).winner,0);
+  const t=rule(g([10,17]),BLACK,[BLACK]);A.equal(t.winner,null);A.ok(t.decider&&t.hand&&on(t,BLACK));
+  A.equal(rule(Object.assign(t,{turn:0}),BLACK,[BLACK]).winner,0);
+});
+test('running out of time is a foul with nothing moved',()=>{
+  const G=set({0:[60,20],1:[160,20]}),a=E.timeout(G);A.deepEqual(a.score,[0,4]);A.equal(a.turn,1);A.deepEqual(a.balls,G.balls);
+});
+test('no ball ever leaves the table, overlaps another or fails to stop',()=>{
+  const r=rng(5);let G=E.newFrame(15);
+  for(let i=0;i<250;i++){
+    const S=E.Sim(G.balls,{a:r()*2*Math.PI,v:20+r()*310,sx:r()*2-1,sy:r()*2-1}).run();A.ok(S.t<20,'took '+S.t);
+    const b=S.b.filter(o=>o.on);for(const o of b)A.ok(o.x>-1&&o.y>-1&&o.x<E.W+1&&o.y<E.H+1);
+    for(let j=0;j<b.length;j++)for(let k=0;k<j;k++)A.ok(Math.hypot(b[j].x-b[k].x,b[j].y-b[k].y)>2*E.R-.02);
+    G=i%12===11?E.newFrame(15):Object.assign(G,{balls:S.b.map((o,j)=>j?{x:o.x,y:o.y,on:o.on}:o.on?{x:o.x,y:o.y,on:true}:G.balls[0])});
+    if(!E.canPlace(G,G.balls[0].x,G.balls[0].y)&&G.balls.some((o,j)=>j&&o.on&&Math.hypot(o.x-G.balls[0].x,o.y-G.balls[0].y)<2*E.R-.02))G=E.newFrame(15);
+  }
+});
+test('the aim line tells the truth: the first ball hit goes where it says',()=>{
+  const r=rng(9),G=E.newFrame(6);let n=0;
+  for(let i=0;i<300;i++){
+    const a=r()*2*Math.PI,g=E.trace(G.balls,a);if(g.hit===null||g.full<.1)continue;n++;
+    const S=E.Sim(G.balls,{a,v:150,sx:0,sy:0});while(S.first===null&&S.step());A.equal(S.first,g.hit);
+    const o=S.b[g.hit];if(S.hits.length===1)A.ok(Math.abs(Math.atan2(o.vy,o.vx)-Math.atan2(g.oy,g.ox))<1e-3);
+  }
+  A.ok(n>15);
+});
+test('spin: top runs on, bottom comes back',()=>{
+  const end=sy=>{const G=set({0:[60,30],1:[85,30]},{gone:E.COLS}),S=E.Sim(G.balls,{a:0,v:150,sx:0,sy});while(S.step()&&!(S.first&&S.b[0].x>0&&!S.b[0].m));return S.b[0].x};
+  A.ok(end(-.9)<75);A.ok(end(.9)>90);
+});
+test('every computer level finishes frames, and better ones win',()=>{
+  const wins=[0,0],r=rng(3);
+  for(const [a,b,k] of [[0,2,4],[2,4,4]])for(let s=0;s<k;s++){
+    let G=E.newFrame(6,s%2);while(G.winner===null&&G.n<500)G=E.play(G,E.choose(G,G.turn?b:a,r)).after;
+    A.ok(G.winner!==null);wins[G.winner]++;
+  }
+  A.ok(wins[1]>=6,wins.join());
+});
