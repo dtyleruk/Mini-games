@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pirate Broadside</title>
+<meta name="claude:search" content="Pirate Broadside is a turn-based ship battle for one or two players, one against one or in fleets of up to five ships a side. Each captain secretly picks a move and a side to fire from, then both turns play out together on a hex map of islands, storms and floating crates. Bright top-down lagoon with sailing ships and cannon smoke. A naval tactics and bluffing game.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;700;800&family=Pirata+One&display=swap" rel="stylesheet">
+<script src="../back.js" defer></script><script src="../net.js"></script><script src="../lobby.js"></script>
+<style>
+:root{color-scheme:light;--sea:#0d8f9c;--deep:#075a6b;--ink:#0b2b35;--soft:#3f6470;--card:#fff;--line:#cfe3e6;--gold:#ffc83d;--port:#d8303a;--star:#12834a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;display:grid;grid-template-rows:minmax(0,1fr);background:var(--deep);color:var(--ink);font:500 17px/1.4 "Alegreya Sans",system-ui,sans-serif;overflow:hidden}
+body:has(>.mg-back){grid-template-rows:auto minmax(0,1fr)}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+[hidden]{display:none!important}
+#app{display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr);position:relative}
+#hud{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:center;padding:8px 14px;background:var(--deep);color:#fff}
+.cap b{display:block;font-size:17px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cap:last-child{text-align:right}
+.hull{display:flex;gap:2px;margin-top:4px}
+.cap:last-child .hull{flex-direction:row-reverse}
+.hull i{flex:0 1 13px;height:13px;border-radius:3px;background:#ffffff2b}
+.hull i.on{background:var(--gold)}.low .hull i.on{background:#ff7a59}
+#auto{min-height:44px}#auto:disabled{opacity:.6;cursor:default}
+.fleet{display:flex;gap:3px;margin-top:4px}.cap:last-child .fleet{justify-content:flex-end}
+.fleet button{flex:0 1 44px;height:34px;padding:0 0 5px;border:2px solid transparent;border-radius:8px;background:#ffffff24;color:#fff;font-weight:800;font-size:16px;position:relative;overflow:hidden}
+.fleet small{font-size:13px;font-weight:700;margin-left:2px;letter-spacing:-.03em;color:#c9ecef}
+.fleet button i{position:absolute;left:0;bottom:0;height:5px;background:var(--gold)}
+.cap:last-child .fleet i{background:#e6dcf2}
+.fleet button:disabled{cursor:default}.fleet .gone{opacity:.4;text-decoration:line-through}
+.fleet .set1{background:#ffffff66}.fleet [aria-pressed=true]{border-color:var(--gold)}
+#turn{text-align:center;font-weight:700;line-height:1.15}
+#turn small{display:block;font-weight:500;font-size:14px;color:#c9ecef}
+#sea{position:relative;overflow:hidden;background:var(--sea)}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:manipulation}
+#say{position:absolute;left:50%;top:10px;transform:translateX(-50%);max-width:calc(100% - 24px);width:max-content;padding:5px 14px;border-radius:18px;background:#063e4bdd;color:#fff;font-weight:700;text-align:center;pointer-events:none}
+#say:empty{display:none}
+#orders{background:#fff;padding:10px 14px max(12px,env(safe-area-inset-bottom,0px));display:grid;gap:8px;align-content:start}
+.set{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.set button{min-height:48px;padding:4px 6px;border:2px solid var(--line);border-radius:12px;background:#fff;font-weight:700;line-height:1.1}
+.set small{display:block;font-weight:500;font-size:14px;color:var(--soft)}
+.set button[aria-pressed=true]{border-color:var(--ink);background:var(--ink);color:#fff}
+.set button[aria-pressed=true] small{color:#fff}
+.set .port[aria-pressed=true]{background:var(--port);border-color:var(--port)}
+.set .star[aria-pressed=true]{background:var(--star);border-color:var(--star)}
+.set button:disabled{background:#eef4f5;color:#5f7d86;cursor:default;border-style:dashed}
+#orders h2{margin:0;font-size:15px;font-weight:700;color:var(--soft)}
+.go{display:block;width:100%;min-height:52px;border:0;border-radius:12px;background:var(--gold);color:#2b1c00;font-weight:800;font-size:20px;box-shadow:0 3px 0 #c78d00}
+.go:active{transform:translateY(2px);box-shadow:0 1px 0 #c78d00}
+.go:disabled{background:#e3ecee;color:#54727b;box-shadow:none;cursor:default;transform:none}
+.ghost{min-height:46px;padding:0 16px;border:2px solid var(--ink);border-radius:12px;background:none;font-weight:700}
+#key{display:none;margin:4px 0 0;font-size:16px;color:var(--soft)}
+#tools{display:flex;gap:8px;justify-content:space-between}
+#tools button{border:0;background:none;padding:0 4px;min-height:44px;font-weight:700;color:var(--soft);text-decoration:underline;text-underline-offset:3px}
+@media(min-width:860px){
+ #app{grid-template:auto minmax(0,1fr)/minmax(0,1fr) 330px}
+ #hud{grid-column:1/-1;padding:10px 24px}
+ #orders{padding:20px;overflow:auto;gap:12px}#key{display:block}
+ .demo #ov{justify-items:start;padding-left:6vw}
+}
+@media(max-height:640px) and (max-width:859px){#orders h2{display:none}#orders{gap:6px;padding-top:6px}.set button{min-height:44px}.go{min-height:44px}}
+.demo #app{grid-template:minmax(0,1fr)/minmax(0,1fr)}.demo #ov{background:none}
+.demo #hud,.demo #orders{display:none}
+#ov{position:absolute;inset:0;display:grid;place-items:center;padding:16px;overflow:auto;background:#04323e66;z-index:5}
+.card{background:var(--card);border-radius:20px;padding:22px;width:min(100%,430px);box-shadow:0 14px 0 #04323e55;display:grid;gap:12px}
+.card h1,.card h2{margin:0;font:400 52px/1 "Pirata One",Georgia,serif}
+.card h2{font-size:38px}
+.card p{margin:0}
+.card .soft{color:var(--soft)}
+.pick{display:grid;gap:8px}
+.pick button{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:54px;padding:6px 14px;text-align:left;border:0;border-radius:12px;background:#e2f3f4;font-weight:800;font-size:18px}
+.pick button>:first-child{white-space:nowrap;flex:none}
+.pick button:hover{background:#cdeaec}
+.pick small{font-weight:500;font-size:15px;color:var(--soft);text-align:right}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.mg-fold>summary{font-size:18px}
+.card ul{margin:0;padding-left:20px;display:grid;gap:6px}
+.lbtn{min-height:48px;padding:0 18px;border:0;border-radius:12px;background:var(--gold);color:#2b1c00;font-weight:800}
+.field{width:100%;min-height:48px;padding:0 12px;border:2px solid var(--line);border-radius:12px;background:#fff}
+.code{text-transform:uppercase;letter-spacing:.2em}
+.lrow{display:flex;flex-wrap:wrap;gap:8px}
+.warn{background:#fff0c9;color:#5b3d00;border-radius:12px;padding:8px 12px;font-size:16px}
+.mgl-who.lwho{display:none}
+.err{color:#b3202a;font-weight:700}
+</style>
+</head>
+<body class="demo">
+<div id="app">
+ <div id="hud"><div class="cap" id="c0"></div><div id="turn"></div><div class="cap" id="c1"></div></div>
+ <div id="sea"><canvas id="cv" role="img" aria-label="The sea. Tap a ghost ship to choose where to sail, or use the left and right arrow keys."></canvas><div id="say" role="status"></div></div>
+ <div id="orders">
+  <div class="set" id="anchor"><button data-m="swingL">Swing left</button><button data-m="stay">Drop anchor</button><button data-m="swingR">Swing right</button></div>
+  <h2>After sailing, fire</h2>
+  <div class="set" id="guns"><button class="port" data-g="-1">Left guns<small></small></button><button data-g="0">Hold fire<small>Stay loaded</small></button><button class="star" data-g="1">Right guns<small></small></button></div>
+  <button class="go" id="go">Give the order</button>
+  <button class="ghost" id="auto" hidden>Let the crews decide the rest</button>
+  <div id="tools"><button id="help">How to play</button><button id="snd"></button><button id="quit">Leave battle</button></div>
+  <p id="key">Your guns can’t reach straight ahead or straight behind. Cannon barrels show which sides are loaded, on both ships. Tap the enemy ship to see where it could go.</p>
+ </div>
+ <div id="ov"></div>
+</div>
+<script id="engine">
+// The rules, with no drawing. Everything here is plain data and gives the same result in every browser, so online
+// players only swap their orders. A ship is {q,r,d,hp,cd:[port,starboard],powder,still}; d is one of six headings.
+// Ships 0, 2, 4... are one team and 1, 3, 5... the other. A sunk ship stays in the list with hp 0.
+const HULL=10,RANGE=3;
+const ODDS=[0,.85,.6,.35]; // the chance each cannonball hits, by distance
+const DIRS=[[1,0],[0,1],[-1,1],[-1,0],[0,-1],[1,-1]]; // clockwise on screen, on flat-topped hexes
+const mod=d=>(d%6+6)%6;
+const len=(q,r)=>Math.max(Math.abs(q),Math.abs(r),Math.abs(q+r));
+const dist=(a,b)=>len(a.q-b.q,a.r-b.r);
+const seas={},cells=R=>{if(!seas[R]){seas[R]=[];for(let q=-R;q<=R;q++)for(let r=-R;r<=R;r++)if(len(q,r)<=R)seas[R].push([q,r])}return seas[R]};
+const team=i=>i%2,up=p=>p.hp>0;
+const isRock=(s,q,r)=>s.rocks.some(k=>k[0]===q&&k[1]===r);
+// The storm closes in: anything further from the middle than this takes a hit at the end of the turn.
+const safeR=(t,R)=>{const k=t<10?0:1+Math.floor((t-10)/(R>4?3:4));return R-k<1?-1:R-k};
+
+function rand(s){let t=s.rng=(s.rng+0x6D2B79F5)|0;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}
+// n ships a side. Bigger fleets get a bigger sea and more islands, and start a little way in so the fight begins soon.
+function newGame(seed,n=1){
+  const R=n<2?4:n<4?5:6,s={R,n,turn:1,rng:seed|0,rocks:[],crate:null,over:false,winner:null,ships:[]};
+  for(let k=0;k<n;k++){const q=n<2?-1:2*k-n+1,r=R-Math.max(0,q)-[0,0,1,1,2,2][n],p={hp:HULL,cd:[0,0],powder:false,still:false};
+    s.ships.push({q,r,d:4,...p},{q:-q,r:-r,d:1,...p,cd:[0,0]})}
+  // Islands come in pairs, each the mirror of the other, so neither side has the better water.
+  const C=cells(R);
+  for(let tries=0;s.rocks.length<[6,8,12][R-4]&&tries<300;tries++){
+    const [q,r]=C[Math.floor(rand(s)*C.length)],l=len(q,r);
+    if(l<2||l>R-1||s.ships.some(p=>len(p.q-q,p.r-r)<2))continue;
+    if(s.rocks.some(k=>len(k[0]-q,k[1]-r)<2)||len(2*q,2*r)<2)continue;
+    s.rocks.push([q,r],[-q,-r]);
+  }
+  return s;
+}
+// Every move a ship can make. path is one or two steps of [q,r,d].
+function moves(s,i){
+  const p=s.ships[i],{q,r,d}=p,L=mod(d-1),S=mod(d+1),go=(a,h)=>[a[0]+DIRS[h][0],a[1]+DIRS[h][1],h],at=[q,r,d];
+  const f=go(at,d),all=[['ahead',[f]],['full',[f,go(f,d)]],['left',[go(at,L)]],['right',[go(at,S)]],['wideL',[f,go(f,L)]],['wideR',[f,go(f,S)]]];
+  const ok=all.filter(m=>m[1].every(c=>len(c[0],c[1])<=s.R&&!isRock(s,c[0],c[1])));
+  // At anchor a ship can swing round, but it can't sit still two turns running unless it is boxed in.
+  if(!p.still||!ok.length)ok.push(['stay',[at]],['swingL',[[q,r,L]]],['swingR',[[q,r,S]]]);
+  return ok.map(m=>({k:m[0],path:m[1]}));
+}
+// The hexes a broadside covers: the wedge between the two hex directions on that side. side is -1 (port) or 1 (starboard).
+function cone(p,side){
+  const a=DIRS[mod(p.d+side)],b=DIRS[mod(p.d+2*side)],out=[];
+  for(let n=1;n<=RANGE;n++)for(let j=0;j<=n;j++)out.push({q:p.q+a[0]*(n-j)+b[0]*j,r:p.r+a[1]*(n-j)+b[1]*j,n});
+  return out;
+}
+const xy=(q,r)=>[1.5*q,Math.sqrt(3)*(r+q/2)];
+const ang=d=>Math.PI/6+d*Math.PI/3;
+// Is there an island between two hexes? A line that grazes an edge counts as clear if either side of it is clear.
+function blocked(s,a,b){
+  const n=dist(a,b);if(n<2)return false;
+  const hit=e=>{for(let k=1;k<n;k++){
+    const t=k/n,q=a.q+(b.q-a.q)*t+e,r=a.r+(b.r-a.r)*t+e*.5,z=-q-r;
+    let x=Math.round(q),y=Math.round(r),w=Math.round(z);const dx=Math.abs(x-q),dy=Math.abs(y-r),dz=Math.abs(w-z);
+    if(dx>dy&&dx>dz)x=-y-w;else if(dy>dz)y=-x-w;
+    if(isRock(s,x,y))return true}return false};
+  return hit(1e-4)&&hit(-1e-4);
+}
+const rakes=(p,t)=>{const a=xy(t.q-p.q,t.r-p.r),h=ang(t.d);return Math.abs((a[0]*Math.cos(h)+a[1]*Math.sin(h))/Math.hypot(a[0],a[1]))>.9};
+// A broadside from p at t: three cannonballs, one more for raking the bow or stern and two more with extra powder.
+// Each ball that hits does 1 damage. dmg here is the average, which is what the computer plans with.
+function shot(s,p,t,side){
+  const n=dist(p,t);if(n<1||n>RANGE)return null;
+  const a=DIRS[mod(p.d+side)],b=DIRS[mod(p.d+2*side)],dq=t.q-p.q,dr=t.r-p.r,D=a[0]*b[1]-a[1]*b[0];
+  const u=(dq*b[1]-dr*b[0])/D,v=(a[0]*dr-a[1]*dq)/D;
+  if(u<0||v<0||blocked(s,p,t))return null;
+  const rake=rakes(p,t),balls=3+(rake?1:0)+(p.powder?2:0);
+  return{n,rake,balls,odds:ODDS[n],dmg:balls*ODDS[n]};
+}
+const gun=side=>side<0?0:1;
+const legal=(s,i,o)=>!!o&&moves(s,i).some(m=>m.k===o.m)&&(o.g===0||((o.g===1||o.g===-1)&&!s.ships[i].cd[gun(o.g)]));
+
+// The guns fire at the nearest enemy they can reach, and at the better shot if two are as near.
+function aim(s,i,side){
+  let best=null;s.ships.forEach((t,j)=>{if(team(j)===team(i)||!t.live)return;const h=shot(s,s.ships[i],t,side);
+    if(h&&(!best||h.n<best.n||(h.n===best.n&&h.balls>best.balls)))best={...h,at:j}});
+  return best;
+}
+// Play one turn. orders: one {m: move name, g: -1 port, 0 hold, 1 starboard} for each ship, null for sunk ones. Returns the new state and what happened.
+// With average on, shots do their average damage and no dice are rolled, so the computer can't see what's coming.
+function resolve(s0,orders,average){
+  const s={...s0,ships:s0.ships.map(p=>({...p,cd:[...p.cd],live:up(p)})),crate:s0.crate&&{...s0.crate}},S=s.ships;
+  const ev={steps:[],picks:[],shots:[],storm:[],sunk:[],crate:false},same=(a,b)=>a[0]===b[0]&&a[1]===b[1];
+  const paths=orders.map((o,i)=>S[i].live?moves(s0,i).find(m=>m.k===o.m).path:[]),stop=S.map(()=>false);
+  for(let k=0;k<2;k++){
+    if(!paths.some((p,i)=>p[k]&&!stop[i]))break;
+    const from=S.map(p=>[p.q,p.r,p.d]),tried=paths.map((p,i)=>p[k]&&!stop[i]?p[k]:from[i]),to=[...tried],rams=[];
+    // Ships that would share a hex, or swap, both stop. Enemies also hurt each other: a ship that was sitting still comes
+    // off worse. Stopping one ship can put it in the way of another, so go round until nothing clashes.
+    for(let clash=true;clash;){clash=false;
+      for(let i=0;i<S.length;i++)for(let j=i+1;j<S.length;j++){
+        if(!S[i].live||!S[j].live||!(same(to[i],to[j])||(same(to[i],from[j])&&same(to[j],from[i]))))continue;
+        const mi=!same(to[i],from[i]),mj=!same(to[j],from[j]);
+        if(team(i)!==team(j)){const a=mj?2:1,b=mi?2:1;S[i].hp-=a;S[j].hp-=b;rams.push({i,j,dmg:[a,b]})}
+        to[i]=from[i];to[j]=from[j];stop[i]=stop[j]=clash=true;
+      }}
+    S.forEach((p,i)=>{[p.q,p.r,p.d]=to[i]});ev.steps.push({to,tried,rams});
+    const c=s.crate,i=c?S.findIndex(p=>p.live&&p.q===c.q&&p.r===c.r):-1;
+    if(i>=0){if(c.kind==='planks')S[i].hp=Math.min(HULL,S[i].hp+2);else S[i].powder=true;ev.picks.push({i,kind:c.kind,step:k});s.crate=null}
+  }
+  orders.forEach((o,i)=>{if(!S[i].live||!o.g)return;
+    const h=aim(s,i,o.g),f={by:i,side:o.g,aimed:!!h,rolls:[],dmg:0,...(h||{})};
+    if(h&&!average){f.rolls=Array.from({length:h.balls},()=>rand(s)<h.odds);f.dmg=f.rolls.filter(x=>x).length}
+    f.hit=f.dmg>0;ev.shots.push(f)});
+  for(const f of ev.shots){const p=S[f.by];if(f.aimed)S[f.at].hp-=f.dmg;p.powder=false;p.cd[gun(f.side)]=2}
+  S.forEach((p,i)=>{if(p.live){
+    if(len(p.q,p.r)>safeR(s.turn,s.R)){p.hp--;ev.storm.push(i)}
+    p.cd=p.cd.map(c=>Math.max(0,c-1));p.still=/^(stay|swing)/.test(orders[i].m);p.hp=Math.max(0,p.hp);if(!p.hp)ev.sunk.push(i)}
+    delete p.live});
+  // Sunk is sunk: if the last ships on both sides go down on the same turn, nobody wins.
+  const left=[0,1].map(t=>S.some((p,i)=>team(i)===t&&up(p)));
+  if(!left[0]||!left[1]){s.over=true;s.winner=left[0]?0:left[1]?1:null}
+  s.turn++;
+  const safe=safeR(s.turn,s.R);
+  if(s.crate&&len(s.crate.q,s.crate.r)>safe)s.crate=null;
+  if(!s.over&&!s.crate&&s.turn%(s.n>2?2:3)===0&&safe>0){
+    // Crates float up somewhere fair: about as far from one side as from the other.
+    const near=(t,q,r)=>Math.min(...S.map((p,i)=>team(i)===t&&up(p)?len(p.q-q,p.r-r):99));
+    const c=cells(s.R).filter(([q,r])=>{const a=near(0,q,r),b=near(1,q,r);return len(q,r)<=Math.min(s.R-1,safeR(s.turn+2,s.R))&&!isRock(s,q,r)&&a>1&&b>1&&Math.abs(a-b)<2});
+    if(c.length){const [q,r]=c[Math.floor(rand(s)*c.length)];s.crate={q,r,kind:rand(s)<.5?'planks':'powder'};ev.crate=true}
+  }
+  return{s,ev};
+}
+
+// The computer captain, one against one. Orders are secret and simultaneous, so there is no single best move: it scores every pair of
+// orders, lets both sides learn from playing the turn over and over in its head, and draws from the mix that settles.
+function threat(s,i){
+  const p=s.ships[i],me=moves(s,i),foe=moves(s,1-i);let t=0;
+  for(const a of me){const x=a.path[a.path.length-1],P={q:x[0],r:x[1],d:x[2],powder:p.powder};
+    for(const b of foe){const y=b.path[b.path.length-1],T={q:y[0],r:y[1],d:y[2]};
+      let best=0;for(const g of[-1,1])if(!p.cd[gun(g)]){const h=shot(s,P,T,g);if(h&&h.dmg>best)best=h.dmg}t+=best}}
+  return t/(me.length*foe.length);
+}
+function worth(s,i,deep){
+  const a=s.ships[i],b=s.ships[1-i];
+  if(s.over)return s.winner===null?-5:s.winner===i?20:-20;
+  const side=p=>.25*((p.cd[0]?0:1)+(p.cd[1]?0:1))+(p.powder?.7:0)-Math.max(0,len(p.q,p.r)-Math.max(1,safeR(s.turn+1,s.R)))-(s.crate?.12*dist(p,s.crate):0);
+  return a.hp-b.hp+side(a)-side(b)-.2*Math.max(0,dist(a,b)-2)+(deep?1.2*(threat(s,i)-threat(s,1-i)):0);
+}
+const orders=(s,i)=>moves(s,i).flatMap(m=>[0,-1,1].filter(g=>!g||!s.ships[i].cd[gun(g)]).map(g=>({m:m.k,g})));
+function think(s,i,level,rnd=Math.random){
+  const A=orders(s,i),B=orders(s,1-i),deep=level>1&&dist(s.ships[0],s.ships[1])<7;
+  const U=[],V=[];
+  for(const a of A){const u=[],v=[];for(const b of B){const n=resolve(s,i?[b,a]:[a,b],true).s;u.push(worth(n,i,deep));v.push(worth(n,1-i,deep))}U.push(u);V.push(v)}
+  const pick=w=>{let t=w.reduce((x,y)=>x+y,0)*rnd();for(let k=0;k<w.length;k++)if((t-=w[k])<=0)return k;return w.length-1};
+  // The easy captain never thinks about what you might do, and the medium one forgets to a third of the time.
+  if(level===0||(level===1&&rnd()<.35)){
+    const m=U.map(u=>u.reduce((x,y)=>x+y,0)/u.length),top=Math.max(...m);return A[pick(m.map(x=>Math.exp((x-top)*1.6)))];
+  }
+  const ra=A.map(()=>0),rb=B.map(()=>0),sum=A.map(()=>0),mix=r=>{const p=r.map(x=>Math.max(0,x)),t=p.reduce((x,y)=>x+y,0);return t?p.map(x=>x/t):p.map(()=>1/p.length)};
+  for(let n=0;n<300;n++){
+    const x=mix(ra),y=mix(rb),ua=A.map((_,a)=>y.reduce((t,p,b)=>t+(p&&p*U[a][b]),0)),ub=B.map((_,b)=>x.reduce((t,p,a)=>t+(p&&p*V[a][b]),0));
+    const ea=x.reduce((t,p,a)=>t+p*ua[a],0),eb=y.reduce((t,p,b)=>t+p*ub[b],0);
+    ua.forEach((u,a)=>{ra[a]+=u-ea;if(n>60)sum[a]+=x[a]});ub.forEach((u,b)=>rb[b]+=u-eb);
+  }
+  const top=Math.max(...sum);return A[pick(sum.map(x=>x<top*.05?0:x))];
+}
+
+// The computer admiral, for fleets. Scoring every set of orders for ten ships is far too much, so each ship keeps a guess
+// at where every other ship will go, and the guesses are improved together over a few rounds before anyone decides.
+function planTeam(s,side,level,rnd=Math.random){
+  const N=s.ships.length,on=s.ships.map(up),opt=s.ships.map((p,i)=>on[i]?moves(s,i).map(m=>{const e=m.path[m.path.length-1];return{k:m.k,path:m.path,q:e[0],r:e[1],d:e[2],powder:p.powder}}):[]);
+  const foes=i=>s.ships.map((_,j)=>j).filter(j=>on[j]&&team(j)!==team(i));
+  const D=opt.map((O,i)=>O.map(a=>opt.map((T,j)=>team(i)===team(j)?null:T.map(b=>[-1,1].map(g=>{if(s.ships[i].cd[gun(g)])return 0;const h=shot(s,a,b,g);return h?h.dmg:0})))));
+  const safe=Math.max(1,safeR(s.turn+1,s.R)); // the deeper in the storm, the worse, so ships head out of it
+  const base=opt.map((O,i)=>O.map(a=>-.3*Math.max(0,Math.min(...foes(i).map(j=>dist(a,s.ships[j])))-2)-1.3*Math.max(0,len(a.q,a.r)-safe)-(len(a.q,a.r)>safeR(s.turn,s.R)?1.3:0)
+    +(s.crate&&a.q===s.crate.q&&a.r===s.crate.r?1.5:0)));
+  let P=opt.map(O=>O.map(()=>1/O.length));
+  // How good each move is for ship i, with the best thing to do with the guns after it.
+  const score=i=>opt[i].map((a,x)=>{
+    let hurt=0;const by=[-1,1].map((g,z)=>{let top=0,sum=0;for(const j of foes(i)){let e=0;D[i][x][j].forEach((v,y)=>e+=P[j][y]*v[z]);if(s.ships[j].hp<4)e*=1.4;top=Math.max(top,e);sum+=e}return top+.25*(sum-top)});
+    if(level)for(const j of foes(i))opt[j].forEach((_,y)=>{const v=D[j][y][i][x];hurt+=P[j][y]*Math.max(v[0],v[1])});
+    const z=by[1]>by[0]?1:0,fire=by[z]>.35;
+    return{v:base[i][x]+(fire?by[z]:0)-.6*hurt,g:fire?(z?1:-1):0}});
+  const soft=(v,b)=>{const m=Math.max(...v),e=v.map(x=>Math.exp((x-m)*b)),t=e.reduce((x,y)=>x+y,0);return e.map(x=>x/t)};
+  for(let n=0;n<[0,2,8][level];n++)P=P.map((p,i)=>{if(!on[i])return p;const q=soft(score(i).map(x=>x.v),2);return p.map((x,k)=>(x+q[k])/2)});
+  const out=s.ships.map(()=>null),taken=[];
+  for(let i=side;i<N;i+=2){if(!on[i])continue;
+    const sc=score(i),w=soft(sc.map((x,k)=>x.v-(taken.some(t=>t[0]===opt[i][k].q&&t[1]===opt[i][k].r)?6:0)-(s.ships.some((p,j)=>j>i&&on[j]&&team(j)===side&&p.q===opt[i][k].q&&p.r===opt[i][k].r)?.8:0)),[1.2,2.2,4][level]);
+    let u=rnd(),k=0;while(k<w.length-1&&(u-=w[k])>0)k++;
+    out[i]={m:opt[i][k].k,g:sc[k].g};opt[i][k].path.forEach(c=>taken.push(c))}
+  return out;
+}
+</script>
+<script>
+{
+const $=i=>document.getElementById(i),cv=$('cv'),X=cv.getContext('2d'),calm=matchMedia('(prefers-reduced-motion:reduce)').matches,TAU=Math.PI*2;
+const CAPS=[['Barnacle Bess','Easy. Shoots first, thinks later'],['Captain Crabb','Medium. Guesses your next move'],['Admiral Dread','Hard. Plans a turn ahead']];
+const LOOK=[{hull:'#a4562a',edge:'#6d3215',deck:'#d99b5b',sail:'#fffdf5',shade:'#d5e3e4',mark:'#e8463f'},{hull:'#3d3346',edge:'#1d1626',deck:'#7a6a7f',sail:'#2a2233',shade:'#151019',mark:'#f4f1ea'}];
+// cur is the ship being given orders, plans the orders given so far, mates what the computer crews on your side will do.
+let cur=0,plans={},mates={},cmd='one',helm=[0,1];
+let G=newGame(Date.now()),mode='demo',phase='demo',view=0,names=['',''],turnOf=0,sel=null,g=0,spy=null,run=0,level=1,first=null,O=null;
+// Online: crew says who sails each ship (a player id, or null for the computer) and set who has given orders this turn.
+let crew=[],set=[],got={},spare=[],turns={},goes={},lastSet=null,myShip=-1;
+let pose=[],parts=[],shake=0,sink=[],W=0,H=0,Z=30,cx=0,cy=0,bg=null,snd=true,ac=null;
+const store={get:(k,d)=>{try{return localStorage.getItem('pb-'+k)??d}catch(e){return d}},set:(k,v)=>{try{localStorage.setItem('pb-'+k,v)}catch(e){}}};
+snd=store.get('sound','1')==='1';
+
+// ---------- sound
+function noise(t,f,v,type='lowpass'){
+  if(!snd||!ac)return;const n=ac.sampleRate*t|0,b=ac.createBuffer(1,n,ac.sampleRate),d=b.getChannelData(0);
+  for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n)**2.5;
+  const s=ac.createBufferSource(),q=ac.createBiquadFilter(),a=ac.createGain();s.buffer=b;q.type=type;q.frequency.value=f;a.gain.value=v;s.connect(q).connect(a).connect(ac.destination);s.start();
+}
+const boom=()=>noise(.7,300,.9),splash=()=>noise(.5,1300,.12,'bandpass'),crunch=()=>noise(.35,900,.5);
+addEventListener('pointerdown',()=>{if(!ac)try{ac=new AudioContext()}catch(e){}if(ac&&ac.state==='suspended')ac.resume()});
+
+// ---------- where things are on screen
+const px=(q,r)=>{const [x,y]=xy(q,r),f=view?-1:1;return[cx+x*Z*f,cy+y*Z*f]};
+const face=d=>ang(d)+(view?Math.PI:0);
+function hexAt(x,y){let best=null,b=1e9;for(const c of cells(G.R)){const [a,e]=px(...c),n=Math.hypot(a-x,e-y);if(n<b){b=n;best=c}}return b<Z*.95?best:null}
+const hexPath=(c,x,y,s)=>{c.beginPath();for(let k=0;k<6;k++)c.lineTo(x+Math.cos(k*Math.PI/3)*s,y+Math.sin(k*Math.PI/3)*s);c.closePath()};
+function size(){
+  const b=$('sea').getBoundingClientRect(),dpr=Math.min(2.5,devicePixelRatio||1);if(!b.width||!b.height)return;
+  W=b.width;H=b.height;cv.width=W*dpr;cv.height=H*dpr;X.setTransform(dpr,0,0,dpr,0,0);
+  Z=Math.min(W/(3*G.R+2.4),(H-52)/(Math.sqrt(3)*(2*G.R+1)+.2));cx=W/2;cy=H/2+20; // room for the message at the top
+  if(mode==='demo'&&W>860)cx=Math.max(W*.68,W-Z*(1.5*G.R+1.4)); // beside the menu card
+  paintSea(dpr);
+}
+const seeded=n=>()=>{n=(n*16807)%2147483647;return n/2147483647};
+// The sea, shallows and islands only change with the map, so they are painted once.
+function paintSea(dpr){
+  bg=document.createElement('canvas');bg.width=cv.width;bg.height=cv.height;const c=bg.getContext('2d'),r=seeded(77);c.scale(dpr,dpr);
+  let s=c.createRadialGradient(cx,cy,Z,cx,cy,Math.max(W,H)*.75);s.addColorStop(0,'#27b3b5');s.addColorStop(.55,'#0f93a0');s.addColorStop(1,'#07677a');c.fillStyle=s;c.fillRect(0,0,W,H);
+  c.lineCap='round';c.lineWidth=2;
+  for(let k=0;k<W*H/3800;k++){const x=r()*W,y=r()*H,w=5+r()*9;c.strokeStyle=r()<.5?'#ffffff24':'#04505f38';c.beginPath();c.moveTo(x-w,y);c.quadraticCurveTo(x-w/2,y-4,x,y);c.quadraticCurveTo(x+w/2,y-4,x+w,y);c.stroke()}
+  const blob=(x,y,R0,rr)=>{const n=9,p=[];for(let k=0;k<n;k++){const a=k/n*TAU,l=R0*(.86+rr()*.26);p.push([x+Math.cos(a)*l,y+Math.sin(a)*l])}
+    c.beginPath();for(let k=0;k<n;k++){const a=p[k],b=p[(k+1)%n],m=[(a[0]+b[0])/2,(a[1]+b[1])/2];k?c.quadraticCurveTo(...a,...m):c.moveTo(...m)}c.quadraticCurveTo(...p[0],(p[0][0]+p[1][0])/2,(p[0][1]+p[1][1])/2);c.closePath()};
+  G.rocks.forEach((k,i)=>{const [x,y]=px(...k),n=1000+i*37;
+    for(const [z,f] of[[1.3,'#5fd0c855'],[1.08,'#93e4d688']]){blob(x,y,Z*z,seeded(n));c.fillStyle=f;c.fill()}});
+  c.strokeStyle='#ffffff30';c.lineWidth=1;for(const h of cells(G.R)){hexPath(c,...px(...h),Z);c.stroke()}
+  G.rocks.forEach((k,i)=>{const [x,y]=px(...k),n=1000+i*37;
+    blob(x,y+Z*.08,Z*.76,seeded(n));c.fillStyle='#c98f45';c.fill();blob(x,y,Z*.74,seeded(n));c.fillStyle='#ffdf94';c.fill();
+    if(i%4<2){blob(x-Z*.06,y+Z*.02,Z*.46,seeded(n+5));c.fillStyle='#4c9a3f';c.fill();palm(c,x+Z*.08,y+Z*.16,Z*.85,seeded(n));palm(c,x-Z*.22,y+Z*.3,Z*.6,seeded(n+2))}
+    else for(const [a,b,z] of[[-.2,.05,.36],[.22,.14,.28],[.02,-.2,.24]]){const e=x+a*Z,f=y+b*Z,l=z*Z;
+      c.fillStyle='#5c6670';c.beginPath();c.moveTo(e-l,f+l*.7);c.lineTo(e-l*.6,f-l*.5);c.lineTo(e+l*.1,f-l);c.lineTo(e+l*.8,f-l*.3);c.lineTo(e+l,f+l*.7);c.closePath();c.fill();
+      c.fillStyle='#98a4ab';c.beginPath();c.moveTo(e-l,f+l*.7);c.lineTo(e-l*.6,f-l*.5);c.lineTo(e+l*.1,f-l);c.lineTo(e-l*.1,f+l*.7);c.closePath();c.fill()}
+  });
+}
+function palm(c,x,y,s,r){
+  const tx=x+s*.12,ty=y-s*.62;c.strokeStyle='#8a5a2b';c.lineWidth=s*.09;c.lineCap='round';c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(x-s*.04,y-s*.35,tx,ty);c.stroke();
+  for(let k=0;k<6;k++){const a=k/6*TAU+r()*.4,l=s*.42,ex=tx+Math.cos(a)*l,ey=ty+Math.sin(a)*l*.75+s*.08;c.fillStyle=k%2?'#1f7a3c':'#2f9a4a';
+    c.beginPath();c.moveTo(tx,ty);c.quadraticCurveTo((tx+ex)/2+Math.sin(a)*s*.1,(ty+ey)/2-s*.2,ex,ey);c.quadraticCurveTo((tx+ex)/2,(ty+ey)/2,tx,ty);c.fill()}
+}
+
+// ---------- the ships: drawn pointing along +x, one unit is a hex radius
+function ship(i,x,y,a,{alpha=1,z=1,cd=[0,0],powder=false,t=0,plain=false,scale=1}={}){
+  const L=LOOK[team(i)],u=Z*scale;X.save();X.globalAlpha=alpha;X.translate(x,y);
+  if(!plain){X.save();X.translate(u*.07,u*.12);X.rotate(a);X.scale(u,u);hull();X.fillStyle='#053f4c66';X.fill();X.restore()}
+  X.rotate(a+(calm||plain?0:Math.sin(t/900+i*2)*.025));X.scale(u*z,u*z);
+  function hull(){X.beginPath();X.moveTo(.86,0);X.quadraticCurveTo(.5,-.33,.05,-.32);X.lineTo(-.62,-.27);X.quadraticCurveTo(-.76,0,-.62,.27);X.lineTo(.05,.32);X.quadraticCurveTo(.5,.33,.86,0);X.closePath()}
+  if(!plain)for(const side of[0,1]){const f=side?1:-1,ready=!cd[side];
+    for(const k of[-.42,-.16,.1,.34]){const o=k>.3?.05:0;X.fillStyle=ready?'#15181b':'#15181b88';const l=ready?.17:.05;X.fillRect(k-.045,f>0?.27-o:-.27+o-l,.09,l);
+      if(ready&&powder){X.fillStyle='#ffc83d';X.beginPath();X.arc(k,f*(.45-o),.06,0,TAU);X.fill()}}}
+  hull();X.fillStyle=L.hull;X.fill();X.lineWidth=.07;X.strokeStyle=L.edge;X.stroke();
+  X.save();hull();X.clip();X.fillStyle=L.deck;X.beginPath();X.ellipse(0,0,.68,.2,0,0,TAU);X.fill();X.strokeStyle=L.edge+'66';X.lineWidth=.02;for(const k of[-.1,0,.1]){X.beginPath();X.moveTo(-.7,k);X.lineTo(.7,k);X.stroke()}
+  X.fillStyle=L.edge;X.fillRect(-.7,-.3,.16,.6);X.restore();
+  X.strokeStyle=L.edge;X.lineWidth=.05;X.beginPath();X.moveTo(.8,0);X.lineTo(1.04,0);X.stroke();
+  for(const [m,w] of[[-.32,.4],[.22,.46]]){ // square sails, bellied forward by the wind
+    X.fillStyle=L.shade;X.beginPath();X.moveTo(m-.05,-w);X.quadraticCurveTo(m+.2,-w*.5,m+.2,0);X.quadraticCurveTo(m+.2,w*.5,m-.05,w);X.closePath();X.fill();
+    X.fillStyle=L.sail;X.beginPath();X.moveTo(m-.07,-w);X.quadraticCurveTo(m+.13,-w*.5,m+.13,0);X.quadraticCurveTo(m+.13,w*.5,m-.07,w);X.closePath();X.fill();
+    X.strokeStyle=L.edge;X.lineWidth=.045;X.beginPath();X.moveTo(m-.07,-w-.03);X.lineTo(m-.07,w+.03);X.stroke();
+  }
+  X.fillStyle=L.mark; // a red stripe, or a skull
+  if(team(i)){X.beginPath();X.arc(.25,0,.085,0,TAU);X.fill();X.fillRect(.13,-.05,.1,.1);X.fillStyle=L.sail;X.beginPath();X.arc(.25,-.04,.024,0,TAU);X.arc(.25,.04,.024,0,TAU);X.fill()}
+  else X.fillRect(.17,-.12,.15,.24);
+  X.fillStyle=L.mark;X.beginPath();X.moveTo(-.68,0);X.lineTo(-.95,-.09);X.lineTo(-.88,0);X.lineTo(-.95,.09);X.closePath();X.fill();
+  X.restore();
+}
+function crate(c,t){
+  const [x,y]=px(c.q,c.r),b=calm?0:Math.sin(t/500)*Z*.04;X.save();X.translate(x,y+b);X.scale(Z,Z);X.fillStyle='#ffffff40';X.beginPath();X.ellipse(0,.12,.52,.36,0,0,TAU);X.fill();
+  if(c.kind==='planks'){X.rotate(-.15);X.fillStyle='#b8722f';X.fillRect(-.32,-.28,.64,.56);X.fillStyle='#e0a25a';for(const k of[-.26,-.08,.1])X.fillRect(-.29,k,.58,.14);X.fillStyle='#fff';X.fillRect(-.055,-.2,.11,.4);X.fillRect(-.2,-.055,.4,.11)}
+  else{X.fillStyle='#6b3a1c';X.beginPath();X.ellipse(0,0,.27,.36,0,0,TAU);X.fill();X.fillStyle='#9a5a2c';X.beginPath();X.ellipse(-.05,0,.19,.34,0,0,TAU);X.fill();X.fillStyle='#2b2f33';X.fillRect(-.26,-.2,.52,.07);X.fillRect(-.26,.13,.52,.07);X.fillStyle='#ffc83d';X.beginPath();X.moveTo(.05,-.13);X.lineTo(-.12,.03);X.lineTo(-.01,.03);X.lineTo(-.05,.13);X.lineTo(.12,-.03);X.lineTo(.01,-.03);X.closePath();X.fill()}
+  X.restore();
+}
+const text=(s,x,y,size,fill='#fff',edge='#063e4b')=>{X.font=`800 ${size}px "Alegreya Sans",system-ui,sans-serif`;X.textAlign='center';X.textBaseline='middle';X.lineJoin='round';X.lineWidth=size/4;X.strokeStyle=edge;X.strokeText(s,x,y);X.fillStyle=fill;X.fillText(s,x,y)};
+const puff=(x,y,vx,vy,r,life,col,grow=1.5)=>parts.push({x,y,vx,vy,r,life,max:life,col,grow});
+const float=(x,y,s,col='#fff')=>parts.push({x,y,vx:0,vy:-Z*.55,life:1.5,max:1.5,s,col});
+
+let was=0;
+function draw(t){
+  requestAnimationFrame(draw);const dt=Math.min(.05,(t-was)/1000);was=t;if(!W||!bg)return;
+  X.save();if(shake>0){shake-=dt;if(!calm)X.translate((Math.random()-.5)*Z*.3*shake*3,(Math.random()-.5)*Z*.3*shake*3)}
+  X.drawImage(bg,0,0,W,H);
+  // storm: dark water that already hurts, and a dashed warning on the hexes it takes next
+  const now=safeR(G.turn,G.R),next=Math.min(safeR(G.turn+1,G.R),safeR(G.turn+2,G.R));
+  for(const h of cells(G.R)){const l=len(...h);if(l>now){const [x,y]=px(...h);hexPath(X,x,y,Z);X.fillStyle='#17203ab8';X.fill();
+      X.strokeStyle='#a9c4e066';X.lineWidth=1.5;for(let k=0;k<3;k++){const o=((calm?.3:t/600)+k*.37+h[0]*.3)%1,a=x+(k-1)*Z*.45,b=y-Z*.6+o*Z*1.1;X.beginPath();X.moveTo(a,b);X.lineTo(a-Z*.08,b+Z*.2);X.stroke()}}
+    else if(l>next){const [x,y]=px(...h);hexPath(X,x,y,Z*.88);X.setLineDash([4,5]);X.lineWidth=2;X.strokeStyle='#2a1d4acc';X.stroke();X.setLineDash([])}}
+  if(G.crate)crate(G.crate,t);
+  const planning=phase==='plan',me=cur,S=G.ships,end=m=>m.path[m.path.length-1];
+  if(planning){
+    if(spy!==null)for(const m of moves(G,spy)){const e=m.path[m.path.length-1],[x,y]=px(e[0],e[1]);if(m.path[0][0]===S[spy].q&&m.path[0][1]===S[spy].r)continue;hexPath(X,x,y,Z*.9);X.fillStyle='#1d162640';X.fill();ship(spy,x,y,face(e[2]),{alpha:.55,scale:.6,plain:true})}
+    // where the rest of your side is heading
+    for(const [k,o] of Object.entries({...mates,...plans})){if(+k===me)continue;const m=moves(G,+k).find(m=>m.k===o.m),e=end(m),[x,y]=px(e[0],e[1]);
+      X.lineCap='round';X.strokeStyle='#ffe066';X.lineWidth=4;X.setLineDash([1,8]);X.beginPath();X.moveTo(...px(S[k].q,S[k].r));for(const q of m.path)X.lineTo(...px(q[0],q[1]));X.stroke();X.setLineDash([]);
+      hexPath(X,x,y,Z*.86);X.strokeStyle='#ffe066';X.lineWidth=3;X.stroke();
+      if(o.g){const a=face(e[2])+o.g*Math.PI/2;X.strokeStyle=o.g<0?'#ff4d58':'#19d273';X.lineWidth=5;X.beginPath();X.arc(x,y,Z*.72,a-.6,a+.6);X.stroke()} // the side it will fire
+      if(m.path[0][0]!==S[k].q||m.path[0][1]!==S[k].r)ship(+k,x,y,face(e[2]),{alpha:.5,scale:.7,plain:true})}
+    const ms=moves(G,me),c=ms.find(m=>m.k===sel);
+    if(c){const e=c.path[c.path.length-1],P={q:e[0],r:e[1],d:e[2],powder:S[me].powder};
+      for(const f of[-1,1])if(!S[me].cd[gun(f)]&&(g===f||!g))for(const h of cone(P,f)){if(len(h.q,h.r)>G.R||isRock(G,h.q,h.r)||blocked(G,P,h))continue;const [x,y]=px(h.q,h.r);
+        hexPath(X,x,y,Z*.94);X.fillStyle=(f<0?'#e8303c':'#0fae5c')+(g===f?'8c':'30');X.fill();if(g===f)text(Math.round(ODDS[h.n]*100)+'%',x,y+Z*.55,Math.max(13,Z*.4))}
+      X.strokeStyle='#fff';X.lineWidth=3;X.setLineDash([2,8]);X.beginPath();X.moveTo(...px(S[me].q,S[me].r));for(const q of c.path)X.lineTo(...px(q[0],q[1]));X.stroke();X.setLineDash([])}
+    for(const m of ms){const e=m.path[m.path.length-1];if(/^s/.test(m.k)&&m.k!==sel)continue;const [x,y]=px(e[0],e[1]),on=m.k===sel;
+      if(!on){hexPath(X,x,y,Z*.88);X.fillStyle='#ffffff38';X.fill();X.strokeStyle='#ffffffcc';X.lineWidth=2;X.stroke();ship(me,x,y,face(e[2]),{alpha:.75,scale:.62,plain:true})}
+      else{hexPath(X,x,y,Z*.94);X.strokeStyle='#ffc83d';X.lineWidth=4;X.stroke();if(m.k!=='stay')ship(me,x,y,face(e[2]),{alpha:.92,scale:.95,plain:true})}}
+  }
+  if(planning&&G.n>1){const [x,y]=px(S[me].q,S[me].r);hexPath(X,x,y,Z*.97);X.fillStyle='#ffc83d55';X.fill()}
+  pose.forEach((p,i)=>{if(sink[i]>=1)return;const [x,y]=px(p.q,p.r),k=sink[i],swing=planning&&i===me&&/^swing/.test(sel||'');
+    if(p.wake&&!calm&&Math.random()<.5)puff(x-Math.cos(face(p.d))*Z*.6,y-Math.sin(face(p.d))*Z*.6,(Math.random()-.5)*8,(Math.random()-.5)*8,Z*.12,.9,'#ffffff',2);
+    ship(i,x,y,face(p.d)+k*1.2,{alpha:(1-k)*(swing?.35:1),z:1-k*.5,cd:S[i].cd,powder:S[i].powder,t});
+    });
+  if(G.n>1)pose.forEach((p,i)=>{if(sink[i]>0)return;const [x,y]=px(p.q,p.r),w=Z*1.15,h=Math.max(4,Z*.15),b=y+Z*.62,f=S[i].hp/HULL; // number and hull under each ship
+    X.fillStyle='#04323ecc';X.fillRect(x-w/2-1,b-1,w+2,h+2);X.fillStyle=f<.4?'#ff7a59':team(i)?'#e6dcf2':'#ffc83d';X.fillRect(x-w/2,b,w*f,h);
+    text((i>>1)+1,x-w/2-Z*.05,b-Z*.08,Math.max(12,Z*.42),team(i)?'#e6dcf2':'#ffe28a');
+    if(mode==='online'&&cmd==='one'&&crew[i]&&lob.player(crew[i])&&phase!=='anim')text(crew[i]===O?.me?'You':lob.player(crew[i]).name.slice(0,10),x,y-Z*.72,Math.max(12,Z*.38));
+    text(S[i].hp,x+w/2+Z*.05,b-Z*.08,Math.max(13,Z*.46),f<.4?'#ffb09a':'#fff')});
+  parts=parts.filter(p=>(p.life-=dt)>0);
+  for(const p of parts){p.x+=p.vx*dt;p.y+=p.vy*dt;const k=p.life/p.max;
+    if(p.s){X.globalAlpha=Math.min(1,k*3);text(p.s,Math.max(60,Math.min(W-60,p.x)),p.y,Math.max(17,Z*.62),p.col)}
+    else{X.globalAlpha=k*.85;X.fillStyle=p.col;X.beginPath();X.arc(p.x,p.y,p.r*(1+(1-k)*p.grow),0,TAU);X.fill()}X.globalAlpha=1}
+  X.restore();
+}
+
+// ---------- playing a turn out
+const tween=(ms,f,id)=>new Promise((ok,no)=>{let t0;const go=t=>{if(id!==run)return no(STOP);t0??=t;const k=Math.min(1,(t-t0)/ms);f(k);k<1?requestAnimationFrame(go):ok()};requestAnimationFrame(go)});
+const STOP={stop:1},rest=(ms,id)=>tween(ms,()=>{},id);
+const settle=()=>{pose=G.ships.map(p=>({q:p.q,r:p.r,d:p.d}));sink=G.ships.map(p=>p.hp<=0?1:0)};
+const who=i=>mode==='pass'||mode==='demo'?names[i]:i===view?'You':names[i];
+const fleets=()=>G.n>1;
+// what to call a ship in a fleet: 'Your 2', 'Enemy 3', or 'White 2' on a shared screen
+const tag=(i,mid)=>{const s=mode==='pass'?names[team(i)].split(' ')[0]:team(i)===view?'Your':'Enemy';return(mid&&mode!=='pass'?s.toLowerCase():s)+' '+((i>>1)+1)};
+async function playOut(orders){
+  const id=run,before=G,{s,ev}=resolve(G,orders);phase='anim';sel=null;g=0;spy=null;plans={};mates={};
+  const show=G={...before,ships:before.ships.map(p=>({...p,cd:[...p.cd]}))},slow=calm?.4:1;hud();say('');
+  const hurt=(i,n,why)=>{const p=pose[i];show.ships[i].hp=Math.max(0,show.ships[i].hp-n);float(...px(p.q,p.r-.6),'−'+n+(why?' '+why:''),'#ffd9d2')};
+  for(let k=0;k<ev.steps.length;k++){
+    const {to,tried,rams}=ev.steps[k],a=pose.map(p=>({...p})),bump=to.map((c,i)=>c[0]!==tried[i][0]||c[1]!==tried[i][1]);
+    pose.forEach((p,i)=>p.wake=tried[i][0]!==p.q||tried[i][1]!==p.r);
+    if(rams.length)setTimeout(()=>{if(id===run){shake=.35;crunch()}},300*slow);
+    await tween(620*slow,k=>{const e=k<.5?2*k*k:1-2*(1-k)*(1-k),b=Math.sin(k*Math.PI)*.36;
+      pose.forEach((p,i)=>{const c=tried[i],f=bump[i]?b:e;let dd=c[2]-a[i].d;dd=((dd+9)%6)-3;
+        p.q=a[i].q+(c[0]-a[i].q)*f;p.r=a[i].r+(c[1]-a[i].r)*f;p.d=a[i].d+dd*(bump[i]?0:Math.min(1,e*1.3))})},id);
+    pose.forEach((p,i)=>{p.wake=false;[p.q,p.r,p.d]=to[i]});
+    if(rams.length){const n={};rams.forEach(m=>{n[m.i]=(n[m.i]||0)+m.dmg[0];n[m.j]=(n[m.j]||0)+m.dmg[1]});for(const i in n)hurt(+i,n[i]);say(fleets()?tag(rams[0].i)+' and '+tag(rams[0].j,1)+' ram'+(rams.length>1?', and more!':'!'):'Rammed!');hud();await rest(600*slow,id)}
+    for(const p of ev.picks)if(p.step===k){show.crate=null;const c=show.ships[p.i];if(p.kind==='planks')c.hp=Math.min(HULL,c.hp+2);else c.powder=true;hud();
+      float(...px(pose[p.i].q,pose[p.i].r-.5),p.kind==='planks'?'Hull mended':'Extra powder!','#ffe28a')}
+  }
+  await rest(160,id);
+  // In a fleet each ship fires in turn, so you can see who hit whom. It all still counts as happening at once.
+  const volleys=fleets()?ev.shots.map(f=>[f]):ev.shots.length?[ev.shots]:[],p0=i=>before.ships[i].powder||ev.picks.some(p=>p.i===i&&p.kind==='powder');
+  if(ev.shots.length){
+    for(const V of volleys){
+      const balls=[];
+      V.forEach(f=>{const p=pose[f.by],T=f.aimed?pose[f.at]:p,[x,y]=px(p.q,p.r),h=face(p.d),out=h+f.side*Math.PI/2,[tx,ty]=px(T.q,T.r);
+        const N=f.aimed?f.balls:p0(f.by)?5:3;for(let k=0;k<N;k++){const j=k-(N-1)/2,on=f.rolls[k],o=j*Math.min(.27,1/N)*Z,sx=x+Math.cos(h)*o+Math.cos(out)*Z*.45,sy=y+Math.sin(h)*o+Math.sin(out)*Z*.45;
+          for(let n=0;n<5;n++)puff(sx,sy,Math.cos(out)*Z*(.4+Math.random()*1.6)+(Math.random()-.5)*Z*.5,Math.sin(out)*Z*(.4+Math.random()*1.6)+(Math.random()-.5)*Z*.5,Z*(.1+Math.random()*.12),.7+Math.random()*.8,n?'#f3f6f6':'#ffc070');
+          // Balls that hit land on the ship. Ones that miss splash down beside it, or far off if nothing was in reach.
+          const a=f.aimed?Math.random()*TAU:out+j*.1,m=on?Z*.3*Math.random():f.aimed?Z*(.95+Math.random()*.35):Z*4;
+          balls.push({sx,sy,ex:(f.aimed?tx:sx)+Math.cos(a)*m,ey:(f.aimed?ty:sy)+Math.sin(a)*m,hit:on})}
+        const c=show.ships[f.by];c.cd[gun(f.side)]=1;c.powder=false});
+      boom();shake=.25;hud();
+      // The balls are drawn as very short-lived dots along their flight.
+      await tween(fleets()?320:420,k=>{for(const b of balls)parts.push({x:b.sx+(b.ex-b.sx)*k,y:b.sy+(b.ey-b.sy)*k-Math.sin(k*Math.PI)*Z*.4,vx:0,vy:0,r:Z*.09,life:.03,max:.03,col:'#111417',grow:0})},id);
+      for(const b of balls)for(let n=0;n<4;n++)puff(b.ex,b.ey,(Math.random()-.5)*Z*2,(Math.random()-.5)*Z*2,Z*.08,.6,b.hit?(n%2?'#ff9d42':'#7a4422'):'#e8fbfb',1);
+      const hits=V.filter(f=>f.hit),you=w=>w==='You';if(hits.length){crunch();shake=.3}else splash();
+      V.forEach(f=>{if(f.hit)hurt(f.at,f.dmg,f.rake?'raked!':'');else if(f.aimed)float(...px(pose[f.at].q,pose[f.at].r-.6),'All missed!')});
+      if(fleets()){const f=V[0];say(tag(f.by)+(f.hit?' hits '+tag(f.at,1)+' with '+f.dmg+' of '+f.balls+(f.rake?', raking!':''):f.aimed?' misses '+tag(f.at,1):' fires at nothing'))}
+      else say(hits.length===2?'Both broadsides hit!':hits.length?who(hits[0].by)+(you(who(hits[0].by))?' hit':' hits')+' with '+hits[0].dmg+' of '+hits[0].balls+(hits[0].rake?', raking the deck!':'!'):V.length===2?'Both broadsides miss':who(V[0].by)+(you(who(V[0].by))?' miss':' misses'));
+      hud();await rest((fleets()?(V[0].aimed?800:350):1050)*slow,id);
+    }
+  }else say('Nobody fires');
+  if(ev.storm.length){ev.storm.forEach(i=>hurt(i,1,'storm'));splash();hud();await rest(800*slow,id)}
+  G=s;hud();
+  if(ev.sunk.length){
+    for(const i of ev.sunk){const [x,y]=px(pose[i].q,pose[i].r);for(let n=0;n<26;n++)puff(x+(Math.random()-.5)*Z,y+(Math.random()-.5)*Z,(Math.random()-.5)*Z,(Math.random()-.5)*Z,Z*.1,1+Math.random()*1.4,n%3?'#e8fbfb':'#8a4a22',2)}
+    if(fleets())say(ev.sunk.length>1?ev.sunk.length+' ships go down!':tag(ev.sunk[0])+' goes down!');
+    splash();await tween(s.over?1600:1000,k=>ev.sunk.forEach(i=>sink[i]=k),id);
+  }else if(!ev.shots.length)await rest(350*slow,id);
+  settle();
+}
+const guard=p=>p.catch(e=>{if(e!==STOP)throw e});
+
+// ---------- the panel and the headings
+const say=t=>$('say').textContent=t;
+const own=t=>G.ships.map((_,i)=>i).filter(i=>team(i)===t&&up(G.ships[i])&&(mode==='online'?!!O&&crew[i]===O.me:cmd==='all'||i===helm[t]));
+const late=()=>[...new Set(crew.filter((c,i)=>c&&up(G.ships[i])))].filter(c=>!set.includes(c)); // who we are waiting for
+const waitText=()=>{const w=late();return w.length>1?'Waiting for '+w.length+' captains…':w.length?'Waiting for '+(lob.player(w[0])||{}).name+'…':'Waiting…'};
+const todo=()=>own(turnOf).filter(i=>i!==cur&&!plans[i]);
+function hud(){
+  const planning=phase==='plan';
+  [view,1-view].forEach((t,k)=>{const c=$('c'+k),mine=G.ships.map((p,i)=>({...p,i})).filter(p=>team(p.i)===t),hp=mine.reduce((x,p)=>x+p.hp,0);c.className='cap'+(!fleets()&&hp<4?' low':'');
+    c.innerHTML='<b></b>'+(!fleets()?'<div class="hull" role="img" aria-label="Hull '+hp+' of '+HULL+'">'+Array.from({length:HULL},(_,n)=>`<i class="${n<hp?'on':''}"></i>`).join('')+'</div>':
+      '<div class="fleet">'+mine.map(p=>{const can=planning&&t===turnOf&&own(t).includes(p.i);return`<button data-ship="${p.i}" ${can?'':'disabled'} class="${p.hp?'':'gone'}${can&&plans[p.i]?' set1':''}" aria-pressed="${planning&&p.i===cur}" aria-label="Ship ${(p.i>>1)+1}, hull ${p.hp}">${(p.i>>1)+1}<small>${p.hp||'✕'}</small><i style="width:${p.hp*10}%"></i></button>`}).join('')+'</div>');
+    c.firstChild.textContent=names[t]});
+  const now=safeR(G.turn,G.R),later=[1,2,3].find(n=>safeR(G.turn+n,G.R)<now);
+  $('turn').innerHTML='Turn '+G.turn+'<small>'+(later?'Storm grows in '+later:now<G.R?'Stay out of the storm':'')+'</small>';
+  const ms=planning?moves(G,cur):[],me=G.ships[cur],more=planning?todo():[],all=planning&&fleets()&&cmd==='all';
+  document.querySelectorAll('#anchor button').forEach(b=>{b.disabled=!ms.some(m=>m.k===b.dataset.m);b.setAttribute('aria-pressed',planning&&sel===b.dataset.m)});
+  document.querySelectorAll('#guns button').forEach(b=>{const f=+b.dataset.g,empty=f&&me.cd[gun(f)];b.disabled=!planning||!!empty;b.setAttribute('aria-pressed',planning&&g===f);if(f)b.lastChild.textContent=empty?'Reloading':me.powder?'Extra powder':'Loaded'});
+  const label=all?'Ship '+((cur>>1)+1)+': ':'';
+  $('go').disabled=!planning||!sel;$('go').textContent=phase==='watch'?'Watching the battle':phase==='wait'&&mode==='online'?waitText():planning&&!sel?label+'Tap where to sail'.replace(/^T/,all?'t':'T'):more.length?'Next ship ('+more.length+' to go)':all?'Give the orders':'Give the order';
+  // The host can stop waiting for someone who has wandered off: the computer sails their ships this turn.
+  const hurry=mode==='online'&&O&&O.role==='host'&&fleets()&&(phase==='wait'||phase==='watch')&&late().length>0;
+  $('auto').hidden=!hurry&&!(fleets()&&cmd==='all');$('auto').disabled=!planning&&!hurry;$('auto').textContent=hurry?'Don’t wait, let the crew decide':'Let the crews decide the rest';
+  $('snd').textContent=snd?'Sound on':'Sound off';
+}
+const card=h=>{$('ov').innerHTML='<div class="card">'+h+'</div>';$('ov').hidden=false;$('ov').scrollTop=0};
+const close=()=>{$('ov').hidden=true;$('ov').innerHTML=''};
+const demoLook=on=>{document.body.classList.toggle('demo',on);size()};
+const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+
+// ---------- the flow of a battle
+function select(i){if(sel)plans[cur]={m:sel,g};cur=i;const o=plans[i];sel=o?o.m:null;g=o?o.g:0;hud()}
+function plan(t){
+  turnOf=t;phase='plan';sel=null;g=0;spy=null;plans={};mates={};let lost='';
+  if(mode==='online'){const i=own(t)[0];if(cmd==='one'&&myShip>=0&&i!==myShip)lost='Your ship is lost. You take over ship '+((i>>1)+1);myShip=i}
+  else if(!up(G.ships[helm[t]])){helm[t]=G.ships.findIndex((p,i)=>team(i)===t&&up(p));if(cmd==='one')lost='Your ship is lost. You take over ship '+((helm[t]>>1)+1)}
+  cur=own(t)[0];
+  if(fleets()&&cmd==='one'&&mode!=='online')planTeam(G,t,mode==='ai'?level:1).forEach((o,i)=>{if(o&&i!==cur)mates[i]=o});
+  say(lost||(G.turn===1?(!fleets()?'Pick a spot, then a side to fire':cmd==='one'?'You sail ship '+((cur>>1)+1)+'. Yellow shows your crewmates’ plans':'Give each ship its orders'):!fleets()&&G.ships[cur].still?'Anchor’s up: you have to sail this turn':''));hud();
+}
+function begin(m,seed,nm,v=0,n=1,c='one'){
+  run++;mode=m;view=v;names=nm;G=newGame(seed,n);cmd=n>1?c:'one';const mid=n>>1;helm=[mid*2,mid*2+1];cur=helm[v];first=null;crew=[];set=[];got={};turns={};goes={};lastSet=null;myShip=-1;parts=[];shake=0;plans={};mates={};settle();say('');close();demoLook(false);nextTurn();
+}
+function nextTurn(){
+  if(G.over)return finish();
+  if(mode==='pass')return cover(0);
+  if(mode==='online')return O.role==='host'?hostTurn():guestTurn();
+  plan(view);
+}
+function cover(i){
+  phase='cover';turnOf=i;say('');hud();
+  card(`<h2>${esc(names[i])}</h2><p>${i?'Your turn to give orders. No peeking, '+esc(names[0])+'.':'Turn '+G.turn+'. Take the helm, and keep your orders secret.'}</p><button class="go" data-a="helm">Take the helm</button>`);
+}
+async function turn(orders){await playOut(orders);nextTurn()}
+function give(auto){
+  if(phase!=='plan')return;
+  if(auto){if(sel)plans[cur]={m:sel,g};const o=planTeam(G,turnOf,1);own(turnOf).forEach(i=>plans[i]??=o[i])}
+  else{if(!sel||!legal(G,cur,{m:sel,g}))return;plans[cur]={m:sel,g};const next=todo();if(next.length)return select(next.find(i=>i>cur)??next[0])}
+  const mine={...mates,...plans},all=x=>G.ships.map((p,i)=>up(p)?x[i]:null);
+  if(mode==='ai'){phase='wait';const foe=fleets()?planTeam(G,1,level):[null,think(G,1,level)];return guard(turn(all({...foe,...mine})))}
+  if(mode==='pass'){if(turnOf===0){first=mine;return cover(1)}return guard(turn(all({...first,...mine})))}
+  const mineNow={...plans};phase='wait';sel=null;say('Orders given');
+  if(O.role==='host')return take('h0',mineNow);
+  set=[...set,O.me];hud();lob.send({t:'ord',n:G.turn,o:mineNow});
+}
+function finish(){
+  phase='over';hud();const w=G.winner,mine=w===view;let h,p;
+  const F=fleets(),left=w===null?0:G.ships.filter((q,i)=>team(i)===w&&up(q)),rest=!left?'':F?left.length+(left.length===1?' ship':' ships')+' still afloat':left[0].hp+' hull left';
+  if(w===null){h=F?'Both fleets sink':'Both ships sink';p='Neither captain gives way, and the sea takes you both.'}
+  else if(mode==='pass'){h=names[w]+' win'+(F?'':'s');p=F?'With '+rest+'.':'Still afloat with '+rest+'.'}
+  else{h=mine?'Victory!':F?'Your fleet is sunk':'You’re sunk';p=mine?(F?'The enemy fleet is at the bottom of the lagoon, with '+rest+' on your side.':names[1-view]+' is at the bottom of the lagoon.'):(F?'The enemy':names[1-view])+' sails off with '+rest+'.'}
+  if(mode==='ai'&&mine&&!F)store.set('w'+level,+store.get('w'+level,0)+1);
+  h=esc(h);p=esc(p);
+  if(mode==='online'){over=()=>card(`<h2>${h}</h2><p>${p}</p><div class="lrow">${lob.readyHtml('Play again')}</div><button class="ghost" data-a="menu">Leave</button>`);return over()}
+  card(`<h2>${h}</h2><p>${p}</p><button class="go" data-a="again">Battle again</button><button class="ghost" data-a="menu">Main menu</button>`);
+}
+let over=()=>{};
+const HOW=`<ul>
+  <li>Tap a ghost ship to choose where to sail, then choose which side to fire. Both captains’ orders happen together: sail first, then fire.</li>
+  <li>Guns only point sideways and reach 3 hexes. Each broadside fires 3 cannonballs, and every one that hits does 1 damage. Each has an 85% chance up close, then 60%, then 35%.</li>
+  <li>Hitting a ship end-on is a <b>raking shot</b>: 1 extra cannonball.</li>
+  <li>A side that fires spends the next turn reloading. Loaded guns stick out, so watch which side your enemy has empty.</li>
+  <li>Islands block ships and shots. Ramming costs both ships 2 hull, but a rammer hitting a ship that’s sitting still loses only 1.</li>
+  <li>You can anchor or swing round on the spot, but not two turns running.</li>
+  <li>Crates mend 2 hull. Barrels add 2 cannonballs to your next broadside.</li>
+  <li>From turn 10 a storm closes in. End a turn in it and you lose 1 hull.</li>
+  <li>In a fleet, guns fire at the nearest enemy they can reach and never hit your own side. Friends who bump just stop.</li></ul>`;
+const seed=()=>Math.random()*2**31|0;
+function menu(){
+  run++;mode='demo';phase='demo';view=0;names=['','Black sails'];G=newGame(seed());parts=[];plans={};mates={};cmd='one';helm=[0,1];cur=0;settle();say('');demoLook(true);
+  card(`<h1>Pirate Broadside</h1><p>You and your enemy give secret orders, then both ships move and fire at once. Guess where they’ll be.</p>
+  <div class="pick">${CAPS.map((c,i)=>{const n=+store.get('w'+i,0);return`<button data-ai="${i}"><span>${c[0]}</span><small>${c[1]}${n?'<br>Beaten '+n+(n===1?' time':' times'):''}</small></button>`}).join('')}</div>
+  <div class="two"><button class="ghost" data-a="pass">Share a screen</button>${lob?'<button class="ghost" data-a="online">Play online</button>':''}</div>
+  <button class="ghost" data-a="fleet">Fleet battle, 2v2 to 5v5</button>
+  <details class="mg-fold" data-first><summary>How to play</summary>${HOW}</details>`);
+  if(!calm)guard(demo());
+}
+async function demo(){const id=run;await rest(900,id);for(;;){while(!G.over){await playOut([think(G,0,1),think(G,1,1)]);say('');await rest(250,id)}await rest(1200,id);G=newGame(seed());settle();size()}}
+// Fleet battles: how many ships, whether you give orders to one or all of them, and who you fight.
+const WARN='<p class="warn">4v4 and 5v5 get crowded and turns take longer, so they might not be the best experience. 2v2 or 3v3 is a better place to start.</p>';
+const seg=(o,k,list)=>'<div class="set" style="grid-template-columns:repeat('+list.length+',minmax(0,1fr))">'+list.map(([v,a,b])=>`<button data-o="${o===fo?'f':'o'}" data-f="${k}" data-v="${v}" aria-pressed="${String(o[k])===String(v)}">${a}${b?'<small>'+b+'</small>':''}</button>`).join('')+'</div>';
+const LEVELS=[[0,'Easy'],[1,'Medium'],[2,'Hard']];
+const fo={n:+store.get('fn','2'),c:store.get('fc','all'),l:+store.get('fl','1')},oo={n:+store.get('on','1'),c:store.get('oc','all'),l:+store.get('ol','1')};
+function fleetMenu(){
+  card('<h2>Fleet battle</h2><p>The last fleet afloat wins.</p>'+seg(fo,'n',[2,3,4,5].map(n=>[n,n+'v'+n]))+(fo.n>3?WARN:'')+seg(fo,'c',[['one','One ship','Crewmates sail the rest'],['all','Whole fleet','You order every ship']])+seg(fo,'l',LEVELS)+
+    '<button class="go" data-a="fgo">Battle the computer</button><button class="ghost" data-a="fpass">Share a screen</button><button class="ghost" data-a="menu">Back</button>');
+}
+const rules=()=>card('<h2>How to play</h2>'+HOW+'<button class="go" data-a="close">Got it</button>');
+
+// ---------- online, on the shared lobby. The host is the referee: it says who sails which ship, collects everyone's
+// orders, fills in for the computer's ships and for anyone missing, and sends the lot out together. Every browser then
+// works out the same turn. Messages: start, turn (who sails what), ord (a guest's orders), set (who is ready), go.
+const SIDES=['White sails','Black sails'];
+const rules1=()=>{const h=O&&lob.player('h0');return h&&h.set||oo}; // the host's options, as everyone sees them
+const solo=()=>{const o=rules1();return o.n>1&&o.c==='one'};
+const lob=!window.MGLobby?null:MGLobby.create({
+  game:'pb',max:10,cap:()=>solo()?2*rules1().n:2,auto:()=>!solo(),keepGoing:()=>solo(),nameKey:'pb-name',defName:'Captain',
+  show:h=>card(h),
+  hello:()=>({set:{n:oo.n,c:oo.n>1?oo.c:'all',l:oo.l},side:0}),
+  admit(p,m,all){const n=[0,1].map(t=>all.filter(q=>q.side===t).length);p.side=n[0]>n[1]?1:0},
+  extra:()=>seg(oo,'n',[1,2,3,4,5].map(n=>[n,n+'v'+n]))+(oo.n>3?WARN:'')+(oo.n>1?seg(oo,'c',[['all','Whole fleet','2 players, a fleet each'],['one','One ship each','Up to '+2*oo.n+' players']])+(oo.c==='one'?'<p class="soft">Computer captains, for empty ships:</p>'+seg(oo,'l',LEVELS):''):''),
+  room(){
+    const o=rules1();if(!solo())return '<p class="soft">'+o.n+'v'+o.n+(o.n>1?', a whole fleet each':'')+'</p>';
+    return '<p class="soft">'+o.n+'v'+o.n+', one ship each. The computer sails any empty ships.</p>'+[0,1].map(t=>'<p><b>'+SIDES[t]+':</b> '+(O.players.filter(p=>p.side===t).map(p=>esc(p.name)+(p.id===O.me?' (you)':'')).join(', ')||'computer only')+'</p>').join('')+'<button class="ghost" data-a="side">Switch sides</button>';
+  },
+  onSession:s=>{O=s},
+  onStart:hostStart,onAgain:hostStart,
+  onReady:()=>{if(phase==='over'&&mode==='online')over()},
+  onEnd:()=>{run++;phase='over'},
+  onLeave(id){
+    if(mode!=='online')return;crew=crew.map(c=>c===id?null:c);if(phase==='over')return over();
+    if(phase!=='anim')say((lob.player(id)||{}).name+' left. The computer takes over');hud();if(O.role==='host')fire();
+  },
+  onBack:menu,
+  onMessage(m,id){
+    if(O.role==='host'){
+      if(m.t==='side'&&!O.inGame)swap(id);
+      if(m.t==='ord'&&O.inGame&&mode==='online'&&m.n===G.turn&&phase!=='anim'&&phase!=='over')take(id,m.o);
+      return;
+    }
+    if(m.t==='start')return begin('online',m.seed,m.names,m.side,Math.max(1,Math.min(5,m.n|0)),m.c);
+    if(mode!=='online')return;
+    if(m.t==='turn'){turns[m.n]=m;if(phase==='wait'&&m.n===G.turn&&!set.length)guestTurn()}
+    if(m.t==='set'){lastSet=m;showSet()}
+    if(m.t==='go'){goes[m.n]=m.os;if(phase!=='anim'&&m.n===G.turn)guestTurn()}
+  },
+  text:{title:'Battle friends online',intro:'Everyone needs their own phone or computer.',host:'Host a battle',join:'Or join a friend’s battle:',thing:'battle',share:'Fight me at Pirate Broadside.',start:()=>'Start the battle'},
+  cls:{p:'soft',btn:'lbtn',ghost:'ghost',field:'field',code:'field code',row:'lrow',who:'lwho'}
+});
+function swap(id){
+  const p=lob.player(id);if(!p||!solo())return;
+  if(O.players.filter(q=>q.side===1-p.side).length<rules1().n)p.side=1-p.side;
+  lob.update();
+}
+function hostStart(){
+  lob.begin();const o=rules1(),sd=seed(),P=O.players;
+  let nm=SIDES;if(!solo()){P.forEach((p,i)=>p.side=i);nm=P.map(p=>p.name);if(nm[0]===nm[1])nm[1]+=' 2'}
+  P.forEach(p=>{if(p.id!=='h0')lob.send({t:'start',seed:sd,names:nm,n:o.n,c:o.c,side:p.side},p.id)});
+  begin('online',sd,nm,lob.player('h0').side,o.n,o.c);
+}
+// Host: the start of a turn. Anyone whose ship has gone takes over one the computer is sailing on their side.
+function hostTurn(){
+  const P=O.players.filter(p=>!p.gone);
+  if(G.turn===1)crew=G.ships.map((_,i)=>solo()?(P.filter(p=>p.side===team(i))[i>>1]||{}).id||null:(P.find(p=>p.side===team(i))||{}).id||null);
+  crew=crew.map((c,i)=>up(G.ships[i])&&P.some(p=>p.id===c)?c:null);
+  if(solo())for(const p of P)if(!crew.includes(p.id)){const i=G.ships.findIndex((q,i)=>up(q)&&team(i)===p.side&&!crew[i]);if(i>=0)crew[i]=p.id}
+  const a=planTeam(G,0,rules1().l),b=planTeam(G,1,rules1().l);spare=G.ships.map((_,i)=>team(i)?b[i]:a[i]);got={};set=[];lastSet=null;
+  P.forEach(p=>{if(p.id!=='h0')lob.send({t:'turn',n:G.turn,crew,mates:matesOf(p)},p.id)});
+  startTurn(matesOf(lob.player('h0')));fire();
+}
+// What a player can see of their own side's plans: the computer's ships, and any friend who has given orders.
+const matesOf=p=>{const o={};if(solo())G.ships.forEach((q,i)=>{if(!up(q)||team(i)!==p.side||crew[i]===p.id)return;if(!crew[i])o[i]=spare[i];else if(got[crew[i]])o[i]=got[crew[i]][i]||spare[i]});return o};
+function startTurn(m){
+  if(own(view).length){plan(view);mates=m||{}}
+  else{phase='watch';sel=null;plans={};mates={};say('Your ship is sunk. Your side fights on')}
+  hud();
+}
+function guestTurn(){
+  const n=G.turn,m=turns[n];
+  if(goes[n]){const os=goes[n];return guard(turn(os))}
+  if(!m){phase='wait';set=[O.me];crew=[];hud();set=[];return}
+  crew=m.crew;set=[];startTurn(m.mates);showSet();
+}
+function showSet(){
+  const m=lastSet;if(!m||m.n!==G.turn||phase==='anim'||phase==='over')return;
+  set=[...new Set([...m.ids,...(phase==='wait'?[O.me]:[])])];if(phase==='plan')mates=m.mates||{};
+  const all=new Set(crew.filter((c,i)=>c&&up(G.ships[i]))).size;
+  if(phase==='plan'&&m.ids.length)say(all>2?m.ids.length+' of '+all+' captains are ready':names[1-view]+' has given orders');
+  hud();
+}
+// Host: a player's orders are in. Only legal orders for ships they really sail count; the computer covers the rest.
+function take(id,o){
+  if(got[id]||!o||typeof o!=='object')return;const ok={};
+  crew.forEach((c,i)=>{const x=o[i];if(c===id&&x&&up(G.ships[i])&&legal(G,i,x))ok[i]={m:x.m,g:x.g}});
+  got[id]=ok;const ids=Object.keys(got);
+  O.players.forEach(p=>{if(!p.gone&&p.id!=='h0')lob.send({t:'set',n:G.turn,ids,mates:matesOf(p)},p.id)});
+  lastSet={n:G.turn,ids,mates:matesOf(lob.player('h0'))};showSet();fire();
+}
+// Host: play the turn once everyone's orders are in, or straight away if the host won't wait.
+function fire(now){
+  if(mode!=='online'||!O||O.role!=='host'||(phase!=='wait'&&phase!=='watch'))return;
+  if(!now&&crew.some((c,i)=>c&&up(G.ships[i])&&!got[c]))return;
+  const os=G.ships.map((p,i)=>up(p)?(crew[i]&&got[crew[i]]&&got[crew[i]][i])||spare[i]:null);
+  lob.send({t:'go',n:G.turn,os});guard(turn(os));
+}
+
+// ---------- input
+const choose=k=>{sel=k;if(/^Pick|^Anchor/.test($('say').textContent))say('');hud()};
+cv.addEventListener('click',e=>{
+  if(phase!=='plan')return;const b=cv.getBoundingClientRect(),h=hexAt(e.clientX-b.left,e.clientY-b.top);if(!h)return;
+  const me=G.ships[cur],ms=moves(G,cur),there=G.ships.findIndex(p=>up(p)&&p.q===h[0]&&p.r===h[1]),at=m=>m.path[m.path.length-1];
+  const m=ms.find(m=>!/^s/.test(m.k)&&at(m)[0]===h[0]&&at(m)[1]===h[1]);
+  if(there>=0&&team(there)!==turnOf&&(!m||spy!==there)){spy=spy===there?null:there;return}
+  if(m)return choose(m.k);
+  if(there!==cur&&own(turnOf).includes(there))return select(there);
+  if(me.q===h[0]&&me.r===h[1]&&ms.some(m=>m.k==='stay'))choose('stay');
+});
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.m&&phase==='plan')return choose(d.m);
+  if(d.g!==undefined&&phase==='plan'){g=+d.g;return hud()}
+  if(d.ai){level=+d.ai;return begin('ai',seed(),['You',CAPS[level][0]])}
+  if(b.id==='go')return give();
+  if(b.id==='auto')return phase==='plan'?give(true):mode==='online'&&O&&O.role==='host'&&fire(true);
+  if(d.ship)return phase==='plan'&&select(+d.ship);
+  if(d.f){const o=d.o==='o'?oo:fo;o[d.f]=d.f==='c'?d.v:+d.v;store.set(d.o+d.f,d.v);return o===oo?lob.menu():fleetMenu()}
+  if(b.id==='snd'){snd=!snd;store.set('sound',snd?'1':'0');return hud()}
+  if(b.id==='help')return rules();
+  if(b.id==='quit')return card('<h2>Leave the battle?</h2><button class="go" data-a="close">Keep fighting</button><button class="ghost" data-a="menu">Leave battle</button>');
+  switch(d.a){
+    case'pass':return begin('pass',seed(),['White sails','Black sails']);
+    case'fleet':run++;return fleetMenu();
+    case'fgo':level=fo.l;return begin('ai',seed(),['You',CAPS[level][0]],0,fo.n,fo.c);
+    case'fpass':return begin('pass',seed(),['White sails','Black sails'],0,fo.n,fo.c);
+    case'side':return O&&!O.inGame&&(O.role==='host'?swap('h0'):lob.send({t:'side'}));
+    case'online':run++;return lob.menu();
+    case'helm':close();return plan(turnOf);
+    case'again':return begin(mode,seed(),names,0,G.n,cmd);
+    case'menu':return O?lob.leave():menu();
+    case'close':if(phase==='over'&&!O&&mode==='online')return menu();close();if(phase==='over')finish();else if(phase==='cover')cover(turnOf);
+  }
+});
+addEventListener('keydown',e=>{
+  if(phase!=='plan'||!$('ov').hidden||e.target.tagName==='INPUT')return;const ms=moves(G,cur),k=ms.findIndex(m=>m.k===sel),n=ms.length;
+  if(e.key==='ArrowRight')choose(ms[(k+1)%n].k);else if(e.key==='ArrowLeft')choose(ms[(k<0?n:k)-1<0?n-1:(k<0?n:k)-1].k);
+  else if(e.key==='Enter'&&e.target.tagName!=='BUTTON')give();else return;e.preventDefault();
+});
+const ro=new ResizeObserver(size);ro.observe($('sea'));
+menu();requestAnimationFrame(draw);
+if(lob&&lob.invited){run++;lob.menu()}
+}
+</script>
+</body>
+</html>
