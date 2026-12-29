@@ -307,11 +307,12 @@ test('the reserve can pay a collector even when the vault could pay them exactly
  G.queue=[{type:'wd',name:'A',amt:50,acct:1}];A.ok(!E.emergency(G));A.ok(E.canMove(G,'reserve','counter'));
  E.move(G,'reserve','counter');A.strictEqual(G.cash,140,'£50 plus a 20% emergency fee');A.strictEqual(G.cells[0].v,50,'the exact lump is kept');
 });
-test('experiment: on the run day any collector can be called up next (only with PICK_LAST)',()=>{
- const src=require('fs').readFileSync(__dirname+'/exp-pick-order.html','utf8').match(/<script id="engine">([\s\S]*?)<\/script>/)[1];const m={exports:{}};new Function('module',src)(m);const X=m.exports;
- const G=X.createGame(1);G.day=19;G.phase='idle';G.accounts=[{id:1,name:'A',amt:10,due:20},{id:2,name:'B',amt:90,due:20},{id:3,name:'C',amt:40,due:20}];X.startDay(G);
- A.ok(X.isLast(G));const i=G.queue.findIndex(c=>c.name==='B');A.ok(i>0||G.queue[0].name==='B');
- if(i>0){A.ok(X.callUp(G,i));A.strictEqual(G.queue[0].name,'B')}
- const D=E.createGame(1);D.day=19;D.phase='idle';D.accounts=[{id:1,name:'A',amt:10,due:20},{id:2,name:'B',amt:90,due:20}];E.startDay(D);A.ok(!E.canCall(D,1),'not in the main game');
- const W=X.createGame(1);X.startDay(W);W.queue=[{type:'wd',name:'A',amt:10,acct:1},{type:'wd',name:'B',amt:20,acct:2}];A.ok(!X.canCall(W,1),'only on the run day');
+
+test('stars kept count £100 each on the final score (not in endless)',()=>{
+ const G=E.createGame(1);G.rep=3;A.strictEqual(E.score(G),E.profit(G)+300);
+ const N=E.createGame(1,{endless:true});N.rep=5;A.strictEqual(E.score(N),E.profit(N));
+});
+test('a vault lump can go into the reserve while the interest waits at the counter',()=>{
+ const G=E.createGame(1);E.startDay(G);G.queue=[];G.cells=[{v:100},{v:20},null,null,null,null];G.accounts=[];G.held=120;
+ E.closeDay(G);A.strictEqual(E.front(G).type,'int');A.ok(E.canMove(G,1,'reserve'));
 });

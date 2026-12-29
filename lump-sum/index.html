@@ -45,7 +45,6 @@ h1 b{color:var(--gold);font-weight:700}
 .qc.more{box-shadow:none;background:none;border:2px dashed #c9bfa8;border-radius:10px;padding:2px 6px;min-height:0;cursor:pointer;font:inherit;color:inherit}
 .qc.more .f{font:700 18px/1.4 Fredoka,sans-serif;color:var(--muted)}
 .queue{display:flex;flex-wrap:wrap;gap:6px 4px;min-height:58px;align-items:flex-end}
-.qc.call{cursor:pointer;outline:2px dashed var(--gold,#f4c84a);outline-offset:2px;border-radius:10px}
 .qc{flex:0 0 52px;text-align:center;font-size:12px;line-height:1.1}
 .qc .f{font-size:28px;line-height:1.1}
 .qc .k{font-weight:800}.qc .bk{color:var(--muted);font-size:11px}.qc .k.wd{color:var(--red)}.qc .k.dep{color:var(--grn)}
@@ -165,14 +164,14 @@ h1 b{color:var(--gold);font-weight:700}
   <li>Customers queue at your counter. Depositors hand you a lump of money, and pay a 5% account fee (at least £1) into the bank's reserve: put the lump in an empty vault space, or drop it on another lump to merge them. The whole day's queue is there each morning, so you can plan ahead.</li>
   <li>Big lumps take more room. From £200 a lump fills 2 spaces, from £1,000 a 2×2 block, from £2,000 3×2 and from £4,000 3×3. Lumps grow outwards from where they sit and never move by themselves: if there's no room around a lump for it to grow, you can't merge into it.</li>
   <li>Bigger lumps earn more interest each day (the rates are under the vault). Interest is worked out when you close, on the lumps you have then, and arrives at the counter as a gold lump. Drop it on the reserve to spend it, or put it in the vault, where it earns interest like any other lump (compound interest!). Money is money: what matters is whether the vault holds at least what you owe. Anything above that is <b>spare</b>, and it covers overpays. To spend vault money, drag a lump onto the reserve. If that leaves the vault <b>short</b> of what you owe, anyone it can't pay back has to be paid from the reserve in an emergency, for a fee that starts at 20%.</li>
-  <li>Every depositor tells you which day they'll be back (it's under them in the queue). When they come, hand them lumps worth at least what they put in. Lumps don't split (unless you buy a change machine), so anything over is <b>lost</b>. It comes out of any spare money in the vault; past that, the vault is <b>short</b> of what you owe. Whenever the vault can't pay someone exactly, you can have the reserve pay them instead, in an emergency. The first emergency payment of the day costs 20%, the next 30%, then 40%, and so on up to 100%; from the fourth in a day, each also costs a reputation star. With no stars left the bank carries on, but emergency fees climb 60 points a time instead of 10 (120%, 180%, 240%…), with no limit, until a day with no stars lost wins one back (and if the vault can't cover someone at all, the reserve must pay). The counter shows the closest payment the vault can make (dotted lumps), and dragging a lump over the counter shows what it would cost.</li>
+  <li>Every depositor tells you which day they'll be back (it's under them in the queue). When they come, hand them lumps worth at least what they put in. Lumps don't split (unless you buy a change machine), so anything over is <b>lost</b>. It comes out of any spare money in the vault; past that, the vault is <b>short</b> of what you owe. Any collector can be paid from the reserve instead. After the day's cheap payment, these are emergency payments: the first of the day costs 20%, the next 30%, then 40%, and so on up to 100%; from the fourth in a day, each also costs a reputation star. With no stars left the bank carries on, but emergency fees climb 60 points a time instead of 10 (120%, 180%, 240%…), with no limit, until a day with no stars lost wins one back (and if the vault can't cover someone at all, the reserve must pay). The counter shows the closest payment the vault can make (dotted lumps), and dragging a lump over the counter shows what it would cost.</li>
   <li>When everyone's been served you can rearrange the vault before closing. Tags show which lumps tomorrow's collectors would take as it stands: green is exact, red means you'd overpay.</li>
   <li>After each week the <b>upgrade shop</b> opens. Spend the reserve on more vault space (each level brings another depositor a day, and bigger deposits), better rates, advertising (more depositors) or a change machine (split lumps in half).</li>
-  <li>Don't want a deposit? <b>Turn it away</b>, but you lose the fee and a reputation star. Too many emergency payments in a day cost stars too. A day with no stars lost wins one back. Turn someone away with your last star and the bank is shut down; run out through emergencies and it carries on, but emergencies get much dearer.</li>
-  <li>The <b>reserve</b> is the gold square beside the vault. Once a day you can drag or tap it onto the counter to pay a collector exactly what's still owed, for a 10% fee (at least £1). The lumps you didn't hand over stay in the vault as spare money: they cover later overpays before the reserve does, and count towards your final total.</li>
+  <li>Don't want a deposit? <b>Turn it away</b>, but you lose the fee and a reputation star. Too many emergency payments in a day cost stars too. A day with no stars lost wins one back. Every star you keep is worth £100 on your final score. Turn someone away with your last star and the bank is shut down; run out through emergencies and it carries on, but emergencies get much dearer.</li>
+  <li>The <b>reserve</b> is the gold square beside the vault. Drag or tap it onto the counter to pay a collector what's still owed. The first such payment each day is the <b>cheap payment</b> (10% fee, at least £1); any more are <b>emergency payments</b> (see below). The lumps you didn't hand over stay in the vault as spare money: they cover later overpays before the reserve does, and count towards your final total.</li>
   <li>The first time the reserve goes below £0 (an emergency payment it can't afford), the bank's backers lend you £50, to repay £60 at the end. The second time, the bank is bust.</li>
   <li>Depositors leave their money for 2–3 days at first, then 2–4.</li>
-  <li><b>The bank run.</b> After week 3, the news breaks: banks are expected to collapse next Friday. The last shop has a 30% off panic sale. Through week 4 deposits dry up, and nobody is due back after Friday. A red banner forecasts what paying everyone would cost as the vault stands, and names the biggest problem. On Friday everyone still owed comes at once: nobody deposits and there's no interest at the end. The usual rules apply: the reserve pays one collector exactly, and anyone the vault can't pay exactly can be paid from the reserve in an emergency, at the usual rising fee. <b>Endless mode</b> has no bank run: the weeks just keep coming until you cash out in the shop.</li>
+  <li><b>The bank run.</b> After week 3, the news breaks: banks are expected to collapse next Friday. The last shop has a 30% off panic sale. Through week 4 deposits dry up, and nobody is due back after Friday. A red banner forecasts what paying everyone would cost as the vault stands, and names the biggest problem. On Friday everyone still owed comes at once: nobody deposits and there's no interest at the end. The usual rules apply: one cheap reserve payment, then emergency payments at the usual rising fee. <b>Endless mode</b> has no bank run: the weeks just keep coming until you cash out in the shop.</li>
  </ul></details>
  <details class="panel help"><summary>Controls</summary><ul>
   <li><b>Drag</b> a lump onto an empty space to move it, onto another lump to merge, or onto the counter to hand it over.</li>
@@ -193,7 +192,7 @@ h1 b{color:var(--gold);font-weight:700}
 // The vault holds only customers' money. The bank's own money is a cash reserve: interest goes in, upgrades
 // and overpayments come out. Overpay and the difference goes from the reserve back into the vault as a change
 // lump, so the vault always holds exactly what's owed. A reserve below zero and the bank is bust.
-const K={RUN_TAPER:[1,.75,.5,.25,0],WEEKS:4,DPW:5,CASH:50,REP:5,FEE:.05,PULLS:1,PULL_FEE:.1,EMERG_FEE:.2,EMERG_STEP:.1,EMERG_MAX:1,EMERG_STAR:3,EMERG_OUT:.5,PICK_LAST:false,LOAN:50,LOAN_BACK:60,SALE:.7};
+const K={RUN_TAPER:[1,.75,.5,.25,0],WEEKS:4,DPW:5,CASH:50,REP:5,FEE:.05,PULLS:1,PULL_FEE:.1,EMERG_FEE:.2,EMERG_STEP:.1,EMERG_MAX:1,EMERG_STAR:3,EMERG_OUT:.5,STAR_BONUS:100,LOAN:50,LOAN_BACK:60,SALE:.7};
 // Paying from the reserve costs a 10% handling fee (at least £1).
 const pullFee=x=>Math.max(1,Math.round(x*K.PULL_FEE));
 const fee=amt=>Math.max(1,Math.round(amt*K.FEE)); // each depositor pays an account fee into the reserve
@@ -303,6 +302,9 @@ const owed=G=>G.accounts.reduce((s,a)=>s+a.amt,0);
 // G.held goes below zero: the vault no longer covers everyone, and a collector it can't pay is paid from
 // the reserve in an emergency, at a higher fee and whatever the daily limit.
 const profit=G=>G.cash+G.held-G.loan; // less any emergency loan still to repay
+// The four-week game's final score: what the bank is worth, plus £100 for each reputation star kept.
+const starBonus=G=>G.endless?0:Math.max(0,G.rep)*K.STAR_BONUS;
+const score=G=>profit(G)+starBonus(G);
 // Interest from the vault: every lump earns by its size. Money is money, whoever deposited it.
 const dailyRate=G=>G.cells.reduce((s,c)=>s+(c?c.v*rate(c.v,G.up.rates)/100:0),0);
 const front=G=>G.queue[0]||null;
@@ -449,7 +451,7 @@ function canMove(G,src,dst){
  // the reserve pays a collector whatever is still owed, once a day, if it can cover it
  if(src==='reserve')return dst==='counter'&&paying(f); // the day's cheap payment if it can, otherwise an emergency one
  if(!G.cells[src])return false;
- if(dst==='reserve')return !(f&&f.type==='int')&&!G.tray.length; // bank a lump into the reserve
+ if(dst==='reserve')return !G.tray.length; // bank a lump into the reserve (also while interest waits, to make room)
  if(dst==='counter')return paying(f);
  return typeof dst==='number'&&!!vaultPlan(G,src,dst);
 }
@@ -473,7 +475,7 @@ function settlePay(G,f,src){
   if(got>=f.amt){
    // Paid. Anything over is simply lost: the vault now holds that much less against what's owed.
    const over=got-f.amt;
-   G.total.over+=over;G.today.over+=over;G.today.served++;if(isLast(G)){G.run=G.run||{exact:0,paid:0};G.run.paid++;if(!over)G.run.exact++}G.tray=[];G.queue.shift();
+   G.total.over+=over;G.today.over+=over;G.today.served++;if(isLast(G)){G.run=G.run||{exact:0,paid:0,res:0,over:0};G.run.paid++;if(src==='reserve')G.run.res=(G.run.res||0)+1;else if(over)G.run.over=(G.run.over||0)+1;else G.run.exact++}G.tray=[];G.queue.shift();
    G.accounts=G.accounts.filter(a=>a.id!==f.acct);
    // If there was spare money in the vault it absorbs that; otherwise the vault goes short, and later a
    // collector it can't cover is paid from the reserve in an emergency.
@@ -530,9 +532,6 @@ function split(G,i){
 }
 // Waiting area upgrade: the customer at the counter goes to the back of the queue.
 const canWait=G=>{const f=front(G);return G.phase==='open'&&(G.waits||0)>0&&!!f&&f.type!=='int'&&!G.tray.length&&G.queue.filter(q=>q.type!=='int').length>1};
-// On the run day (with PICK_LAST), any collector in the queue can be called up to the counter next.
-const canCall=(G,i)=>K.PICK_LAST&&isLast(G)&&G.phase==='open'&&!G.tray.length&&i>=1&&!!G.queue[i];
-function callUp(G,i){if(!canCall(G,i))return false;const [c]=G.queue.splice(i,1);G.queue.unshift(c);G.ev.push({k:'call',c});return true}
 function sendBack(G){if(!canWait(G))return false;const f=G.queue.shift();G.queue.push(f);G.waits--;G.ev.push({k:'wait',c:f});return true}
 // Split interest, level 2: cut the night's interest in two, wherever you choose (once).
 const canCut=(G,x)=>{const f=front(G);return G.up.payout>=2&&!!f&&f.type==='int'&&!f.cut&&x>=1&&x<f.amt&&x===Math.floor(x)};
@@ -565,14 +564,13 @@ function runForecast(G){
   if(pulls>0&&onRunDay(w)&&cash>=w.amt+pullFee(w.amt)&&pullFee(w.amt)<c){c=pullFee(w.amt);pulls--;kind='pull'}
   if(kind==='em'&&onRunDay(w)){if(st<=0)out++;else if(em>=K.EMERG_STAR)st--;em++}
   cash-=c;loss+=c;
-  if(w.cells.length&&over>c&&(!worstW||over>worstW.paid-worstW.amt)){worstW=w}
-  if(c>worstC)worstC=c;
+  if(c>worstC){worstC=c;worstW={w,kind,c}} // the costliest collector, however they'd be paid
  }
- const worst=worstW&&{lump:worstW.paid,cells:worstW.cells.length,name:worstW.acct.name,amt:worstW.amt};
+ const worst=worstW&&{kind:worstW.kind,cost:worstW.c,lump:worstW.w.paid,cells:worstW.w.cells.length,name:worstW.w.acct.name,amt:worstW.w.amt};
  return {loss,worst,fri,friOwed:G.accounts.filter(a=>a.due===K.DAYS).reduce((t,a)=>t+a.amt,0),
   before:G.accounts.length-fri,beforeOwed:G.accounts.filter(a=>a.due<K.DAYS).reduce((t,a)=>t+a.amt,0),short:p.short};
 }
-const E={K,FP,fpSize,owners,firstFree,ownerOf,fitAt,vaultPlan,canWait,sendBack,canCall,callUp,canCut,cutInterest,lastDay,cashOut,emergency,emergFee,emergRate,emergStar,emergNow,emergNext,runWeek,runPlan,runForecast,fee,pullFee,onSale,bestPay,TIERS,SIZES,UPGRADES,rate,tier,rng,weekOf,dayName,createGame,startDay,step,closeDay,reject,openShop,price,level,canBuy,buy,endShop,
+const E={K,FP,fpSize,owners,firstFree,ownerOf,fitAt,vaultPlan,canWait,sendBack,canCut,cutInterest,lastDay,cashOut,emergency,starBonus,score,emergFee,emergRate,emergStar,emergNow,emergNext,runWeek,runPlan,runForecast,fee,pullFee,onSale,bestPay,TIERS,SIZES,UPGRADES,rate,tier,rng,weekOf,dayName,createGame,startDay,step,closeDay,reject,openShop,price,level,canBuy,buy,endShop,
  move,canMove,canSplit,split,takeBack,vaultSum,traySum,owed,profit,dailyRate,tonight,plan,front,isLast};
 if(typeof module!=='undefined')module.exports=E;else window.LSE=E;
 })();
@@ -679,7 +677,6 @@ function render(){
  behind.slice(0,showN).forEach(c=>{
   const d=document.createElement('div');d.className='qc';
   d.innerHTML='<div class="f">'+c.face+'</div><div class="k '+(c.type==='wd'?'wd':'dep')+'">'+(c.type==='wd'?'↑ ':'↓ ')+money(c.amt)+'</div>'+(c.type==='dep'?'<div class="bk">'+dueShort(c.due)+'</div>':'');
-  {const qi=G.queue.indexOf(c);if(E.canCall(G,qi)){d.classList.add('call');d.setAttribute('role','button');d.title='Serve '+c.name+' next';d.onclick=e=>{e.stopPropagation();doing(()=>E.callUp(G,qi))}}}
   Q.appendChild(d);
  });
  if(behind.length>9&&queueOpen){const d=document.createElement('button');d.className='qc more';d.innerHTML='<div class="f">−</div><div class="k" style="color:var(--muted)">show less</div>';d.title='Show fewer';d.onclick=e=>{e.stopPropagation();queueOpen=false;render()};Q.appendChild(d)}
@@ -699,7 +696,7 @@ function render(){
   let say;
   if(f.type==='int')say='<b class="dep">'+(f.name!=='Interest'?f.name+': '+money(f.amt)+' of today\'s '+money(G.today.interest):'Interest: the bank earned '+money(f.amt)+' today')+'</b><small>Drop it on the <b>reserve</b> to spend it, or in the <b>vault</b> to grow it: there it earns interest like any other lump (move it to the reserve later if you need to spend it).</small>';
   else if(f.type==='dep')say=f.name+' wants to <b class="dep">deposit '+money(f.amt)+'</b><small>'+('Back '+dueLong(f.due))+'. Pays a '+money(E.fee(f.amt))+' fee.</small>';
-  else say=f.name+' is <b class="wd">collecting '+money(f.amt)+'</b><small>Hand over lumps worth at least that.'+(K.PICK_LAST&&E.isLast(G)&&G.queue.length>1&&!G.tray.length?' <b>Bank run: tap anyone in the queue to serve them next.</b>':'')+'</small>';
+  else say=f.name+' is <b class="wd">collecting '+money(f.amt)+'</b><small>Hand over lumps worth at least that.</small>';
   top.innerHTML='<div class="f">'+f.face+'</div><div class="say">'+say+'</div>';
   C.appendChild(top);
   if(f.type==='wd'){
@@ -709,10 +706,10 @@ function render(){
    h.textContent=G.tray.length?'Handed '+money(E.traySum(G))+' of '+money(f.amt):'Drag or tap lumps onto the counter';
    tr.appendChild(h);
    const bp=E.bestPay(G);
-   if(!bp&&E.emergency(G)){const n=document.createElement('div');n.className='fit bad';n.innerHTML='The vault can\'t cover '+f.name+': there isn\'t enough money left in it. '+(G.pulls>0&&resFee(f.amt-E.traySum(G))<emFee(f.amt-E.traySum(G))?'The reserve can pay them exactly (one of today\'s payments).':'The reserve must pay in an emergency, for a <b>'+money(emFee(f.amt-E.traySum(G)))+'</b> fee.');tr.appendChild(n)}
+   if(!bp&&E.emergency(G)){const n=document.createElement('div');n.className='fit bad';n.innerHTML='The vault can\'t cover '+f.name+': there isn\'t enough money left in it. '+(G.pulls>0&&resFee(f.amt-E.traySum(G))<emFee(f.amt-E.traySum(G))?'The reserve can pay them with today\'s cheap payment.':'The reserve must pay in an emergency, for a <b>'+money(emFee(f.amt-E.traySum(G)))+'</b> fee.');tr.appendChild(n)}
    if(bp){const n=document.createElement('div');n.className='fit'+(bp.over?' bad':'');
     const pf=E.canMove(G,'reserve','counter')?resFee(bp.need):null;
-    n.innerHTML=bp.over?'Closest you can do: '+money(bp.total)+' (dotted), losing <b>'+money(bp.over)+'</b>'+(pf!=null?', or pay exactly from the reserve for a '+money(pf)+' fee':'')
+    n.innerHTML=bp.over?'Closest you can do: '+money(bp.total)+' (dotted), losing <b>'+money(bp.over)+'</b>'+(pf!=null?', or pay from the reserve for a '+money(pf)+' '+(G.pulls>0&&G.cash>=bp.need+E.pullFee(bp.need)?'cheap-payment':'emergency')+' fee':'')
      :'You can pay exactly: the dotted lump'+(bp.cells.length>1?'s':'')+'.';
     tr.appendChild(n);bestCells=bp.cells}
    if(E.canMove(G,'reserve','counter')){const b=document.createElement('button');b.className='ghost';b.style.cssText='min-height:36px;font-size:14px;line-height:1.2;padding:6px 10px';
@@ -753,11 +750,11 @@ function runbar(){
  const R=$('runbar'),show=E.runWeek(G)||G.phase==='shop'&&E.weekOf(G.day)===K.WEEKS-1;
  R.hidden=!show;if(!show)return;
  const fc=E.runForecast(G),n=G.accounts.length;
- const fcLine=n?'Forecast: paying everyone from the vault as it stands loses about <b>'+money(fc.loss)+'</b>'+(E.isLast(G)?'':' (after Friday\'s exact reserve payment)')+'. '+
-  (fc.worst?'Biggest problem: '+(fc.worst.cells>1?'lumps worth ':'your ')+money(fc.worst.lump)+(fc.worst.cells>1?'':' lump')+' would go to '+fc.worst.name+' for '+money(fc.worst.amt)+' (<b>−'+money(fc.worst.lump-fc.worst.amt)+'</b>).':fc.loss?'':'Nicely prepared!')+
+ const fcLine=n?'Forecast: paying everyone still owed costs about <b>'+money(fc.loss)+'</b> in overpays and fees'+(E.isLast(G)?'':' (counting Friday\'s cheap reserve payment, not splits)')+'. '+
+  (fc.worst?'Biggest cost: '+(fc.worst.kind==='over'?(fc.worst.cells>1?'lumps worth ':'your ')+money(fc.worst.lump)+(fc.worst.cells>1?'':' lump')+' would go to '+fc.worst.name+' for '+money(fc.worst.amt)+' (<b>−'+money(fc.worst.cost)+'</b>).':fc.worst.name+' ('+money(fc.worst.amt)+') has no exact lump: paying them from the reserve costs about <b>'+money(fc.worst.cost)+'</b>.'):fc.loss?'':'Nicely prepared!')+
   (G.up.change?' You have '+G.up.change+' split'+(G.up.change>1?'s':'')+' a day to fix things.':''):'';
  if(E.isLast(G)){R.className='runbar now';R.innerHTML='<span class="h">🚨 BANK RUN! Everyone wants their money back</span>'+
-  (n?n+' still to pay, '+money(E.owed(G))+' in all. The reserve can pay '+G.pulls+' more exactly today. '+fcLine:'Everyone has been paid. The bank survived!');return}
+  (n?n+' still to pay, '+money(E.owed(G))+' in all. '+(G.pulls>0?'Today\'s cheap reserve payment (10%) is still unused. ':'Today\'s cheap reserve payment is used: any more are emergency payments. ')+''+fcLine:'Everyone has been paid. The bank survived!');return}
  R.className='runbar';
  const days=K.DAYS-G.day;
  R.innerHTML='<span class="h">🚨 Bank run on Friday'+(G.phase==='shop'?'':' · '+(days===1?'tomorrow!':days+' days to go'))+'</span>'+
@@ -828,7 +825,7 @@ function reserve(){
   (into||can?'<div class="sub"><b>'+(into?'Tap or drop':'Tap')+'</b></div>':'')+
   '<div class="rtip"'+(rtip?'':' hidden')+'>'+[
    into?'Tap or drop the interest here to keep it spendable.':can?'Tap or drag to pay the '+money(need)+' still owed ('+money(resFee(need))+' fee'+(em&&!G.pulls?', an emergency payment: the vault can\'t pay them exactly':'')+').':need&&left?'Not enough to pay '+money(need)+' plus the fee.':'',
-   'Money you can spend. Once a day it can pay a collector exactly, for a 10% fee.',
+   'Money you can spend. It can pay any collector: once a day as the cheap payment (10% fee), otherwise as an emergency payment (20% and rising).',
    G.held>0?'Plus '+money(G.held)+' spare in the vault.':G.held<0?'<span style="color:var(--red)">The vault is '+money(-G.held)+' short of what you owe. If it can\'t pay someone, the reserve must, for an emergency fee (20% and rising).</span>':'',
    'Drop a vault lump here to move it into the reserve (to spend in the shop, say).',
    G.loan?'<span style="color:var(--red)">Loan to repay at the end: '+money(G.loan)+'.</span>':'',
@@ -950,7 +947,7 @@ window.addEventListener('pointermove',e=>{
   let txt=null,col='#1f8a55';const f=E.front(G);
   if(d==='counter'&&E.canMove(G,drag.src,d)&&f&&f.type==='wd'){
    const need=f.amt-E.traySum(G);
-   if(drag.src==='reserve')txt='Pays £'+need+' exactly (£'+resFee(need)+' fee'+(E.emergency(G)&&!(G.pulls>0)?', emergency':'')+')';
+   if(drag.src==='reserve')txt='Pays £'+need+' (£'+resFee(need)+' '+(G.pulls>0&&G.cash>=need+E.pullFee(need)?'cheap payment':'emergency')+' fee)';
    else{const v=G.cells[drag.src].v;txt=v<need?'£'+(need-v)+' still to go':v===need?'Exact!':'Overpay: −£'+(v-need);if(v>need)col='#c8323a'}
   }
   if(txt){if(!drag.badge){drag.badge=document.createElement('div');drag.badge.className='prev';document.body.appendChild(drag.badge)}
@@ -1024,7 +1021,7 @@ function hide(){$('ov').hidden=true;delete $('ov').dataset.shown}
 const BEST='best-weeks'; // the four-week game (older saves came from shorter versions)
 function intro(){
  const best=store.get(BEST,null);
- show('<h2>Welcome to the bank</h2><p>You\'re opening a small bank with a 3×2 vault and '+money(K.CASH)+' of your own money. Run it for '+K.WEEKS+' weeks and grow the bank\'s reserve as big as you can.</p><ul><li>Every depositor pays a small <b>fee</b>, and you earn <b>interest</b> on what\'s in the vault: <b>merge</b> lumps so they earn more. Each night\'s interest arrives as a gold lump: put it in the <b>reserve</b> to spend, or the <b>vault</b> to compound.</li><li>When people come back you <b>can\'t split a lump</b>. Hand over more than they\'re owed and the difference is <b>lost</b>.</li><li>Once a day the gold <b>reserve</b> square can pay a collector exactly, for a 10% fee. When the vault can\'t pay someone exactly, the reserve can pay them in an emergency: 20%, rising by 10% with each one that day (up to 100%), and from the fourth each costs a star. Out of stars, they get much dearer.</li><li>After each week, spend the reserve on <b>upgrades</b>: more vault space, better rates, advertising and a change machine.</li><li>If the reserve drops below £0 you get one emergency loan. The second time, the bank is bust.</li><li>And watch the news: something big is coming in the final week…</li></ul>'+(best!=null?'<p>Your best: <b>'+money(best)+'</b></p>':''),(()=>{const g=loadSave();return g?[['Continue: '+(g.endless?'endless, ':'')+'week '+E.weekOf(g.day)+', '+(g.phase==='shop'?'the shop':E.dayName(g.day)),resume,'gold'],['New game',newGame],['New endless game',()=>newGame(true)]].concat(/[?&#]dev\b/.test(location.search+location.hash)?[['Dev: start Wed of week 3',devStart]]:[]):[['Open the bank',newGame,'gold'],['Endless mode',()=>newGame(true)]].concat(/[?&#]dev\b/.test(location.search+location.hash)?[['Dev: start Wed of week 3',devStart]]:[])})());
+ show('<h2>Welcome to the bank</h2><p>You\'re opening a small bank with a 3×2 vault and '+money(K.CASH)+' of your own money. Run it for '+K.WEEKS+' weeks and make the bank worth as much as you can. Each reputation star you still have at the end adds '+money(K.STAR_BONUS)+'.</p><ul><li>Every depositor pays a small <b>fee</b>, and you earn <b>interest</b> on what\'s in the vault: <b>merge</b> lumps so they earn more. Each night\'s interest arrives as a gold lump: put it in the <b>reserve</b> to spend, or the <b>vault</b> to compound.</li><li>When people come back you <b>can\'t split a lump</b>. Hand over more than they\'re owed and the difference is <b>lost</b>.</li><li>Once a day the gold <b>reserve</b> square can pay any collector: the first each day is the <b>cheap payment</b> (10% fee); any more are <b>emergency payments</b>: 20%, rising by 10% with each one that day (up to 100%), and from the fourth each costs a star. Out of stars, they get much dearer.</li><li>After each week, spend the reserve on <b>upgrades</b>: more vault space, better rates, advertising and a change machine.</li><li>If the reserve drops below £0 you get one emergency loan. The second time, the bank is bust.</li><li>And watch the news: something big is coming in the final week…</li></ul>'+(best!=null?'<p>Your best: <b>'+money(best)+'</b></p>':''),(()=>{const g=loadSave();return g?[['Continue: '+(g.endless?'endless, ':'')+'week '+E.weekOf(g.day)+', '+(g.phase==='shop'?'the shop':E.dayName(g.day)),resume,'gold'],['New game',newGame],['New endless game',()=>newGame(true)]].concat(/[?&#]dev\b/.test(location.search+location.hash)?[['Dev: start Wed of week 3',devStart]]:[]):[['Open the bank',newGame,'gold'],['Endless mode',()=>newGame(true)]].concat(/[?&#]dev\b/.test(location.search+location.hash)?[['Dev: start Wed of week 3',devStart]]:[])})());
 }
 // Dev only (open the page with ?dev): start on Wednesday of week 3 with a ready-made bank, to test the run.
 // A 3x3 vault with a £1,150 seed and smaller lumps, £955 owed to 8 customers due between now and Friday of week 4.
@@ -1052,7 +1049,7 @@ function summary(){
   '<span class="tot">Reserve</span><b class="tot">'+money(G.cash)+'</b></div>'+
   (G.held>0?'<p>Plus '+money(G.held)+' spare in the vault.</p>':G.held<0?'<p style="color:var(--red)">The vault is '+money(-G.held)+' short of what you owe.</p>':'')+
   (wk&&E.weekOf(G.day)!==K.WEEKS-1?'<p>Time to visit the upgrade shop.</p>':'')+
-  (G.day===K.DAYS-1?'<p><b>Tomorrow is the bank run.</b> Nobody deposits and there\'s no interest at the end. Everyone still owed comes for their money at once, so have the right change ready. As usual the reserve can pay one of them exactly, and anyone the vault can\'t pay exactly can be paid from it in an emergency: 20% for the first, then 30%, 40% and so on up to 100%, and from the fourth on each also costs a reputation star. Out of stars, the fee climbs 60 points a time instead of 10.</p>':'');
+  (G.day===K.DAYS-1?'<p><b>Tomorrow is the bank run.</b> Nobody deposits and there\'s no interest at the end. Everyone still owed comes for their money at once, so have the right change ready. As usual the reserve makes one cheap payment (10%), and any more are emergency payments: 20% for the first, then 30%, 40% and so on up to 100%, and from the fourth on each also costs a reputation star. Out of stars, the fee climbs 60 points a time instead of 10.</p>':'');
  const toShop=()=>newStage(()=>{hide();E.openShop(G);settle()});
  const open=()=>newStage(()=>{hide();E.startDay(G);settle();if(E.isLast(G))runDay()});
  show(html,[[wk?(E.weekOf(G.day)===K.WEEKS-1?'Read the paper':'Go to the upgrade shop'):'Open '+E.dayName(G.day+1),wk?(E.weekOf(G.day)===K.WEEKS-1?newsflash:toShop):open,'gold']]);
@@ -1067,11 +1064,11 @@ function newsflash(){
 function alarm(len){for(let i=0;i<4*len;i++){tone(880,.18,'square',.05,i*.25);tone(660,.18,'square',.05,i*.25+.12)}}
 function runDay(){
  alarm(1);
- show('<h2>🚨 The bank run is here!</h2><p>A crowd is at the door: <b>'+G.queue.length+' customers</b> want '+money(E.owed(G))+' back. Pay them all.</p><p>Nobody deposits today, and the reserve can pay <b>'+G.pulls+'</b> of them exactly. '+(K.PICK_LAST?'<b>You choose the order:</b> tap anyone in the queue to serve them next. ':'')+'Undo still works if you slip.</p>',[['Open the doors',hide,'gold']]);
+ show('<h2>🚨 The bank run is here!</h2><p>A crowd is at the door: <b>'+G.queue.length+' customers</b> want '+money(E.owed(G))+' back. Pay them all.</p><p>Nobody deposits today, and the reserve has <b>one cheap payment</b> (10%); after that, emergency payments at 20% and rising, with stars lost from the fourth. Undo still works if you slip.</p>',[['Open the doors',hide,'gold']]);
 }
 function finish(){
- const B=G.endless?'best-endless':BEST,p=E.profit(G),best=store.get(B,null),rec=best==null||p>best;
- if(rec)store.set(B,p);
+ const B=G.endless?'best-endless':BEST,p=E.profit(G),sc=E.score(G),best=store.get(B,null),rec=best==null||sc>best;
+ if(rec)store.set(B,sc);
  show('<h2>'+(p>K.CASH?'The bank grew!':'The bank shrank')+'</h2><div class="score">'+
   '<span>Starting money</span><b>'+money(K.CASH)+'</b>'+
   '<span>Interest earned</span><b style="color:var(--grn)">+'+money(G.total.interest)+'</b>'+
@@ -1081,9 +1078,9 @@ function finish(){
   
   (G.total.pullFees?'<span>Reserve payment fees</span><b>−'+money(G.total.pullFees)+'</b>':'')+
   (G.loanUsed?'<span>Interest on the emergency loan</span><b style="color:var(--red)">−'+money(K.LOAN_BACK-K.LOAN)+'</b>':'')+
-  (G.endless&&E.owed(G)?'<span>Still owed to customers</span><b>'+money(E.owed(G))+' (counted)</b>':'')+'<span class="tot">The bank is worth</span><b class="tot">'+money(p)+'</b></div>'+
+  (G.endless&&E.owed(G)?'<span>Still owed to customers</span><b>'+money(E.owed(G))+' (counted)</b>':'')+(G.endless?'<span class="tot">The bank is worth</span><b class="tot">'+money(p)+'</b></div>':'<span>The bank is worth</span><b>'+money(p)+'</b><span>Reputation: '+Math.max(0,G.rep)+' ★ × '+money(K.STAR_BONUS)+'</span><b style="color:var(--grn)">+'+money(E.starBonus(G))+'</b><span class="tot">Final score</span><b class="tot">'+money(sc)+'</b></div>')+
   (G.held>0?'<p>That includes '+money(G.held)+' left in the vault.</p>':'')+
-  (G.endless?'<p>🏦 Cashed out after '+E.weekOf(G.day)+' weeks.</p>':G.run&&G.run.paid?'<p>🏦 <b>The bank survived the run!</b> On the day, '+G.run.exact+' of '+G.run.paid+' customers were paid exactly.</p>':'<p>🏦 <b>The bank survived the run!</b></p>')+
+  (G.endless?'<p>🏦 Cashed out after '+E.weekOf(G.day)+' weeks.</p>':G.run&&G.run.paid?'<p>🏦 <b>The bank survived the run!</b> On the day, of '+G.run.paid+' customers, '+G.run.exact+' got exact lumps, '+(G.run.res||0)+' were paid from the reserve and '+(G.run.over||0)+' were overpaid.</p>':'<p>🏦 <b>The bank survived the run!</b></p>')+
   '<p>'+(rec?'A new best!':'Your best: '+money(best))+'</p>',[['Play again',()=>newGame(G.endless),'gold']]);
 }
 function gameOver(){
