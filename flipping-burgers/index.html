@@ -66,16 +66,19 @@ h1,h2{font:400 28px/1.05 'Titan One',Nunito,sans-serif;margin:0}
 #msg:empty{display:none}
 
 /* counter with three boards */
-#boards{background:linear-gradient(#f3f6f7,#bcc8cd);border-top:5px solid #fff;border-bottom:5px solid #8b9ba1;padding:7px 12px;display:grid;grid-template:minmax(0,1fr)/repeat(3,minmax(0,1fr));gap:10px}
+#boards{background:linear-gradient(#f3f6f7,#bcc8cd);border-top:5px solid #fff;border-bottom:5px solid #8b9ba1;padding:7px 12px;display:grid;grid-template:minmax(0,1fr)/repeat(3,minmax(0,1fr)) minmax(54px,.5fr);gap:10px}
 .bd{position:relative;height:100%;min-height:0}
 .board{width:100%;height:100%;background:#c98f52;border-radius:12px;box-shadow:inset 0 -6px 0 #a36d37,inset 0 0 0 2px #a36d37;padding:4px 6px 9px;display:block}
 .board svg{width:100%;height:100%}
 .bd.on .board{box-shadow:inset 0 -6px 0 #a36d37,0 0 0 4px var(--must),0 0 0 7px var(--ink)}
 .bd.pop .board svg{animation:pop .22s}
 @keyframes pop{40%{transform:scale(1.13)}}
-.bin{position:absolute;right:-2px;top:-3px;width:40px;height:40px;display:grid;place-items:center}
-.bin span{width:28px;height:28px;border-radius:50%;background:var(--ink);display:grid;place-items:center}
-.bin svg{width:16px;height:16px}
+#bin{height:100%;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;font-size:15px;line-height:1.1;border-radius:12px}
+#bin svg{flex:0 1 130px;min-height:0;width:100%;overflow:visible}
+#bin .lidb{transform-origin:68px 26px;transition:transform .12s}
+#bin.over .lidb{transform:rotate(38deg)}
+#bin.over{background:#46c25d66;box-shadow:0 0 0 4px #46c25d}
+#bin.gulp svg{animation:pop .25s}
 
 /* toppings */
 #tops{display:flex;gap:8px;padding:8px 12px 0;justify-content:center}
@@ -173,9 +176,10 @@ h1,h2{font:400 28px/1.05 'Titan One',Nunito,sans-serif;margin:0}
   <details class="mg-fold" data-first><summary>How to play</summary><div class="hows">
     <p><b>Grill it.</b> Drag a patty onto the grill. When the ring reaches green, tap to flip it. When both sides are done, drag it to the counter. Past the red, it's burnt.</p>
     <p><b>Bun it up.</b> Drag on a bun from the bun area, and any toppings.</p>
-    <p><b>Serve it.</b> When a customer's bubble turns green, drag them their burger. Quick service and well-cooked patties earn bigger tips. Every patty you throw away costs 50p.</p>
+    <p><b>Serve it.</b> When a customer's bubble turns green, drag them their burger. Quick service and well-cooked patties earn bigger tips.</p>
+    <p><b>Bin it.</b> Drag anything burnt or not needed to the bin. Each patty in there costs 50p.</p>
     <p>Tapping works too, and uses the board with the yellow edge.</p>
-    <p class="keys">Keys: Space for a new patty, 1 to 6 for the grill, left and right to change board, Q W E R to serve, B for a bun, and C L T O K for cheese, lettuce, tomato, onion and ketchup.</p>
+    <p class="keys">Keys: Space for a new patty, 1 to 6 for the grill, left and right to change board, Q W E R to serve, B for a bun, X to bin the chosen board, and C L T O K for cheese, lettuce, tomato, onion and ketchup.</p>
   </div></details>
   <div id="days"></div>
   <button class="alt" id="rush"></button>
@@ -246,7 +250,7 @@ function tapGrill(G,i){
   const m=G.grill[i];if(!m||G.over)return null;
   const does=tapDoes(G,m);
   if(does==='flip'){const early=!done(G,m.s[m.down]);m.down=1-m.down;G.ev.push({k:'flip',i,early})}
-  else if(does==='bin'){G.grill[i]=null;waste(G,1)}
+  else if(does==='bin')binPatty(G,i);
   else{
     // It goes on the chosen board, or the first with no patty if that has all the patties anyone orders today.
     let b=G.sel;
@@ -274,7 +278,9 @@ function topping(G,t,b=-1){
   if(i<0)a.push(t);else if(b<0)a.splice(i,1);G.ev.push({k:'top',b:G.sel});
 }
 function bunUp(G,b=-1){if(G.over)return;if(b>=0)G.sel=b;const x=G.boards[G.sel];x.bun=b>=0||!x.bun;G.ev.push({k:'bun',b:G.sel})}
-function bin(G,b){const n=G.boards[b].p.length;G.boards[b]={p:[],t:[],bun:false};if(n)waste(G,n)}
+// Only patties cost anything to throw away.
+function bin(G,b){const x=G.boards[b],n=x.p.length;if(G.over||!(n||x.t.length||x.bun))return false;G.boards[b]={p:[],t:[],bun:false};if(n)waste(G,n);else G.ev.push({k:'toss'});return true}
+function binPatty(G,i){if(G.over||!G.grill[i])return false;G.grill[i]=null;waste(G,1);return true}
 const filled=(b,o)=>b.p.length===o.p&&b.t.length===o.t.length&&o.t.every(t=>b.t.includes(t)),matches=(b,o)=>b.bun&&filled(b,o);
 // The board that holds this customer's order, the chosen board first, or -1.
 const boardFor=(G,c)=>matches(G.boards[G.sel],c.o)?G.sel:G.boards.findIndex(b=>matches(b,c.o));
@@ -285,7 +291,7 @@ function serve(G,i,from=-1){   // from: the board that was dragged over, if one 
   pay(G,got);G.tips+=tip;G.perfect+=good;G.served++;G.slots[i]=null;G.boards[b]={p:[],t:[],bun:false};G.ev.push({k:'sold',i,c,got,perfect:good===c.o.p});
   return true;
 }
-if(typeof module!=='undefined')module.exports={TOPS,DAYS,BOARDS,LIVES,newGame,tick,addPatty,tapGrill,tapDoes,dragPatty,bunUp,select,topping,bin,serve,boardFor,matches,price,stars,burnt,sweet};
+if(typeof module!=='undefined')module.exports={TOPS,DAYS,BOARDS,LIVES,newGame,tick,addPatty,tapGrill,tapDoes,dragPatty,bunUp,select,topping,bin,binPatty,serve,boardFor,matches,price,stars,burnt,sweet};
 </script>
 <script>
 {
@@ -387,9 +393,11 @@ function press(el,fn){el.addEventListener('pointerdown',e=>{if(e.button)return;e
 const act=fn=>()=>{if(mode==='play'){fn();events();draw()}};
 // Things that can be dragged. A press that hardly moves is a tap. pic() gives the picture to carry, or nothing if there is
 // nothing to pick up; drop(kind, index) gets 'board', 'cust' or 'grill', whichever of `to` it was let go over.
-function drag(el,{pic,to,drop,tap}){
+// If there is a toss(), it can be dropped in the bin as well.
+function drag(el,{pic,to,drop,tap,toss}){
   let d=null;
   const over=e=>{const x=document.elementFromPoint(e.clientX,e.clientY);if(!x)return null;
+    const bn=x.closest('#bin');if(bn)return toss?{t:bn,bin:true}:null;
     if(to==='cust'){const t=x.closest('.slot'),i=slotEl.indexOf(t);return i>=0&&G.slots[i]?{t,i}:null}
     if(to==='grill'){const t=x.closest('#grill');return t&&{t,i:spotEl.indexOf(x.closest('.sp'))}}
     let t=x.closest('.bd');
@@ -408,7 +416,7 @@ function drag(el,{pic,to,drop,tap}){
   el.addEventListener('pointerup',e=>{
     if(!d||e.pointerId!==d.id)return;
     const {g,G:was}=d,at=g&&over(e);end();
-    if(was!==G)return;if(!g)act(tap)();else if(at)act(()=>drop(at.i))();
+    if(was!==G)return;if(!g)act(tap)();else if(at)act(()=>at.bin?toss():drop(at.i))();
   });
   el.addEventListener('pointercancel',end);el.addEventListener('lostpointercapture',end);
   el.addEventListener('click',e=>{if(e.detail===0)act(tap)()});
@@ -422,9 +430,10 @@ function build(){
   $('queue').innerHTML=G.slots.map(()=>'<div class="slot"></div>').join('');slotEl=[...$('queue').children];
   $('grill').style.setProperty('--cols',G.d.grill/2);
   $('grill').innerHTML=G.grill.map(()=>'<button class="sp"><svg viewBox="0 0 100 100"></svg><b></b></button>').join('');spotEl=[...$('grill').children];
-  spotEl.forEach((el,i)=>drag(el,{to:'board',tap:()=>tapGrill(G,i),drop:b=>dragPatty(G,i,b),pic:()=>{const m=G.grill[i];return m&&!burnt(G,m)&&rawPic(cooked(m.s[1-m.down]))}}));
-  $('boards').innerHTML=G.boards.map((_,i)=>`<div class="bd"><button class="board"></button><button class="bin" aria-label="Empty board ${i+1} into the bin"><span><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></span></button></div>`).join('');boardEl=[...$('boards').children];
-  boardEl.forEach((el,i)=>{drag(el.children[0],{to:'cust',tap:()=>select(G,i),drop:c=>serve(G,c,i),pic:()=>{const b=G.boards[i];return(b.p.length||b.t.length||b.bun)&&burger(b.p.length,b.t,b.bun,62)}});press(el.children[1],act(()=>bin(G,i)))});
+  spotEl.forEach((el,i)=>drag(el,{to:'board',tap:()=>tapGrill(G,i),drop:b=>dragPatty(G,i,b),toss:()=>binPatty(G,i),pic:()=>{const m=G.grill[i];return m&&rawPic(burnt(G,m)?'#17110f':cooked(m.s[1-m.down]))}}));
+  $('boards').innerHTML=G.boards.map((_,i)=>`<div class="bd"><button class="board"></button></div>`).join('')+`<button id="bin" aria-label="Throw away what is on the chosen board"><svg viewBox="0 0 80 92" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><path d="M13 30h54l-5 56q-1 5-6 5H24q-5 0-6-5z" fill="#4d5a60"/><path d="M54 30h13l-5 56q-1 5-6 5h-6z" fill="#36424a"/><path d="M27 41l3 39M40 41v39M53 41l-3 39" stroke="#7d8b91" stroke-width="4" stroke-linecap="round"/><g class="lidb"><rect x="8" y="20" width="64" height="11" rx="5" fill="#6b7980"/><path d="M31 20v-5q0-4 4-4h10q4 0 4 4v5" fill="none" stroke="#6b7980" stroke-width="5"/></g></svg>Bin</button>`;boardEl=[...$('boards').querySelectorAll('.bd')];
+  press($('bin'),act(()=>{if(!bin(G,G.sel))say('Drag anything you don’t need in here')}));
+  boardEl.forEach((el,i)=>{drag(el.children[0],{to:'cust',tap:()=>select(G,i),drop:c=>serve(G,c,i),toss:()=>bin(G,i),pic:()=>{const b=G.boards[i];return(b.p.length||b.t.length||b.bun)&&burger(b.p.length,b.t,b.bun,62)}});});
   $('tops').innerHTML='';topEl={};
   for(const t of G.d.tops){const b=document.createElement('button');b.innerHTML=`<svg viewBox="0 0 80 32" aria-hidden="true">${icon(t)}</svg>${t[0].toUpperCase()+t.slice(1)}`;drag(b,{to:'board',tap:()=>topping(G,t),drop:x=>topping(G,t,x),pic:()=>wrap('0 0 80 32',icon(t))});$('tops').append(b);topEl[t]=b}
   $('dayN').textContent=G.day==='rush'?'Rush':'Day '+(G.day+1);
@@ -453,7 +462,7 @@ function draw(){
     put('r'+i,boardFor(G,c)>=0,r=>b.classList.toggle('ready',r));
   });
   G.boards.forEach((b,i)=>{
-    put('b'+i,b.p.length+b.t.join()+b.bun,()=>{const e=boardEl[i].children[0];e.innerHTML=burger(b.p.length,b.t,b.bun,62,'xMin');e.setAttribute('aria-label',`Board ${i+1}: `+(b.p.length||b.t.length||b.bun?`${b.p.length} patties ${b.t.join(' ')}${b.bun?', in a bun':', no bun'}`:'empty'));boardEl[i].children[1].classList.toggle('hidden',!b.p.length&&!b.t.length&&!b.bun)});
+    put('b'+i,b.p.length+b.t.join()+b.bun,()=>{const e=boardEl[i].children[0];e.innerHTML=burger(b.p.length,b.t,b.bun,62,'xMin');e.setAttribute('aria-label',`Board ${i+1}: `+(b.p.length||b.t.length||b.bun?`${b.p.length} patties ${b.t.join(' ')}${b.bun?', in a bun':', no bun'}`:'empty'));});
     put('s'+i,G.sel===i,on=>boardEl[i].classList.toggle('on',on));
   });
   for(const t in topEl)put('t'+t,G.boards[G.sel].t.includes(t),on=>topEl[t].setAttribute('aria-pressed',on));
@@ -491,12 +500,14 @@ function events(){
     if(e.k==='sizzle'){tone(180,0,.1,'sawtooth',.06,90);seen['h'+e.i]=null}
     if(e.k==='flip'){spotEl[e.i].classList.remove('flip');void spotEl[e.i].offsetWidth;spotEl[e.i].classList.add('flip');seen['h'+e.i]=null;tone(300,0,.14,'sine',.14,620);if(e.early)say('Too soon! That side needs more cooking')}
     if(e.k==='done'){tone(1320,0,.25,'sine',.12);if(G.day===0&&G.served===0)say(tapDoes(G,G.grill[e.i])==='take'?'Both sides done. Drag it to the counter':'Green means done. Tap it to flip it',5)}
-    if(e.k==='burnt'){tone(160,0,.5,'sawtooth',.1,70)}
+    if(e.k==='burnt'){tone(160,0,.5,'sawtooth',.1,70);say('Burnt! Drag it to the bin',3)}
     if(e.k==='put'||e.k==='bun'||e.k==='top'){tone(e.k==='put'?220:e.k==='bun'?320:420,0,.08,'sine',.18);const b=boardEl[e.b];b.classList.remove('pop');void b.offsetWidth;b.classList.add('pop');
       if(e.k!=='top'&&G.day===0&&G.served===0){const x=G.boards[e.b];if(x.p.length)say(x.bun?'Ready! Drag it to the customer':'Now drag a bun onto it',6)}}
     if(e.k==='raw')say('Not yet! Both sides need to be green');
-    if(e.k==='black')say('That one’s burnt. Tap it to bin it');
+    if(e.k==='black')say('That one’s burnt. Drag it to the bin');
     if(e.k==='stacked')say('That one has enough patties');
+    if(e.k==='waste'||e.k==='toss'){const b=$('bin');b.classList.remove('gulp');void b.offsetWidth;b.classList.add('gulp')}
+    if(e.k==='toss')tone(240,0,.12,'square',.04,120);
     if(e.k==='waste'){tone(140,0,.2,'square',.05,80);say(`In the bin: −${e.n*50===100?'£1':'50p'}`)}
     if(e.k==='gfull')say('The grill is full.');
     if(e.k==='bfull')say('No free board. Serve or bin a burger');
@@ -558,6 +569,7 @@ addEventListener('keydown',e=>{
   else if(k==='arrowleft'||k==='arrowright')f=()=>select(G,G.sel+(k==='arrowleft'?-1:1));
   else if('qwer'.includes(k)&&k.length===1)f=()=>serve(G,'qwer'.indexOf(k));
   else if(k==='b')f=()=>bunUp(G);
+  else if(k==='x')f=()=>bin(G,G.sel);
   else if(KEYS[k])f=()=>topping(G,KEYS[k]);
   if(f){e.preventDefault();audio();act(f)()}
 });

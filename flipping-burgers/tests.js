@@ -54,6 +54,11 @@ test('a second tap takes a bun or topping off, but a second drag does not',()=>{
   const G=E.newGame(1,rng(1));E.bunUp(G);E.bunUp(G);A.ok(!G.boards[0].bun);E.bunUp(G,1);E.bunUp(G,1);A.ok(G.boards[1].bun);
   E.topping(G,'cheese',2);E.topping(G,'cheese',2);A.deepEqual(G.boards[2].t,['cheese']);E.topping(G,'cheese');A.deepEqual(G.boards[2].t,[]);
 });
+test('anything can go in the bin, and only patties cost money',()=>{
+  const G=E.newGame(1,rng(1));G.cash=300;A.ok(!E.bin(G,0));A.ok(!E.binPatty(G,0));
+  E.bunUp(G);E.topping(G,'cheese');A.ok(E.bin(G,0));A.equal(G.cash,300);A.deepEqual(G.boards[0],{p:[],t:[],bun:false});
+  E.addPatty(G);A.ok(E.binPatty(G,0));A.equal(G.cash,250);A.equal(G.grill[0],null);G.boards[1].p=[true,true];E.bin(G,1);A.equal(G.cash,150);A.equal(G.waste,3);
+});
 test('doing nothing earns nothing and every customer leaves',()=>{
   for(let d=0;d<E.DAYS.length;d++){const G=play(d,d,Infinity);A.ok(G.over);A.equal(G.lost,G.d.n);A.equal(E.stars(G),0)}
   const G=play('rush',1,Infinity);A.ok(G.over);A.equal(G.lost,E.LIVES);
