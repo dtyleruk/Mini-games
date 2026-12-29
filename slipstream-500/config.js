@@ -46,7 +46,8 @@ const SLIP_CFG={
   },
   // AI temperaments. gap: m they like to keep to the car ahead. switchBias: how much better a lane must look
   // before they move. patience: s stuck in a line before they look for a way past. block: how keen they are
-  // to move across on a car closing from behind. think: s between decisions. noise: randomness in judgement.
+  // to move across on a car closing from behind. noise: randomness in judgement. rest: s they wait after a
+  // lane change before making another, so every move has a reason behind it. think: s between decisions.
   ai:{
     think:[.25,.55],
     passWeight:.025,
@@ -59,14 +60,14 @@ const SLIP_CFG={
     slingTrust:.25,       // how much of a slingshot the AI counts on when weighing a pull-out (it fades, so not much)
     gapGain:.35,          // m/s of closing speed per m of extra gap when an AI holds station behind a car
     liftTau:.6,           // s: how quickly an AI can feather the throttle to hold that gap
-    commit:2.5,           // s an AI stays in a lane it has just moved to, unless it's stuck
+    commit:10,            // s an AI waits after a move before the next (each temperament's rest overrides this)
     blockRange:28,
     safeGap:1.6,          // m of clear space they want, front and back, before changing lanes
     temperaments:{
-      steady: {gap:1.4,switchBias:.012,patience:9,block:.2,noise:.002},
-      charger:{gap:.3, switchBias:.005,patience:3.5,block:.1,noise:.003},
-      blocker:{gap:1,  switchBias:.009,patience:7,block:1,noise:.002},
-      rookie: {gap:1.2,switchBias:.007,patience:5,block:.3,noise:.004}
+      steady: {gap:1.4,switchBias:.02, patience:9,  block:.2,noise:.001, rest:14},
+      charger:{gap:.3, switchBias:.01, patience:3.5,block:.1,noise:.0015,rest:7},
+      blocker:{gap:1,  switchBias:.016,patience:7,  block:1, noise:.001, rest:10},
+      rookie: {gap:1.2,switchBias:.012,patience:5,  block:.3,noise:.002, rest:9}
     },
     // the 11 rivals, front of the grid first
     field:['steady','blocker','charger','steady','rookie','charger','blocker','steady','rookie','charger','steady']

@@ -69,7 +69,7 @@ const SlipSim=(()=>{
 
   function startChange(S,c,L){
     c.moveFrom=c.lane;c.moveT=S.t;
-    c.from=c.lane;c.lane=L;c.lt=0;c.exitCharge=c.charge;c.slingChecked=false;c.stuck=0;c.hold=S.cfg.ai.commit;
+    c.from=c.lane;c.lane=L;c.lt=0;c.exitCharge=c.charge;c.slingChecked=false;c.stuck=0;c.hold=(S.cfg.ai.temperaments[c.temper]||{}).rest||S.cfg.ai.commit;
   }
 
   // Your lane change: dir -1 (towards the inside) or +1. Queued if you are already moving across.
@@ -133,7 +133,7 @@ const SlipSim=(()=>{
   // AI judgement for car c (also used to drive your car in headless runs).
   function decide(S,c){
     const A=S.cfg.ai,T=A.temperaments[c.temper]||A.temperaments.steady,rng=S.rng;
-    if(c.lt<1||c.finished||c.hold>0&&c.stuck<1)return;
+    if(c.lt<1||c.finished||c.hold>0)return;
     const aggro=aggroOf(S);
     let best=c.lane,bestV=-Infinity;
     for(const L of [c.lane-1,c.lane,c.lane+1]){
