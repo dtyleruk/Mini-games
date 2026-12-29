@@ -116,3 +116,8 @@ test('the spin guide follows the cue ball, and side swings it the way the page s
   const T=set({0:[120,30]},{gone:E.COLS}),y=sx=>E.reach(T.balls,{a:0,v:130,sx,sy:0}).path.at(-1)[1];
   A.ok(y(.8)>31&&y(-.8)<29);
 });
+test('bottom spin brings the cue ball back, even with the starter cue, and a soft shot still gets there',()=>{
+  const back=(v,sy)=>{const a=-.5,x=163.7,y=20.4,G=set({0:[x-Math.cos(a)*54.4,y-Math.sin(a)*54.4],1:[x,y]},{gone:E.COLS}),r=E.reach(G.balls,{a,v,sx:0,sy});
+    return r.short?null:(r.cue.x-x)*Math.cos(a)+(r.cue.y-y)*Math.sin(a)+4.4};
+  A.ok(back(127,-.55)<-15);A.ok(back(193,-.55)<-60);A.ok(back(127,-.27)>-15);A.ok(back(70,-.55)!==null);
+});
