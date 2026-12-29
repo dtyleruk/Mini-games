@@ -21,7 +21,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .pl{flex:1 1 0;max-width:300px;min-width:0;display:flex;align-items:center;gap:8px;background:var(--panel);border-radius:12px;padding:5px 10px 5px 5px;height:56px;position:relative}
 .pl.r{flex-direction:row-reverse;padding:5px 5px 5px 10px;text-align:right}
 .pl.on{background:var(--panel2)}
-.av{--t:0;flex:none;width:46px;height:46px;border-radius:50%;padding:4px;background:conic-gradient(var(--tc,var(--go)) calc(var(--t)*360deg),#0006 0)}
+.av{flex:none;width:46px;height:46px;border-radius:50%;padding:4px;background:#0006}.on .av{background:var(--go)}
 .av span{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background:var(--c);font-weight:700;font-size:20px;color:#fff}
 .nm{min-width:0;flex:1}.nm div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:16px;line-height:1.1;color:var(--muted)}
 .on .nm div{color:var(--text)}
@@ -332,8 +332,6 @@ function play(G,shot){
   const b=G.balls.map(o=>Object.assign({},o));if(shot.c&&G.hand){b[0].x=shot.c[0];b[0].y=shot.c[1]}
   const S=Sim(b,shot).run();return{after:judge(G,shot,S),S};
 }
-// Ran out of time: a foul, with the balls left where they are.
-function timeout(G0){const G=copy(G0);G.n++;foul(G,Math.max(4,G.phase==='clear'?val(lowest(G)):0),'out of time');return G}
 
 // ---- The computer. sigma is how far off its aim it can be, in radians; look is how much it cares about the next shot.
 const LEVELS=[
@@ -420,7 +418,7 @@ function* plan(G,lv,rnd){
 function wobble(shot,lv,rnd){const L=levelOf(lv);return Object.assign({},shot,{a:shot.a+gauss(rnd)*L.sigma,v:clamp(shot.v*(1+gauss(rnd)*L.pow),15,330)})}
 function choose(G,lv,rnd){const g=plan(G,lv,rnd);let r;do r=g.next();while(!r.done);return wobble(r.value,lv,rnd)}
 
-return {W,H,R,DT,BX,DR,CJ,CA,MJ,MB,SPOT,COLS,POCKETS,JAWS,LEVELS,val,isRed,name,Sim,trace,reach,newFrame,redsLeft,lowest,ballsOn,needsNom,left,canPlace,inD,snookered,judge,play,timeout,plan,wobble,choose,clamp,copy,respot};
+return {W,H,R,DT,BX,DR,CJ,CA,MJ,MB,SPOT,COLS,POCKETS,JAWS,LEVELS,val,isRed,name,Sim,trace,reach,newFrame,redsLeft,lowest,ballsOn,needsNom,left,canPlace,inD,snookered,judge,play,plan,wobble,choose,clamp,copy,respot};
 })();
 if(typeof module!=='undefined')module.exports=Engine;
 </script>
@@ -450,16 +448,15 @@ const CUES=[
 const CODES=['BISCUIT','WHIPPET','CONKER','PASTY','BINGO','FLATCAP','COBRA','TURBO','CHIMNEY','TIARA','VELVET','PANTHER','CYCLONE','ANVIL','MAXIMUM'];
 const RUNGS=HALLS.flatMap((h,i)=>h.who.map(name=>({name,hall:i}))),TOP=RUNGS.length,lvOf=i=>i*4/(TOP-1);
 const SAYS=['Good shot!','Unlucky','Well played','Oops','Nice break','Good luck'];
-const CLOCK=45;
 let rung=clamp(load('rung',0)|0,0,TOP),cue=load('cue',0),reds=load('reds',6),muted=load('mute',0),stats=load('stats',{won:0,played:0,best:0});
 const cuesWon=()=>Math.min(CUES.length,1+Math.floor(rung/3));
 if(!(cue<cuesWon()))cue=cuesWon()-1;
 
 // ---- the match. st says what is going on: menu, aim (someone here is lining up), ai, wait (the online rival is),
 // strike (the cue is on its way), run (balls rolling), pause (between shots) and over.
-let G=null,M=null,O=null,st='menu',view={a:0,pow:0,sx:0,sy:0},goal=null,lock=null,sim=null,acc=0,strikeT=0,pending=null,clock=CLOCK,drops=[],fresh={},Q=[],gid=0,starter=0,open=false,ai=null;
+let G=null,M=null,O=null,st='menu',view={a:0,pow:0,sx:0,sy:0},goal=null,lock=null,sim=null,acc=0,strikeT=0,pending=null,drops=[],fresh={},Q=[],gid=0,starter=0,open=false,ai=null;
 const mine=()=>st==='aim',human=i=>M.kind==='two'||(M.kind==='online'?i===M.me:i===0),side=i=>M.kind==='online'&&M.me===1?1-i:i;
-const myCue=()=>CUES[M?M.cues[G.turn]:cue],timed=()=>M.kind==='hall'||M.kind==='online';
+const myCue=()=>CUES[M?M.cues[G.turn]:cue];
 const later=(fn,ms)=>{const g=gid;setTimeout(()=>{if(g===gid)fn()},ms)};
 const speed=p=>14+(myCue().v-14)*Math.pow(p,1.6);
 // Frames save themselves, one for each way of playing on this device: the ladder (hall), two players and practice. A shot is
@@ -484,7 +481,7 @@ function start(m,g){gid++;M=m;G=g;Q=[];sim=pending=ai=null;drops=[];hide();theme
   toast(G.n?'Carrying on':M.kind==='solo'?'Practice':name(G.turn)+(name(G.turn)==='You'?' break':' to break'),M.hall!=null?HALLS[M.hall].name:'');orient=null;begin()}
 const name=i=>M.names[i];
 function begin(){
-  view.pow=0;view.sx=view.sy=0;lock=null;goal=null;clock=CLOCK;
+  view.pow=0;view.sx=view.sy=0;lock=null;goal=null;
   if(G.winner!==null)return over();
   keep(G);
   if(human(G.turn)){st='aim';aimNearest()}
@@ -662,18 +659,8 @@ function hud(){
   $('spin').firstChild.style.cssText=`left:${50+view.sx*34}%;top:${50-view.sy*34}%`;power();
 }
 function power(){$('pow').style.setProperty('--p',mine()?view.pow:0);$('pow').setAttribute('aria-valuenow',Math.round(view.pow*100));$('pow').lastChild.textContent=mine()&&view.pow?Math.round(view.pow*100):'Pull'}
-let clockAt=performance.now();
-setInterval(()=>{
-  const n=performance.now(),d=(n-clockAt)/1000;clockAt=n;if(!M||st==='menu')return;
-  if(document.hidden&&M.kind==='online'){if(st==='strike'||st==='run'){if(!sim)sim=E.Sim(G.balls,pending.shot);sim.run();settle()}}
-  else if((open||document.hidden)&&M.kind!=='online')return;
-  if(timed()&&(st==='aim'||st==='ai'||st==='wait')){
-    const was=clock;clock=Math.max(0,clock-d);if(st==='aim'&&clock<6&&Math.ceil(clock)!==Math.ceil(was))sfx.tick();
-    if(!clock&&st==='aim'){drag=null;if(open)hide();if(M.kind==='online')lob.send({t:'time'});late()}
-  }
-  for(let i=0;i<2;i++){const a=$(side(i)?'p2':'p1').querySelector('.av'),t=timed()&&G.turn===i&&/aim|ai|wait/.test(st)?clock/CLOCK:0;a.style.setProperty('--t',t);a.style.setProperty('--tc',t<.2?'var(--red)':t<.5?'var(--gold)':'var(--go)')}
-},200);
-function late(){const was=G;G=E.timeout(G);keep(G);st='pause';tell(G.last,was);hud();later(()=>begin(),1500)}
+// An online rival's shot still finishes if this page is in the background, where nothing is drawn.
+setInterval(()=>{if(document.hidden&&M&&M.kind==='online'&&(st==='strike'||st==='run')){if(!sim)sim=E.Sim(G.balls,pending.shot);sim.run();settle()}},200);
 
 // ---- controls
 let drag=null;
@@ -748,7 +735,7 @@ const lob=MGLobby.create({
     if(m.t==='aim'){if(st==='wait')goal=m}
     else if(m.t==='say'){if(SAYS[m.k])say(1-M.me,SAYS[m.k])}
     else if(m.t==='quit')concede(1-M.me);
-    else if(m.t==='shot'||m.t==='time'){Q.push(m);pump()}
+    else if(m.t==='shot'){Q.push(m);pump()}
   },
   onReady:()=>{if(M&&st==='over'&&open)result()},
   onEnd:()=>{gid++;st='menu'},onBack:()=>menu(),
@@ -757,7 +744,7 @@ function host(){lob.begin();const who=O.players.map(p=>p.name),cs=O.players.map(
 function online(g,me,who,cs){start({kind:'online',me,names:who.map((n,i)=>i===me?'You':n),cues:cs},g)}
 function pump(){
   if(st!=='wait'||!Q.length)return;const m=Q.shift();goal=null;
-  if(m.t==='time')late();else strike(m.shot,m.after,m.p);
+  strike(m.shot,m.after,m.p);
 }
 
 // ---- sound
@@ -771,7 +758,7 @@ const sfx={
   cush:v=>{const g=clamp(v/200,0,1)*.35;tone(130,70,.09,'sine',g);hiss(300,1,.05,g*.7)},
   pot:v=>{hiss(500,1,.12,.3);tone(190,80,.16,'sine',.35,.05);tone(260,140,.07,'triangle',.15,.2)},
   cue:p=>{hiss(1500,1.5,.03,.12+p*.4);tone(700,300,.04,'triangle',.1+p*.25)},
-  foul:()=>{tone(220,160,.2,'triangle',.2);tone(165,110,.3,'triangle',.2,.16)},tick:()=>tone(900,800,.04,'sine',.12),
+  foul:()=>{tone(220,160,.2,'triangle',.2);tone(165,110,.3,'triangle',.2,.16)},
   win:()=>[523,659,784].forEach((f,i)=>tone(f,f,.2,'triangle',.15,i*.09)),
   clap:n=>{for(let i=0;i<45*n;i++)hiss(900+Math.random()*1400,1.2,.05,.03+Math.random()*.08,Math.random()*1.1*n)},
 };
