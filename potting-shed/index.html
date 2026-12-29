@@ -49,7 +49,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .card{background:var(--panel);border-radius:20px;padding:18px;width:100%;max-width:440px;max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:12px}
 .card h2{margin:0;font-size:32px;line-height:1.05}.card p{margin:0;color:var(--muted)}.card p b,.card li b{color:var(--text)}
 .hd{display:flex;justify-content:space-between;align-items:center;gap:10px}
-.coins{color:var(--gold);font-weight:700;font-size:22px;white-space:nowrap}.coins:before{content:"";display:inline-block;width:15px;height:15px;border-radius:50%;background:var(--gold);box-shadow:inset 0 0 0 3px #b98620;margin-right:6px;vertical-align:-1px}
+.mut{color:var(--muted)}
 .go,.alt,.hall{min-height:48px;border-radius:12px;font-weight:700;font-size:20px;padding:6px 14px;background:var(--panel2)}
 .go{background:var(--go);color:#08210f}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -57,6 +57,8 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .hall:disabled{opacity:.45;cursor:default}.hall i{width:14px;height:36px;border-radius:4px;background:var(--b)}.hall small{display:block;font-size:16px;font-weight:500;color:var(--muted);margin-top:2px}
 .list{display:grid;gap:8px}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px}.seg button{min-height:44px;border-radius:12px;background:var(--panel2);font-weight:600}.seg button[aria-pressed=true]{background:var(--gold);color:#2a1d00}
+.rung{background:var(--panel2);border-left:6px solid var(--b);border-radius:12px;padding:8px 10px}.rung>div:first-child{font-weight:700;line-height:1.15;display:flex;justify-content:space-between;gap:8px;align-items:baseline}.rung small{font-weight:500;font-size:16px;color:var(--muted)}
+.who{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px}.who button{min-height:44px;border-radius:9px;background:#0004;font-weight:600;font-size:16px;line-height:1.05;padding:2px 4px}.who .done{color:var(--gold)}.who .next{background:var(--go);color:#08210f}.who button:disabled{color:var(--muted);cursor:default;opacity:.65}
 .bars{display:grid;grid-template-columns:auto 1fr;gap:3px 8px;font-size:15px;color:var(--muted);align-items:center;margin-top:5px;font-weight:500}.bars s{height:7px;border-radius:4px;background:linear-gradient(90deg,var(--gold) var(--v),#0006 0)}
 .cols{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.cols button{min-height:64px;border-radius:12px;background:var(--panel2);display:flex;flex-direction:column;gap:4px;align-items:center;justify-content:center;font-weight:600}.cols .bl{width:26px;height:26px}
 .cols button:disabled{opacity:.3}
@@ -341,6 +343,8 @@ const LEVELS=[
   {sigma:.0045,pow:.04,look:1, safe:.38,spin:.8},
   {sigma:.0024,pow:.03,look:1, safe:.42,spin:.9},
 ];
+// A level can be a fraction, for someone between two of these.
+function levelOf(lv){const a=LEVELS[Math.floor(lv)],b=LEVELS[Math.ceil(lv)],u=lv%1,k=n=>a[n]+(b[n]-a[n])*u;return Object.assign({},a,{sigma:k('sigma'),pow:k('pow'),safe:k('safe')})}
 function openPath(b,x,y,tx,ty,skip){   // nothing in the way of a ball going from (x,y) to (tx,ty)
   const dx=tx-x,dy=ty-y,d=hyp(dx,dy);if(d<1e-6)return true;const vx=dx/d,vy=dy/d;
   for(let i=1;i<b.length;i++)if(b[i].on&&!skip.includes(i)&&toi(x-b[i].x,y-b[i].y,vx,vy,2*R)<d)return false;
@@ -371,7 +375,7 @@ const best=(G,sigma)=>{let m=0;const c=G.balls[0];
 const gauss=r=>Math.sqrt(-2*Math.log(1-r()))*Math.cos(2*Math.PI*r());
 // A generator, so the page can spread the work over a few frames. It returns the shot, before any wobble is added.
 function* plan(G,lv,rnd){
-  const L=LEVELS[lv],on=ballsOn(G),me=G.turn,b0=G.balls;let n=0;
+  const L=levelOf(lv),on=ballsOn(G),me=G.turn,b0=G.balls;let n=0;
   const spotsC=G.hand?[[BX-4,50+DR/2],[BX-4,50-DR/2],[BX-1,55],[BX-1,45],[BX-3,50+DR-4],[BX-3,50-DR+4],[BX-9,50]].filter(p=>canPlace(G,...p)):[[b0[0].x,b0[0].y]];
   if(!spotsC.length)spotsC.push([b0[0].x,b0[0].y]);
   const mk=(c,a,v,t,sy=0,sx=0)=>({a,v,sx,sy,nom:t!==null&&needsNom(G,t)?t:null,c});
@@ -413,7 +417,7 @@ function* plan(G,lv,rnd){
   }
   return safe||top||mk(spotsC[0],rnd()*6.28,120,on[0]);
 }
-function wobble(shot,lv,rnd){const L=LEVELS[lv];return Object.assign({},shot,{a:shot.a+gauss(rnd)*L.sigma,v:clamp(shot.v*(1+gauss(rnd)*L.pow),15,330)})}
+function wobble(shot,lv,rnd){const L=levelOf(lv);return Object.assign({},shot,{a:shot.a+gauss(rnd)*L.sigma,v:clamp(shot.v*(1+gauss(rnd)*L.pow),15,330)})}
 function choose(G,lv,rnd){const g=plan(G,lv,rnd);let r;do r=g.next();while(!r.done);return wobble(r.value,lv,rnd)}
 
 return {W,H,R,DT,BX,DR,CJ,CA,MJ,MB,SPOT,COLS,POCKETS,JAWS,LEVELS,val,isRed,name,Sim,trace,reach,newFrame,redsLeft,lowest,ballsOn,needsNom,left,canPlace,inD,snookered,judge,play,timeout,plan,wobble,choose,clamp,copy,respot};
@@ -425,25 +429,29 @@ if(typeof module!=='undefined')module.exports=Engine;
 const E=Engine,{W,H,R,COLS,POCKETS,val,isRed,clamp}=E,$=id=>document.getElementById(id);
 const store=(k,v)=>{try{localStorage.setItem('ps-'+k,JSON.stringify(v))}catch(e){}},load=(k,d)=>{try{const v=JSON.parse(localStorage.getItem('ps-'+k));return v??d}catch(e){return d}};
 const COL={0:'#f4efe0',1:'#c4161c',16:'#f0c419',17:'#0f7a43',18:'#7b4420',19:'#1f63c4',20:'#f08fae',21:'#17171c'};
-const colOf=i=>COL[isRed(i)?1:i],dot=i=>`<span class="bl" style="--b:${colOf(i)}"></span>`,cap=t=>t[0].toUpperCase()+t.slice(1),num=n=>n.toLocaleString('en-GB');
+const colOf=i=>COL[isRed(i)?1:i],dot=i=>`<span class="bl" style="--b:${colOf(i)}"></span>`,cap=t=>t[0].toUpperCase()+t.slice(1);
 const HALLS=[
-  {name:'The Potting Shed',lv:0,stake:50,who:['Doris','Len','Young Billy'],note:'Beginners',baize:'#2f8a4e',wood:'#7a4a26'},
-  {name:'Miners’ Welfare Club',lv:1,stake:200,who:['Big Trev','Maureen','Stan'],note:'Improvers',baize:'#1f7f5c',wood:'#5e3520'},
-  {name:'Riverside Snooker Hall',lv:2,stake:1000,who:['Priya','Fast Eddie','Mr Cole'],note:'Good club players',baize:'#1d7a78',wood:'#4a2c1e'},
-  {name:'The Grand Theatre',lv:3,stake:5000,who:['The Duchess','Silky Sid','Marlon'],note:'Professionals',baize:'#2566a0',wood:'#55201d'},
-  {name:'The World Final',lv:4,stake:20000,who:['The Whirlwind','Iron Vera','Lee Zhao'],note:'The very best',baize:'#1c6b3a',wood:'#2b2024'},
+  {name:'The Potting Shed',who:['Doris','Len','Young Billy'],note:'Beginners',baize:'#2f8a4e',wood:'#7a4a26'},
+  {name:'Miners’ Welfare Club',who:['Big Trev','Maureen','Stan'],note:'Improvers',baize:'#1f7f5c',wood:'#5e3520'},
+  {name:'Riverside Snooker Hall',who:['Priya','Fast Eddie','Mr Cole'],note:'Good club players',baize:'#1d7a78',wood:'#4a2c1e'},
+  {name:'The Grand Theatre',who:['The Duchess','Silky Sid','Marlon'],note:'Professionals',baize:'#2566a0',wood:'#55201d'},
+  {name:'The World Final',who:['The Whirlwind','Iron Vera','Lee Zhao'],note:'The very best',baize:'#1c6b3a',wood:'#2b2024'},
 ];
 const CUES=[
-  {name:'House cue',cost:0,v:270,line:16,spin:.55,c:['#c99a5c','#5b3a20','#3a2413']},
-  {name:'Club ash',cost:300,v:285,line:25,spin:.66,c:['#e3c48b','#2d5d8f','#16324f']},
-  {name:'Maple pro',cost:1500,v:300,line:36,spin:.78,c:['#f0d9a8','#8a1f2c','#3d0c14']},
-  {name:'Ebony master',cost:6000,v:315,line:50,spin:.9,c:['#d8b98a','#1c1b20','#8f8a99']},
-  {name:'Golden maximum',cost:25000,v:330,line:68,spin:1,c:['#f7e3ae','#d79c1e','#6e4a05']},
+  {name:'House cue',v:270,line:16,spin:.55,c:['#c99a5c','#5b3a20','#3a2413']},
+  {name:'Club ash',v:285,line:25,spin:.66,c:['#e3c48b','#2d5d8f','#16324f']},
+  {name:'Maple pro',v:300,line:36,spin:.78,c:['#f0d9a8','#8a1f2c','#3d0c14']},
+  {name:'Ebony master',v:315,line:50,spin:.9,c:['#d8b98a','#1c1b20','#8f8a99']},
+  {name:'Golden maximum',v:330,line:68,spin:1,c:['#f7e3ae','#d79c1e','#6e4a05']},
 ];
+// The ladder: three opponents in each hall, each a little better than the last. Beat one to meet the next. Clearing a hall
+// earns the next cue. rung is how many you have beaten.
+const RUNGS=HALLS.flatMap((h,i)=>h.who.map(name=>({name,hall:i}))),TOP=RUNGS.length,lvOf=i=>i*4/(TOP-1);
 const SAYS=['Good shot!','Unlucky','Well played','Oops','Nice break','Good luck'];
 const CLOCK=45;
-let coins=load('coins',200),cue=load('cue',0),owned=load('owned',[0]),reds=load('reds',6),muted=load('mute',0),stats=load('stats',{won:0,played:0,best:0});
-if(!owned.includes(cue))cue=0;
+let rung=clamp(load('rung',0)|0,0,TOP),cue=load('cue',0),reds=load('reds',6),muted=load('mute',0),stats=load('stats',{won:0,played:0,best:0});
+const cuesWon=()=>Math.min(CUES.length,1+Math.floor(rung/3));
+if(!(cue<cuesWon()))cue=cuesWon()-1;
 
 // ---- the match. st says what is going on: menu, aim (someone here is lining up), ai, wait (the online rival is),
 // strike (the cue is on its way), run (balls rolling), pause (between shots) and over.
@@ -511,18 +519,24 @@ function over(){
   if(M.kind!=='two')stats.best=Math.max(stats.best,best);
   if(M.kind==='hall'||M.kind==='online'){stats.played++;if(won)stats.won++}
   store('stats',stats);
-  let pay='';if(M.kind==='hall'&&!M.paid){M.paid=true;if(won){coins+=2*HALLS[M.hall].stake;store('coins',coins);pay=`<p>You win <b>${num(2*HALLS[M.hall].stake)}</b> coins.</p>`}else pay=`<p>You lose your stake of <b>${num(HALLS[M.hall].stake)}</b> coins.</p>`}
+  M.news='';
+  if(M.kind==='hall'&&won&&M.rung===rung){
+    const had=cuesWon();rung++;store('rung',rung);
+    if(rung===TOP)M.news='<p><b>You are the champion of the world!</b> Everyone on the ladder is beaten.</p>';
+    else if(rung%3===0)M.news=`<p>You have cleared ${HALLS[M.hall].name}. Next stop: <b>${HALLS[M.hall+1].name}</b>.</p>`;
+    if(cuesWon()>had){cue=cuesWon()-1;store('cue',cue);M.news+=`<p>You have won a new cue: <b>${CUES[cue].name}</b>.</p>`}
+  }
   if(won)sfx.clap(2);
-  M.pay=pay;later(result,900);
+  later(result,900);
 }
 function result(){
   const w=G.winner,you=name(w)==='You';
   const row=(l,a,b)=>`<tr><td>${l}</td><td>${a}</td>${M.kind==='solo'?'':`<td>${b}</td>`}</tr>`,L=side(0),Z=side(1);
-  card(`<div class="hd"><h2>${M.kind==='solo'?'Table cleared':you?'You win!':esc(name(w))+' wins'}</h2>${M.kind==='hall'?`<span class="coins">${num(coins)}</span>`:''}</div>
-  ${G.quit!=null?`<p>${esc(name(G.quit))} conceded.</p>`:''}${M.pay}
+  card(`<div class="hd"><h2>${M.kind==='solo'?'Table cleared':you?'You win!':esc(name(w))+' wins'}</h2></div>
+  ${G.quit!=null?`<p>${esc(name(G.quit))} conceded.</p>`:''}${M.news}
   <table>${M.kind==='solo'?'':`<tr><td></td><td>${esc(name(L))}</td><td>${esc(name(Z))}</td></tr>`}${row('Points',G.score[L],G.score[Z])}${row('Highest break',G.hi[L],G.hi[Z])}</table>
   ${M.kind==='online'?(O?lob.readyHtml('Play again')+'<button class="alt" data-lob="leave">Leave</button>':'<button class="alt" data-do="menu">Menu</button>'):
-  `<div class="two"><button class="go" data-do="again" ${M.kind==='hall'&&coins<HALLS[M.hall].stake?'disabled hidden':''}>${M.kind==='hall'?'Rematch':'Play again'}</button><button class="alt" data-do="menu">Menu</button></div>`}`);
+  `<div class="two">${M.kind==='hall'&&you&&M.rung+1<TOP?`<button class="go" data-rung="${M.rung+1}">Next: ${RUNGS[M.rung+1].name}</button>`:`<button class="go" data-do="again">${M.kind==='hall'&&!you?'Try again':'Play again'}</button>`}<button class="alt" data-do="menu">Menu</button></div>`}`);
 }
 
 // ---- cards
@@ -541,20 +555,21 @@ const HOW=`<ul class="how"><li><b>Aim:</b> drag round the cue ball, or tap where
 const redsSeg=()=>`<div class="seg" role="group" aria-label="Number of reds">${[6,10,15].map(n=>`<button data-reds="${n}" aria-pressed="${n===reds}">${n} reds</button>`).join('')}</div>`;
 let again=null;
 function menu(){
-  gid++;st='menu';M=null;G=null;sim=pending=ai=null;drops=[];if(coins<HALLS[0].stake){coins=100;store('coins',coins)}
+  gid++;st='menu';M=null;G=null;sim=pending=ai=null;drops=[];
   demo();theme();hud();again=menu;
-  card(`<div class="hd"><h2>Potting Shed</h2><span class="coins">${num(coins)}</span></div>
+  card(`<div class="hd"><h2>Potting Shed</h2><span class="mut">${rung} of ${TOP} beaten</span></div>
+  ${rung<TOP?`<button class="go" data-rung="${rung}">Play ${RUNGS[rung].name}</button>`:'<p><b>You are the champion of the world!</b> Play anyone again.</p>'}
   ${redsSeg()}
-  <div class="list">${HALLS.map((h,i)=>`<button class="hall" data-hall="${i}" ${coins<h.stake?'disabled':''}><i style="--b:${h.baize}"></i><span>${h.name}<small>${h.note}</small></span><span class="coins">${num(h.stake)}</span></button>`).join('')}</div>
-  <p>Pay the stake to play. Win and you get double back.</p>
+  <div class="list">${HALLS.map((h,i)=>`<div class="rung" style="--b:${h.baize}"><div>${h.name}<small>${h.note}</small></div><div class="who">${h.who.map((w,k)=>{const n=i*3+k;
+    return `<button data-rung="${n}" class="${n<rung?'done':n===rung?'next':''}" ${n>rung?'disabled':''} aria-label="${w}${n<rung?', beaten':n>rung?', not reached yet':', next'}">${n<rung?'✓ ':''}${w}</button>`}).join('')}</div></div>`).join('')}</div>
   <div class="two"><button class="alt" data-do="online">Play a friend online</button><button class="alt" data-do="two">Two players, one screen</button><button class="alt" data-do="solo">Practise alone</button><button class="alt" data-do="cues">Cues</button></div>
   <details class="mg-fold" data-first><summary>How to play</summary>${HOW}</details>
   ${stats.played||stats.best?`<p>Frames won: <b>${stats.won}</b> of ${stats.played}. Highest break: <b>${stats.best}</b></p>`:''}`);
 }
 function cues(){
   const bar=(l,v)=>`<span>${l}</span><s style="--v:${Math.round(v*100)}%"></s>`;
-  card(`<div class="hd"><h2>Cues</h2><span class="coins">${num(coins)}</span></div><div class="list">${CUES.map((c,i)=>{const own=owned.includes(i);
-    return `<button class="hall" data-cue="${i}" ${!own&&coins<c.cost?'disabled':''}><i style="--b:linear-gradient(${c.c.join()})"></i><span>${c.name}<span class="bars">${bar('Power',(c.v-200)/130)}${bar('Aim line',c.line/68)}${bar('Spin',c.spin)}</span></span>${i===cue?'<span>In use</span>':own?'<span>Use</span>':`<span class="coins">${num(c.cost)}</span>`}</button>`}).join('')}</div><button class="alt" data-do="menu">Back</button>`);
+  card(`<h2>Cues</h2><p>Clear a hall to win the next cue.</p><div class="list">${CUES.map((c,i)=>{const own=i<cuesWon();
+    return `<button class="hall" data-cue="${i}" ${own?'':'disabled'}><i style="--b:linear-gradient(${c.c.join()})"></i><span>${c.name}${own?'':`<small>Clear ${HALLS[i-1].name}</small>`}<span class="bars">${bar('Power',(c.v-200)/130)}${bar('Aim line',c.line/68)}${bar('Spin',c.spin)}</span></span><span>${i===cue?'In use':own?'Use':''}</span></button>`}).join('')}</div><button class="alt" data-do="menu">Back</button>`);
 }
 function pick(t){
   if(!G||!mine())return;
@@ -574,8 +589,8 @@ function pauseCard(){
 $('card').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.reds){reds=+d.reds;store('reds',reds);const inLob=!!b.closest('[data-lobby]');return inLob?lob.menu():menu()}
-  if(d.hall)return hall(+d.hall);
-  if(d.cue){const i=+d.cue;if(!owned.includes(i)){coins-=CUES[i].cost;owned.push(i);store('coins',coins);store('owned',owned);sfx.win()}cue=i;store('cue',cue);return cues()}
+  if(d.rung)return climb(+d.rung);
+  if(d.cue){cue=+d.cue;store('cue',cue);return cues()}
   if('nom' in d){lock=d.nom?+d.nom:null;hide();return hud()}
   if(d.say){hide();say(M.me,SAYS[d.say]);return lob.send({t:'say',k:+d.say})}
   const f={online:()=>lob.menu(),two:()=>{again=f.two;start({kind:'two',names:['Player 1','Player 2'],cues:[cue,cue]},E.newFrame(reds,starter++%2))},
@@ -585,10 +600,9 @@ $('card').addEventListener('click',e=>{
   if(f)f();
 });
 $('cover').addEventListener('click',e=>{if(e.target===$('cover')&&M&&st!=='over'&&(M.kind!=='online'||O))hide()});
-function hall(i){
-  const h=HALLS[i];if(coins<h.stake)return menu();
-  coins-=h.stake;store('coins',coins);again=()=>hall(i);
-  start({kind:'hall',hall:i,lv:h.lv,names:['You',h.who[Math.floor(Math.random()*h.who.length)]],cues:[cue,h.lv]},E.newFrame(reds,starter++%2));
+function climb(i){
+  if(i>rung)return menu();const {name,hall}=RUNGS[i];again=()=>climb(i);
+  start({kind:'hall',rung:i,hall,lv:lvOf(i),names:['You',name],cues:[cue,hall]},E.newFrame(reds,starter++%2));
 }
 $('menuB').onclick=pauseCard;$('spin').onclick=spinCard;
 $('mid').onclick=()=>{if(G&&mine()&&(G.phase==='colour'||G.free))pick()};
@@ -686,7 +700,7 @@ function tellAim(){if(!M||M.kind!=='online'||!mine()||performance.now()-aimAt<70
 const lob=MGLobby.create({
   game:'ps',max:2,auto:true,nameKey:'ps-name',defName:'Player',
   show(h){if(M){gid++;M=null;st='menu';G=null;sim=pending=null;demo();hud()}card('<div data-lobby class="list">'+h+'</div>')},
-  text:{title:'Play a friend online',host:'Host a frame',join:'Or join a friend’s frame:',thing:'frame',share:'Play snooker with me in the Potting Shed.',intro:'Each on your own phone or computer. One of you hosts and gets a code; the other joins with it. No coins are at stake.'},
+  text:{title:'Play a friend online',host:'Host a frame',join:'Or join a friend’s frame:',thing:'frame',share:'Play snooker with me in the Potting Shed.',intro:'Each on your own phone or computer. One of you hosts and gets a code; the other joins with it.'},
   cls:{h:'h2',btn:'go',ghost:'alt',field:'fld',code:'fld code',err:'err',row:'rw'},
   extra:()=>'<p>If you host:</p>'+redsSeg(),
   hello:()=>({cue}),admit:(p,m)=>{p.cue=clamp(m.cue|0,0,4)},

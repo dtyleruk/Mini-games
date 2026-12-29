@@ -119,3 +119,7 @@ test('bottom spin brings the cue ball back, even with the starter cue, and a sof
     return r.short?null:(r.cue.x-x)*Math.cos(a)+(r.cue.y-y)*Math.sin(a)+4.4};
   A.ok(back(127,-.55)<-15);A.ok(back(193,-.55)<-60);A.ok(back(127,-.27)>-15);A.ok(back(70,-.55)!==null);
 });
+test('a level between two others aims somewhere between them',()=>{
+  const off=lv=>{const r=rng(4);let s=0;for(let i=0;i<400;i++)s+=Math.abs(E.wobble({a:0,v:100},lv,r).a);return s};
+  let last=Infinity;for(let i=0;i<15;i++){const o=off(i*4/14);A.ok(o<last);last=o}
+});
