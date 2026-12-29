@@ -77,14 +77,31 @@ test('nobody is due back after the last day, and space level 1 brings another de
 test('the last shop is a sale',()=>{
  const G=E.createGame(1);G.phase='shop';G.cash=999;G.day=10;A.strictEqual(E.price(G,'space'),60);G.day=15;A.strictEqual(E.price(G,'space'),42);
 });
-test('the bank run: deposits dry up in week 4, nervous customers come early, and everyone collects on Friday',()=>{
+test('the bank run: deposits dry up in week 4, nobody is due after Friday, and everyone collects then',()=>{
  const G=E.createGame(7);G.day=15;G.phase='closed';
- const deps=[];for(let d=0;d<4;d++){G.phase='idle';E.startDay(G);deps.push(G.queue.filter(c=>c.type==='dep').length);A.ok(G.queue.filter(c=>c.type==='dep').every(c=>c.due===20||c.due>G.day&&c.due<20&&c.due<=G.day+2),'week 4 deposits: Friday, or a day or two early');G.queue=[];
-  if(d===0){G.accounts=[{id:1,name:'A',amt:10,due:19},{id:2,name:'B',amt:20,due:20},{id:3,name:'C',amt:30,due:20}];}
-  G.closing=true;E.closeDay(G);if(d===0){A.strictEqual(G.today.nervous.length,1);A.strictEqual(G.accounts.filter(a=>a.due===17).length,1);A.strictEqual(G.accounts.filter(a=>a.due===20).length,2,'nobody leaves the Friday crowd')}}
+ const deps=[];for(let d=0;d<4;d++){G.phase='idle';E.startDay(G);deps.push(G.queue.filter(c=>c.type==='dep').length);A.ok(G.queue.filter(c=>c.type==='dep').every(c=>c.due>G.day&&c.due<=20));G.queue=[];
+  G.closing=true;E.closeDay(G)}
  A.deepStrictEqual(deps,[3,2,2,1]); // 3 a day tapered: 100%, 75%, 50%, 25%
+ G.accounts=[{id:1,name:'A',amt:10,due:20},{id:2,name:'B',amt:20,due:20}];
  G.phase='idle';E.startDay(G);A.ok(E.isLast(G));A.strictEqual(G.queue.filter(c=>c.type==='dep').length,0);
- A.strictEqual(G.pulls,Math.max(3,Math.ceil(G.queue.length/3)));
+ A.strictEqual(G.queue.length,2);A.strictEqual(G.pulls,1,'the usual one exact payment');
+});
+test('Thursday night\'s interest is paid as usual',()=>{
+ const G=E.createGame(1);G.day=18;G.phase='idle';E.startDay(G);G.queue=[];G.cells=[{v:200,w:2,h:1},null,null,null,null,null];G.accounts=[];G.held=200;G.carry=0;
+ E.closeDay(G);A.strictEqual(G.queue.length,1);A.strictEqual(G.queue[0].amt,30);
+});
+test('turning someone away costs a star, never money, even in the run week',()=>{
+ const G=E.createGame(1);G.day=15;G.phase='idle';E.startDay(G);G.cash=50;G.queue=[{type:'dep',name:'A',amt:100,due:20}];
+ A.ok(E.reject(G));A.strictEqual(G.cash,50);A.strictEqual(G.rep,4);
+});
+test('endless mode: no last day, no bank run, normal deposits after week 4, and you cash out in the shop',()=>{
+ const G=E.createGame(5,{endless:true});G.day=19;G.phase='idle';E.startDay(G);
+ A.ok(!E.isLast(G));A.ok(!E.runWeek(G));G.queue=[];E.closeDay(G);while(G.queue.length){E.move(G,'counter','reserve')}E.closeDay(G);
+ A.strictEqual(G.phase,'closed');A.ok(E.openShop(G));A.strictEqual(E.price(G,'space'),60,'no panic sale');
+ A.ok(E.endShop(G));A.strictEqual(G.day,21);A.ok(G.queue.filter(c=>c.type==='dep').length>=3,'deposits as usual');
+ A.ok(G.queue.filter(c=>c.type==='dep').some(c=>c.due>21));
+ G.queue=[];G.closing=true;E.closeDay(G);G.day=25;G.today.weekEnd=true;E.openShop(G);A.ok(E.cashOut(G));A.strictEqual(G.phase,'done');
+ const D=E.createGame(5);A.ok(!D.endless);
 });
 test('the run plan pays everyone still owed from the vault as it stands',()=>{
  const G=E.createGame(1);E.startDay(G);G.cells=[{v:30},{v:50},null,null,null,null];
@@ -130,16 +147,6 @@ test('the Split interest upgrade pays the night\'s interest as two lumps',()=>{
 test('money is money: a lump earns by its size, whoever deposited it',()=>{
  const G=E.createGame(1);G.cells=[{v:1000},null,null,null,null,null];G.accounts=[];
  G.held=0;A.strictEqual(E.tonight(G),250);G.held=1000;A.strictEqual(E.tonight(G),250);
-});
-test('the night before the run, interest is paid only after the run',()=>{
- const G=E.createGame(1);G.day=18;G.phase='idle';E.startDay(G);G.queue=[];G.cells=[{v:200},null,null,null,null,null];G.accounts=[];G.held=200;G.carry=0;
- const c0=G.cash;E.closeDay(G);A.strictEqual(G.phase,'closed');A.strictEqual(G.cash,c0);A.strictEqual(G.lateInt,30);
- G.phase='idle';E.startDay(G);G.queue=[];E.closeDay(G);A.strictEqual(G.phase,'done');A.strictEqual(G.cash,c0+30);
-});
-test('turning someone away in the run week costs 20% of their deposit',()=>{
- const G=E.createGame(1);G.day=15;G.phase='idle';E.startDay(G);G.cash=50;G.queue=[{type:'dep',name:'A',amt:100,due:20}];
- A.ok(E.reject(G));A.strictEqual(G.cash,30);
- G.cash=5;G.queue=[{type:'dep',name:'B',amt:100,due:20}];A.ok(!E.reject(G),'can\'t afford it');
 });
 test('one customer a day can be sent to the back of the queue, more with the waiting area',()=>{
  const G=E.createGame(1);E.startDay(G);A.strictEqual(G.waits,1,'one a day to start');
