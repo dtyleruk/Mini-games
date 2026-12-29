@@ -196,7 +196,9 @@ const SlipSim=(()=>{
           S.events.push({type:'slingLow',car:c.i});             // into clean air, but the meter wasn't full enough
         }
       }
-      c.charge+=(c.draft-c.charge)*dt/(c.draft>c.charge?D.chargeTau:D.chargeDrain);
+      // the meter fills towards your draft; out of the draft it holds for a moment, then empties steadily
+      if(c.draft>=c.charge-.02){c.lostT=0;c.charge+=(c.draft-c.charge)*dt/D.chargeTau}
+      else if((c.lostT=(c.lostT||0)+dt)>D.chargeHold)c.charge=Math.max(c.draft,c.charge-dt/D.chargeDrain);
       c.sling*=Math.exp(-dt/cfg.sling.tau);
       // a line's speed comes from its length: the draft pulls you along behind it, the push from behind drives the leader
       const dSize=a?2+a.nA+c.nB:1,pSize=b?2+b.nB+c.nA:1;

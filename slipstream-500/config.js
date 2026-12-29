@@ -31,7 +31,8 @@ const SLIP_CFG={
     pushRange:12,         // m: a car this close behind takes the turbulence off your tail
     pushCurve:.6,         // <1 keeps the push strong until the gap is nearly at pushRange
     chargeTau:1.6,        // s for the draft meter to fill while you stay tucked in
-    chargeDrain:.8        // s for it to empty in clean air
+    chargeHold:1,         // s it holds its charge after you lose the draft...
+    chargeDrain:4         // ...then s to empty steadily from full
   },
   sling:{
     kick:.045,            // fraction of top speed added in a quick burst on pulling into clean air with a full meter...
