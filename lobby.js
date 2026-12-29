@@ -19,12 +19,16 @@
 //     extra()               HTML for the game's own options in the online menu (handle their clicks yourself and
 //                           call lob.menu() to redraw). note(n): HTML under the waiting room's list, for n people.
 //     dot(p, i)             a colour for player p in the list. auto: start as soon as the room is full (for 1v1).
+//     cap()                 how many players this room takes, when the host's options decide it (up to max).
+//     room()                HTML for everyone in the waiting room, host and guests, such as the teams. Call lob.update()
+//                           on the host after changing anything on a player, so that everyone's copy is redrawn.
+//     auto and keepGoing can also be functions, for games where they depend on the host's options.
 //     keepGoing: true       when everyone else leaves mid-game, keep playing (for games where the AI takes over).
 //     text: {title, intro, host, join, back, thing, start(n), share}   the words to use ('Host a race', 'race'...)
 //     cls: {h, p, btn, ghost, field, code, big, err, row, who, join, joinBtn}             the game's own CSS classes for each part
 //   })
 //   lob.menu(err)  lob.view()  lob.leave()  lob.begin()  lob.again(now)  lob.send(m, id)  lob.each(fn(id))
-//   lob.rtt(id)  lob.here() (ids still in)  lob.player(id)  lob.readyInfo()  lob.readyHtml(label)  lob.invited
+//   lob.rtt(id)  lob.update()  lob.here() (ids still in)  lob.player(id)  lob.readyInfo()  lob.readyHtml(label)  lob.invited
 //   lob.field() and lob.joinBox(): the name box and the code box, for a game that lays out its own menu.
 //
 // Messages whose t starts with "_" are the lobby's own; games use any other t.
@@ -43,7 +47,8 @@
 
   function create(cfg){
     style();
-    const max=cfg.max||2,def=cfg.defName||'Player',two=max===2;
+    const max=cfg.max||2,def=cfg.defName||'Player',val=k=>typeof cfg[k]==='function'?cfg[k]():cfg[k];
+    const cap=()=>Math.min(max,cfg.cap?cfg.cap():max),two=()=>cap()===2;
     const T=Object.assign({title:'Play friends online',host:'Host a game',join:"Or join a friend's game:",back:'Back',thing:'game',
       start:()=>'Start',share:'Play with me.',intro:''},cfg.text);
     const C=Object.assign({h:'h2',p:'',btn:'',ghost:'',field:'',code:'',big:'mgl-code',err:'err',row:'',who:'',join:'',joinBtn:null},cfg.cls);
@@ -72,14 +77,14 @@
       if(!s)return;
       if(s.role==='guest'){
         const h=player('h0');
-        return cfg.show(H(h?esc(h.name)+'’s '+T.thing:'Joined')+P('You’re in. Waiting for the host to start…')+who()+row(B('leave','Leave',1)));
+        return cfg.show(H(h?esc(h.name)+'’s '+T.thing:'Joined')+P('You’re in. Waiting for the host to start…')+who()+(val('room')||'')+row(B('leave','Leave',1)));
       }
       if(!s.code)return cfg.show(H('Hosting')+P('Getting a code…')+row(B('leave','Cancel',1)));
-      const n=s.players.length,go=n>1&&!cfg.auto;
+      const n=s.players.length,go=n>1&&!val('auto');
       cfg.show(H('Your code')+`<div class="${C.big}">${s.code}</div>`+
-        P((two?'Your friend picks ':'Friends pick ')+T.title+' and '+(two?'joins':'join')+' with this code, or '+(two?'opens':'open')+' the invite link.'+(two?'':' Up to '+max+' players.'))+
-        row(B('share','Share invite link',1))+`<p${C.p?` class="${C.p}"`:''} id="lobMsg" style="margin:0"></p>`+(two?'':who())+(cfg.note?cfg.note(n):'')+
-        (go?'':P(two?'Waiting for your friend…':'Waiting for friends to join…'))+row((go?B('start',T.start(n)):'')+B('leave',n>1?'Leave':'Cancel',1)));
+        P((two()?'Your friend picks ':'Friends pick ')+T.title+' and '+(two()?'joins':'join')+' with this code, or '+(two()?'opens':'open')+' the invite link.'+(two()?'':' Up to '+cap()+' players.'))+
+        row(B('share','Share invite link',1))+`<p${C.p?` class="${C.p}"`:''} id="lobMsg" style="margin:0"></p>`+(two()?'':who())+(val('room')||'')+(cfg.note?cfg.note(n):'')+
+        (go?'':P(two()?'Waiting for your friend…':'Waiting for friends to join…'))+row((go?B('start',T.start(n)):'')+B('leave',n>1?'Leave':'Cancel',1)));
     }
     function go(role){
       const nm=(name.trim()||def).slice(0,14),c=MGNet.clean(code);
@@ -91,7 +96,7 @@
       set(me);
       const h={onMessage:(m,from)=>s===me&&recv(m,from),onClose:r=>s===me&&gone(r)};
       if(role==='host'){
-        h.max=max;h.onCode=(c,link)=>{if(s!==me)return;me.code=c;me.link=link;view()};h.onLeave=pid=>s===me&&drop(pid);view();
+        h.max=cap();h.onCode=(c,link)=>{if(s!==me)return;me.code=c;me.link=link;view()};h.onLeave=pid=>s===me&&drop(pid);view();
       }else{
         cfg.show(H('Joining')+P('Connecting to '+T.thing+' '+c+'…')+row(B('leave','Cancel',1)));
         h.onOpen=r=>{if(s===me){me.room=r;r.send(Object.assign({},call('hello'),{t:'_hi',name:nm}))}};
@@ -109,7 +114,7 @@
           const used=s.players.map(p=>p.id),id=ids.find(x=>!used.includes(x));if(!id)return;
           const p={id,name:String(m.name||def).slice(0,14)};call('admit',p,m,s.players);
           s.pid.set(from,id);s.players.push(p);send({t:'_you',me:id},id);sendLobby();view();
-          if(cfg.auto&&s.players.length>=max)call('onStart');
+          if(val('auto')&&s.players.length>=cap())call('onStart');
           return;
         }
         const id=s.pid.get(from);if(!id)return;
@@ -128,14 +133,14 @@
       if(!s.inGame){s.players=s.players.filter(p=>p.id!==id);sendLobby();return view()}
       const p=player(id);if(p)p.gone=true;
       send({t:'_left',id});
-      if(!cfg.keepGoing&&here().length<2)return gone('alone',p&&p.name);
+      if(!val('keepGoing')&&here().length<2)return gone('alone',p&&p.name);
       call('onLeave',id);
       if(Object.keys(s.ready).length&&here().every(i=>s.ready[i]))call('onAgain');
     }
     function gone(r,who){
-      const h=player('h0'),room=s.room;set(null);if(room)room.close();
+      const h=player('h0'),room=s.room,s2=two();set(null);if(room)room.close();
       call('onEnd',r);
-      const why=r==='alone'?(two&&who?esc(who)+' left.':'Everyone else left the '+T.thing+'.'):r==='lost'?'The connection dropped.':
+      const why=r==='alone'?(s2&&who?esc(who)+' left.':'Everyone else left the '+T.thing+'.'):r==='lost'?'The connection dropped.':
         esc(h?h.name:'The host')+' left, so the '+T.thing+' has ended.';
       cfg.show(H(T.thing[0].toUpperCase()+T.thing.slice(1)+' over')+P(why)+row(B('back','Back')));
     }
@@ -176,7 +181,7 @@
     });
     document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='lobCode')go('guest')});
 
-    return {menu,view,leave,begin,send,player,here,readyInfo,readyHtml,field,joinBox,esc,
+    return {menu,view,leave,begin,send,update:()=>{if(s&&s.role==='host'&&!s.inGame){sendLobby();view()}},player,here,readyInfo,readyHtml,field,joinBox,esc,
       again:now=>s&&again(s.me,now),
       each:fn=>{if(s)for(const id of [...s.pid.values()])fn(id)},
       rtt:id=>s&&s.room?(s.role==='host'?s.room.rttOf(pidOf(id)):s.room.rtt):150,

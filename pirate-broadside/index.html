@@ -27,9 +27,9 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 .hull i{flex:0 1 13px;height:13px;border-radius:3px;background:#ffffff2b}
 .hull i.on{background:var(--gold)}.low .hull i.on{background:#ff7a59}
 #auto{min-height:44px}#auto:disabled{opacity:.6;cursor:default}
-.fleet{display:flex;gap:4px;margin-top:4px}.cap:last-child .fleet{justify-content:flex-end}
+.fleet{display:flex;gap:3px;margin-top:4px}.cap:last-child .fleet{justify-content:flex-end}
 .fleet button{flex:0 1 44px;height:34px;padding:0 0 5px;border:2px solid transparent;border-radius:8px;background:#ffffff24;color:#fff;font-weight:800;font-size:16px;position:relative;overflow:hidden}
-.fleet small{font-size:13px;font-weight:700;margin-left:3px;color:#c9ecef}
+.fleet small{font-size:13px;font-weight:700;margin-left:2px;letter-spacing:-.03em;color:#c9ecef}
 .fleet button i{position:absolute;left:0;bottom:0;height:5px;background:var(--gold)}
 .cap:last-child .fleet i{background:#e6dcf2}
 .fleet button:disabled{cursor:default}.fleet .gone{opacity:.4;text-decoration:line-through}
@@ -83,6 +83,8 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
 .field{width:100%;min-height:48px;padding:0 12px;border:2px solid var(--line);border-radius:12px;background:#fff}
 .code{text-transform:uppercase;letter-spacing:.2em}
 .lrow{display:flex;flex-wrap:wrap;gap:8px}
+.warn{background:#fff0c9;color:#5b3d00;border-radius:12px;padding:8px 12px;font-size:16px}
+.mgl-who.lwho{display:none}
 .err{color:#b3202a;font-weight:700}
 </style>
 </head>
@@ -293,7 +295,9 @@ const CAPS=[['Barnacle Bess','Easy. Shoots first, thinks later'],['Captain Crabb
 const LOOK=[{hull:'#a4562a',edge:'#6d3215',deck:'#d99b5b',sail:'#fffdf5',shade:'#d5e3e4',mark:'#e8463f'},{hull:'#3d3346',edge:'#1d1626',deck:'#7a6a7f',sail:'#2a2233',shade:'#151019',mark:'#f4f1ea'}];
 // cur is the ship being given orders, plans the orders given so far, mates what the computer crews on your side will do.
 let cur=0,plans={},mates={},cmd='one',helm=[0,1];
-let G=newGame(Date.now()),mode='demo',phase='demo',view=0,names=['',''],turnOf=0,sel=null,g=0,spy=null,run=0,level=1,first=null,pend=[null,null],O=null,theirsIn=0;
+let G=newGame(Date.now()),mode='demo',phase='demo',view=0,names=['',''],turnOf=0,sel=null,g=0,spy=null,run=0,level=1,first=null,O=null;
+// Online: crew says who sails each ship (a player id, or null for the computer) and set who has given orders this turn.
+let crew=[],set=[],got={},spare=[],turns={},goes={},lastSet=null,myShip=-1;
 let pose=[],parts=[],shake=0,sink=[],W=0,H=0,Z=30,cx=0,cy=0,bg=null,snd=true,ac=null;
 const store={get:(k,d)=>{try{return localStorage.getItem('pb-'+k)??d}catch(e){return d}},set:(k,v)=>{try{localStorage.setItem('pb-'+k,v)}catch(e){}}};
 snd=store.get('sound','1')==='1';
@@ -416,6 +420,7 @@ function draw(t){
   if(G.n>1)pose.forEach((p,i)=>{if(sink[i]>0)return;const [x,y]=px(p.q,p.r),w=Z*1.15,h=Math.max(4,Z*.15),b=y+Z*.62,f=S[i].hp/HULL; // number and hull under each ship
     X.fillStyle='#04323ecc';X.fillRect(x-w/2-1,b-1,w+2,h+2);X.fillStyle=f<.4?'#ff7a59':team(i)?'#e6dcf2':'#ffc83d';X.fillRect(x-w/2,b,w*f,h);
     text((i>>1)+1,x-w/2-Z*.05,b-Z*.08,Math.max(12,Z*.42),team(i)?'#e6dcf2':'#ffe28a');
+    if(mode==='online'&&cmd==='one'&&crew[i]&&lob.player(crew[i])&&phase!=='anim')text(crew[i]===O?.me?'You':lob.player(crew[i]).name.slice(0,10),x,y-Z*.72,Math.max(12,Z*.38));
     text(S[i].hp,x+w/2+Z*.05,b-Z*.08,Math.max(13,Z*.46),f<.4?'#ffb09a':'#fff')});
   parts=parts.filter(p=>(p.life-=dt)>0);
   for(const p of parts){p.x+=p.vx*dt;p.y+=p.vy*dt;const k=p.life/p.max;
@@ -485,7 +490,9 @@ const guard=p=>p.catch(e=>{if(e!==STOP)throw e});
 
 // ---------- the panel and the headings
 const say=t=>$('say').textContent=t;
-const own=t=>G.ships.map((_,i)=>i).filter(i=>team(i)===t&&up(G.ships[i])&&(cmd==='all'||i===helm[t]));
+const own=t=>G.ships.map((_,i)=>i).filter(i=>team(i)===t&&up(G.ships[i])&&(mode==='online'?!!O&&crew[i]===O.me:cmd==='all'||i===helm[t]));
+const late=()=>[...new Set(crew.filter((c,i)=>c&&up(G.ships[i])))].filter(c=>!set.includes(c)); // who we are waiting for
+const waitText=()=>{const w=late();return w.length>1?'Waiting for '+w.length+' captains…':w.length?'Waiting for '+(lob.player(w[0])||{}).name+'…':'Waiting…'};
 const todo=()=>own(turnOf).filter(i=>i!==cur&&!plans[i]);
 function hud(){
   const planning=phase==='plan';
@@ -499,8 +506,10 @@ function hud(){
   document.querySelectorAll('#anchor button').forEach(b=>{b.disabled=!ms.some(m=>m.k===b.dataset.m);b.setAttribute('aria-pressed',planning&&sel===b.dataset.m)});
   document.querySelectorAll('#guns button').forEach(b=>{const f=+b.dataset.g,empty=f&&me.cd[gun(f)];b.disabled=!planning||!!empty;b.setAttribute('aria-pressed',planning&&g===f);if(f)b.lastChild.textContent=empty?'Reloading':me.powder?'Extra powder':'Loaded'});
   const label=all?'Ship '+((cur>>1)+1)+': ':'';
-  $('go').disabled=!planning||!sel;$('go').textContent=phase==='wait'?'Waiting for '+names[1-view]+'…':planning&&!sel?label+'Tap where to sail'.replace(/^T/,all?'t':'T'):more.length?'Next ship ('+more.length+' to go)':all?'Give the orders':'Give the order';
-  $('auto').hidden=!(fleets()&&cmd==='all');$('auto').disabled=!planning;
+  $('go').disabled=!planning||!sel;$('go').textContent=phase==='watch'?'Watching the battle':phase==='wait'&&mode==='online'?waitText():planning&&!sel?label+'Tap where to sail'.replace(/^T/,all?'t':'T'):more.length?'Next ship ('+more.length+' to go)':all?'Give the orders':'Give the order';
+  // The host can stop waiting for someone who has wandered off: the computer sails their ships this turn.
+  const hurry=mode==='online'&&O&&O.role==='host'&&fleets()&&(phase==='wait'||phase==='watch')&&late().length>0;
+  $('auto').hidden=!hurry&&!(fleets()&&cmd==='all');$('auto').disabled=!planning&&!hurry;$('auto').textContent=hurry?'Don’t wait, let the crew decide':'Let the crews decide the rest';
   $('snd').textContent=snd?'Sound on':'Sound off';
 }
 const card=h=>{$('ov').innerHTML='<div class="card">'+h+'</div>';$('ov').hidden=false;$('ov').scrollTop=0};
@@ -512,18 +521,20 @@ const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 function select(i){if(sel)plans[cur]={m:sel,g};cur=i;const o=plans[i];sel=o?o.m:null;g=o?o.g:0;hud()}
 function plan(t){
   turnOf=t;phase='plan';sel=null;g=0;spy=null;plans={};mates={};let lost='';
-  if(!up(G.ships[helm[t]])){helm[t]=G.ships.findIndex((p,i)=>team(i)===t&&up(p));if(cmd==='one')lost='Your ship is lost. You take over ship '+((helm[t]>>1)+1)}
+  if(mode==='online'){const i=own(t)[0];if(cmd==='one'&&myShip>=0&&i!==myShip)lost='Your ship is lost. You take over ship '+((i>>1)+1);myShip=i}
+  else if(!up(G.ships[helm[t]])){helm[t]=G.ships.findIndex((p,i)=>team(i)===t&&up(p));if(cmd==='one')lost='Your ship is lost. You take over ship '+((helm[t]>>1)+1)}
   cur=own(t)[0];
-  if(fleets()&&cmd==='one')planTeam(G,t,mode==='ai'?level:1).forEach((o,i)=>{if(o&&i!==cur)mates[i]=o});
+  if(fleets()&&cmd==='one'&&mode!=='online')planTeam(G,t,mode==='ai'?level:1).forEach((o,i)=>{if(o&&i!==cur)mates[i]=o});
   say(lost||(G.turn===1?(!fleets()?'Pick a spot, then a side to fire':cmd==='one'?'You sail ship '+((cur>>1)+1)+'. Yellow shows your crewmates’ plans':'Give each ship its orders'):!fleets()&&G.ships[cur].still?'Anchor’s up: you have to sail this turn':''));hud();
 }
 function begin(m,seed,nm,v=0,n=1,c='one'){
-  run++;mode=m;view=v;names=nm;G=newGame(seed,n);cmd=n>1?c:'one';const mid=n>>1;helm=[mid*2,mid*2+1];cur=helm[v];first=null;pend=[null,null];theirsIn=0;parts=[];shake=0;plans={};mates={};settle();say('');close();demoLook(false);nextTurn();
+  run++;mode=m;view=v;names=nm;G=newGame(seed,n);cmd=n>1?c:'one';const mid=n>>1;helm=[mid*2,mid*2+1];cur=helm[v];first=null;crew=[];set=[];got={};turns={};goes={};lastSet=null;myShip=-1;parts=[];shake=0;plans={};mates={};settle();say('');close();demoLook(false);nextTurn();
 }
 function nextTurn(){
   if(G.over)return finish();
   if(mode==='pass')return cover(0);
-  plan(view);tryGo();
+  if(mode==='online')return O.role==='host'?hostTurn():guestTurn();
+  plan(view);
 }
 function cover(i){
   phase='cover';turnOf=i;say('');hud();
@@ -537,15 +548,16 @@ function give(auto){
   const mine={...mates,...plans},all=x=>G.ships.map((p,i)=>up(p)?x[i]:null);
   if(mode==='ai'){phase='wait';const foe=fleets()?planTeam(G,1,level):[null,think(G,1,level)];return guard(turn(all({...foe,...mine})))}
   if(mode==='pass'){if(turnOf===0){first=mine;return cover(1)}return guard(turn(all({...first,...mine})))}
-  const o=mine[cur];phase='wait';sel=null;say('Orders given');hud();
-  if(O.role==='host'){pend[0]=o;lob.send({t:'set',n:G.turn});tryGo()}else lob.send({t:'ord',n:G.turn,o});
+  const mineNow={...plans};phase='wait';sel=null;say('Orders given');
+  if(O.role==='host')return take('h0',mineNow);
+  set=[...set,O.me];hud();lob.send({t:'ord',n:G.turn,o:mineNow});
 }
 function finish(){
   phase='over';hud();const w=G.winner,mine=w===view;let h,p;
   const F=fleets(),left=w===null?0:G.ships.filter((q,i)=>team(i)===w&&up(q)),rest=!left?'':F?left.length+(left.length===1?' ship':' ships')+' still afloat':left[0].hp+' hull left';
   if(w===null){h=F?'Both fleets sink':'Both ships sink';p='Neither captain gives way, and the sea takes you both.'}
   else if(mode==='pass'){h=names[w]+' win'+(F?'':'s');p=F?'With '+rest+'.':'Still afloat with '+rest+'.'}
-  else{h=mine?'Victory!':F?'Your fleet is sunk':'You’re sunk';p=mine?(F?names[1-view]+'’s fleet is at the bottom of the lagoon, with '+rest+' on your side.':names[1-view]+' is at the bottom of the lagoon.'):names[1-view]+' sails off with '+rest+'.'}
+  else{h=mine?'Victory!':F?'Your fleet is sunk':'You’re sunk';p=mine?(F?'The enemy fleet is at the bottom of the lagoon, with '+rest+' on your side.':names[1-view]+' is at the bottom of the lagoon.'):(F?'The enemy':names[1-view])+' sails off with '+rest+'.'}
   if(mode==='ai'&&mine&&!F)store.set('w'+level,+store.get('w'+level,0)+1);
   h=esc(h);p=esc(p);
   if(mode==='online'){over=()=>card(`<h2>${h}</h2><p>${p}</p><div class="lrow">${lob.readyHtml('Play again')}</div><button class="ghost" data-a="menu">Leave</button>`);return over()}
@@ -563,10 +575,12 @@ function menu(){
 }
 async function demo(){const id=run;await rest(900,id);for(;;){while(!G.over){await playOut([think(G,0,1),think(G,1,1)]);say('');await rest(250,id)}await rest(1200,id);G=newGame(seed());settle();size()}}
 // Fleet battles: how many ships, whether you give orders to one or all of them, and who you fight.
-const fo={n:+store.get('fn','2'),c:store.get('fc','all'),l:+store.get('fl','1')};
+const WARN='<p class="warn">4v4 and 5v5 get crowded and turns take longer, so they might not be the best experience. 2v2 or 3v3 is a better place to start.</p>';
+const seg=(o,k,list)=>'<div class="set" style="grid-template-columns:repeat('+list.length+',minmax(0,1fr))">'+list.map(([v,a,b])=>`<button data-o="${o===fo?'f':'o'}" data-f="${k}" data-v="${v}" aria-pressed="${String(o[k])===String(v)}">${a}${b?'<small>'+b+'</small>':''}</button>`).join('')+'</div>';
+const LEVELS=[[0,'Easy'],[1,'Medium'],[2,'Hard']];
+const fo={n:+store.get('fn','2'),c:store.get('fc','all'),l:+store.get('fl','1')},oo={n:+store.get('on','1'),c:store.get('oc','all'),l:+store.get('ol','1')};
 function fleetMenu(){
-  const seg=(k,list)=>'<div class="set" style="grid-template-columns:repeat('+list.length+',minmax(0,1fr))">'+list.map(([v,a,b])=>`<button data-f="${k}" data-v="${v}" aria-pressed="${String(fo[k])===String(v)}">${a}${b?'<small>'+b+'</small>':''}</button>`).join('')+'</div>';
-  card('<h2>Fleet battle</h2><p>The last fleet afloat wins.</p>'+seg('n',[2,3,4,5].map(n=>[n,n+'v'+n]))+seg('c',[['one','One ship','Crewmates sail the rest'],['all','Whole fleet','You order every ship']])+seg('l',[[0,'Easy'],[1,'Medium'],[2,'Hard']])+
+  card('<h2>Fleet battle</h2><p>The last fleet afloat wins.</p>'+seg(fo,'n',[2,3,4,5].map(n=>[n,n+'v'+n]))+(fo.n>3?WARN:'')+seg(fo,'c',[['one','One ship','Crewmates sail the rest'],['all','Whole fleet','You order every ship']])+seg(fo,'l',LEVELS)+
     '<button class="go" data-a="fgo">Battle the computer</button><button class="ghost" data-a="fpass">Share a screen</button><button class="ghost" data-a="menu">Back</button>');
 }
 let back=null;
@@ -585,34 +599,101 @@ function rules(){
   <button class="go" data-a="close">Got it</button>`);
 }
 
-// ---------- online, on the shared lobby. The host collects both orders and sends them out together.
+// ---------- online, on the shared lobby. The host is the referee: it says who sails which ship, collects everyone's
+// orders, fills in for the computer's ships and for anyone missing, and sends the lot out together. Every browser then
+// works out the same turn. Messages: start, turn (who sails what), ord (a guest's orders), set (who is ready), go.
+const SIDES=['White sails','Black sails'];
+const rules1=()=>{const h=O&&lob.player('h0');return h&&h.set||oo}; // the host's options, as everyone sees them
+const solo=()=>{const o=rules1();return o.n>1&&o.c==='one'};
 const lob=!window.MGLobby?null:MGLobby.create({
-  game:'pb',max:2,auto:true,nameKey:'pb-name',defName:'Captain',
+  game:'pb',max:10,cap:()=>solo()?2*rules1().n:2,auto:()=>!solo(),keepGoing:()=>solo(),nameKey:'pb-name',defName:'Captain',
   show:h=>card(h),
+  hello:()=>({set:{n:oo.n,c:oo.n>1?oo.c:'all',l:oo.l},side:0}),
+  admit(p,m,all){const n=[0,1].map(t=>all.filter(q=>q.side===t).length);p.side=n[0]>n[1]?1:0},
+  extra:()=>seg(oo,'n',[1,2,3,4,5].map(n=>[n,n+'v'+n]))+(oo.n>3?WARN:'')+(oo.n>1?seg(oo,'c',[['all','Whole fleet','2 players, a fleet each'],['one','One ship each','Up to '+2*oo.n+' players']])+(oo.c==='one'?'<p class="soft">Computer captains, for empty ships:</p>'+seg(oo,'l',LEVELS):''):''),
+  room(){
+    const o=rules1();if(!solo())return '<p class="soft">'+o.n+'v'+o.n+(o.n>1?', a whole fleet each':'')+'</p>';
+    return '<p class="soft">'+o.n+'v'+o.n+', one ship each. The computer sails any empty ships.</p>'+[0,1].map(t=>'<p><b>'+SIDES[t]+':</b> '+(O.players.filter(p=>p.side===t).map(p=>esc(p.name)+(p.id===O.me?' (you)':'')).join(', ')||'computer only')+'</p>').join('')+'<button class="ghost" data-a="side">Switch sides</button>';
+  },
   onSession:s=>{O=s},
   onStart:hostStart,onAgain:hostStart,
   onReady:()=>{if(phase==='over'&&mode==='online')over()},
   onEnd:()=>{run++;phase='over'},
+  onLeave(id){
+    if(mode!=='online')return;crew=crew.map(c=>c===id?null:c);if(phase==='over')return over();
+    if(phase!=='anim')say((lob.player(id)||{}).name+' left. The computer takes over');hud();if(O.role==='host')fire();
+  },
   onBack:menu,
   onMessage(m,id){
-    if(O.role==='host'){if(m.t==='ord'&&id!=='h0'&&m.n===G.turn+(phase==='anim'?1:0)&&!pend[1]){pend[1]={n:m.n,o:m.o};theirsIn=m.n;if(phase==='plan')say(names[1]+' has given orders');tryGo()}return}
-    if(m.t==='start')return begin('online',m.seed,m.names,1);
-    if(m.t==='set'){theirsIn=m.n;if(phase==='plan')say(names[0]+' has given orders')}
-    if(m.t==='go'&&m.n===G.turn&&phase==='wait')guard(turn(m.os));
+    if(O.role==='host'){
+      if(m.t==='side'&&!O.inGame)swap(id);
+      if(m.t==='ord'&&O.inGame&&mode==='online'&&m.n===G.turn&&phase!=='anim'&&phase!=='over')take(id,m.o);
+      return;
+    }
+    if(m.t==='start')return begin('online',m.seed,m.names,m.side,Math.max(1,Math.min(5,m.n|0)),m.c);
+    if(mode!=='online')return;
+    if(m.t==='turn'){turns[m.n]=m;if(phase==='wait'&&m.n===G.turn&&!set.length)guestTurn()}
+    if(m.t==='set'){lastSet=m;showSet()}
+    if(m.t==='go'){goes[m.n]=m.os;if(phase!=='anim'&&m.n===G.turn)guestTurn()}
   },
-  text:{title:'Battle a friend online',intro:'You each need your own phone or computer.',host:'Host a battle',join:'Or join a friend’s battle:',thing:'battle',share:'Fight me at Pirate Broadside.'},
-  cls:{p:'soft',btn:'lbtn',ghost:'ghost',field:'field',code:'field code',row:'lrow'}
+  text:{title:'Battle friends online',intro:'Everyone needs their own phone or computer.',host:'Host a battle',join:'Or join a friend’s battle:',thing:'battle',share:'Fight me at Pirate Broadside.',start:()=>'Start the battle'},
+  cls:{p:'soft',btn:'lbtn',ghost:'ghost',field:'field',code:'field code',row:'lrow',who:'lwho'}
 });
-function hostStart(){
-  lob.begin();const sd=seed(),nm=['h0',O.players.find(p=>p.id!=='h0').id].map(i=>lob.player(i).name);if(nm[0]===nm[1])nm[1]+=' 2';
-  lob.send({t:'start',seed:sd,names:nm});begin('online',sd,nm,0);
+function swap(id){
+  const p=lob.player(id);if(!p||!solo())return;
+  if(O.players.filter(q=>q.side===1-p.side).length<rules1().n)p.side=1-p.side;
+  lob.update();
 }
-function tryGo(){
-  if(mode!=='online'||phase==='anim')return;
-  if(phase==='plan'&&theirsIn===G.turn)say(names[1-view]+' has given orders');
-  if(!O||O.role!=='host'||!pend[0]||!pend[1]||phase!=='wait')return;
-  let o=pend[1].o;if(pend[1].n!==G.turn||!legal(G,1,o))o={m:moves(G,1)[0].k,g:0};
-  const os=[pend[0],{m:o.m,g:o.g}],n=G.turn;pend=[null,null];lob.send({t:'go',n,os});guard(turn(os));
+function hostStart(){
+  lob.begin();const o=rules1(),sd=seed(),P=O.players;
+  let nm=SIDES;if(!solo()){P.forEach((p,i)=>p.side=i);nm=P.map(p=>p.name);if(nm[0]===nm[1])nm[1]+=' 2'}
+  P.forEach(p=>{if(p.id!=='h0')lob.send({t:'start',seed:sd,names:nm,n:o.n,c:o.c,side:p.side},p.id)});
+  begin('online',sd,nm,lob.player('h0').side,o.n,o.c);
+}
+// Host: the start of a turn. Anyone whose ship has gone takes over one the computer is sailing on their side.
+function hostTurn(){
+  const P=O.players.filter(p=>!p.gone);
+  if(G.turn===1)crew=G.ships.map((_,i)=>solo()?(P.filter(p=>p.side===team(i))[i>>1]||{}).id||null:(P.find(p=>p.side===team(i))||{}).id||null);
+  crew=crew.map((c,i)=>up(G.ships[i])&&P.some(p=>p.id===c)?c:null);
+  if(solo())for(const p of P)if(!crew.includes(p.id)){const i=G.ships.findIndex((q,i)=>up(q)&&team(i)===p.side&&!crew[i]);if(i>=0)crew[i]=p.id}
+  const a=planTeam(G,0,rules1().l),b=planTeam(G,1,rules1().l);spare=G.ships.map((_,i)=>team(i)?b[i]:a[i]);got={};set=[];lastSet=null;
+  P.forEach(p=>{if(p.id!=='h0')lob.send({t:'turn',n:G.turn,crew,mates:matesOf(p)},p.id)});
+  startTurn(matesOf(lob.player('h0')));fire();
+}
+// What a player can see of their own side's plans: the computer's ships, and any friend who has given orders.
+const matesOf=p=>{const o={};if(solo())G.ships.forEach((q,i)=>{if(!up(q)||team(i)!==p.side||crew[i]===p.id)return;if(!crew[i])o[i]=spare[i];else if(got[crew[i]])o[i]=got[crew[i]][i]||spare[i]});return o};
+function startTurn(m){
+  if(own(view).length){plan(view);mates=m||{}}
+  else{phase='watch';sel=null;plans={};mates={};say('Your ship is sunk. Your side fights on')}
+  hud();
+}
+function guestTurn(){
+  const n=G.turn,m=turns[n];
+  if(goes[n]){const os=goes[n];return guard(turn(os))}
+  if(!m){phase='wait';set=[O.me];crew=[];hud();set=[];return}
+  crew=m.crew;set=[];startTurn(m.mates);showSet();
+}
+function showSet(){
+  const m=lastSet;if(!m||m.n!==G.turn||phase==='anim'||phase==='over')return;
+  set=[...new Set([...m.ids,...(phase==='wait'?[O.me]:[])])];if(phase==='plan')mates=m.mates||{};
+  const all=new Set(crew.filter((c,i)=>c&&up(G.ships[i]))).size;
+  if(phase==='plan'&&m.ids.length)say(all>2?m.ids.length+' of '+all+' captains are ready':names[1-view]+' has given orders');
+  hud();
+}
+// Host: a player's orders are in. Only legal orders for ships they really sail count; the computer covers the rest.
+function take(id,o){
+  if(got[id]||!o||typeof o!=='object')return;const ok={};
+  crew.forEach((c,i)=>{const x=o[i];if(c===id&&x&&up(G.ships[i])&&legal(G,i,x))ok[i]={m:x.m,g:x.g}});
+  got[id]=ok;const ids=Object.keys(got);
+  O.players.forEach(p=>{if(!p.gone&&p.id!=='h0')lob.send({t:'set',n:G.turn,ids,mates:matesOf(p)},p.id)});
+  lastSet={n:G.turn,ids,mates:matesOf(lob.player('h0'))};showSet();fire();
+}
+// Host: play the turn once everyone's orders are in, or straight away if the host won't wait.
+function fire(now){
+  if(mode!=='online'||!O||O.role!=='host'||(phase!=='wait'&&phase!=='watch'))return;
+  if(!now&&crew.some((c,i)=>c&&up(G.ships[i])&&!got[c]))return;
+  const os=G.ships.map((p,i)=>up(p)?(crew[i]&&got[crew[i]]&&got[crew[i]][i])||spare[i]:null);
+  lob.send({t:'go',n:G.turn,os});guard(turn(os));
 }
 
 // ---------- input
@@ -632,9 +713,9 @@ document.addEventListener('click',e=>{
   if(d.g!==undefined&&phase==='plan'){g=+d.g;return hud()}
   if(d.ai){level=+d.ai;return begin('ai',seed(),['You',CAPS[level][0]])}
   if(b.id==='go')return give();
-  if(b.id==='auto')return give(true);
+  if(b.id==='auto')return phase==='plan'?give(true):mode==='online'&&O&&O.role==='host'&&fire(true);
   if(d.ship)return phase==='plan'&&select(+d.ship);
-  if(d.f){fo[d.f]=d.f==='c'?d.v:+d.v;store.set('f'+d.f,d.v);return fleetMenu()}
+  if(d.f){const o=d.o==='o'?oo:fo;o[d.f]=d.f==='c'?d.v:+d.v;store.set(d.o+d.f,d.v);return o===oo?lob.menu():fleetMenu()}
   if(b.id==='snd'){snd=!snd;store.set('sound',snd?'1':'0');return hud()}
   if(b.id==='help')return rules();
   if(b.id==='quit')return card('<h2>Leave the battle?</h2><button class="go" data-a="close">Keep fighting</button><button class="ghost" data-a="menu">Leave battle</button>');
@@ -644,6 +725,7 @@ document.addEventListener('click',e=>{
     case'fleet':run++;return fleetMenu();
     case'fgo':level=fo.l;return begin('ai',seed(),['You',CAPS[level][0]],0,fo.n,fo.c);
     case'fpass':return begin('pass',seed(),['White sails','Black sails'],0,fo.n,fo.c);
+    case'side':return O&&!O.inGame&&(O.role==='host'?swap('h0'):lob.send({t:'side'}));
     case'online':run++;return lob.menu();
     case'helm':close();return plan(turnOf);
     case'again':return begin(mode,seed(),names,0,G.n,cmd);
