@@ -49,7 +49,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .card{background:var(--panel);border-radius:20px;padding:18px;width:100%;max-width:440px;max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:12px}
 .card h2{margin:0;font-size:32px;line-height:1.05}.card p{margin:0;color:var(--muted)}.card p b,.card li b{color:var(--text)}
 .hd{display:flex;justify-content:space-between;align-items:center;gap:10px}
-.mut{color:var(--muted)}.word{color:var(--gold)!important;font-size:22px;letter-spacing:.08em;-webkit-user-select:text;user-select:text}.keep{background:var(--gold);color:#2a1d00;line-height:1.1}.keep small{display:block;font-size:16px;font-weight:600}.wide{grid-column:1/-1}
+.mut{color:var(--muted)}.word{color:var(--gold)!important;font-size:22px;letter-spacing:.08em;-webkit-user-select:text;user-select:text}.go.keep{background:var(--gold);color:#2a1d00;line-height:1.1}.keep small{display:block;font-size:16px;font-weight:600}.wide{grid-column:1/-1}
 .go,.alt,.hall{min-height:48px;border-radius:12px;font-weight:700;font-size:20px;padding:6px 14px;background:var(--panel2)}
 .go{background:var(--go);color:#08210f}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -582,7 +582,7 @@ function menu(){
   demo();theme();hud();again=menu;
   card(`<div class="hd"><h2>Potting Shed</h2><span class="mut">${rung} of ${TOP} beaten</span></div>
   ${KINDS.map(k=>[k,saved(k)]).filter(q=>q[1]).map(([k,s])=>`<button class="go keep" data-resume="${k}">Carry on<small>${about(k,s)}</small></button>`).join('')}
-  ${rung<TOP?`<button class="go" data-rung="${rung}">Play ${RUNGS[rung].name}</button>`:'<p><b>You are the champion of the world!</b> Play anyone again.</p>'}
+  ${rung<TOP?saved('hall')?'':`<button class="go" data-rung="${rung}">Play ${RUNGS[rung].name}</button>`:'<p><b>You are the champion of the world!</b> Play anyone again.</p>'}
   ${redsSeg()}
   <div class="list">${HALLS.map((h,i)=>`<div class="rung" style="--b:${h.baize}"><div>${h.name}<small>${h.note}</small></div><div class="who">${h.who.map((w,k)=>{const n=i*3+k;
     return `<button data-rung="${n}" class="${n<rung?'done':n===rung?'next':''}" ${n>rung?'disabled':''} aria-label="${w}${n<rung?', beaten':n>rung?', not reached yet':', next'}">${n<rung?'✓ ':''}${w}</button>`}).join('')}</div></div>`).join('')}</div>
