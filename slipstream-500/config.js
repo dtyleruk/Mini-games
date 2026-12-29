@@ -5,7 +5,7 @@ const SLIP_CFG={
     laps:3,               // a lap takes about 37 s, so 3 laps is just under 2 minutes
     lapLength:3200,       // m
     cars:12,
-    lastLapAggro:1.8,     // multiplies AI aggression once the leader starts the last lap
+    lastLapAggro:1.6,     // multiplies AI aggression once the leader starts the last lap
     timeLimit:400         // s, a safety stop for headless runs
   },
   track:{
@@ -22,11 +22,11 @@ const SLIP_CFG={
     laneChangeTime:.55    // s, to move one lane across
   },
   draft:{
-    range:42,             // m of gap behind a car where its draft still helps
-    curve:.5,             // >1 makes the draft fall off faster as the gap opens
+    range:60,             // m of gap behind a car where its draft still helps
+    curve:.35,            // >1 makes the draft fall off faster as the gap opens
     chainGap:14,          // m: cars closer than this count as one line
     lineGain:[0,.025,.04,.05,.056,.06], // extra speed for a line of 1, 2, 3... cars (longer lines run faster)
-    closeGain:.015,       // extra a car in the draft gets on top, so it can catch the line ahead...
+    closeGain:.045,       // extra a car in the draft gets on top, so it can catch the line ahead...
     closeFade:3,          // ...fading to nothing over the last this many m, so leaning on a bumper gives nothing extra
     pushRange:12,         // m: a car this close behind takes the turbulence off your tail
     pushCurve:.6,         // <1 keeps the push strong until the gap is nearly at pushRange
@@ -42,6 +42,13 @@ const SLIP_CFG={
     tau:3,                // ...fading away over this many s
     minCharge:.25         // below this the pull-out gives nothing
   },
+  // Squeezing in: steer into a lane where the only cars in the way are level with you or behind,
+  // and they ease off to make room. Your move happens once there's space.
+  squeeze:{
+    lead:.5,              // m: a car can be at most this far ahead of you and still be asked to let you in
+    wait:2.5,             // s you'll wait for the room before giving up ("Blocked")
+    lift:4                // m/s slower than you the yielding car drops to
+  },
   start:{
     lanes:[1,2],          // the grid lines up two by two in these lanes (the middle two)
     rowGap:9,             // m between rows
@@ -51,7 +58,7 @@ const SLIP_CFG={
   // AI temperaments. gap: m they like to keep to the car ahead. switchBias: how much better a lane must look
   // before they move. patience: s stuck in a line before they look for a way past. block: how keen they are
   // to move across on a car closing from behind. noise: randomness in judgement. rest: s they wait after a
-  // lane change before making another, so every move has a reason behind it. think: s between decisions.
+  // lane change before making another, so every move has a reason behind it. yield: chance they let you squeeze in. think: s between decisions.
   ai:{
     think:[.25,.55],
     passWeight:.025,
@@ -60,6 +67,7 @@ const SLIP_CFG={
     followTime:3,         // s that pull lasts after the car moved
     followCars:2,         // how far up the line that car can be, in car spacings
     midAggro:1.4,         // aggression builds to this by the start of the last lap
+    followEdge:.0075,     // the small edge the AI expects from tucking in behind a car (it catches up, then matches it)
     passCars:2,           // most cars in its own line ahead an AI will try to pass in clean air
     slingTrust:.21,       // how much of a slingshot the AI counts on when weighing a pull-out (it fades, so not much)
     gapGain:.35,          // m/s of closing speed per m of extra gap when an AI holds station behind a car
@@ -68,10 +76,10 @@ const SLIP_CFG={
     blockRange:28,
     safeGap:1.6,          // m of clear space they want, front and back, before changing lanes
     temperaments:{
-      steady: {gap:1.4,switchBias:.02, patience:9,  block:.2,noise:.001, rest:14},
-      charger:{gap:.3, switchBias:.01, patience:3.5,block:.1,noise:.0015,rest:7},
-      blocker:{gap:1,  switchBias:.016,patience:7,  block:1, noise:.001, rest:10},
-      rookie: {gap:1.2,switchBias:.012,patience:5,  block:.3,noise:.002, rest:9}
+      steady: {gap:1.4,switchBias:.02, patience:9,  block:.2,noise:.001, rest:14,yield:.9},
+      charger:{gap:.3, switchBias:.01, patience:3.5,block:.1,noise:.0015,rest:7,yield:.4},
+      blocker:{gap:1,  switchBias:.016,patience:7,  block:1, noise:.001, rest:10,yield:.1},
+      rookie: {gap:1.2,switchBias:.012,patience:5,  block:.3,noise:.002, rest:9,yield:.9}
     },
     // the 11 rivals, front of the grid first
     field:['steady','blocker','charger','steady','rookie','charger','blocker','steady','rookie','charger','steady']

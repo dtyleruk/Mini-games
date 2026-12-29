@@ -79,3 +79,19 @@ test('balance: staying in your starting lane rarely wins',()=>{
   let wins=0;for(let k=0;k<40;k++)wins+=Sim.run(base,{seed:100+k}).cars[11].place===1;
   A.ok(wins<=2,`${wins} wins in 40`);
 });
+
+// Two cars side by side: an AI on the inside (lane 1) and you on the outside (lane 2).
+const sideBySide=ahead=>{const c=cfgWith(c=>{c.race.cars=2;c.ai.temperaments.steady.yield=1;c.start.lanes=[1,2];c.start.stagger=0;c.ai.think=[1e9,1e9];c.car.topSpeedSpread=0});
+  const S=Sim.create(c,{seed:11});S.cars[0].s=S.cars[1].s+ahead;return S};
+
+test('squeezing in: a car level with you or behind eases off and lets you in',()=>{
+  const S=sideBySide(-.3),me=S.cars[S.player],ai=S.cars[0];
+  A.ok(Sim.steer(S,S.player,-1),'accepted');A.ok(S.events.some(e=>e.type==='squeeze'));A.ok(me.pending,'waiting for room');
+  run(S,3);A.equal(me.lane,1,'moved in');A.ok(me.s-ai.s>=base.track.carLength-.01,'in front of it, not on top of it');
+});
+
+test('a car ahead of you alongside still blocks you, and says which one',()=>{
+  const S=sideBySide(2);
+  A.equal(Sim.steer(S,S.player,-1),false);
+  const e=S.events.find(e=>e.type==='blocked');A.ok(e&&e.by===0,'blocked by the AI car');
+});

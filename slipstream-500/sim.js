@@ -18,7 +18,7 @@ const SlipSim=(()=>{
         v:G.speed,vTop:cfg.car.topSpeed*(player?1:1+(rng()*2-1)*cfg.car.topSpeedSpread),
         draft:0,push:0,charge:0,sling:0,kick:0,kickRate:0,exitCharge:0,slingChecked:true,
         ahead:-1,gapA:Infinity,behind:-1,gapB:Infinity,nA:0,nB:0,
-        stuck:0,hold:0,think:rng()*cfg.ai.think[1],blocked:0,finished:false,finishT:0,place:0});
+        stuck:0,hold:0,yieldT:0,yieldFor:-1,pending:null,think:rng()*cfg.ai.think[1],blocked:0,finished:false,finishT:0,place:0});
     }
     const S={cfg,rs:S0.rs,t:0,cars,player:n-1,finishDist:R.laps*R.lapLength,
       lastLap:false,done:false,finishers:[],events:[]};
@@ -56,15 +56,16 @@ const SlipSim=(()=>{
   }
 
   // Is lane L clear enough for car c to move into? margin: m of daylight wanted front and back.
-  function laneClear(S,c,L,margin){
-    if(L<0||L>=S.cfg.track.lanes)return false;
-    const len=S.cfg.track.carLength;
+  function laneClear(S,c,L,margin){return L>=0&&L<S.cfg.track.lanes&&!blockers(S,c,L,margin).length}
+  // The cars in the way of car c moving into lane L.
+  function blockers(S,c,L,margin){
+    const len=S.cfg.track.carLength,out=[];
     for(const o of S.cars){
       if(o===c||o.finished)continue;
       const inL=Math.abs(o.x-L)<S.cfg.track.carWidth+.2||o.lane===L;
-      if(inL&&Math.abs(o.s-c.s)<len+margin)return false;
+      if(inL&&Math.abs(o.s-c.s)<len+margin)out.push(o);
     }
-    return true;
+    return out;
   }
 
   function startChange(S,c,L){
@@ -77,10 +78,22 @@ const SlipSim=(()=>{
     const c=S.cars[idx];
     if(c.finished&&S.done)return false;
     if(c.lt<1){c.queued=dir;return true}
+    c.pending=null;
     const L=c.lane+dir;
     if(L<0||L>=S.cfg.track.lanes)return false;
-    if(!laneClear(S,c,L,.3)){c.blocked=.4;S.events.push({type:'blocked',car:idx});return false}
-    startChange(S,c,L);return true;
+    const Q=S.cfg.squeeze,bl=blockers(S,c,L,.3);
+    if(!bl.length){startChange(S,c,L);return true}
+    // Squeeze in: if every car in the way is level with you or behind (and is AI), it eases off to let you in,
+    // and the move happens as soon as there's room.
+    // Whether a driver lets you in depends on temperament (blockers rarely do), decided once per attempt.
+    const lets=o=>o.temper&&o.s<=c.s+Q.lead&&S.rng()<((S.cfg.ai.temperaments[o.temper]||{}).yield??1);
+    const refused=bl.filter(o=>!lets(o));
+    if(!refused.length){
+      for(const o of bl){o.yieldFor=idx;o.yieldT=Q.wait}
+      c.pending={L,t:Q.wait};S.events.push({type:'squeeze',car:idx});return true;
+    }
+    const by=refused.reduce((a,b)=>Math.abs(a.s-c.s)<Math.abs(b.s-c.s)?a:b);
+    c.blocked=.4;S.events.push({type:'blocked',car:idx,by:by.i});return false;
   }
 
   // Expected speed gain (fraction of top speed) for car c over the next few seconds if it ran in lane L.
@@ -96,7 +109,7 @@ const SlipSim=(()=>{
     if(ahead&&gA<D.range){
       const size=2+ahead.nA+(c.lane===L?c.nB:0);
       const drafted=draftAt(S,gA)*(lineGain(S,size)+D.closeGain);
-      val=Math.min(drafted,(ahead.v-vT)/vT+D.closeGain*.5);
+      val=Math.min(drafted,(ahead.v-vT)/vT+S.cfg.ai.followEdge);
     }else{
       val=0;
       if(L!==c.lane&&c.charge>S.cfg.sling.minCharge)val+=(S.cfg.sling.gain+S.cfg.sling.kick*S.cfg.sling.kickWorth)*c.charge*S.cfg.ai.slingTrust;
@@ -171,6 +184,11 @@ const SlipSim=(()=>{
     for(const c of C){
       if(c.blocked>0)c.blocked-=dt;
       if(c.hold>0)c.hold-=dt;
+      if(c.yieldT>0)c.yieldT-=dt;
+      if(c.pending&&c.lt>=1){
+        if(laneClear(S,c,c.pending.L,.3)){const L=c.pending.L;c.pending=null;startChange(S,c,L)}
+        else if((c.pending.t-=dt)<=0){c.pending=null;S.events.push({type:'blocked',car:c.i})}
+      }
       if(c.lt<1){
         c.lt=Math.min(1,c.lt+dt/K.laneChangeTime);
         c.x=c.from+(c.lane-c.from)*smooth(c.lt);
@@ -213,6 +231,9 @@ const SlipSim=(()=>{
         const want=T.gap/aggroOf(S);
         const hold=a.v+clamp((c.gapA-want)*cfg.ai.gapGain,-3,3);
         if(hold<target){target=hold;tau=cfg.ai.liftTau}
+      }
+      if(c.yieldT>0&&c.temper&&!c.finished){                 // letting a car squeeze in
+        const y=C[c.yieldFor];target=Math.min(target,y.v-cfg.squeeze.lift);tau=cfg.ai.liftTau;
       }
       if(c.finished)target=Math.min(target,vT*.75);
       c.v+=(target-c.v)*dt/(tau||(target>c.v?K.tauUp:K.tauDown));
@@ -266,6 +287,6 @@ const SlipSim=(()=>{
     return S;
   }
 
-  return {create,clone,step,steer,decide,laneValue,laneClear,standings,position,lapOf,run};
+  return {create,clone,step,steer,blockers,decide,laneValue,laneClear,standings,position,lapOf,run};
 })();
 if(typeof module!=='undefined')module.exports=SlipSim;
