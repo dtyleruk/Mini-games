@@ -100,7 +100,7 @@ footer{display:flex;align-items:center;gap:10px;min-height:52px}
       <g id="earL"><path d="M128 418c-34-8-62 20-62 62 0 32 14 56 30 54 22-4 26-44 46-72z" fill="#8a4a1d"/></g>
       <g id="earR"><path d="M272 418c34-8 62 20 62 62 0 32-14 56-30 54-22-4-26-44-46-72z" fill="#8a4a1d"/></g>
       <path d="M200 476c34 0 54 18 54 42s-24 40-54 40-54-16-54-40 20-42 54-42z" fill="#fff3da"/>
-      <g id="eyesOpen" stroke-width="3"><circle cx="162" cy="458" r="13" fill="#fff"/><circle cx="238" cy="458" r="13" fill="#fff"/><circle id="pupL" cx="162" cy="455" r="6.5" fill="#201008" stroke="none"/><circle id="pupR" cx="238" cy="455" r="6.5" fill="#201008" stroke="none"/><path id="lids" fill="#c57f36" stroke="none"/></g>
+      <g id="eyesOpen" stroke-width="3"><circle cx="162" cy="458" r="13" fill="#fff"/><circle cx="238" cy="458" r="13" fill="#fff"/><circle id="pupL" cx="162" cy="455" r="6.5" fill="#201008" stroke="none"/><circle id="pupR" cx="238" cy="455" r="6.5" fill="#201008" stroke="none"/></g>
       <g id="eyesShut" fill="none" stroke-linecap="round" style="display:none"><path d="M150 450l22 9-22 9M250 450l-22 9 22 9"/></g>
       <path d="M182 488c0-8 36-8 36 0s-10 16-18 16-18-8-18-16z" fill="#3a2015"/>
       <path id="mouth" d="M200 504v10M176 516c6 12 20 10 24-2 4 12 18 14 24 2" fill="none" stroke-linecap="round"/>
@@ -119,7 +119,6 @@ footer{display:flex;align-items:center;gap:10px;min-height:52px}
     <p><b>Place a flea</b> on any free spot on Biscuit's back, then <b>turn the tail</b>: drag it round, or just tap it.</p>
     <p>Fleas can go off at any point in the twist. If any jump off, you have to take them all, whatever colour they are. If you run out of fleas and nothing jumps, you win.</p>
     <p><b>It's all luck.</b> Every turn twitches different spots at random, so no spot is safer than any other.</p>
-    <p>Biscuit gets sleepier as the game goes on, and a sleepy dog twitches off fewer fleas.</p>
   </div></details>
   <div class="pickers" id="pickers"></div>
   <button class="go" id="play">Play</button>
@@ -134,8 +133,7 @@ footer{display:flex;align-items:center;gap:10px;min-height:52px}
 <script id="engine">
 // The rules, with no drawing. This is a game of pure luck: every turn of the tail twitches spots picked at random, with no
 // pattern to learn, so it makes no difference where a flea goes. A flea on a twitching spot usually jumps.
-// Biscuit gets sleepier with every round, so fewer fleas jump and no game drags on.
-const TWITCH=3, JUMP=.92, NAP=14, each=n=>n===2?5:4, ROWS=[3,4,5,4,3];
+const TWITCH=3, JUMP=.92, each=n=>n===2?5:4, ROWS=[3,4,5,4,3];
 const SPOTS=ROWS.flatMap((n,r)=>Array.from({length:n},(_,i)=>({x:200+(i-(n-1)/2)*58,y:142+r*53})));
 function shuffle(a,rand){for(let i=a.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 // colours: the flea colour (0-3) of each player, in turn order
@@ -150,12 +148,10 @@ function place(G,s){
   else G.back[s]=G.hands[G.turn].pop();
   G.placed=s;return true;
 }
-// 0 wide awake, 1 fast asleep
-const sleepy=G=>Math.min(1,G.turns/G.n/NAP);
 function turnTail(G){
   if(G.placed===null||G.winner!==null)return null;
-  const who=G.turn,odds=JUMP*(1-.9*sleepy(G)),kicked=shuffle(SPOTS.map((_,s)=>s),G.rand).slice(0,TWITCH),jumped=[],clung=[];
-  for(const s of kicked)if(G.back[s]!==null)(G.rand()<odds?jumped:clung).push(s);
+  const who=G.turn,kicked=shuffle(SPOTS.map((_,s)=>s),G.rand).slice(0,TWITCH),jumped=[],clung=[];
+  for(const s of kicked)if(G.back[s]!==null)(G.rand()<JUMP?jumped:clung).push(s);
   const out=jumped.map(s=>({s,c:G.back[s]}));
   for(const {s,c} of out){G.back[s]=null;G.hands[who].push(c)}
   G.placed=null;G.turns++;
@@ -168,7 +164,7 @@ function choose(G,rand=Math.random){
   const free=SPOTS.map((_,s)=>s).filter(s=>G.back[s]===null);
   return free[Math.floor(rand()*free.length)];
 }
-if(typeof module!=='undefined')module.exports={TWITCH,each,sleepy,SPOTS,newGame,place,turnTail,choose};
+if(typeof module!=='undefined')module.exports={TWITCH,each,SPOTS,newGame,place,turnTail,choose};
 </script>
 <script>
 const $=id=>document.getElementById(id),calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -217,15 +213,13 @@ function draw(){
   const me=!busy&&G.winner===null&&P[G.turn].human,pick=me&&G.placed===null,crank=me&&G.placed!==null;
   $('dog').classList.toggle('pick',me);$('dog').classList.toggle('crank',crank);$('crank').disabled=!crank;
   G.back.forEach((c,s)=>{const e=spotEl(s),f=c===null;e.classList.toggle('free',f);e.setAttribute('tabindex',me&&f?0:-1);e.setAttribute('aria-label',`Spot ${s+1}, ${f?'free':COL[c][0].toLowerCase()+' flea'}`)});
-  lids(sleepy(G));drawSeats();
+  drawSeats();
   if(pick)say(solo()?'Your turn. Put a flea on Biscuit.':`${P[G.turn].name}, put a flea on Biscuit.`);
   if(crank)say('Now turn the tail.');
 }
 const say=t=>{$('msg').textContent=t};
 const solo=()=>P.filter(p=>p.human).length===1;
 function face(f){const o=f==='ow';$('eyesOpen').style.display=o?'none':'';$('eyesShut').style.display=o?'':'none';$('tongue').style.display=f==='happy'?'':'none'}
-// eyelids come down as Biscuit gets sleepier
-function lids(z){const y=446+z*20,w=Math.sqrt(Math.max(0,169-(y-458)**2));$('lids').setAttribute('d',z<.08?'':[162,238].map(x=>`M${x-w} ${y}A13 13 0 ${y>458?1:0} 1 ${x+w} ${y}z`).join(''))}
 let angle=0;const spin=a=>{angle=a;$('tailspin').setAttribute('transform',`rotate(${a} 200 92)`)};
 // the next frame, or soon after if the tab is in the background: an online host who looks away must not freeze everyone
 const frame=f=>{let d=0;const g=()=>{if(!d){d=1;f()}};requestAnimationFrame(g);setTimeout(g,200)};

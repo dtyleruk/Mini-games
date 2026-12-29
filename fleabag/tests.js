@@ -28,7 +28,7 @@ test('a placed flea can be moved until the tail is turned, never onto another',(
 });
 test('every spot is equally likely to twitch, whatever twitched last time',()=>{
   const r=rng(7),n=E.SPOTS.length,hits=Array(n).fill(0);let again=0,N=40000,last=[];
-  for(let i=0;i<N;i++){const G=E.newGame([0,1],r);G.turns=i%30;E.place(G,0);const k=E.turnTail(G).kicked;A.equal(new Set(k).size,E.TWITCH);k.forEach(s=>{hits[s]++;if(last.includes(s))again++});last=k}
+  for(let i=0;i<N;i++){const G=E.newGame([0,1],r);E.place(G,0);const k=E.turnTail(G).kicked;A.equal(new Set(k).size,E.TWITCH);k.forEach(s=>{hits[s]++;if(last.includes(s))again++});last=k}
   const p=E.TWITCH/n;for(const h of hits)A.ok(Math.abs(h/N-p)<.01);A.ok(Math.abs(again/N/E.TWITCH-p)<.01);
 });
 test('each twitch goes off at its own point in the twist',()=>{
@@ -45,5 +45,5 @@ test('no way of choosing spots beats picking at random',()=>{
 });
 test('games are a sensible length',()=>{
   for(const n of [2,3,4]){const t=Array.from({length:2000},(_,s)=>play(Array(n).fill(pickRandom),s).turns).sort((a,b)=>a-b);
-    console.log(`${n} players: median ${t[1000]} turns, longest 10% over ${t[1800]}`);A.ok(t[1000]>=n*4&&t[1000]<=n*12);A.ok(t[1800]<=n*20)}
+    console.log(`${n} players: median ${t[1000]} turns, longest 10% over ${t[1800]}`);A.ok(t[1000]>=n*4&&t[1000]<=n*12);A.ok(t[1800]<=n*24)}
 });
