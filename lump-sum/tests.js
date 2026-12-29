@@ -295,5 +295,9 @@ test('emergency fees rise to 100%, and from the fourth in a day each costs a sta
  G.phase='idle';E.startDay(G);G.queue=[];E.closeDay(G);while(G.queue.length)E.move(G,'counter','reserve');E.closeDay(G);A.strictEqual(G.rep,4);
  const H=E.createGame(2);E.startDay(H);H.pulls=0;H.cash=5000;H.rep=1;H.emergs=3;H.cells=[{v:500,w:2,h:1},null,null,null,null,null];
  H.accounts=[{id:1,name:'Q',amt:100,due:1}];H.queue=[{type:'wd',name:'Q',amt:100,acct:1}];E.move(H,'reserve','counter');
- A.strictEqual(H.phase,'over');A.strictEqual(H.over,'rep');
+ A.strictEqual(H.phase,'open','no shutdown: out of stars, the bank carries on');A.strictEqual(H.rep,0);
+ const pay=n=>{H.accounts=[{id:n,name:'R'+n,amt:100,due:1}];H.queue=[{type:'wd',name:'R'+n,amt:100,acct:n}];const c=H.cash;E.move(H,'reserve','counter');return c-H.cash-100};
+ A.deepStrictEqual([pay(2),pay(3),pay(4)],[110,170,230],'out of stars: 50% more each time (on top of the usual rise)');
+ A.strictEqual(H.rep,0);A.strictEqual(H.phase,'open');
+ H.queue=[{type:'dep',name:'S',amt:10,due:5}];E.reject(H);A.strictEqual(H.phase,'over','turning someone away with no stars still shuts the bank');
 });
