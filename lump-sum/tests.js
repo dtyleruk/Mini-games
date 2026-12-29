@@ -301,3 +301,17 @@ test('emergency fees rise to 100%, and from the fourth in a day each costs a sta
  A.strictEqual(H.rep,0);A.strictEqual(H.phase,'open');
  H.queue=[{type:'dep',name:'S',amt:10,due:5}];E.reject(H);A.strictEqual(H.phase,'over','turning someone away with no stars still shuts the bank');
 });
+
+test('the reserve can pay a collector even when the vault could pay them exactly',()=>{
+ const G=E.createGame(1);E.startDay(G);G.pulls=0;G.cash=200;G.cells=[{v:50},null,null,null,null,null];G.accounts=[{id:1,name:'A',amt:50,due:1}];
+ G.queue=[{type:'wd',name:'A',amt:50,acct:1}];A.ok(!E.emergency(G));A.ok(E.canMove(G,'reserve','counter'));
+ E.move(G,'reserve','counter');A.strictEqual(G.cash,140,'£50 plus a 20% emergency fee');A.strictEqual(G.cells[0].v,50,'the exact lump is kept');
+});
+test('experiment: on the run day any collector can be called up next (only with PICK_LAST)',()=>{
+ const src=require('fs').readFileSync(__dirname+'/exp-pick-order.html','utf8').match(/<script id="engine">([\s\S]*?)<\/script>/)[1];const m={exports:{}};new Function('module',src)(m);const X=m.exports;
+ const G=X.createGame(1);G.day=19;G.phase='idle';G.accounts=[{id:1,name:'A',amt:10,due:20},{id:2,name:'B',amt:90,due:20},{id:3,name:'C',amt:40,due:20}];X.startDay(G);
+ A.ok(X.isLast(G));const i=G.queue.findIndex(c=>c.name==='B');A.ok(i>0||G.queue[0].name==='B');
+ if(i>0){A.ok(X.callUp(G,i));A.strictEqual(G.queue[0].name,'B')}
+ const D=E.createGame(1);D.day=19;D.phase='idle';D.accounts=[{id:1,name:'A',amt:10,due:20},{id:2,name:'B',amt:90,due:20}];E.startDay(D);A.ok(!E.canCall(D,1),'not in the main game');
+ const W=X.createGame(1);X.startDay(W);W.queue=[{type:'wd',name:'A',amt:10,acct:1},{type:'wd',name:'B',amt:20,acct:2}];A.ok(!X.canCall(W,1),'only on the run day');
+});
