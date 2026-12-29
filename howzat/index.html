@@ -367,7 +367,8 @@ function swing(aim,stamp){
 // The shot is timed from the end of the swipe: when the finger lifts, or stops moving for STILL ms.
 // How fast it went sets the height: at FAST pixels a second or more, at its quickest, it is
 // a big hit, as long as it also went MINBIG pixels. Everyday phone flicks reach 1000 to 1500, so FAST is well above that.
-const STILL=90,LATE=.075,FAST=1900,MINBIG=90,isBig=()=>!!sw&&sw.aim!==null&&!!sw.big;
+// A mouse travels much further for the same effort, so it has a higher bar of its own.
+const STILL=90,LATE=.075,FAST={touch:1900,mouse:3200},MINBIG={touch:90,mouse:180},isBig=()=>!!sw&&sw.aim!==null&&!!sw.big;
 let drag=null;
 const dirOf=(dx,dy)=>Math.atan2(dx,-dy)*180/Math.PI;
 const from=e=>Object.assign(drag,{x:e.clientX,y:e.clientY,lx:e.clientX,ly:e.clientY,dx:0,dy:0,len:0,last:e.timeStamp,ball,pts:[[e.timeStamp,e.clientX,e.clientY]],fast:0});
@@ -379,13 +380,13 @@ function clockSpeed(t,x,y){
   a.push([t,x,y]);let i=a.length-1;while(i>=0&&t-a[i][0]<40)i--;
   if(i>=0)drag.fast=Math.max(drag.fast,Math.hypot(x-a[i][1],y-a[i][2])/(t-a[i][0])*1000);
 }
-const bigDrag=()=>drag.len>=MINBIG&&drag.fast>=FAST;
+const bigDrag=()=>drag.len>=MINBIG[drag.kind]&&drag.fast>=FAST[drag.kind];
 const swiping=()=>!!drag&&!drag.done&&drag.ball===ball&&drag.len>=16;
 function endSwipe(stamp){
   const d=drag;d.done=true;if(!d.fast)d.fast=d.len/Math.max(40,d.last-d.pts[0][0])*1000;const big=bigDrag();if(!swing(dirOf(d.dx,d.dy),stamp))return;
   const b=cv.getBoundingClientRect();Object.assign(sw,{big,len:d.len,dx:d.dx,dy:d.dy,x:d.x-b.left,y:d.y-b.top});
 }
-cv.addEventListener('pointerdown',e=>{audio();if(drag)return;drag={id:e.pointerId,done:false};from(e);if(bowlNow())drag.done=true;try{cv.setPointerCapture(e.pointerId)}catch(_){}});
+cv.addEventListener('pointerdown',e=>{audio();if(drag)return;drag={id:e.pointerId,kind:e.pointerType==='mouse'?'mouse':'touch',done:false};from(e);if(bowlNow())drag.done=true;try{cv.setPointerCapture(e.pointerId)}catch(_){}});
 cv.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id||drag.done)return;
   if(phase!=='flight'||drag.ball!==ball)return void from(e);      // a swipe only counts once the ball is on its way
   if(Math.hypot(e.clientX-drag.lx,e.clientY-drag.ly)<3)return;    // a resting finger wobbles a little
