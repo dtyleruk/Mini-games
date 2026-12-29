@@ -78,6 +78,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
 .pick button:hover{background:#cdeaec}
 .pick small{font-weight:500;font-size:15px;color:var(--soft);text-align:right}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.mg-fold>summary{font-size:18px}
 .card ul{margin:0;padding-left:20px;display:grid;gap:6px}
 .lbtn{min-height:48px;padding:0 18px;border:0;border-radius:12px;background:var(--gold);color:#2b1c00;font-weight:800}
 .field{width:100%;min-height:48px;padding:0 12px;border:2px solid var(--line);border-radius:12px;background:#fff}
@@ -564,13 +565,24 @@ function finish(){
   card(`<h2>${h}</h2><p>${p}</p><button class="go" data-a="again">Battle again</button><button class="ghost" data-a="menu">Main menu</button>`);
 }
 let over=()=>{};
+const HOW=`<ul>
+  <li>Tap a ghost ship to choose where to sail, then choose which side to fire. Both captains’ orders happen together: sail first, then fire.</li>
+  <li>Guns only point sideways and reach 3 hexes. Each broadside fires 3 cannonballs, and every one that hits does 1 damage. Each has an 85% chance up close, then 60%, then 35%.</li>
+  <li>Hitting a ship end-on is a <b>raking shot</b>: 1 extra cannonball.</li>
+  <li>A side that fires spends the next turn reloading. Loaded guns stick out, so watch which side your enemy has empty.</li>
+  <li>Islands block ships and shots. Ramming costs both ships 2 hull, but a rammer hitting a ship that’s sitting still loses only 1.</li>
+  <li>You can anchor or swing round on the spot, but not two turns running.</li>
+  <li>Crates mend 2 hull. Barrels add 2 cannonballs to your next broadside.</li>
+  <li>From turn 10 a storm closes in. End a turn in it and you lose 1 hull.</li>
+  <li>In a fleet, guns fire at the nearest enemy they can reach and never hit your own side. Friends who bump just stop.</li></ul>`;
 const seed=()=>Math.random()*2**31|0;
 function menu(){
   run++;mode='demo';phase='demo';view=0;names=['','Black sails'];G=newGame(seed());parts=[];plans={};mates={};cmd='one';helm=[0,1];cur=0;settle();say('');demoLook(true);
   card(`<h1>Pirate Broadside</h1><p>You and your enemy give secret orders, then both ships move and fire at once. Guess where they’ll be.</p>
   <div class="pick">${CAPS.map((c,i)=>{const n=+store.get('w'+i,0);return`<button data-ai="${i}"><span>${c[0]}</span><small>${c[1]}${n?'<br>Beaten '+n+(n===1?' time':' times'):''}</small></button>`}).join('')}</div>
   <div class="two"><button class="ghost" data-a="pass">Share a screen</button>${lob?'<button class="ghost" data-a="online">Play online</button>':''}</div>
-  <div class="two"><button class="ghost" data-a="fleet">Fleet battle</button><button class="ghost" data-a="rules">How to play</button></div>`);
+  <button class="ghost" data-a="fleet">Fleet battle, 2v2 to 5v5</button>
+  <details class="mg-fold" data-first><summary>How to play</summary>${HOW}</details>`);
   if(!calm)guard(demo());
 }
 async function demo(){const id=run;await rest(900,id);for(;;){while(!G.over){await playOut([think(G,0,1),think(G,1,1)]);say('');await rest(250,id)}await rest(1200,id);G=newGame(seed());settle();size()}}
@@ -583,21 +595,7 @@ function fleetMenu(){
   card('<h2>Fleet battle</h2><p>The last fleet afloat wins.</p>'+seg(fo,'n',[2,3,4,5].map(n=>[n,n+'v'+n]))+(fo.n>3?WARN:'')+seg(fo,'c',[['one','One ship','Crewmates sail the rest'],['all','Whole fleet','You order every ship']])+seg(fo,'l',LEVELS)+
     '<button class="go" data-a="fgo">Battle the computer</button><button class="ghost" data-a="fpass">Share a screen</button><button class="ghost" data-a="menu">Back</button>');
 }
-let back=null;
-function rules(){
-  back=mode==='demo'?menu:null;
-  card(`<h2>How to play</h2><ul>
-  <li>Tap a ghost ship to choose where to sail, then choose which side to fire. Both captains’ orders happen together: sail first, then fire.</li>
-  <li>Guns only point sideways and reach 3 hexes. Each broadside fires 3 cannonballs, and every one that hits does 1 damage. Each has an 85% chance up close, then 60%, then 35%.</li>
-  <li>Hitting a ship end-on is a <b>raking shot</b>: 1 extra cannonball.</li>
-  <li>A side that fires spends the next turn reloading. Loaded guns stick out, so watch which side your enemy has empty.</li>
-  <li>Islands block ships and shots. Ramming costs both ships 2 hull, but a rammer hitting a ship that’s sitting still loses only 1.</li>
-  <li>You can anchor or swing round on the spot, but not two turns running.</li>
-  <li>Crates mend 2 hull. Barrels add 2 cannonballs to your next broadside.</li>
-  <li>From turn 10 a storm closes in. End a turn in it and you lose 1 hull.</li>
-  <li>In a fleet, guns fire at the nearest enemy they can reach and never hit your own side. Friends who bump just stop.</li></ul>
-  <button class="go" data-a="close">Got it</button>`);
-}
+const rules=()=>card('<h2>How to play</h2>'+HOW+'<button class="go" data-a="close">Got it</button>');
 
 // ---------- online, on the shared lobby. The host is the referee: it says who sails which ship, collects everyone's
 // orders, fills in for the computer's ships and for anyone missing, and sends the lot out together. Every browser then
@@ -720,7 +718,6 @@ document.addEventListener('click',e=>{
   if(b.id==='help')return rules();
   if(b.id==='quit')return card('<h2>Leave the battle?</h2><button class="go" data-a="close">Keep fighting</button><button class="ghost" data-a="menu">Leave battle</button>');
   switch(d.a){
-    case'rules':return rules();
     case'pass':return begin('pass',seed(),['White sails','Black sails']);
     case'fleet':run++;return fleetMenu();
     case'fgo':level=fo.l;return begin('ai',seed(),['You',CAPS[level][0]],0,fo.n,fo.c);
@@ -730,7 +727,7 @@ document.addEventListener('click',e=>{
     case'helm':close();return plan(turnOf);
     case'again':return begin(mode,seed(),names,0,G.n,cmd);
     case'menu':return O?lob.leave():menu();
-    case'close':if(back){const f=back;back=null;return f()}if(phase==='over'&&!O&&mode==='online')return menu();close();if(phase==='over')finish();else if(phase==='cover')cover(turnOf);
+    case'close':if(phase==='over'&&!O&&mode==='online')return menu();close();if(phase==='over')finish();else if(phase==='cover')cover(turnOf);
   }
 });
 addEventListener('keydown',e=>{

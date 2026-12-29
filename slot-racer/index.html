@@ -57,7 +57,7 @@ th,td{text-align:start;padding:5px 6px;border-bottom:1px solid var(--line)}
 th{font:600 14px "Barlow Condensed",sans-serif;color:var(--muted)}
 td.n,th.n{text-align:end;font-variant-numeric:tabular-nums}
 td i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:6px;background:var(--c)}
-.info{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;margin:18px 0 32px}
+.info{display:grid;align-items:start;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;margin:18px 0 32px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 18px}
 .card h3{font:700 22px/1.1 "Barlow Condensed",sans-serif;margin:0 0 8px}
 .card p,.card li{font-size:15px}
@@ -127,14 +127,14 @@ button:disabled{opacity:.45;cursor:default}
  <p class="hint">Pick a piece, then tap a square to lay it: it snaps to the road next to it. Tap it again to turn it, or drag any piece to move it. Join the road back up to the start to finish. On a bridge, turning swaps which road goes over. The X swaps the lanes, one per track.</p>
 </section>
 <section class="info">
- <div class="card"><h3>How to drive</h3><ul>
+ <div class="card"><details class="mg-fold" data-first><summary><h3>How to drive</h3></summary><ul>
   <li>Press and slide on the throttle bar beside the track: higher is faster. Let go and the motor brakes hard. Pick which side your bar sits on in the menu.</li>
   <li>On a keyboard, hold <kbd>↑</kbd> or <kbd>Space</kbd> to squeeze the trigger, release to ease off. Player 2 holds <kbd>W</kbd>.</li>
   <li>Near the limit the car warns you: an amber glow, a few sparks, a tyre squeal and an amber glow on your throttle bar. Past the limit the tail swings out, the sparks pour and the bar glows orange: ease off now, or the car leaves the slot and the marshal puts it back after a couple of seconds.</li>
   <li>To race a friend on another phone or computer, pick <b>Race a friend online</b>. One of you hosts and gets a code; the other joins with it. Online races use tracks with no X, so the cars never touch.</li>
   <li>Pick <b>Build a track</b> in the menu to make your own from straights, turns, bridges and an X. Save it to race on it, or share it with a link.</li>
   <li>On three tracks an X crossover swaps the lanes every lap, so both cars drive both lanes. Arrive at the X alongside the other car and you'll both be knocked out of the slot. Grand Sweep and Esses have no X: you keep your lane, so close racing is safe.</li>
- </ul></div>
+ </ul></details></div>
  <div class="card"><h3>Lap records</h3><table><thead><tr><th>Track</th><th class="n">Best lap</th></tr></thead><tbody id="recs"></tbody></table></div>
 </section>
 </main>

@@ -45,7 +45,7 @@ footer{max-width:1100px;margin:auto;padding:0 20px 40px;color:var(--mute);font-s
 </header>
 <form class="find" id="find" role="search" hidden>
   <input id="q" type="search" placeholder="Search games, like racing or online" aria-label="Search games" autocomplete="off" enterkeyhint="search">
-  <select id="sort" aria-label="Sort games"><option value="new">Newest first</option><option value="az">A to Z</option><option value="played">Recently played</option></select>
+  <select id="sort" aria-label="Sort games"><option value="new">Newest first</option><option value="old">Oldest first</option><option value="az">A to Z</option><option value="played">Recently played</option></select>
 </form>
 <p id="count" role="status" style="margin-block:0"></p>
 <main id="games"></main>
@@ -69,7 +69,7 @@ fetch('games.json').then(r=>r.json()).then(list=>{
   let played={};
   const load=()=>{try{played=JSON.parse(localStorage.getItem('mg-played'))||{}}catch(e){played={}}};
   const newest=(a,b)=>b.i-a.i;
-  const sorts={new:newest,az:(a,b)=>a.g.title.localeCompare(b.g.title),played:(a,b)=>(played[b.g.folder]||0)-(played[a.g.folder]||0)||newest(a,b)};
+  const sorts={new:newest,old:(a,b)=>a.i-b.i,az:(a,b)=>a.g.title.localeCompare(b.g.title),played:(a,b)=>(played[b.g.folder]||0)-(played[a.g.folder]||0)||newest(a,b)};
   // Every word typed has to start a word in the game's title, description or tags.
   function show(){
     const want=words($('q').value),hits=cards.filter(c=>want.every(w=>c.words.some(x=>x.startsWith(w)))).sort(sorts[$('sort').value]);

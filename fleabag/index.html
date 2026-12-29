@@ -1,0 +1,456 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Fleabag</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#ffd35c;--rug:#2f8f83;--rug2:#287d72;--panel:#fff6df;--text:#3a2015;--muted:#7b5a45;--accent:#c93a1e;--onacc:#fff;--line:#3a2015;box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#2b1a14;--rug:#1f5f58;--rug2:#1a524c;--panel:#40291f;--text:#ffeccb;--muted:#d1b094;--accent:#ff8a5c;--onacc:#2b1a14;--line:#150c08}}
+:root[data-theme=dark]{--bg:#2b1a14;--rug:#1f5f58;--rug2:#1a524c;--panel:#40291f;--text:#ffeccb;--muted:#d1b094;--accent:#ff8a5c;--onacc:#2b1a14;--line:#150c08}
+*,*:before,*:after{box-sizing:inherit}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:500 16px/1.35 Fredoka,system-ui,sans-serif;overflow:hidden}
+#app{max-width:720px;margin:0 auto;height:calc(100% - 32px);padding:10px 12px 14px;display:flex;flex-direction:column;gap:10px}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+h1,h2{font:400 24px/1.1 'Bowlby One',Fredoka,sans-serif;margin:0;color:var(--accent)}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--text);outline-offset:2px}
+.btns{display:flex;gap:6px}
+.pill{background:var(--panel);border:0;border-radius:99px;padding:6px 14px;min-height:40px;font-weight:700}
+#seats{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}
+.seat{background:var(--panel);border-radius:12px;padding:6px 8px;border:3px solid transparent;min-width:0}
+.seat.on{border-color:var(--c)}
+.seat .nm{display:flex;justify-content:space-between;gap:4px;font-weight:700;font-size:15px}
+.seat .nm span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.seat .hand{display:flex;height:22px;align-items:center}
+.seat .hand svg{width:22px;height:22px;flex:0 1 22px;min-width:5px;overflow:visible}
+#stage{position:relative;flex:1 1 auto;min-height:0;border-radius:20px;background:repeating-linear-gradient(90deg,var(--rug) 0 14px,var(--rug2) 14px 28px)}
+#dog{position:absolute;inset:0;width:100%;height:100%;overflow:visible;touch-action:none;user-select:none;-webkit-user-select:none}
+footer{display:flex;align-items:center;gap:10px;min-height:52px}
+#msg{flex:1;font-weight:700;font-size:17px;line-height:1.25}
+.go{background:var(--accent);color:var(--onacc);border:0;border-radius:14px;padding:12px 18px;min-height:48px;font-weight:700;font-size:18px}
+.go:disabled{opacity:.35;cursor:default}
+.spot{cursor:pointer;outline:none}
+.pick .spot:focus-visible .hole{fill:#fff;stroke:#c93a1e;stroke-width:5}
+.spot .hole{fill:#0002;stroke:#3a201555;stroke-width:1.5}
+.pick .spot.free .hole{fill:#fff7;stroke:#3a2015;stroke-width:2}
+.pick .spot.free:hover .hole{fill:#fffc}
+#tail{cursor:grab}
+#ring{opacity:0}
+.crank #ring{opacity:1}
+.cover{position:fixed;inset:0;background:color-mix(in srgb,var(--bg) 88%,transparent);display:flex;padding:16px;z-index:10;overflow:auto}
+.card{margin:auto;background:var(--panel);border-radius:20px;padding:20px;max-width:400px;width:100%;display:flex;flex-direction:column;gap:14px}
+.card h2{font-size:32px}
+.card p{margin:0}
+.card .mut{color:var(--muted)}
+.hows{display:flex;flex-direction:column;gap:10px;padding-bottom:6px}
+.pickers{display:grid;gap:6px}
+.pickers button{display:flex;align-items:center;gap:10px;background:var(--bg);border:0;border-radius:12px;padding:6px 12px;min-height:46px;font-weight:700;text-align:left}
+.pickers button svg{width:28px;height:28px}
+.pickers button b{margin-left:auto}
+.pickers button.off{opacity:.55}
+.opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.opts button{background:var(--bg);border:3px solid transparent;border-radius:12px;min-height:46px;font-weight:700}
+.opts button[aria-pressed=true]{border-color:var(--accent)}
+@media(orientation:landscape) and (max-height:520px){ /* phone on its side: dog on the left, everything else beside it */
+  #app{display:grid;grid-template:auto 1fr auto/minmax(0,1fr) minmax(0,1.1fr);max-width:900px;padding:6px 12px}
+  #stage{grid-area:1/1/4/2}header,#seats,footer{grid-column:2}
+  #seats{grid-auto-flow:row;grid-template-columns:1fr 1fr;align-content:start}
+}
+.alt{background:var(--bg);border:0;border-radius:14px;padding:12px 18px;min-height:48px;font-weight:700}
+.fld{font:700 18px Fredoka,system-ui,sans-serif;color:var(--text);background:var(--bg);border:2px solid var(--muted);border-radius:12px;min-height:48px;padding:0 12px;width:100%}
+.fld:focus-visible{outline:3px solid var(--text)}
+.fld.code{text-transform:uppercase;letter-spacing:.25em;text-align:center}
+.bigcode{font:400 48px/1.1 'Bowlby One',Fredoka,sans-serif;letter-spacing:.14em;text-align:center;color:var(--accent)}
+.row{display:flex;gap:8px}.row:empty{display:none}.row>*{flex:1}
+.err{color:var(--accent);font-weight:700}
+#onCard .mgl-who,#onCard .mgl-join,#onCard #lobName{margin:0}
+#endR{display:flex;flex-direction:column;gap:10px}#endR:empty{display:none}
+.hidden{display:none!important}
+</style><script src="../back.js" defer></script><script src="../net.js"></script><script src="../lobby.js"></script>
+</head><body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <g id="flea-legs" fill="none" stroke="#3a2015" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M-9 4l-6 3 3 6M9 4l6 3-3 6M-5 8l-3 6M5 8l3 6M-4-10l-4-6M4-10l4-6"/></g>
+  <g id="flea-face"><circle cx="-4.5" cy="-4" r="4" fill="#fff"/><circle cx="4.5" cy="-4" r="4" fill="#fff"/><circle cx="-3.8" cy="-3.4" r="1.9" fill="#201008"/><circle cx="3.8" cy="-3.4" r="1.9" fill="#201008"/></g>
+</defs></svg>
+<div id="app">
+<header><h1>Fleabag</h1><div class="btns"><button class="pill" id="menu">Menu</button><button class="pill" id="snd"></button></div></header>
+<div id="seats"></div>
+<div id="stage">
+  <svg id="dog" viewBox="0 0 400 600" role="group" aria-label="Biscuit the dog">
+    <ellipse cx="200" cy="560" rx="185" ry="26" fill="#0003"/>
+    <g id="tail">
+      <g id="ring"><circle cx="200" cy="92" r="70" fill="none" stroke="#fff" stroke-width="4" stroke-dasharray="9 9"/></g>
+      <g id="tailspin"><path d="M200 96C192 66 208 48 226 32" fill="none" stroke="#3a2015" stroke-width="35" stroke-linecap="round"/><path d="M200 96C192 66 208 48 226 32" fill="none" stroke="#e39a4a" stroke-width="28" stroke-linecap="round"/><path d="M219 39L226 32" fill="none" stroke="#fff3da" stroke-width="28" stroke-linecap="round"/></g>
+      <circle cx="200" cy="80" r="80" fill="transparent"/>
+    </g>
+    <g id="body" stroke="#3a2015" stroke-width="4" stroke-linejoin="round">
+      <path d="M62 398c-34 8-52 48-44 98 4 26 26 38 52 36 28-2 42-18 40-44z" fill="#d1863a"/>
+      <path d="M338 398c34 8 52 48 44 98-4 26-26 38-52 36-28-2-42-18-40-44z" fill="#d1863a"/>
+      <path d="M200 88c96 0 158 74 158 178 0 112-62 190-158 190S42 378 42 266C42 162 104 88 200 88z" fill="#e39a4a"/>
+      <path d="M212 91c84 4 142 72 145 165-34 28-88 14-112-28-22-40-48-92-33-137zM45 300c36-14 76 8 82 52 4 32-8 58-24 72-34-28-54-72-58-124z" fill="#b8692b" stroke="none"/>
+      <path d="M200 88c96 0 158 74 158 178 0 112-62 190-158 190S42 378 42 266C42 162 104 88 200 88z" fill="none"/>
+    </g>
+    <g id="spots"></g>
+    <g id="head" stroke="#3a2015" stroke-width="4" stroke-linejoin="round">
+      <path d="M112 540c-10 34 10 48 38 48s40-14 36-42M288 540c10 34-10 48-38 48s-40-14-36-42" fill="#fff3da"/>
+      <path d="M200 396c62 0 98 38 98 86 0 50-42 82-98 82s-98-32-98-82c0-48 36-86 98-86z" fill="#e39a4a"/>
+      <path d="M200 398c-14 26-16 54-14 76h28c2-22 0-50-14-76z" fill="#fff3da" stroke="none"/>
+      <g id="earL"><path d="M128 418c-34-8-62 20-62 62 0 32 14 56 30 54 22-4 26-44 46-72z" fill="#8a4a1d"/></g>
+      <g id="earR"><path d="M272 418c34-8 62 20 62 62 0 32-14 56-30 54-22-4-26-44-46-72z" fill="#8a4a1d"/></g>
+      <path d="M200 476c34 0 54 18 54 42s-24 40-54 40-54-16-54-40 20-42 54-42z" fill="#fff3da"/>
+      <g id="eyesOpen" stroke-width="3"><circle cx="162" cy="458" r="13" fill="#fff"/><circle cx="238" cy="458" r="13" fill="#fff"/><circle id="pupL" cx="162" cy="455" r="6.5" fill="#201008" stroke="none"/><circle id="pupR" cx="238" cy="455" r="6.5" fill="#201008" stroke="none"/></g>
+      <g id="eyesShut" fill="none" stroke-linecap="round" style="display:none"><path d="M150 450l22 9-22 9M250 450l-22 9 22 9"/></g>
+      <path d="M182 488c0-8 36-8 36 0s-10 16-18 16-18-8-18-16z" fill="#3a2015"/>
+      <path id="mouth" d="M200 504v10M176 516c6 12 20 10 24-2 4 12 18 14 24 2" fill="none" stroke-linecap="round"/>
+      <path id="tongue" d="M190 526c0 26 20 26 20 0z" fill="#e8636f" stroke-width="3"/>
+    </g>
+    <g id="fleas"></g>
+  </svg>
+</div>
+<footer><div id="msg" role="status"></div><button class="go" id="crank" disabled>Turn the tail</button></footer>
+</div>
+
+<div class="cover" id="start"><div class="card">
+  <h2>Fleabag</h2>
+  <p>Biscuit is a very itchy dog. Be the first to get rid of all your fleas.</p>
+  <details class="mg-fold" data-first><summary>How to play</summary><div class="hows">
+    <p><b>Place a flea</b> on any free spot on Biscuit's back, then <b>turn the tail</b>: drag it round, or just tap it.</p>
+    <p>Fleas can go off at any point in the twist. If any jump off, you have to take them all, whatever colour they are. If you run out of fleas and nothing jumps, you win.</p>
+    <p><b>It's all luck.</b> Every turn twitches different spots at random, so no spot is safer than any other.</p>
+  </div></details>
+  <div class="pickers" id="pickers"></div>
+  <button class="go" id="play">Play</button>
+  <button class="alt" id="onl">Play friends online</button>
+</div></div>
+<div class="cover hidden" id="online"><div class="card" id="onCard"></div></div>
+<div class="cover hidden" id="end"><div class="card">
+  <h2 id="endT"></h2><p id="endP"></p><p class="mut" id="endS"></p><div id="endR"></div>
+  <button class="go" id="again">Play again</button><button class="pill" id="change" style="background:var(--bg)">Change players</button>
+</div></div>
+
+<script id="engine">
+// The rules, with no drawing. This is a game of pure luck: every turn of the tail twitches spots picked at random, with no
+// pattern to learn, so it makes no difference where a flea goes. A flea on a twitching spot usually jumps.
+// Usually three spots twitch, now and then two or four.
+const twitches=x=>x<.15?2:x<.85?3:4, JUMP=.92, each=n=>n===2?5:4, ROWS=[3,4,5,4,3];
+const SPOTS=ROWS.flatMap((n,r)=>Array.from({length:n},(_,i)=>({x:200+(i-(n-1)/2)*58,y:142+r*53})));
+function shuffle(a,rand){for(let i=a.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+// colours: the flea colour (0-3) of each player, in turn order
+function newGame(colours,rand=Math.random,first=0){
+  return {rand,n:colours.length,hands:colours.map(c=>Array(each(colours.length)).fill(c)),back:SPOTS.map(()=>null),
+    turn:first,placed:null,winner:null,turns:0};
+}
+// Put a flea down, or move the one just placed.
+function place(G,s){
+  if(G.winner!==null||!SPOTS[s]||G.back[s]!==null)return false;
+  if(G.placed!==null){G.back[s]=G.back[G.placed];G.back[G.placed]=null}
+  else G.back[s]=G.hands[G.turn].pop();
+  G.placed=s;return true;
+}
+function turnTail(G){
+  if(G.placed===null||G.winner!==null)return null;
+  const who=G.turn,kicked=shuffle(SPOTS.map((_,s)=>s),G.rand).slice(0,twitches(G.rand())),jumped=[],clung=[];
+  for(const s of kicked)if(G.back[s]!==null)(G.rand()<JUMP?jumped:clung).push(s);
+  const out=jumped.map(s=>({s,c:G.back[s]}));
+  for(const {s,c} of out){G.back[s]=null;G.hands[who].push(c)}
+  G.placed=null;G.turns++;
+  if(!G.hands[who].length)G.winner=who;else G.turn=(who+1)%G.n;
+  // at: how far round the tail is (0 to 1) when each spot twitches, each picked on its own
+  return {who,at:kicked.map(()=>.08+.84*G.rand()),kicked,jumped:out,clung};
+}
+// Computer players pick any free spot. There's nothing to be good at.
+function choose(G,rand=Math.random){
+  const free=SPOTS.map((_,s)=>s).filter(s=>G.back[s]===null);
+  return free[Math.floor(rand()*free.length)];
+}
+if(typeof module!=='undefined')module.exports={twitches,each,SPOTS,newGame,place,turnTail,choose};
+</script>
+<script>
+const $=id=>document.getElementById(id),calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem('fb-'+k);localStorage.setItem('fb-'+k,v)}catch(e){return null}};
+const COL=[['Red','#e4412f'],['Green','#4fae3d'],['Yellow','#ffd21f'],['Blue','#3f8be0']];
+// each colour has its own marking too, so they can be told apart without the colour
+const MARK=['','<path d="M-9 6h18M-7 10h14" stroke="#fff" stroke-width="2.2"/>','<g fill="#3a2015"><circle cx="-5" cy="6" r="1.8"/><circle cx="5" cy="6" r="1.8"/><circle cy="9" r="1.8"/></g>','<path d="M0 2l2 3.6 4 .6-3 2.8.8 4L0 11l-3.8 2 .8-4-3-2.8 4-.6z" fill="#fff"/>'];
+const fleaG=c=>`<use href="#flea-legs"/><ellipse cy="1" rx="11" ry="13" fill="${COL[c][1]}" stroke="#3a2015" stroke-width="2.4"/>${MARK[c]}<use href="#flea-face"/>`;
+const fleaSvg=c=>`<svg viewBox="-18 -18 36 36" aria-hidden="true">${fleaG(c)}</svg>`;
+const KINDS=['Person','Computer','Not playing'];
+let kinds=(store('seats')||'').split(',').map(Number);if(kinds.length!==4||kinds.some(k=>!(k>=0&&k<3))||kinds.filter(k=>k<2).length<2)kinds=[0,1,1,2];
+// O is the online session (null when playing on one screen). moving: a flea or the tail is being animated.
+let O=null,moving=false;
+// tw is the turn of the tail in progress: r its result, live if someone is twisting by hand, pops the twitches so far.
+let tw=null;
+let G=null,P=[],busy=true,gid=0,muted=store('mute')==='1',starter=0;
+
+// ---- sound
+let AC=null;
+function wake(){if(!AC)try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}if(AC&&AC.state==='suspended')AC.resume()}
+function tone(f,f2,d,type='sine',g=.15,dl=0){if(!AC||muted)return;const t=AC.currentTime+dl,o=AC.createOscillator(),v=AC.createGain();o.type=type;
+  o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f2,t+d);v.gain.setValueAtTime(g,t);v.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(v).connect(AC.destination);o.start(t);o.stop(t+d)}
+const sfx={put:()=>tone(500,260,.08,'triangle',.25),tick:()=>tone(420,300,.025,'sine',.03),
+  // a cork-like pop, a little different each time
+  pop:()=>{const f=.85+Math.random()*.4;tone(260*f,950*f,.07,'sine',.36);tone(1900*f,500*f,.018,'triangle',.18)},
+  boing:()=>tone(170,760,.32,'triangle',.12,.06),
+  yelp:()=>{tone(420,880,.09,'sawtooth',.04,.08);tone(880,380,.14,'sawtooth',.04,.17)},ok:()=>{tone(520,520,.1,'sine',.13);tone(780,780,.16,'sine',.13,.1)},
+  win:()=>[392,440,523,659,784].forEach((f,i)=>tone(f,f,.28,'triangle',.18,i*.12))}; 
+function sndUI(){$('snd').textContent=muted?'Sound off':'Sound on'}
+$('snd').onclick=()=>{muted=!muted;store('mute',muted?1:0);sndUI();wake()};sndUI();
+document.addEventListener('pointerdown',wake);
+
+// ---- drawing
+const NS='http://www.w3.org/2000/svg';
+SPOTS.forEach((p,i)=>{const g=document.createElementNS(NS,'g');g.setAttribute('class','spot');g.dataset.i=i;g.setAttribute('role','button');
+  g.innerHTML=`<circle class="hole" cx="${p.x}" cy="${p.y}" r="19"/>`;$('spots').append(g)});
+const spotEl=i=>$('spots').children[i];
+function drawSeats(){
+  // while the tail turns, fleas join the hand one by one as they land
+  const hand=i=>{const h=G.hands[i];return tw&&tw.r&&tw.r.who===i?h.slice(0,h.length-tw.r.jumped.length).concat(tw.landed):h};
+  const on=tw&&tw.r?tw.r.who:G.winner===null?G.turn:-1;
+  $('seats').innerHTML=P.map((p,i)=>`<div class="seat ${on===i?'on':''}" style="--c:${COL[p.c][1]}"><div class="nm"><span>${lob.esc(p.name)}</span><b>${hand(i).length}</b></div><div class="hand">${hand(i).map(fleaSvg).join('')}</div></div>`).join('');
+}
+const at=(x,y,sx=1,sy=sx,r=0)=>`translate(${x} ${y}) rotate(${r}) scale(${sx} ${sy})`;
+function addFlea(c,x,y){const g=document.createElementNS(NS,'g');g.innerHTML=fleaG(c);g.setAttribute('transform',at(x,y,1.25));g.style.pointerEvents='none';$('fleas').append(g);return g}
+let fleaAt=[];
+function draw(){
+  $('fleas').innerHTML='';fleaAt=G.back.map((c,s)=>c===null?null:addFlea(c,SPOTS[s].x,SPOTS[s].y-4));
+  const me=!busy&&G.winner===null&&P[G.turn].human,pick=me&&G.placed===null,crank=me&&G.placed!==null;
+  $('dog').classList.toggle('pick',me);$('dog').classList.toggle('crank',crank);$('crank').disabled=!crank;
+  G.back.forEach((c,s)=>{const e=spotEl(s),f=c===null;e.classList.toggle('free',f);e.setAttribute('tabindex',me&&f?0:-1);e.setAttribute('aria-label',`Spot ${s+1}, ${f?'free':COL[c][0].toLowerCase()+' flea'}`)});
+  drawSeats();
+  if(pick)say(solo()?'Your turn. Put a flea on Biscuit.':`${P[G.turn].name}, put a flea on Biscuit.`);
+  if(crank)say('Now turn the tail.');
+}
+const say=t=>{$('msg').textContent=t};
+const solo=()=>P.filter(p=>p.human).length===1;
+function face(f){const o=f==='ow';$('eyesOpen').style.display=o?'none':'';$('eyesShut').style.display=o?'':'none';$('tongue').style.display=f==='happy'?'':'none'}
+let angle=0;const spin=a=>{angle=a;$('tailspin').setAttribute('transform',`rotate(${a} 200 92)`)};
+// the next frame, or soon after if the tab is in the background: an online host who looks away must not freeze everyone
+const frame=f=>{let d=0;const g=()=>{if(!d){d=1;f()}};requestAnimationFrame(g);setTimeout(g,200)};
+// resolves false if the game was left while it ran
+function anim(ms,fn){const id=gid;return new Promise(res=>{const t0=performance.now();(function f(){if(id!==gid)return res(false);const k=Math.min(1,(performance.now()-t0)/ms);fn(k);k<1?frame(f):res(true)})()})}
+const wait=ms=>anim(ms,()=>{});
+// middle of a player's hand, in the drawing's own units
+function handAt(i){const r=$('seats').children[i].querySelector('.hand').getBoundingClientRect(),m=$('dog').getScreenCTM().inverse(),p=new DOMPoint(r.left+r.width/2,r.top+11).matrixTransform(m);return p}
+
+// ---- play
+function begin(){
+  const cs=[0,1,2,3].filter(i=>kinds[i]<2),people=cs.filter(c=>kinds[c]===0).length;
+  P=cs.map(c=>{const human=kinds[c]===0,me=human&&people===1;return {c,human,me,ai:!human,name:me?'You':COL[c][0]}});
+  G=newGame(cs,Math.random,starter++%cs.length);open();
+}
+function open(){
+  gid++;busy=moving=false;press=tw=null;
+  for(const id of ['start','end','online'])$(id).classList.add('hidden');
+  $('menu').textContent=O?'Leave':'Menu';face('happy');spin(0);next();
+}
+async function next(){
+  const p=P[G.turn];moving=false;p.took=false;busy=!p.human;draw();if(p.human)return;
+  say(p.ai?`${p.name} is choosing a spot…`:`${p.name}'s turn.`);
+  if(!p.ai||O&&O.role==='guest')return drain(); // someone else's browser plays this turn
+  if(!await wait(calm?500:750))return;
+  if(G.placed===null)await put(choose(G));
+  if(!await wait(350))return;
+  crankIt();
+}
+// from: the online player whose browser this came from, if it wasn't this one
+async function put(s,from){
+  const was=busy,p=P[G.turn];if(!place(G,s))return;
+  share({t:'put',s},from);
+  sfx.put();busy=moving=true;draw();const f=fleaAt[s],q=SPOTS[s];
+  if(!await anim(calm?1:170,k=>f.setAttribute('transform',at(q.x,q.y-4-(1-k)*46,1.25))))return;
+  busy=was;moving=false;if(!busy)draw();
+  if(p.took)return next();
+  drain();
+}
+// A turn of the tail. The result is settled as it starts; each twitch then goes off at its own point in the twist.
+// live: someone is twisting by hand, so the tail follows them until they let go. Otherwise it turns by itself.
+function crankIt(live){
+  if(G.placed===null||tw)return;
+  if(O&&O.role==='guest'){startTwist(null,live);lob.send({t:'crank',live:!!live})}
+  else{const r=turnTail(G);share({t:'turn',r,g:pub(G),live:!!live});startTwist(r,live)}
+  if(!live)endTwist();
+}
+function startTwist(r,live){
+  busy=moving=true;tw={r,live,far:0,tick:0,fired:new Set(),landed:[],pops:[]};
+  tw.ready=new Promise(ok=>{tw.go=ok});if(r)tw.go(); // a guest's own twist starts before the host's answer arrives
+  $('dog').classList.remove('pick','crank');$('crank').disabled=true;
+  const who=P[r?r.who:G.turn];say(who.me||who.human?'Twist…':`${who.name} turns the tail…`);
+}
+function twistTo(a){
+  spin(a);const t=tw;t.far=Math.max(t.far,Math.abs(a)/360);
+  const k=Math.floor(Math.abs(a)/60);if(k!==t.tick){t.tick=k;sfx.tick()}
+  if(t.r)t.r.kicked.forEach((s,i)=>{if(t.far>=t.r.at[i]&&!t.fired.has(s)){t.fired.add(s);t.pops.push(pop(t,s))}});
+}
+// One spot twitches. The fur bumps up, empty or not, and a flea there jumps or hangs on.
+async function pop(t,s){
+  const h=spotEl(s).firstChild,q=SPOTS[s],f=fleaAt[s],j=t.r.jumped.find(x=>x.s===s),clung=t.r.clung.includes(s);
+  sfx.pop();
+  const bump=anim(calm?600:450,k=>{h.style.cssText=k<1?'fill:#fff3da;stroke:#c93a1e;stroke-width:4':'';h.setAttribute('r',19+5*(calm?+(k<1):Math.sin(Math.PI*k)));
+    if(clung)f.setAttribute('transform',at(q.x,q.y-4-8*Math.sin(Math.PI*k),1.25,1.25,calm?0:Math.sin(k*25)*16*(1-k)))});
+  if(!j)return bump;
+  if(!t.jumps){t.jumps=1;face('ow');sfx.yelp()}else t.jumps++;
+  sfx.boing();const n=t.jumps;say(n>1?`${n} fleas jumped off!`:'A flea jumped off!');
+  const to=handAt(t.r.who);
+  const fly=anim(calm?400:800,k=>{const e=calm?+(k>=.5):k*k*(3-2*k),z=calm?0:Math.sin(Math.PI*k);
+    f.setAttribute('transform',at(q.x+(to.x-q.x)*e,q.y-4+(to.y-q.y+4)*e-z*70,1.25+z*.7-.5*k,undefined,calm?0:k*540))});
+  if(!await fly)return false;
+  f.remove();t.landed.push(j.c);drawSeats();return bump;
+}
+// Let go: the tail carries on round by itself, then the turn is settled.
+async function endTwist(){
+  const t=tw;if(!t||t.ending)return;t.ending=true;t.live=false;press=null;
+  await t.ready;if(tw!==t)return;
+  const from=angle,to=from<0?-360:360;
+  if(!await anim(Math.max(120,(calm?500:1000)*(1-Math.abs(from)/360)),k=>twistTo(from+(to-from)*k)))return;
+  spin(0);
+  if(!(await Promise.all(t.pops)).every(Boolean))return;
+  tw=null;const r=t.r,who=P[r.who],n=r.jumped.length;
+  say(n?`${n} flea${n>1?'s':''} jumped off! ${who.me?'You take':who.name+' takes'} ${n>1?'them':'it'}.`:r.clung.length?'A flea wobbled, but it hung on!':'Nobody jumped.');
+  if(!n)sfx.ok();
+  if(G.winner!==null){drawSeats();return finish()}
+  if(!await wait(n?850:450))return;
+  face('happy');next();
+}
+async function finish(){
+  draw();sfx.win();const w=P[G.winner],you=!!w.me;
+  say(you?'You win!':`${w.name} wins!`);
+  if(!await anim(calm?600:1300,k=>calm||spin(Math.sin(k*40)*25*(1-k))))return;
+  $('endT').textContent=you?'You win!':`${w.name} wins!`;
+  $('endP').textContent=`Every flea gone in ${G.turns} turns of the tail. Biscuit is still itchy.`;
+  $('endS').textContent='';
+  if(!O&&solo()){const k='wins',g='games',W=(+store(k)||0)+(you?1:0),N=(+store(g)||0)+1;store(k,W);store(g,N);
+    $('endS').textContent=`You have won ${W} of ${N} against the computer.`}
+  ended();$('end').classList.remove('hidden');if(!O)$('again').focus();
+}
+
+// ---- input
+const pt=e=>new DOMPoint(e.clientX,e.clientY).matrixTransform($('dog').getScreenCTM().inverse());
+const mine=()=>G&&!busy&&G.winner===null&&P[G.turn].human;
+let press=null;
+$('dog').addEventListener('pointerdown',e=>{
+  e.preventDefault();if(!mine()||press||e.button)return;const p=pt(e);
+  // the nearest free spot, so small fingers don't have to be exact
+  let best=-1,bd=34;SPOTS.forEach((q,i)=>{const d=Math.hypot(q.x-p.x,q.y-p.y);if(d<bd&&G.back[i]===null){bd=d;best=i}});
+  if(best>=0&&p.y>112)return void put(best);
+  if(!$('tail').contains(e.target))return;
+  if(G.placed===null)return say('Put a flea down first, then turn the tail.');
+  press={id:e.pointerId,a:Math.atan2(p.y-92,p.x-200),sum:0,sent:0};$('dog').setPointerCapture(e.pointerId);
+});
+$('dog').addEventListener('pointermove',e=>{
+  if(!press||e.pointerId!==press.id)return;const p=pt(e),a=Math.atan2(p.y-92,p.x-200);let d=a-press.a;
+  if(d>Math.PI)d-=2*Math.PI;if(d<-Math.PI)d+=2*Math.PI;press.a=a;press.sum+=d*180/Math.PI;
+  if(!tw){if(Math.abs(press.sum)<6)return;crankIt(true)}
+  twistTo(Math.max(-340,Math.min(340,press.sum)));
+  if(Math.abs(press.sum)>=340)return letGo();
+  if(performance.now()-press.sent>60){press.sent=performance.now();sendSpin()}
+});
+const sendSpin=done=>{if(!O)return;const m={t:'spin',a:angle,done:!!done};if(O.role==='host')share(m);else lob.send(m)};
+// a tap turns the tail by itself, and so does letting go early
+function letGo(){if(!press)return;press=null;if(!tw)return crankIt();sendSpin(true);endTwist()}
+$('dog').addEventListener('pointerup',e=>{if(press&&e.pointerId===press.id)letGo()});
+$('dog').addEventListener('pointercancel',e=>{if(!press||e.pointerId!==press.id)return;if(tw)letGo();else press=null});
+$('spots').addEventListener('keydown',e=>{const s=e.target.closest('.spot');if(s&&mine()&&(e.key==='Enter'||e.key===' ')){e.preventDefault();put(+s.dataset.i).then(()=>$('crank').focus())}});
+$('crank').onclick=()=>{if(mine()&&!press)crankIt()};
+
+// ---- menu
+function menuUI(){
+  $('pickers').innerHTML=kinds.map((k,i)=>`<button data-i="${i}" class="${k===2?'off':''}">${fleaSvg(i)}${COL[i][0]}<b>${KINDS[k]}</b></button>`).join('');
+  const n=kinds.filter(k=>k<2).length;$('play').disabled=n<2;$('play').textContent=n<2?'Pick at least 2 players':'Play';
+}
+$('pickers').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i;kinds[i]=(kinds[i]+1)%3;menuUI();$('pickers').children[i].focus()};
+$('play').onclick=()=>{store('seats',kinds.join());wake();begin()};
+$('again').onclick=begin;
+const menu=()=>{gid++;busy=true;press=tw=null;$('menu').textContent='Menu';$('end').classList.add('hidden');$('online').classList.add('hidden');$('start').classList.remove('hidden');menuUI()};
+$('change').onclick=menu;
+let sure=0;
+$('menu').onclick=()=>{if(!O)return menu();
+  if(Date.now()-sure<3000){sure=0;return lob.leave()}
+  sure=Date.now();$('menu').textContent='Sure?';setTimeout(()=>{if(O)$('menu').textContent='Leave'},3000)};
+
+// ---- Online: two to four people, each on their own device, with computer players in the empty seats if the host
+// wants. The host's browser is the referee and makes every random pick. A guest sends where its flea goes and
+// when it turns the tail; the host sends everyone each flea and the result of each turn, which they play in order.
+// The shared lobby (../lobby.js) handles the menu, codes, who's in, leaving and playing again.
+const pub=G=>({hands:G.hands,back:G.back,turn:G.turn,placed:G.placed,winner:G.winner,turns:G.turns});
+let fill=store('fill')==='1';
+const lob=MGLobby.create({
+  game:'fb',max:4,nameKey:'fb-name',defName:'Player',
+  show(h){gid++;press=tw=null;for(const id of ['start','end'])$(id).classList.add('hidden');$('onCard').innerHTML=h;$('online').classList.remove('hidden')},
+  text:{title:'Play friends online',host:'Host a game',join:"Or join a friend's game:",thing:'game',start:()=>`Start game`,share:'Play Fleabag with me.',
+    intro:'Up to 4 people, each on their own phone or computer. One of you hosts and gets a code; the others join with it.'},
+  cls:{h:'h2',btn:'go',ghost:'alt',field:'fld',code:'fld code',big:'bigcode',err:'err',row:'row'},
+  extra:()=>`<div><p class="mut" style="margin-bottom:6px">If you host, empty seats are</p><div class="opts" style="grid-template-columns:1fr 1fr"><button data-fill="0" aria-pressed="${!fill}">Left out</button><button data-fill="1" aria-pressed="${fill}">Computers</button></div></div>`,
+  dot:(p,i)=>COL[i][1],
+  onSession:s=>{O=s;if(s)s.q=[]},
+  onStart:()=>hostGame(),onAgain:()=>hostGame(),
+  onMessage:(m,id)=>onNet(m,id),
+  onLeave:id=>{
+    const p=P.find(x=>x.id===id);if(!p||p.ai)return ended();
+    p.ai=true;p.name+=' (computer)';
+    // if they were part way through a twist, the tail finishes by itself
+    const i=P.indexOf(p);for(const m of O.q)if(m.from===id||m.r&&m.r.who===i)m.live=false;
+    if(tw&&tw.live&&tw.r&&tw.r.who===i)endTwist();
+    if(G.winner!==null)return ended();
+    drawSeats();
+    if(O.role==='host'&&P[G.turn]===p){if(moving)p.took=true;else next()}
+  },
+  onReady:()=>ended(),
+  onEnd:()=>{gid++;busy=true;press=tw=null;$('menu').textContent='Menu'},
+  onBack:()=>menu(),
+});
+$('onCard').addEventListener('click',e=>{const b=e.target.closest('[data-fill]');if(!b)return;
+  fill=b.dataset.fill==='1';store('fill',+fill);lob.menu()});
+$('onl').onclick=()=>{wake();lob.menu()};
+// the buttons on the end card
+function ended(){
+  $('again').classList.toggle('hidden',!!O);$('change').classList.toggle('hidden',!!O);
+  $('endR').innerHTML=O?lob.readyHtml('Play again')+'<button class="alt" data-lob="leave">Leave</button>':'';
+}
+// host: tell every guest, except the one it came from. guest: tell the host about your own flea.
+function share(m,from){if(!O)return;if(O.role==='host')lob.each(id=>{if(id!==from)lob.send(m,id)});else if(P[G.turn].human&&m.t==='put')lob.send(m)}
+const seat=p=>({...p,human:p.id===O.me,me:p.id===O.me,name:p.id===O.me?'You':p.name});
+function hostGame(){
+  lob.begin();O.q=[];
+  const all=O.players.map((p,c)=>({c,id:p.id,name:p.name}));
+  if(fill)for(let c=all.length;c<4;c++)all.push({c,ai:true,name:COL[c][0]});
+  G=newGame(all.map(p=>p.c),Math.random,starter++%all.length);
+  lob.send({t:'game',P:all,g:pub(G)});P=all.map(seat);open();
+}
+function onNet(m,from){
+  if(m.t==='game'&&O.role==='guest'){O.q=[];P=m.P.map(seat);G=Object.assign(newGame(P.map(p=>p.c)),m.g);return open()}
+  if(m.t==='spin'){
+    // how far someone's tail has got: for a turn still waiting to be shown, or the one on screen
+    const w=O.q.findLast(x=>x.t==='turn'||x.t==='crank'&&x.from===from);
+    if(w)w.spin=m;else if(O.role!=='host'||tw&&tw.r&&P[tw.r.who].id===from)follow(m);
+    return;
+  }
+  if(m.t==='turn'&&tw&&!tw.r){Object.assign(G,m.g);tw.r=m.r;tw.go();return twistTo(angle)} // the answer to our own twist
+  if(m.t!=='put'&&m.t!==(O.role==='host'?'crank':'turn')||!G||!O.inGame)return;
+  O.q.push({...m,from});drain();
+}
+function follow(m){
+  if(!tw||!tw.live||press||!Number.isFinite(m.a))return;
+  if(O.role==='host')share({t:'spin',a:m.a,done:!!m.done},P[tw.r.who].id);
+  twistTo(Math.max(-340,Math.min(340,m.a)));if(m.done)endTwist();
+}
+// Moves wait until whatever is on screen has finished, then play in order.
+function drain(){
+  if(!O||moving||!O.q.length||G.winner!==null)return;
+  const m=O.q.shift();
+  if(O.role==='host'){
+    if(P[G.turn].id!==m.from||m.t==='put'&&(!Number.isInteger(m.s)||G.back[m.s]!==null)||m.t==='crank'&&G.placed===null)return drain();
+    if(m.t==='put')return put(m.s,m.from);
+    crankIt(m.live);if(m.spin)follow(m.spin);return;
+  }
+  if(m.t==='put')return put(m.s);
+  Object.assign(G,m.g);startTwist(m.r,m.live);
+  if(!m.live)return endTwist();
+  if(m.spin)follow(m.spin);
+}
+menuUI();
+// a quiet scene behind the menu
+P=[{c:0,name:'Red'},{c:1,name:'Green'}];G=newGame([0,1]);draw();
+if(lob.invited)lob.menu();
+</script>
+</body></html>
