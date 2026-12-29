@@ -107,3 +107,12 @@ test('the power guide shows where the balls really stop',()=>{
   }
   A.ok(n>10);A.ok(E.reach(G.balls,{a:0,v:20,sx:0,sy:0}).short);
 });
+test('the spin guide follows the cue ball, and side swings it the way the page says',()=>{
+  const G=set({0:[60,30],1:[90,32]},{gone:E.COLS}),at=sy=>E.reach(G.balls,{a:0,v:130,sx:0,sy}).path.at(-1)[0];
+  A.ok(at(.6)>at(0)&&at(0)>at(-.9));A.ok(at(-.9)<at(0)-40);
+  const S=E.Sim(G.balls,{a:0,v:130,sx:0,sy:.6}),g=E.reach(G.balls,{a:0,v:130,sx:0,sy:.6});let near=0;
+  while(S.step())if(S.first)near=Math.max(near,Math.min(...g.path.map(q=>Math.hypot(q[0]-S.b[0].x,q[1]-S.b[0].y))));A.ok(near<1.2);
+  // Straight up the table into the top cushion (y grows to the right): right side comes off to the right.
+  const T=set({0:[120,30]},{gone:E.COLS}),y=sx=>E.reach(T.balls,{a:0,v:130,sx,sy:0}).path.at(-1)[1];
+  A.ok(y(.8)>31&&y(-.8)<29);
+});
