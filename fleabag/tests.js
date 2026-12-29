@@ -31,6 +31,10 @@ test('every spot is equally likely to twitch, whatever twitched last time',()=>{
   for(let i=0;i<N;i++){const G=E.newGame([0,1],r);G.turns=i%30;E.place(G,0);const k=E.turnTail(G).kicked;A.equal(new Set(k).size,E.TWITCH);k.forEach(s=>{hits[s]++;if(last.includes(s))again++});last=k}
   const p=E.TWITCH/n;for(const h of hits)A.ok(Math.abs(h/N-p)<.01);A.ok(Math.abs(again/N/E.TWITCH-p)<.01);
 });
+test('each twitch goes off at its own point in the twist',()=>{
+  const all=[];play([pickRandom,pickRandom,pickRandom],3,(G,r)=>{A.equal(r.at.length,r.kicked.length);A.equal(new Set(r.at).size,r.at.length);all.push(...r.at)});
+  for(const a of all)A.ok(a>0&&a<340/360);
+});
 test('no way of choosing spots beats picking at random',()=>{
   const free=G=>E.SPOTS.map((_,s)=>s).filter(s=>G.back[s]===null);
   const count=seen=>{const c=Array(E.SPOTS.length).fill(0);seen.forEach(r=>r.kicked.forEach(s=>c[s]++));return c};
