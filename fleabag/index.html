@@ -133,7 +133,8 @@ footer{display:flex;align-items:center;gap:10px;min-height:52px}
 <script id="engine">
 // The rules, with no drawing. This is a game of pure luck: every turn of the tail twitches spots picked at random, with no
 // pattern to learn, so it makes no difference where a flea goes. A flea on a twitching spot usually jumps.
-const TWITCH=3, JUMP=.92, each=n=>n===2?5:4, ROWS=[3,4,5,4,3];
+// Usually three spots twitch, now and then two or four.
+const twitches=x=>x<.15?2:x<.85?3:4, JUMP=.92, each=n=>n===2?5:4, ROWS=[3,4,5,4,3];
 const SPOTS=ROWS.flatMap((n,r)=>Array.from({length:n},(_,i)=>({x:200+(i-(n-1)/2)*58,y:142+r*53})));
 function shuffle(a,rand){for(let i=a.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 // colours: the flea colour (0-3) of each player, in turn order
@@ -150,7 +151,7 @@ function place(G,s){
 }
 function turnTail(G){
   if(G.placed===null||G.winner!==null)return null;
-  const who=G.turn,kicked=shuffle(SPOTS.map((_,s)=>s),G.rand).slice(0,TWITCH),jumped=[],clung=[];
+  const who=G.turn,kicked=shuffle(SPOTS.map((_,s)=>s),G.rand).slice(0,twitches(G.rand())),jumped=[],clung=[];
   for(const s of kicked)if(G.back[s]!==null)(G.rand()<JUMP?jumped:clung).push(s);
   const out=jumped.map(s=>({s,c:G.back[s]}));
   for(const {s,c} of out){G.back[s]=null;G.hands[who].push(c)}
@@ -164,7 +165,7 @@ function choose(G,rand=Math.random){
   const free=SPOTS.map((_,s)=>s).filter(s=>G.back[s]===null);
   return free[Math.floor(rand()*free.length)];
 }
-if(typeof module!=='undefined')module.exports={TWITCH,each,SPOTS,newGame,place,turnTail,choose};
+if(typeof module!=='undefined')module.exports={twitches,each,SPOTS,newGame,place,turnTail,choose};
 </script>
 <script>
 const $=id=>document.getElementById(id),calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -187,8 +188,11 @@ let AC=null;
 function wake(){if(!AC)try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}if(AC&&AC.state==='suspended')AC.resume()}
 function tone(f,f2,d,type='sine',g=.15,dl=0){if(!AC||muted)return;const t=AC.currentTime+dl,o=AC.createOscillator(),v=AC.createGain();o.type=type;
   o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f2,t+d);v.gain.setValueAtTime(g,t);v.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(v).connect(AC.destination);o.start(t);o.stop(t+d)}
-const sfx={put:()=>tone(500,260,.08,'triangle',.25),tick:()=>tone(1500,900,.03,'square',.05),boing:i=>tone(170,760,.32,'triangle',.22,i*.07),
-  yelp:()=>{tone(420,880,.09,'sawtooth',.07);tone(880,380,.14,'sawtooth',.07,.09)},ok:()=>{tone(520,520,.1,'sine',.13);tone(780,780,.16,'sine',.13,.1)},
+const sfx={put:()=>tone(500,260,.08,'triangle',.25),tick:()=>tone(420,300,.025,'sine',.03),
+  // a cork-like pop, a little different each time
+  pop:()=>{const f=.85+Math.random()*.4;tone(260*f,950*f,.07,'sine',.36);tone(1900*f,500*f,.018,'triangle',.18)},
+  boing:()=>tone(170,760,.32,'triangle',.12,.06),
+  yelp:()=>{tone(420,880,.09,'sawtooth',.04,.08);tone(880,380,.14,'sawtooth',.04,.17)},ok:()=>{tone(520,520,.1,'sine',.13);tone(780,780,.16,'sine',.13,.1)},
   win:()=>[392,440,523,659,784].forEach((f,i)=>tone(f,f,.28,'triangle',.18,i*.12))}; 
 function sndUI(){$('snd').textContent=muted?'Sound off':'Sound on'}
 $('snd').onclick=()=>{muted=!muted;store('mute',muted?1:0);sndUI();wake()};sndUI();
@@ -275,17 +279,18 @@ function startTwist(r,live){
 }
 function twistTo(a){
   spin(a);const t=tw;t.far=Math.max(t.far,Math.abs(a)/360);
-  const k=Math.floor(Math.abs(a)/45);if(k!==t.tick){t.tick=k;sfx.tick()}
+  const k=Math.floor(Math.abs(a)/60);if(k!==t.tick){t.tick=k;sfx.tick()}
   if(t.r)t.r.kicked.forEach((s,i)=>{if(t.far>=t.r.at[i]&&!t.fired.has(s)){t.fired.add(s);t.pops.push(pop(t,s))}});
 }
 // One spot twitches. The fur bumps up, empty or not, and a flea there jumps or hangs on.
 async function pop(t,s){
   const h=spotEl(s).firstChild,q=SPOTS[s],f=fleaAt[s],j=t.r.jumped.find(x=>x.s===s),clung=t.r.clung.includes(s);
+  sfx.pop();
   const bump=anim(calm?600:450,k=>{h.style.cssText=k<1?'fill:#fff3da;stroke:#c93a1e;stroke-width:4':'';h.setAttribute('r',19+5*(calm?+(k<1):Math.sin(Math.PI*k)));
     if(clung)f.setAttribute('transform',at(q.x,q.y-4-8*Math.sin(Math.PI*k),1.25,1.25,calm?0:Math.sin(k*25)*16*(1-k)))});
   if(!j)return bump;
   if(!t.jumps){t.jumps=1;face('ow');sfx.yelp()}else t.jumps++;
-  sfx.boing(0);const n=t.jumps;say(n>1?`${n} fleas jumped off!`:'A flea jumped off!');
+  sfx.boing();const n=t.jumps;say(n>1?`${n} fleas jumped off!`:'A flea jumped off!');
   const to=handAt(t.r.who);
   const fly=anim(calm?400:800,k=>{const e=calm?+(k>=.5):k*k*(3-2*k),z=calm?0:Math.sin(Math.PI*k);
     f.setAttribute('transform',at(q.x+(to.x-q.x)*e,q.y-4+(to.y-q.y+4)*e-z*70,1.25+z*.7-.5*k,undefined,calm?0:k*540))});

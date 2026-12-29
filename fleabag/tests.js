@@ -27,9 +27,10 @@ test('a placed flea can be moved until the tail is turned, never onto another',(
   const G=E.newGame([0,1],rng(1));A.equal(E.turnTail(G),null);A.ok(E.place(G,3));A.ok(!E.place(G,3));A.ok(E.place(G,4));A.equal(G.back[3],null);A.equal(G.hands[0].length,4);
 });
 test('every spot is equally likely to twitch, whatever twitched last time',()=>{
-  const r=rng(7),n=E.SPOTS.length,hits=Array(n).fill(0);let again=0,N=40000,last=[];
-  for(let i=0;i<N;i++){const G=E.newGame([0,1],r);E.place(G,0);const k=E.turnTail(G).kicked;A.equal(new Set(k).size,E.TWITCH);k.forEach(s=>{hits[s]++;if(last.includes(s))again++});last=k}
-  const p=E.TWITCH/n;for(const h of hits)A.ok(Math.abs(h/N-p)<.01);A.ok(Math.abs(again/N/E.TWITCH-p)<.01);
+  const r=rng(7),n=E.SPOTS.length,hits=Array(n).fill(0);let again=0,all=0,N=40000,last=[];const sizes={2:0,3:0,4:0};
+  for(let i=0;i<N;i++){const G=E.newGame([0,1],r);E.place(G,0);const k=E.turnTail(G).kicked;A.equal(new Set(k).size,k.length);sizes[k.length]++;all+=k.length;k.forEach(s=>{hits[s]++;if(last.includes(s))again++});last=k}
+  const p=3/n;for(const [k,q] of [[2,.15],[3,.7],[4,.15]])A.ok(Math.abs(sizes[k]/N-q)<.01);
+  for(const h of hits)A.ok(Math.abs(h/N-p)<.01);A.ok(Math.abs(again/all-p)<.01);
 });
 test('each twitch goes off at its own point in the twist',()=>{
   const all=[];play([pickRandom,pickRandom,pickRandom],3,(G,r)=>{A.equal(r.at.length,r.kicked.length);A.equal(new Set(r.at).size,r.at.length);all.push(...r.at)});
