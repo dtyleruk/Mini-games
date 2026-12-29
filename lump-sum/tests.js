@@ -265,3 +265,21 @@ test('a moved lump keeps its way round if it can',()=>{
  const G=day([{v:300,w:1,h:2},null,null,null,null,null]);
  A.ok(E.move(G,0,2));A.deepStrictEqual(G.cells[2],{v:300,w:1,h:2});
 });
+
+test('each emergency payment in a day costs more: 20%, 30%, 40%, then 50%; undo gives the step back; a new day resets it',()=>{
+ const G=E.createGame(1);E.startDay(G);G.pulls=0;G.cash=1000;G.cells=[{v:500,w:2,h:1},null,null,null,null,null];
+ const owe=n=>{G.accounts=[{id:n,name:'P'+n,amt:100,due:1}];G.queue=[{type:'wd',name:'P'+n,amt:100,acct:n}]};
+ const fees=[];for(let n=1;n<=5;n++){owe(n);const c=G.cash;A.ok(E.move(G,'reserve','counter'));fees.push(c-G.cash-100)}
+ A.deepStrictEqual(fees,[20,30,40,50,50]);
+ owe(9);E.move(G,'reserve','counter');A.strictEqual(G.emergs,6);
+ E.startDay(G);A.strictEqual(G.emergs,0);
+ G.pulls=0;owe(10);G.cash=1000;G.tray=[];E.move(G,'reserve','counter');A.strictEqual(E.emergFee(100,G.emergs),30);
+});
+test('endless lumps keep growing: 4x3 from £8,000 up to 5x5 from £64,000; the four-week game stops at 3x3',()=>{
+ const D=E.createGame(1),N=E.createGame(1,{endless:true});
+ A.deepStrictEqual(E.FP(9000,D),[3,3]);A.deepStrictEqual(E.FP(9000,N),[4,3]);A.deepStrictEqual(E.FP(20000,N),[4,4]);
+ A.deepStrictEqual(E.FP(40000,N),[5,4]);A.deepStrictEqual(E.FP(70000,N),[5,5]);A.deepStrictEqual(E.FP(4500,N),[3,3]);
+ E.startDay(N);N.up.space=2;N.cols=4;N.cells=Array(12).fill(null);N.cells[0]={v:4000,w:3,h:3};N.cells[3]={v:10};N.phase='open';N.queue=[{type:'dep',name:'Z',amt:4000,due:9}];N.accounts=[];
+ A.ok(!E.canMove(N,'counter',0),'a £10 lump is in the way of the 4x3');
+ N.cells[3]=null;A.ok(E.canMove(N,'counter',0));E.move(N,'counter',0);A.strictEqual(N.cells[0].w,4);A.strictEqual(N.cells[0].h,3);
+});
