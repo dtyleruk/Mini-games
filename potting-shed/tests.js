@@ -144,3 +144,36 @@ test('a level between two others aims somewhere between them',()=>{
   const off=lv=>{const r=rng(4);let s=0;for(let i=0;i<400;i++)s+=Math.abs(E.wobble({a:0,v:100},lv,r).a);return s};
   let last=Infinity;for(let i=0;i<15;i++){const o=off(i*4/14);A.ok(o<last);last=o}
 });
+
+// ---- billiards. The player at the table is ball 0; the other cue ball is OTHER.
+const OT=E.OTHER;
+function bil(o={}){const G=E.newBilliards(50);G.hand=false;G.balls[0]={x:60,y:20,on:true};G.balls[1]={x:120,y:70,on:true};G.balls[OT]={x:90,y:80,on:true};return Object.assign(G,o)}
+function stroke(G,touch,potted=[],railOut=false){const b=E.copy(G).balls;for(const i of potted)b[i].on=false;return E.judge(G,{nom:null},{b,first:touch[0]??null,touch,potted,railOut})}
+test('billiards: cannons, pots and in-offs score, and add up',()=>{
+  for(const [touch,pot,pts] of [[[1,OT],[],2],[[1],[1],3],[[OT],[OT],2],[[1],[0],3],[[OT],[0],2],[[1,OT],[1],5],[[OT,1],[0],4],[[1,OT],[0,1,OT],10]]){
+    const a=stroke(bil(),touch,pot);A.equal(a.score[0],pts,touch+'|'+pot);A.equal(a.turn,0);A.equal(a.brk,pts);A.ok(a.balls[1].on);A.equal(a.hand,pot.includes(0));A.ok(a.balls[0].on);
+    A.equal(a.balls[OT].on,!pot.includes(OT),'the other ball stays off until its turn');
+  }
+});
+test('billiards: a turn that ends swaps the cue balls, and a potted one comes back in hand',()=>{
+  const G=bil(),a=stroke(G,[1]);A.equal(a.turn,1);A.deepEqual(a.balls[0],G.balls[OT]);A.deepEqual(a.balls[OT],G.balls[0]);A.ok(!a.hand&&!a.putIn);
+  const b=stroke(stroke(G,[OT],[OT]),[1]);A.equal(b.turn,1);A.ok(b.hand&&b.balls[0].on);
+  const c=stroke(E.newBilliards(50),[1]);A.ok(c.hand&&c.balls[0].on&&c.balls[OT].on,'the second player starts in hand');
+});
+test('billiards: fouls give 2 and the choice of a reset',()=>{
+  const a=stroke(bil(),[]);A.deepEqual(a.score,[0,2]);A.ok(a.putIn);A.equal(a.turn,1);
+  const z=E.putBack(a);A.equal(z.turn,1);A.ok(z.hand&&!z.putIn);A.deepEqual([z.balls[1].x,z.balls[OT].x],[E.SPOT[21][0],100]);
+  const h=bil({hand:true});h.balls[1]={x:20,y:20,on:true};A.ok(stroke(h,[1]).last.foul);A.ok(!stroke(h,[1],[],true).last.foul);A.ok(!stroke(h,[OT,1]).last.foul);
+  A.deepEqual(E.ballsOn(h),[OT]);const f=stroke(h,[1],[0]);A.ok(!f.balls[OT].on);A.equal(f.score[0],0);
+  const l=bil({haz:15});A.ok(stroke(l,[1],[1]).last.foul);A.equal(stroke(l,[1,OT],[1]).haz,0);
+});
+test('billiards: the red goes to the middle when potted twice running from its spot, and the target ends it',()=>{
+  let G=stroke(bil(),[1],[1]);A.equal(G.balls[1].x,E.SPOT[21][0]);G=stroke(G,[1],[1]);A.equal(G.balls[1].x,100);G=stroke(G,[1],[1]);A.equal(G.balls[1].x,E.SPOT[21][0]);
+  A.equal(stroke(bil({score:[48,3]}),[1,OT]).winner,0);A.equal(stroke(bil({score:[48,48]}),[]).winner,1);
+  const s=E.newBilliards(50,0,true),m=stroke(Object.assign(s,{hand:false}),[OT],[OT]);A.ok(stroke(m,[1]).balls[OT].on);A.equal(stroke(m,[1]).turn,0);
+});
+test('billiards: the computer finishes games, and better players win',()=>{
+  const r=rng(5);let w=0;for(let s=0;s<2;s++){let G=E.newBilliards(20,s%2);while(G.winner===null&&G.n<400){
+    if(G.putIn&&E.wantsBack(G,1,r)){G=E.putBack(G);continue}G=E.play(G,E.choose(G,G.turn?2.5:0,r)).after;A.ok(G.balls[0].on&&G.balls[1].on);A.equal(G.balls.filter((o,i)=>o.on&&![0,1,OT].includes(i)).length,0)}
+    A.ok(G.winner!==null);w+=G.winner}A.equal(w,2);
+});

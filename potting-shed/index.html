@@ -25,7 +25,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .av span{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background:var(--c);font-weight:700;font-size:20px;color:#fff}
 .nm{min-width:0;flex:1}.nm div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:16px;line-height:1.1;color:var(--muted)}
 .on .nm div{color:var(--text)}
-.nm b{font-size:28px;line-height:1;font-variant-numeric:tabular-nums}
+.nm .bl{width:13px;height:13px;vertical-align:-1px}.nm b{font-size:28px;line-height:1;font-variant-numeric:tabular-nums}
 .say{position:absolute;top:calc(100% + 4px);left:8px;background:#fff;color:#1b2235;border-radius:12px;padding:5px 12px;font-weight:600;z-index:5;white-space:nowrap}
 .r .say{left:auto;right:8px}
 #mid{flex:none;width:112px;height:56px;background:var(--panel);border-radius:12px;padding:3px 6px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15}
@@ -147,7 +147,7 @@ function cushion(x,y,vx,vy,max){
 // A shot in motion. v is velocity; u is the speed the ball's spin would roll it at (equal to v once it rolls); w is side.
 function Sim(balls,shot){
   const b=balls.map(o=>({x:o.x,y:o.y,on:o.on,vx:0,vy:0,ux:0,uy:0,w:0,m:false}));
-  const S={b,first:null,potted:[],t:0,hits:[],cush:0,done:false};
+  const S={b,first:null,touch:[],railOut:false,potted:[],t:0,hits:[],cush:0,done:false};
   const c=b[0],dx=Math.cos(shot.a),dy=Math.sin(shot.a);
   c.vx=dx*shot.v;c.vy=dy*shot.v;const roll=shot.sy<0?shot.sy*DRAW:shot.sy,grip=1-(1-GRIP)*clamp(-shot.sy/.3,0,1);c.ux=c.vx*roll;c.uy=c.vy*roll;c.w=-shot.v*shot.sx;c.m=true;   // right-hand side comes off a cushion to the right
   S.step=()=>{
@@ -189,11 +189,11 @@ function Sim(balls,shot){
         const out=-vn*CUSH,slip=vt-p.w,give=clamp(-slip*2/7,.22*vn,-.22*vn);   // the cloth grips the ball: side turns into angle
         const nt=vt+give;p.w=(p.w-give*2.5)*.7;
         p.vx=nx*out+tx*nt;p.vy=ny*out+ty*nt;p.ux=nx*out*.5+tx*nt;p.uy=ny*out*.5+ty*nt;
-        S.cush++;S.hits.push(['c',-vn,A]);
+        S.cush++;S.hits.push(['c',-vn,A]);if(A===0&&S.first===null&&p.x>BX)S.railOut=true;
       }else{
         const q=b[B],l=hyp(q.x-p.x,q.y-p.y)||1,nx=(q.x-p.x)/l,ny=(q.y-p.y)/l,k=((p.vx-q.vx)*nx+(p.vy-q.vy)*ny)*(1+BALL)/2;
         p.vx-=k*nx;p.vy-=k*ny;q.vx+=k*nx;q.vy+=k*ny;p.m=q.m=true;
-        if(S.first===null&&(A===0||B===0))S.first=A||B;
+        if(A===0||B===0){const i=A||B;if(S.first===null)S.first=i;if(!S.touch.includes(i))S.touch.push(i)}
         S.hits.push(['b',k]);
       }
     }
@@ -258,6 +258,7 @@ const redsLeft=G=>{let n=0;for(let i=1;i<16;i++)if(G.balls[i].on)n++;return n};
 const lowest=G=>COLS.find(c=>G.balls[c].on);
 // The balls that can be hit first. A free ball adds every colour.
 function ballsOn(G){
+  if(G.game==='bil'){const all=[1,OTHER].filter(i=>G.balls[i].on),out=all.filter(i=>!G.hand||G.balls[i].x>BX);return out.length?out:all}
   if(G.phase==='colour')return COLS.filter(c=>G.balls[c].on);
   const on=G.phase==='red'?G.balls.map((o,i)=>i).filter(i=>isRed(i)&&G.balls[i].on):[lowest(G)];
   return G.free?[...on,...COLS.filter(c=>G.balls[c].on&&!on.includes(c))]:on;
@@ -303,9 +304,10 @@ function foul(G,pts,why){
   G.putIn=!G.solo;
 }
 // After a foul, the other player can make whoever fouled play again from where the balls are, with no free ball.
-function putBack(G0){const G=copy(G0);G.n++;G.last={who:G.turn,back:true,foul:false,pts:0,potted:[]};G.turn=1-G.turn;G.free=G.putIn=false;return G}
+function putBack(G0){if(G0.game==='bil')return resetBil(G0);const G=copy(G0);G.n++;G.last={who:G.turn,back:true,foul:false,pts:0,potted:[]};G.turn=1-G.turn;G.free=G.putIn=false;return G}
 // The state after a shot: end is where the balls stopped, S what happened on the way.
 function judge(G0,shot,S){
+  if(G0.game==='bil')return judgeBil(G0,shot,S);
   const G=copy(G0),was=G.balls,b=G.balls=S.b.map(o=>({x:o.x,y:o.y,on:o.on})),nom=shot.nom,pots=S.potted.filter(i=>i),inOff=S.potted.includes(0);
   G.n++;G.hand=G.putIn=false;
   const me=(G.tally=G.tally||tally())[G.turn];me.shots++;
@@ -342,6 +344,86 @@ function play(G,shot){
   const b=G.balls.map(o=>Object.assign({},o));if(shot.c&&G.hand){b[0].x=shot.c[0];b[0].y=shot.c[1]}
   const S=Sim(b,shot).run();return{after:judge(G,shot,S),S};
 }
+
+// ---- English billiards: a white (player 0), a yellow (player 1) and a red. Whoever is playing has their ball in slot 0, and
+// the other cue ball waits in slot OTHER, so everything that aims, draws and shoots the cue ball works for both.
+// A cannon (hitting both balls) scores 2. Potting the red scores 3, the other cue ball 2. Going in-off the red scores 3, off
+// the other ball 2, going by the ball hit first. It all adds up, and scoring means another shot. First to the target wins.
+const OTHER=16,HAZ=15;
+const ballName=(G,i)=>i===1?'red':(i===0)===(G.turn===0)?'white':'yellow';
+function newBilliards(target,turn=0,solo=false){
+  const balls=Array.from({length:22},()=>({x:0,y:0,on:false}));
+  balls[1]={x:SPOT[21][0],y:SPOT[21][1],on:true};balls[0]={x:BX-5,y:61,on:true};
+  if(solo)balls[OTHER]={x:SPOT[19][0],y:SPOT[19][1],on:true};
+  return{game:'bil',target,balls,score:[0,0],turn,phase:'bil',free:false,hand:true,brk:0,balled:[],hi:[0,0],solo,decider:false,winner:null,last:null,n:0,
+    haz:0,redRun:0,tally:[0,1].map(()=>({shots:0,good:0,cannons:0,pots:0,inoffs:0,fouls:0,given:0}))};
+}
+// Put a ball on the first of these spots that is free.
+function spotAt(b,i,order){
+  b[i].on=false;
+  for(const s of order)if(clear(b,SPOT[s][0],SPOT[s][1],i)){b[i]={x:SPOT[s][0],y:SPOT[s][1],on:true};return}
+}
+function changeEnds(G){   // the other player comes to the table with their own ball, in hand if it is not on the table
+  const b=G.balls;G.brk=G.haz=G.redRun=0;G.balled=[];G.hand=false;
+  if(G.solo){if(!b[OTHER].on)spotAt(b,OTHER,[19,20,21])}
+  else{G.turn=1-G.turn;[b[0],b[OTHER]]=[b[OTHER],b[0]]}
+  if(!b[0].on){placeCue(G);G.hand=true}
+}
+function judgeBil(G0,shot,S){
+  const G=copy(G0),was=G0.balls,b=G.balls=S.b.map(o=>({x:o.x,y:o.y,on:o.on})),who=G.turn,me=G.tally[who],inOff=S.potted.includes(0),red=S.potted.includes(1),white=S.potted.includes(OTHER);
+  G.n++;G.putIn=false;me.shots++;
+  const cannon=S.touch.length>1,hazard=inOff||red||white;let why='';
+  if(S.first===null)why='missed everything';
+  else if(G0.hand&&was[S.first].x<=BX&&!S.railOut)why='from the D, you can’t play straight at a ball behind the line';
+  else if(hazard&&!cannon&&G.haz>=HAZ)why=HAZ+' pots and in-offs in a row is the limit without a cannon';
+  let pts=0;const how=[];
+  if(!why){
+    const add=(n,t)=>{pts+=n;how.push(t)};
+    if(cannon){add(2,'Cannon');me.cannons++}
+    if(red){add(3,'Potted the red');me.pots++}
+    if(white){add(2,'Potted the '+ballName(G0,OTHER));me.pots++}
+    if(inOff){add(S.first===1?3:2,'In-off the '+ballName(G0,S.first));me.inoffs++}
+  }
+  // The red comes straight back: to the top spot, or the middle one when it has been potted from there twice running.
+  const alone=red&&!why&&!cannon&&!white&&!inOff;G.redRun=alone?G.redRun+1:0;
+  if(red){const mid=G.redRun>1;if(mid)G.redRun=0;spotAt(b,1,mid?[19,20,21]:[21,20,19])}
+  G.last={who,foul:!!why,pts:why?2:pts,why,how,potted:S.potted.filter(i=>i)};
+  if(why){
+    me.fouls++;me.given+=2;if(!G.solo)G.score[1-who]+=2;if(inOff)b[0].on=false;changeEnds(G);G.putIn=!G.solo;
+  }else if(pts){
+    me.good++;G.score[who]+=pts;G.brk+=pts;G.hi[who]=Math.max(G.hi[who],G.brk);G.haz=cannon?0:G.haz+1;
+    G.hand=inOff;if(inOff){b[0].on=false;placeCue(G)}
+  }else changeEnds(G);
+  const win=G.score.findIndex(s=>s>=G.target);if(win>=0){G.winner=win;G.putIn=false}
+  return G;
+}
+// After a foul you can have the balls reset: the red on its spot, the other ball in the middle, and yours in hand.
+function resetBil(G0){
+  const G=copy(G0),b=G.balls;G.n++;G.putIn=false;G.last={who:G.turn,back:true,foul:false,pts:0,how:[],potted:[]};
+  b[0].on=b[1].on=b[OTHER].on=false;spotAt(b,1,[21]);spotAt(b,OTHER,[19]);placeCue(G);G.hand=true;return G;
+}
+// One shot at random that at least hits a ball it may, for the computer to try out.
+function tryBil(G,spin,rnd){
+  const b=G.balls,c=[b[0].x,b[0].y],on=ballsOn(G);
+  if(G.hand)for(let i=0;i<20;i++){const a=rnd()*Math.PI-Math.PI/2,d=Math.sqrt(rnd())*DR,x=BX-Math.cos(a)*d,y=50+Math.sin(a)*d;if(canPlace(G,x,y)){c[0]=x;c[1]=y;break}}
+  const t=on[Math.floor(rnd()*on.length)],o=b[t],d=hyp(o.x-c[0],o.y-c[1]),a=Math.atan2(o.y-c[1],o.x-c[0])+Math.asin(Math.min(1,2*R/d))*(rnd()*1.94-.97);
+  return{a,v:55+Math.pow(rnd(),1.3)*210,sx:0,sy:spin&&rnd()<.6?spin*(rnd()*2-1):0,nom:null,c};
+}
+function* planBil(G,lv,rnd){
+  const L=levelOf(lv),N=Math.round(12+lv*48);let list=[],safe=null,n=0;
+  for(let i=0;i<N;i++){
+    const shot=tryBil(G,L.spin,rnd),l=play(G,shot).after.last;if(++n%4===0)yield;
+    if(l.foul)continue;safe=safe||shot;if(l.pts)list.push({shot,sum:0,k:0});
+  }
+  // Which of them still score when the aim is as shaky as this player's? Keep testing the better half.
+  for(let keep=list.length,times=2;list.length;times++){
+    for(const o of list)for(let i=0;i<times;i++){const l=play(G,wobble(o.shot,lv,rnd)).after.last;o.sum+=l.foul?-2:l.pts?l.pts+2:0;o.k++;if(++n%4===0)yield}
+    list.sort((a,b)=>b.sum/b.k-a.sum/a.k);if(keep<=3)break;keep=Math.ceil(keep/3);list=list.slice(0,keep);
+  }
+  return list.length?list[0].shot:safe||tryBil(G,0,rnd);
+}
+const chances=(G,rnd)=>{let k=0;for(let i=0;i<50;i++){const l=play(G,tryBil(G,0,rnd)).after.last;if(!l.foul&&l.pts)k++}return k};
+const wantsReset=(G,rnd)=>chances(G,rnd)<.7*chances(resetBil(G),rnd);
 
 // ---- The computer. sigma is how far off its aim it can be, in radians; look is how much it cares about the next shot.
 const LEVELS=[
@@ -383,6 +465,7 @@ const best=(G,sigma)=>{let m=0;const c=G.balls[0];
 const gauss=r=>Math.sqrt(-2*Math.log(1-r()))*Math.cos(2*Math.PI*r());
 // A generator, so the page can spread the work over a few frames. It returns the shot, before any wobble is added.
 function* plan(G,lv,rnd){
+  if(G.game==='bil')return yield* planBil(G,lv,rnd);
   const L=levelOf(lv),on=ballsOn(G),me=G.turn,b0=G.balls;let n=0;
   const spotsC=G.hand?[[BX-4,50+DR/2],[BX-4,50-DR/2],[BX-1,55],[BX-1,45],[BX-3,50+DR-4],[BX-3,50-DR+4],[BX-9,50]].filter(p=>canPlace(G,...p)):[[b0[0].x,b0[0].y]];
   if(!spotsC.length)spotsC.push([b0[0].x,b0[0].y]);
@@ -426,11 +509,11 @@ function* plan(G,lv,rnd){
   return safe||top||mk(spotsC[0],rnd()*6.28,120,on[0]);
 }
 // Would the computer rather you played again? Only good players think of it, and only when there is nothing on for them.
-const wantsBack=(G,lv)=>lv>=1.7&&!G.free&&!G.hand&&best(G,levelOf(lv).sigma)<.2&&best(G,.01)<.3;
+const wantsBack=(G,lv,rnd=Math.random)=>G.game==='bil'?wantsReset(G,rnd):lv>=1.7&&!G.free&&!G.hand&&best(G,levelOf(lv).sigma)<.2&&best(G,.01)<.3;
 function wobble(shot,lv,rnd){const L=levelOf(lv);return Object.assign({},shot,{a:shot.a+gauss(rnd)*L.sigma,v:clamp(shot.v*(1+gauss(rnd)*L.pow),15,330)})}
 function choose(G,lv,rnd){const g=plan(G,lv,rnd);let r;do r=g.next();while(!r.done);return wobble(r.value,lv,rnd)}
 
-return {W,H,R,DT,BX,DR,CJ,CA,MJ,MB,SPOT,COLS,POCKETS,JAWS,LEVELS,val,isRed,name,Sim,trace,reach,newFrame,redsLeft,lowest,ballsOn,needsNom,left,canPlace,inD,snookered,judge,play,putBack,wantsBack,plan,wobble,choose,clamp,copy,respot};
+return {W,H,R,DT,BX,DR,CJ,CA,MJ,MB,SPOT,COLS,POCKETS,JAWS,LEVELS,val,isRed,name,Sim,trace,reach,newFrame,newBilliards,OTHER,redsLeft,lowest,ballsOn,needsNom,left,canPlace,inD,snookered,judge,play,putBack,wantsBack,plan,wobble,choose,clamp,copy,respot};
 })();
 if(typeof module!=='undefined')module.exports=Engine;
 </script>
@@ -457,19 +540,24 @@ const CUES=[
 // The opponents: three in each hall, each a little better than the last. Anyone can be played at any time, and beating them
 // wins their trophy. Beating anyone in a hall also wins its cue, and any cue before it.
 // Beating someone reveals their code. Typing it in on another device gives you their trophy there.
-const CODES=['BISCUIT','WHIPPET','CONKER','PASTY','BINGO','FLATCAP','COBRA','TURBO','CHIMNEY','TIARA','VELVET','PANTHER','CYCLONE','ANVIL','MAXIMUM'];
+const CODES=['BISCUIT','WHIPPET','CONKER','PASTY','BINGO','FLATCAP','COBRA','TURBO','CHIMNEY','TIARA','VELVET','PANTHER','CYCLONE','ANVIL','MAXIMUM',
+  'TEACUP','SLIPPERS','MARBLES','GRAVY','KNITTING','ALLOTMENT','MONGOOSE','NITRO','SOOT','CORGI','SATIN','JAGUAR','TORNADO','RIVET','CENTURY'];   // billiards
 const RUNGS=HALLS.flatMap((h,i)=>h.who.map(name=>({name,hall:i}))),TOP=RUNGS.length,lvOf=i=>i*4/(TOP-1);
 const SAYS=['Good shot!','Unlucky','Well played','Oops','Nice break','Good luck'];
-// beaten holds the places in RUNGS of everyone beaten. Early versions had a ladder, and saved only how far up it you were.
-const beaten=new Set(load('beaten',Array.from({length:clamp(load('rung',0)|0,0,TOP)},(_,i)=>i)).filter(i=>RUNGS[i]));
-let cue=load('cue',0),reds=load('reds',6),muted=load('mute',0),stats=load('stats',{won:0,played:0,best:0});
-const cuesWon=()=>Math.min(CUES.length,2+Math.max(-1,...[...beaten].map(i=>RUNGS[i].hall)));
+// beaten holds the places in RUNGS of everyone beaten, plus TOP for those beaten at billiards. Early versions had a ladder, and saved only how far up it you were.
+const beaten=new Set(load('beaten',Array.from({length:clamp(load('rung',0)|0,0,TOP)},(_,i)=>i)).filter(i=>i>=0&&i<2*TOP));
+const GAMES={snk:'Snooker',bil:'Billiards'};
+let game=load('game','snk'),target=load('target',50);if(!GAMES[game])game='snk';   // what the menu is set to; a frame in play has its own G.game
+const isBil=g=>g.game==='bil',cups=bil=>[...beaten].filter(i=>i>=TOP===bil).length,who=i=>RUNGS[i%TOP].name+(i<TOP?'':' (billiards)');
+let cue=load('cue',0),reds=load('reds',6),muted=load('mute',0),stats={snk:load('stats',{won:0,played:0,best:0}),bil:load('stats-bil',{won:0,played:0,best:0})};
+const cuesWon=()=>Math.min(CUES.length,2+Math.max(-1,...[...beaten].map(i=>RUNGS[i%TOP].hall)));
 if(!(cue<cuesWon()))cue=cuesWon()-1;
 // Win some trophies. Says what else came with them.
 function award(list){
   const had=cuesWon();list.forEach(i=>beaten.add(i));store('beaten',[...beaten]);let h='';
   if(cuesWon()>had){cue=cuesWon()-1;store('cue',cue);h+=`<p>You have won a new cue: <b>${CUES[cue].name}</b>.</p>`}
-  if(beaten.size===TOP)h+='<p><b>That is every trophy in the game!</b></p>';
+  if(beaten.size===2*TOP)h+='<p><b>That is every trophy in the game!</b></p>';
+  else for(const b of [false,true])if(cups(b)===TOP&&list.some(i=>i>=TOP===b))h+=`<p><b>That is every ${b?'billiards':'snooker'} trophy!</b></p>`;
   return h;
 }
 const CUP='<svg class="cup" viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d="M5 2h10v2h3v2.5A4 4 0 0 1 14.3 10.5 5 5 0 0 1 11 12.900V15h3v3H6v-3h3v-2.100A5 5 0 0 1 5.7 10.5 4 4 0 0 1 2 6.500V4h3zm0 3.600H3.700v.9A2.3 2.3 0 0 0 5.1 8.600zm10 0v3a2.3 2.3 0 0 0 1.3-2.100v-.9z"/></svg>';
@@ -481,16 +569,17 @@ const mine=()=>st==='aim',human=i=>M.kind==='two'||(M.kind==='online'?i===M.me:i
 const myCue=()=>CUES[M?M.cues[G.turn]:cue];
 const later=(fn,ms)=>{const g=gid;setTimeout(()=>{if(g===gid)fn()},ms)};
 const speed=p=>14+(myCue().v-14)*Math.pow(p,1.6);
-// Frames save themselves, one for each way of playing on this device: the computer (hall), two players and practice. A shot is
+// Frames save themselves, one for each way of playing each game on this device: the computer (hall), two players and practice. A shot is
 // saved as it is played, with its result, so leaving while the balls roll never gives it back.
 const KINDS=['hall','two','solo'];
-function keep(g){if(M&&KINDS.includes(M.kind))store('save-'+M.kind,{rung:M.rung,g})}
-const drop=k=>{try{localStorage.removeItem('ps-save-'+k)}catch(e){}};
-function saved(k){const s=load('save-'+k,null),g=s&&s.g;return g&&Array.isArray(g.balls)&&g.balls.length===22&&g.n>0&&(k!=='hall'||RUNGS[s.rung])?s:null}
+function keep(g){if(M&&KINDS.includes(M.kind))store(slot(M.kind,isBil(g)),{rung:M.rung,g})}
+const slot=(k,bil)=>'save-'+k+(bil?'-bil':''),drop=(k,bil)=>{try{localStorage.removeItem('ps-'+slot(k,bil))}catch(e){}};
+const newG=(turn,solo)=>game==='bil'?E.newBilliards(target,turn,solo):E.newFrame(reds,turn,solo);
+function saved(k){const s=load(slot(k,game==='bil'),null),g=s&&s.g;return g&&Array.isArray(g.balls)&&g.balls.length===22&&g.n>0&&(k!=='hall'||RUNGS[s.rung])?s:null}
 const PLAY={
-  hall:(i,g)=>{const {name,hall}=RUNGS[i];again=()=>PLAY.hall(i);start({kind:'hall',rung:i,hall,lv:lvOf(i),names:['You',name],cues:[cue,hall]},g||E.newFrame(reds,starter++%2))},
-  two:(i,g)=>{again=()=>PLAY.two();start({kind:'two',names:['Player 1','Player 2'],cues:[cue,cue]},g||E.newFrame(reds,starter++%2))},
-  solo:(i,g)=>{again=()=>PLAY.solo();start({kind:'solo',names:['You',''],cues:[cue,cue]},g||E.newFrame(reds,0,true))},
+  hall:(i,g)=>{const {name,hall}=RUNGS[i];again=()=>PLAY.hall(i);start({kind:'hall',rung:i,hall,lv:lvOf(i),names:['You',name],cues:[cue,hall]},g||newG(starter++%2))},
+  two:(i,g)=>{again=()=>PLAY.two();start({kind:'two',names:['Player 1','Player 2'],cues:[cue,cue]},g||newG(starter++%2))},
+  solo:(i,g)=>{again=()=>PLAY.solo();start({kind:'solo',names:['You',''],cues:[cue,cue]},g||newG(0,true))},
 };
 const about=(k,s)=>k==='hall'?`${RUNGS[s.rung].name}, ${s.g.score[0]}–${s.g.score[1]}`:k==='two'?`Two players, ${s.g.score[0]}–${s.g.score[1]}`:`Practice, ${s.g.score[0]} points`;
 // Start a new frame from the menu, checking first if that would lose a saved one.
@@ -518,7 +607,7 @@ function begin(){
 function sendBack(){
   if(!G||!G.putIn||G.winner!==null)return;
   const by=name(G.turn),who=name(1-G.turn);drag=null;G=E.putBack(G);keep(G);st='pause';view.pow=0;
-  toast(by==='You'?`You put ${who} back in`:`${by} puts ${who==='You'?'you':who} back in`);hud();later(()=>begin(),1100);
+  toast(isBil(G)?`${by} reset${by==='You'||M.kind==='two'?'':'s'} the balls`:by==='You'?`You put ${who} back in`:`${by} puts ${who==='You'?'you':who} back in`);hud();later(()=>begin(),1100);
 }
 $('back').onclick=()=>{if(!mine()||open||!G.putIn)return;if(M.kind==='online')lob.send({t:'back'});sendBack()};
 function aimNearest(){
@@ -546,7 +635,8 @@ function strike(shot,after,p){
 }
 function settle(){
   const was=G,balls=sim.b;G=pending.after;sim=null;const L=G.last;
-  G.balls.forEach((o,i)=>{if(o.on&&!balls[i].on)fresh[i]=0});
+  const swap=isBil(G)&&G.turn!==was.turn;   // the two cue balls have changed places
+  G.balls.forEach((o,i)=>{if(o.on&&!balls[swap&&(i===0||i===E.OTHER)?E.OTHER-i:i].on)fresh[i]=0});if(swap)orient=null;
   if(!balls[0].on)orient=null;
   pending=null;st='pause';lock=null;view.pow=0;tell(L,was);hud();
   const opp=1-L.who;
@@ -556,6 +646,7 @@ function settle(){
 function tell(L,was){
   const next=name(G.turn),your=next==='You'?'Your':next+'’s';
   if(L.tie)return toast('Scores level','The black goes back on its spot. Next score wins');
+  if(isBil(G)&&!L.foul&&L.pts)return toast(L.how.join(' + ')+': '+L.pts);
   if(L.foul){sfx.foul();const to=M.kind==='solo'?'':L.pts+' to '+(name(1-L.who)==='You'?'you':name(1-L.who));
     return toast('Foul: '+L.why,[to,G.free?'Free ball: any ball counts':G.hand&&G.winner===null?(next==='You'||M.kind==='two'?'Place the cue ball in the D':''):''].filter(Boolean).join('. '),1)}
   if(L.pts&&[20,30,40,50,75,100,147].some(n=>G.brk>=n&&G.brk-L.pts<n)){sfx.clap(1);return toast('Break of '+G.brk+(G.brk>=50?'!':''))}
@@ -563,29 +654,30 @@ function tell(L,was){
 }
 function concede(i){if(!G||G.winner!==null)return;sim=pending=null;G.winner=1-i;G.quit=i;over()}
 function over(){
-  st='over';gid++;hud();drop(M.kind);const w=G.winner,me=M.kind==='online'?M.me:0,won=M.kind==='solo'||M.kind==='two'||w===me;
+  st='over';gid++;hud();drop(M.kind,isBil(G));const w=G.winner,me=M.kind==='online'?M.me:0,won=M.kind==='solo'||M.kind==='two'||w===me;
   const best=M.kind==='two'?Math.max(...G.hi):G.hi[me];
-  if(M.kind!=='two')stats.best=Math.max(stats.best,best);
-  if(M.kind==='hall'||M.kind==='online'){stats.played++;if(won)stats.won++}
-  store('stats',stats);
+  const s=stats[G.game||'snk'];if(M.kind!=='two')s.best=Math.max(s.best,best);
+  if(M.kind==='hall'||M.kind==='online'){s.played++;if(won)s.won++}
+  store(isBil(G)?'stats-bil':'stats',s);
   M.news='';
   if(M.kind==='hall'&&won){
-    const i=M.rung;if(!beaten.has(i))M.news=`<p class="won">${CUP} You have won ${name(1)}’s trophy${i===TOP-1?', and you are <b>champion of the world</b>':''}!</p>`+award([i]);
+    const i=M.rung+(isBil(G)?TOP:0);if(!beaten.has(i))M.news=`<p class="won">${CUP} You have won ${name(1)}’s trophy${M.rung===TOP-1?', and you are <b>champion of the world</b>':''}!</p>`+award([i]);
     M.news+=`<p>${name(1)}’s code: <b class="word">${CODES[i]}</b></p>`;
   }
   later(result,900);
 }
 function result(){
   // after a win, offer the next person up who has not been beaten
-  const nx=M.kind==='hall'?RUNGS.findIndex((_,i)=>i>M.rung&&!beaten.has(i)):-1;
+  const nx=M.kind==='hall'?RUNGS.findIndex((_,i)=>i>M.rung&&!beaten.has(i+(isBil(G)?TOP:0))):-1;
   const w=G.winner,you=name(w)==='You';
   // one line for each figure, the better one in gold. low: fewer is better.
   const L=side(0),Z=side(1),solo=M.kind==='solo',Y=G.tally,rate=i=>Y[i].shots?Math.round(100*Y[i].good/Y[i].shots):0;
   const row=(l,f,unit='',low)=>{const a=f(L),b=f(Z),up=low?a<b:a>b;
     return solo?`<tr><td>${l}</td><td>${a}${unit}</td></tr>`:`<tr><td class="${a!==b&&up?'top':''}">${a}${unit}</td><th scope="row">${l}</th><td class="${a!==b&&!up?'top':''}">${b}${unit}</td></tr>`};
-  const rows=row('Points',i=>G.score[i])+row('Highest break',i=>G.hi[i])+(Y?row('Balls potted',i=>Y[i].balls)+row('Shots that potted',rate,'%')+
+  const rows=row('Points',i=>G.score[i])+row('Highest break',i=>G.hi[i])+(isBil(G)?row('Cannons',i=>Y[i].cannons)+row('Pots',i=>Y[i].pots)+row('In-offs',i=>Y[i].inoffs)+row('Shots that scored',rate,'%')+(solo?row('Shots played',i=>Y[i].shots):'')+row('Fouls',i=>Y[i].fouls,'',1):
+    Y?row('Balls potted',i=>Y[i].balls)+row('Shots that potted',rate,'%')+
     (solo?row('Shots played',i=>Y[i].shots):row('Snookers laid',i=>Y[i].snooks))+row('Fouls',i=>Y[i].fouls,'',1)+(solo?'':row('Points given away',i=>Y[i].given,'',1)):'');
-  card(`<div class="hd"><h2>${M.kind==='solo'?'Table cleared':you?'You win!':esc(name(w))+' wins'}</h2></div>
+  card(`<div class="hd"><h2>${M.kind==='solo'?(isBil(G)?'Target reached':'Table cleared'):you?'You win!':esc(name(w))+' wins'}</h2></div>
   ${G.quit!=null?`<p>${esc(name(G.quit))} conceded.</p>`:''}${M.news}
   <table class="${solo?'':'vs'}">${solo?'':`<tr><td>${esc(name(L))}</td><th></th><td>${esc(name(Z))}</td></tr>`}${rows}</table>
   ${M.kind==='online'?(O?lob.readyHtml('Play again')+'<button class="alt" data-lob="leave">Leave</button>':'<button class="alt" data-do="menu">Menu</button>'):
@@ -596,30 +688,40 @@ function result(){
 const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 function card(h){$('card').innerHTML=h;$('cover').hidden=false;$('card').scrollTop=0;open=true;drag=null;if(mine()){view.pow=0;power()}}
 function hide(){$('cover').hidden=true;open=false}
-const HOW=`<ul class="how"><li><b>Aim:</b> drag round the cue ball, or tap where you want it to go. The strip on the right makes tiny changes.</li>
-<li><b>Shoot:</b> pull the cue down on the left, then let go. Slide it back up to cancel. The lines reach further the harder you pull, but how far the balls will run is for you to judge.</li>
-<li>With spin on, a <b>blue line</b> shows roughly where the cue ball goes after it hits.</li>
-<li><b>Spin:</b> tap the white ball at the top right. Top makes the cue ball run on, bottom brings it back, and the sides change how it leaves a cushion.</li>
-<li>Pot a <b>red</b> (1), then any <b>colour</b>, then a red, and so on. Colours come back until the reds are gone. Then clear them in order: yellow 2, green 3, brown 4, blue 5, pink 6, black 7.</li>
+const RULES=`<li>Pot a <b>red</b> (1), then any <b>colour</b>, then a red, and so on. Colours come back until the reds are gone. Then clear them in order: yellow 2, green 3, brown 4, blue 5, pink 6, black 7.</li>
 <li>The colour you aim at is the one you are going for. To choose a different one, for a shot off a cushion, tap the panel at the top.</li>
 <li><b>Fouls</b> give the other player 4 to 7 points: missing, hitting the wrong ball first, or potting the cue ball or the wrong ball.</li>
 <li>If a foul leaves you snookered you get a <b>free ball</b>: any ball counts as the one you need.</li>
-<li>After a foul you can <b>put your opponent back in</b>, so they play again from where the balls are. Or just take your shot. From the Riverside Snooker Hall on, opponents will do it to you too.</li>
+<li>After a foul you can <b>put your opponent back in</b>, so they play again from where the balls are. Or just take your shot. From the Riverside Snooker Hall on, opponents will do it to you too.</li>`,RULES_BIL=`<li>There are three balls: a <b>white</b> and a <b>yellow</b>, one for each player, and a <b>red</b>. You always play your own ball. The first to the target wins.</li>
+<li><b>Cannon, 2 points:</b> your ball hits both of the others.</li>
+<li><b>Pot:</b> 3 for the red, 2 for the other player’s ball.</li>
+<li><b>In-off:</b> your own ball goes in a pocket after hitting another one. 3 off the red, 2 off the other ball, and you play next from the D.</li>
+<li>One shot can score in several ways, and it all adds up. Keep scoring and you keep playing.</li>
+<li>A potted red comes back. The other player’s ball stays off until their turn.</li>
+<li>From the D you can’t play straight at a ball behind the line. Bounce off a cushion further up first.</li>
+<li>A <b>foul</b>, such as missing everything, gives the other player 2 points. They can play from where the balls are, or <b>reset the balls</b>.</li>
+<li>After 15 pots and in-offs in a row, you need a cannon.</li>`;
+const HOW=bil=>`<ul class="how"><li><b>Aim:</b> drag round the cue ball, or tap where you want it to go. The strip on the right makes tiny changes.</li>
+<li><b>Shoot:</b> pull the cue down on the left, then let go. Slide it back up to cancel. The lines reach further the harder you pull, but how far the balls will run is for you to judge.</li>
+<li>With spin on, a <b>blue line</b> shows roughly where the cue ball goes after it hits.</li>
+<li><b>Spin:</b> tap the white ball at the top right. Top makes the cue ball run on, bottom brings it back, and the sides change how it leaves a cushion.</li>
+${bil?RULES_BIL:RULES}
 <li><b>Keyboard:</b> left and right to aim (with Shift for tiny changes), up and down for power, Space to shoot.</li></ul>`;
-const redsSeg=()=>`<div class="seg" role="group" aria-label="Number of reds">${[6,10,15].map(n=>`<button data-reds="${n}" aria-pressed="${n===reds}">${n} reds</button>`).join('')}</div>`;
+const seg=(label,key,list,on)=>`<div class="seg" role="group" aria-label="${label}">${list.map(([v,l])=>`<button data-${key}="${v}" aria-pressed="${v===on}">${l}</button>`).join('')}</div>`;
+const optSeg=()=>seg('Game','game',Object.entries(GAMES),game)+(game==='bil'?seg('Points to win','target',[30,50,100].map(n=>[n,'First to '+n]),target):seg('Number of reds','reds',[6,10,15].map(n=>[n,n+' reds']),reds));
 let again=null;
 function menu(){
   gid++;st='menu';M=null;G=null;sim=pending=ai=null;drops=[];
-  demo();theme();hud();again=menu;
-  card(`<div class="hd"><h2>Potting Shed</h2><span class="won">${CUP} ${beaten.size} of ${TOP}</span></div>
+  demo();theme();hud();again=menu;const s=stats[game];
+  card(`<div class="hd"><h2>Potting Shed</h2><span class="won">${CUP} ${cups(game==='bil')} of ${TOP}</span></div>
   ${KINDS.map(k=>[k,saved(k)]).filter(q=>q[1]).map(([k,s])=>`<button class="go keep" data-resume="${k}">Carry on<small>${about(k,s)}</small></button>`).join('')}
-  ${redsSeg()}
+  ${optSeg()}
   <p>Play anyone you like. Beat them to win their trophy.</p>
   <div class="list">${HALLS.map((h,i)=>`<div class="rung" style="--b:${h.baize}"><div>${h.name}<small>${h.note}</small></div><div class="who">${h.who.map((w,k)=>{const n=i*3+k;
-    const b=beaten.has(n);return `<button data-rung="${n}" class="${b?'done':''}" aria-label="${w}${b?', beaten':''}">${b?CUP:''}<span>${w}</span></button>`}).join('')}</div></div>`).join('')}</div>
+    const b=beaten.has(n+(game==='bil'?TOP:0));return `<button data-rung="${n}" class="${b?'done':''}" aria-label="${w}${b?', beaten':''}">${b?CUP:''}<span>${w}</span></button>`}).join('')}</div></div>`).join('')}</div>
   <div class="two"><button class="alt wide" data-do="online">Play a friend online</button><button class="alt" data-do="two">Two players, one screen</button><button class="alt" data-do="solo">Practise alone</button><button class="alt" data-do="cues">Cues</button><button class="alt" data-do="code">Codes</button></div>
-  <details class="mg-fold" data-first><summary>How to play</summary>${HOW}</details>
-  ${stats.played||stats.best?`<p>Frames won: <b>${stats.won}</b> of ${stats.played}. Highest break: <b>${stats.best}</b></p>`:''}`);
+  <details class="mg-fold" data-first><summary>How to play</summary>${HOW(game==='bil')}</details>
+  ${s.played||s.best?`<p>${GAMES[game]} frames won: <b>${s.won}</b> of ${s.played}. Highest break: <b>${s.best}</b></p>`:''}`);
 }
 function cues(){
   const bar=(l,v)=>`<span>${l}</span><s style="--v:${Math.round(v*100)}%"></s>`;
@@ -629,7 +731,7 @@ function cues(){
 function codeCard(err='',typed=''){
   const own=[...beaten].sort((a,b)=>a-b).map(i=>CODES[i]);
   card(`<h2>Codes</h2><p>Everyone you beat gives you a code. Enter it on another device to have their trophy there too. You can type several, with spaces between.</p>
-  <input class="fld code" id="psCode" maxlength="200" placeholder="CODE" aria-label="Codes" value="${esc(typed)}" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false">
+  <input class="fld code" id="psCode" maxlength="400" placeholder="CODE" aria-label="Codes" value="${esc(typed)}" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false">
   <p class="err" role="alert">${err}</p><div class="two"><button class="go" data-do="useCode">Enter</button><button class="alt" data-do="menu">Back</button></div>
   ${own.length?`<p>Your codes:<br><span class="word">${own.join(' ')}</span></p>`:''}`);$('psCode').focus();
 }
@@ -638,9 +740,9 @@ function useCode(){
   if(!words.length)return codeCard('Type a code first.');
   if(bad.length)return codeCard(`${bad.map(esc).join(', ')} ${bad.length>1?'aren’t codes':'isn’t one of the codes'}. Check the spelling and try again.`,typed);
   const got=[...new Set(words.map(w=>CODES.indexOf(w)))].filter(i=>!beaten.has(i)).sort((a,b)=>a-b);
-  if(!got.length)return codeCard(words.length>1?'You already have all of those trophies here.':`You already have ${RUNGS[CODES.indexOf(words[0])].name}’s trophy here.`);
+  if(!got.length)return codeCard(words.length>1?'You already have all of those trophies here.':`You already have the trophy for ${who(CODES.indexOf(words[0]))} here.`);
   const extra=award(got);sfx.win();
-  card(`<h2>Code accepted</h2><p class="won">${CUP} ${got.map(i=>RUNGS[i].name).join(', ')}</p>${extra}<button class="go" data-do="menu">Menu</button>`);
+  card(`<h2>Code accepted</h2><p class="won">${CUP} ${got.map(who).join(', ')}</p>${extra}<button class="go" data-do="menu">Menu</button>`);
 }
 $('card').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='psCode'){e.preventDefault();useCode()}});
 function pick(t){
@@ -657,11 +759,11 @@ function pauseCard(){
   <button class="alt" data-do="snd">${muted?'Sound is off':'Sound is on'}</button>
   ${M.kind!=='online'&&G.winner===null?`<button class="alt" data-do="menu">${G.n||pending?'Save and leave':'Leave'}</button>`:''}
   ${M.kind==='solo'?'<button class="alt" data-do="again">Start again</button>':G.winner===null&&M.kind!=='two'?'<button class="alt" data-do="concede">Concede the frame</button>':''}
-  <details class="mg-fold"><summary>How to play</summary>${HOW}</details>`);
+  <details class="mg-fold"><summary>How to play</summary>${HOW(isBil(G))}</details>`);
 }
 $('card').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
-  if(d.reds){reds=+d.reds;store('reds',reds);const inLob=!!b.closest('[data-lobby]');return inLob?lob.menu():menu()}
+  if(d.reds||d.game||d.target){if(d.reds)store('reds',reds=+d.reds);if(d.game)store('game',game=d.game);if(d.target)store('target',target=+d.target);if(!M)demo();const inLob=!!b.closest('[data-lobby]');return inLob?lob.menu():menu()}
   if(d.rung)return newFrom('hall',+d.rung);
   if(d.resume){const s=saved(d.resume);return s?PLAY[d.resume](s.rung,s.g):menu()}
   if(d.new)return PLAY[d.new](+d.i);
@@ -686,15 +788,15 @@ function hud(){
   $('app').classList.toggle('off',!mine());$('top').style.visibility=$('row').style.visibility=M?'':'hidden';if(!M)return;
   for(let i=0;i<2;i++){
     const p=$(side(i)?'p2':'p1');p.style.visibility=M.kind==='solo'&&i?'hidden':'';p.classList.toggle('on',G.turn===i&&G.winner===null);
-    p.querySelector('.nm div').textContent=name(i);p.querySelector('b').textContent=G.score[i];
+    p.querySelector('.nm div').innerHTML=(isBil(G)?dot(i?E.OTHER:0)+' ':'')+esc(name(i));p.querySelector('b').textContent=G.score[i];
     const s=p.querySelector('.av span');s.textContent=(name(i)||' ')[0];s.style.setProperty('--c',side(i)?'#b4513f':'#3d73c9');
   }
   // the button sits on the edge of the table, clear of the pockets
   const bk=$('back');bk.hidden=!(mine()&&G.putIn);
-  if(!bk.hidden){bk.textContent=`Put ${name(1-G.turn)} back in`;const [x,y]=T.up?toScreen(0,50):toScreen(150,H),a=$('app');bk.style.left=x+'px';bk.style.top=Math.min(y+(EDGE+RAIL)*T.s*.6,a.clientHeight-26)+'px'}
-  const n=mine()?nomNow():lock,on=G.phase==='colour'?(n?[n,cap(E.name(n))]:[null,'Colour']):G.free?(n?[n,'Free ball']:[null,'Free ball']):G.phase==='red'?[1,'Red']:[E.lowest(G),cap(E.name(E.lowest(G)||21))];
+  if(!bk.hidden){bk.textContent=isBil(G)?'Reset the balls':`Put ${name(1-G.turn)} back in`;const [x,y]=T.up?toScreen(0,50):toScreen(150,H),a=$('app');bk.style.left=x+'px';bk.style.top=Math.min(y+(EDGE+RAIL)*T.s*.6,a.clientHeight-26)+'px'}
+  const n=mine()?nomNow():lock,on=isBil(G)?[null,'First to '+G.target]:G.phase==='colour'?(n?[n,cap(E.name(n))]:[null,'Colour']):G.free?(n?[n,'Free ball']:[null,'Free ball']):G.phase==='red'?[1,'Red']:[E.lowest(G),cap(E.name(E.lowest(G)||21))];
   const h=(on[0]?dot(on[0]):'')+on[1];if($('on').innerHTML!==h)$('on').innerHTML=h;
-  $('sub').textContent=G.brk?`Break ${G.brk}`:`${E.left(G)} left`;
+  $('sub').textContent=G.brk?`Break ${G.brk}`:isBil(G)?'Billiards':`${E.left(G)} left`;
   $('spin').firstChild.style.cssText=`left:${50+view.sx*34}%;top:${50-view.sy*34}%`;power();
 }
 function power(){$('pow').style.setProperty('--p',mine()?view.pow:0);$('pow').setAttribute('aria-valuenow',Math.round(view.pow*100));$('pow').lastChild.textContent=mine()&&view.pow?Math.round(view.pow*100):'Pull'}
@@ -765,7 +867,7 @@ const lob=MGLobby.create({
   show(h){if(M){gid++;M=null;st='menu';G=null;sim=pending=null;demo();hud()}card('<div data-lobby class="list">'+h+'</div>')},
   text:{title:'Play a friend online',host:'Host a frame',join:'Or join a friend’s frame:',thing:'frame',share:'Play snooker with me in the Potting Shed.',intro:'Each on your own phone or computer. One of you hosts and gets a code; the other joins with it.'},
   cls:{h:'h2',btn:'go',ghost:'alt',field:'fld',code:'fld code',err:'err',row:'rw'},
-  extra:()=>'<p>If you host:</p>'+redsSeg(),
+  extra:()=>'<p>If you host:</p>'+optSeg(),
   hello:()=>({cue}),admit:(p,m)=>{p.cue=clamp(m.cue|0,0,4)},
   onSession:s=>{O=s},onStart:()=>host(),onAgain:()=>host(),
   onMessage:m=>{
@@ -779,7 +881,7 @@ const lob=MGLobby.create({
   onReady:()=>{if(M&&st==='over'&&open)result()},
   onEnd:()=>{gid++;st='menu'},onBack:()=>menu(),
 });
-function host(){lob.begin();const who=O.players.map(p=>p.name),cs=O.players.map(p=>p.cue|0),g=E.newFrame(reds,starter++%2);lob.send({t:'start',g,who,cues:cs});online(E.copy(g),0,who,cs)}
+function host(){lob.begin();const who=O.players.map(p=>p.name),cs=O.players.map(p=>p.cue|0),g=newG(starter++%2);lob.send({t:'start',g,who,cues:cs});online(E.copy(g),0,who,cs)}
 function online(g,me,who,cs){start({kind:'online',me,names:who.map((n,i)=>i===me?'You':n),cues:cs},g)}
 function pump(){
   if(st!=='wait'||!Q.length)return;const m=Q.shift();goal=null;
@@ -859,13 +961,15 @@ function roll(b,dt){   // turn the spots on the cue ball as it rolls and spins
   const t=l*dt/R,x=ax/l,y=ay/l,z=az/l,c=Math.cos(t),s=Math.sin(t);
   orient=orient.map(([a,b,d])=>{const k=(a*x+b*y+d*z)*(1-c);return[a*c+(y*d-z*b)*s+x*k,b*c+(z*a-x*d)*s+y*k,d*c+(x*b-y*a)*s+z*k]});
 }
-function ball(i,x,y,k=1,al=1){
-  const [X,Y]=toScreen(x,y),s=sprite(i),w=s.width/DPR*k;cx.globalAlpha=al;cx.drawImage(s,X-w/2,Y-w/2,w,w);
+// In billiards slot 0 is whichever cue ball is being played, so its colour depends on whose turn it is.
+const look=i=>G&&isBil(G)&&G.turn===1&&(i===0||i===E.OTHER)?E.OTHER-i:i;
+function ball(i,x,y,k=1,al=1,l=look(i)){
+  const [X,Y]=toScreen(x,y),s=sprite(l),w=s.width/DPR*k;cx.globalAlpha=al;cx.drawImage(s,X-w/2,Y-w/2,w,w);
   if(i===0){if(!orient)orient=DOTS();const r=R*T.s*k;cx.fillStyle='#c8231d';
     for(const [a,b,d] of orient){if(d<.08)continue;const [u,v]=T.up?[b,-a]:[a,b],q=Math.atan2(v,u);cx.beginPath();cx.ellipse(X+u*r*.93,Y+v*r*.93,r*.2*Math.max(.15,d),r*.2,q,0,7);cx.fill()}}
   cx.globalAlpha=1;
 }
-let demoB=null;const demo=()=>{demoB=E.newFrame(15).balls;demoB[0]={x:36,y:57,on:true}};
+let demoB=null;const demo=()=>{demoB=game==='bil'?E.newBilliards(50,0,true).balls:E.newFrame(15).balls;demoB[0]={x:36,y:57,on:true}};
 function line(x,y,x2,y2,c,w=1.6){cx.strokeStyle=c;cx.lineWidth=w;cx.beginPath();cx.moveTo(...toScreen(x,y));cx.lineTo(...toScreen(x2,y2));cx.stroke()}
 // Where the cue ball would go with the power and spin in hand. Worked out again only when something changes.
 let rk='',rv=null;
@@ -891,7 +995,7 @@ function draw(now){
   const bs=sim?sim.b:G?G.balls:demoB;if(!bs)return;const rs=R*T.s,aiming=G&&/^(aim|ai|wait|strike)$/.test(st);
   if(aiming&&G.hand&&st!=='strike'){cx.save();tableT(cx);cx.fillStyle='#ffffff22';cx.beginPath();cx.arc(E.BX,50,E.DR,Math.PI/2,Math.PI*1.5);cx.fill();cx.restore()}
   cx.fillStyle='#0005';bs.forEach((o,i)=>{if(!o.on)return;const [X,Y]=toScreen(o.x,o.y);cx.beginPath();cx.ellipse(X+rs*.22,Y+rs*.32,rs*1.02,rs*.98,0,0,7);cx.fill()});
-  for(const d of drops){const p=POCKETS[d.k],u=Math.min(1,d.t/.22);ball(d.i,d.x+(p.x-d.x)*u,d.y+(p.y-d.y)*u,1-.3*u,d.t>.22?1-(d.t-.22)/.12:1)}
+  for(const d of drops){const p=POCKETS[d.k],u=Math.min(1,d.t/.22);ball(d.i,d.x+(p.x-d.x)*u,d.y+(p.y-d.y)*u,1-.3*u,d.t>.22?1-(d.t-.22)/.12:1,d.l)}
   if(aiming&&st!=='strike'){
     const c=bs[0],g=E.trace(bs,view.a),me=mine(),ok=!me||legal(g.hit),L=myCue().line,dx=Math.cos(view.a),dy=Math.sin(view.a),far=reachNow();
     if(far&&far.cue&&(ok||g.hit===null))cuePath(g,far,L);
@@ -918,7 +1022,7 @@ function draw(now){
 function runAI(dt){
   ai.t+=dt;
   if(ai.phase==='think'){
-    const t0=performance.now();while(!ai.shot&&performance.now()-t0<7){const r=ai.g.next();if(r.done)ai.shot=r.value}
+    const t0=performance.now();while(!ai.shot&&performance.now()-t0<10){const r=ai.g.next();if(r.done)ai.shot=r.value}
     if(ai.shot&&ai.t>.6){const s=ai.shot;ai.shot=E.wobble(s,M.lv,Math.random);ai.from=view.a;ai.turn=wrap(s.a-view.a);ai.end=wrap(ai.shot.a-s.a);ai.c=[G.balls[0].x,G.balls[0].y];ai.phase='turn';ai.t=0;ai.dur=.7+Math.abs(ai.turn)*.35+Math.random()*.6;lock=s.nom;hud()}
   }else if(ai.phase==='turn'){
     const u=Math.min(1,ai.t/ai.dur),e=u*u*(3-2*u),c=G.balls[0];view.a=ai.from+ai.turn*e+Math.sin(u*Math.PI*3)*(1-u)*.05;
@@ -939,7 +1043,7 @@ function frame(now){
     if(st==='run'){
       acc+=dt;let live=true;
       while(acc>=E.DT&&live){acc-=E.DT;const c=sim.b[0];if(c.on)roll(c,E.DT);live=sim.step();
-        for(const [k,v,i,p] of sim.hits)if(k==='b')v>3&&sfx.hit(v);else if(k==='c')v>6&&sfx.cush(v);else{sfx.pot(v);drops.push({i,k:p,x:sim.b[i].x,y:sim.b[i].y,t:0})}}
+        for(const [k,v,i,p] of sim.hits)if(k==='b')v>3&&sfx.hit(v);else if(k==='c')v>6&&sfx.cush(v);else{sfx.pot(v);drops.push({i,l:look(i),k:p,x:sim.b[i].x,y:sim.b[i].y,t:0})}}
       if(!live)settle();
     }
   }
