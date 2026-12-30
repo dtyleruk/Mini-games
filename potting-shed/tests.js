@@ -177,3 +177,39 @@ test('billiards: the computer finishes games, and better players win',()=>{
     if(G.putIn&&E.wantsBack(G,1,r)){G=E.putBack(G);continue}G=E.play(G,E.choose(G,G.turn?2.5:0,r)).after;A.ok(G.balls[0].on&&G.balls[1].on);A.equal(G.balls.filter((o,i)=>o.on&&![0,1,OT].includes(i)).length,0)}
     A.ok(G.winner!==null);w+=G.winner}A.equal(w,2);
 });
+
+// ---- cricket. Player 0 bowls first here, so player 1 bats.
+function cri(o={}){const G=E.newCricket(0);G.hand=G.opening=false;G.balls.forEach((b,i)=>{if(i>15)[b.x,b.y]=E.SPOT[i]});G.balls[0]={x:60,y:20,on:true};return Object.assign(G,o)}
+const bat=(o={})=>cri({turn:1,phase:'bat',...o});
+function ball1(G,first,potted=[],rails=[]){const b=E.copy(G).balls;for(const i of potted)b[i].on=false;return E.judge(G,{nom:null},{b,first,touch:[],potted,rails})}
+test('cricket: the rack is a triangle from the pink spot with the colours inside the reds',()=>{
+  const b=E.newCricket().balls;A.equal(b.filter(o=>o.on).length,22);A.deepEqual([b[1].x,b[1].y],E.SPOT[20]);
+  const d=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y);for(let i=1;i<22;i++)for(let j=1;j<i;j++)A.ok(d(b[i],b[j])>2*E.R);
+  for(let c=16;c<22;c++)A.equal(b.filter((o,i)=>i&&i!==c&&d(o,b[c])<2*E.R+.2).length,6,'every colour is surrounded');
+  for(let c=16;c<22;c++)A.ok(b[c].x>E.SPOT[20][0]+7&&b[c].x<Math.max(...b.slice(1).map(o=>o.x))-3);
+});
+test('cricket: the bowler pots reds for no points, the batter pots colours, which come back',()=>{
+  let a=ball1(cri(),1,[1,2]);A.deepEqual([a.score,a.turn,a.phase,a.balls[1].on],[[0,0],0,'bowl',false]);A.deepEqual(E.ballsOn(a).length,13);
+  a=ball1(cri(),1);A.deepEqual([a.turn,a.phase],[1,'bat']);A.deepEqual(E.ballsOn(a),[16,17,18,19,20,21]);
+  a=ball1(bat(),21,[21]);A.deepEqual([a.score,a.turn,a.brk,a.balls[21].on],[[0,7],1,7,true]);
+  a=ball1(bat(),18);A.deepEqual([a.turn,a.phase,a.take],[0,'bowl',false]);
+});
+test('cricket: fouls by the bowler give points, fouls by the batter cost a red',()=>{
+  for(const [first,pot,pts] of [[null,[],4],[21,[],7],[17,[],4],[1,[20],6],[1,[0],4],[1,[1,0],4]]){const a=ball1(cri(),first,pot);A.deepEqual([a.score,a.turn,a.take,a.hand],[[0,pts],1,false,pot.includes(0)],first+'|'+pot);A.equal(a.balls[1].on,!pot.includes(1))}
+  for(const [first,pot] of [[null,[]],[1,[]],[21,[3]],[21,[21,0]]]){const a=ball1(bat(),first,pot);A.deepEqual([a.score,a.turn,a.take],[[0,0],0,true]);A.equal(a.balls[3].on,!pot.includes(3));A.ok(a.balls[21].on);
+    A.equal(E.takeRed(a,20),a,'only a red');const z=E.takeRed(a,5);A.deepEqual([z.take,z.turn,z.balls[5].on],[false,0,false])}
+  const o=cri({opening:true});A.ok(ball1(o,1,[],[1]).last.foul);A.ok(!ball1(o,1,[],[1,2]).last.foul);A.ok(!ball1(o,1,[4],[2]).last.foul);
+});
+test('cricket: the innings ends with the last red, they swap, and most points wins',()=>{
+  const one=o=>{o.balls.forEach((b,i)=>{if(i>1&&i<16)b.on=false});return o};
+  let a=ball1(one(cri({score:[0,30]})),1,[1]);A.deepEqual([a.inns,a.bat,a.turn,a.phase,a.opening,a.hand,a.winner,a.score],[2,0,1,'bowl',true,true,null,[0,30]]);A.equal(E.redsLeft(a),15);
+  a=E.takeRed(ball1(one(bat()),null),1);A.deepEqual([a.inns,a.bat,a.turn,a.last.over],[2,0,1,true]);
+  const two=s=>one(cri({inns:2,bat:0,turn:1,score:s}));
+  A.equal(ball1(two([20,30]),1,[1]).winner,1);A.equal(ball1(two([30,30]),1,[1]).winner,-1);A.equal(ball1(two([28,30]),20).winner,0);
+  A.equal(ball1(Object.assign(two([28,30]),{turn:0,phase:'bat'}),17,[17]).winner,0);
+});
+test('cricket: the computer finishes games and can make the break',()=>{
+  const r=rng(9);let f=0;for(let i=0;i<8;i++)if(E.play(E.newCricket(),E.choose(E.newCricket(),3,r)).after.last.foul)f++;A.ok(f<=1);
+  let G=E.newCricket(1);while(G.winner===null&&G.n<700){G=G.take?E.takeRed(G,E.chooseRed(G,2)):E.play(G,E.choose(G,3,r)).after;A.equal(G.phase,G.turn===G.bat?'bat':'bowl');A.ok(G.balls[0].on&&G.balls.slice(16).every(o=>o.on))}
+  A.ok(G.winner!==null);
+});

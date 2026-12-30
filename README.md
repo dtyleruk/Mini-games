@@ -16,7 +16,7 @@ A collection of small browser games made with Claude. Each one is a single page 
 | Snowman Slalom: roll three snowballs down a mountain and stack them into a snowman | [`snowman-slalom/`](snowman-slalom/) |
 | Howzat!: cricket batting, swipe to hit the ball into the gaps | [`howzat/`](howzat/) |
 | Fleabag: put your fleas on an itchy dog, turn the tail, and take back any that jump | [`fleabag/`](fleabag/) |
-| Potting Shed: snooker and English billiards with a pull-back cue, spin, and fifteen opponents to win trophies from | [`potting-shed/`](potting-shed/) |
+| Potting Shed: snooker, English billiards and cricket with a pull-back cue, spin, and fifteen opponents to win trophies from | [`potting-shed/`](potting-shed/) |
 | Flipping Burgers: grill, flip and serve burgers from a van before the queue loses patience | [`flipping-burgers/`](flipping-burgers/) |
 | Pirate Broadside: secret orders, two ships or two fleets, every turn at once | [`pirate-broadside/`](pirate-broadside/) |
 
