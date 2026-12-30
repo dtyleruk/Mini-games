@@ -59,7 +59,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .list{display:grid;gap:8px}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px}.seg button{min-height:44px;border-radius:12px;background:var(--panel2);font-weight:600}.seg button[aria-pressed=true]{background:var(--gold);color:#2a1d00}
 .rung{background:var(--panel2);border-left:6px solid var(--b);border-radius:12px;padding:8px 10px}.rung>div:first-child{font-weight:700;line-height:1.15;display:flex;justify-content:space-between;gap:8px;align-items:baseline}.rung small{font-weight:500;font-size:16px;color:var(--muted)}
-.who{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px}.who button{min-height:44px;border-radius:9px;background:#0004;font-weight:600;font-size:16px;line-height:1.05;padding:2px 4px}.who .done{color:var(--gold)}.who .next{background:var(--go);color:#08210f}.who button:disabled{color:var(--muted);cursor:default;opacity:.65}
+.who{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px}.who button{min-height:44px;border-radius:9px;background:#0004;font-weight:600;font-size:16px;line-height:1.05;padding:2px 4px}.who button{display:flex;align-items:center;justify-content:center;gap:4px}.who .done,.card .won{color:var(--gold)}.won{font-weight:700;font-size:20px;white-space:normal}.card .won b{color:inherit}.cup{width:16px;height:16px;flex:none;vertical-align:-2px}
 .bars{display:grid;grid-template-columns:auto 1fr;gap:3px 8px;font-size:15px;color:var(--muted);align-items:center;margin-top:5px;font-weight:500}.bars s{height:7px;border-radius:4px;background:linear-gradient(90deg,var(--gold) var(--v),#0006 0)}
 .cols{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.cols button{min-height:64px;border-radius:12px;background:var(--panel2);display:flex;flex-direction:column;gap:4px;align-items:center;justify-content:center;font-weight:600}.cols .bl{width:26px;height:26px}
 .cols button:disabled{opacity:.3}
@@ -449,15 +449,25 @@ const CUES=[
   {name:'Ebony master',v:315,line:50,spin:.9,c:['#d8b98a','#1c1b20','#8f8a99']},
   {name:'Golden maximum',v:330,line:68,spin:1,c:['#f7e3ae','#d79c1e','#6e4a05']},
 ];
-// The ladder: three opponents in each hall, each a little better than the last. Beat one to meet the next. Clearing a hall
-// earns the next cue. rung is how many you have beaten.
-// Beating someone reveals their code. Typing it in on another device marks them, and everyone before them, as beaten.
+// The opponents: three in each hall, each a little better than the last. Anyone can be played at any time, and beating them
+// wins their trophy. Beating anyone in a hall also wins its cue, and any cue before it.
+// Beating someone reveals their code. Typing it in on another device gives you their trophy there.
 const CODES=['BISCUIT','WHIPPET','CONKER','PASTY','BINGO','FLATCAP','COBRA','TURBO','CHIMNEY','TIARA','VELVET','PANTHER','CYCLONE','ANVIL','MAXIMUM'];
 const RUNGS=HALLS.flatMap((h,i)=>h.who.map(name=>({name,hall:i}))),TOP=RUNGS.length,lvOf=i=>i*4/(TOP-1);
 const SAYS=['Good shot!','Unlucky','Well played','Oops','Nice break','Good luck'];
-let rung=clamp(load('rung',0)|0,0,TOP),cue=load('cue',0),reds=load('reds',6),muted=load('mute',0),stats=load('stats',{won:0,played:0,best:0});
-const cuesWon=()=>Math.min(CUES.length,1+Math.floor(rung/3));
+// beaten holds the places in RUNGS of everyone beaten. Early versions had a ladder, and saved only how far up it you were.
+const beaten=new Set(load('beaten',Array.from({length:clamp(load('rung',0)|0,0,TOP)},(_,i)=>i)).filter(i=>RUNGS[i]));
+let cue=load('cue',0),reds=load('reds',6),muted=load('mute',0),stats=load('stats',{won:0,played:0,best:0});
+const cuesWon=()=>Math.min(CUES.length,2+Math.max(-1,...[...beaten].map(i=>RUNGS[i].hall)));
 if(!(cue<cuesWon()))cue=cuesWon()-1;
+// Win some trophies. Says what else came with them.
+function award(list){
+  const had=cuesWon();list.forEach(i=>beaten.add(i));store('beaten',[...beaten]);let h='';
+  if(cuesWon()>had){cue=cuesWon()-1;store('cue',cue);h+=`<p>You have won a new cue: <b>${CUES[cue].name}</b>.</p>`}
+  if(beaten.size===TOP)h+='<p><b>That is every trophy in the game!</b></p>';
+  return h;
+}
+const CUP='<svg class="cup" viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d="M5 2h10v2h3v2.5A4 4 0 0 1 14.3 10.5 5 5 0 0 1 11 12.900V15h3v3H6v-3h3v-2.100A5 5 0 0 1 5.7 10.5 4 4 0 0 1 2 6.500V4h3zm0 3.600H3.700v.9A2.3 2.3 0 0 0 5.1 8.600zm10 0v3a2.3 2.3 0 0 0 1.3-2.100v-.9z"/></svg>';
 
 // ---- the match. st says what is going on: menu, aim (someone here is lining up), ai, wait (the online rival is),
 // strike (the cue is on its way), run (balls rolling), pause (between shots) and over.
@@ -466,12 +476,12 @@ const mine=()=>st==='aim',human=i=>M.kind==='two'||(M.kind==='online'?i===M.me:i
 const myCue=()=>CUES[M?M.cues[G.turn]:cue];
 const later=(fn,ms)=>{const g=gid;setTimeout(()=>{if(g===gid)fn()},ms)};
 const speed=p=>14+(myCue().v-14)*Math.pow(p,1.6);
-// Frames save themselves, one for each way of playing on this device: the ladder (hall), two players and practice. A shot is
+// Frames save themselves, one for each way of playing on this device: the computer (hall), two players and practice. A shot is
 // saved as it is played, with its result, so leaving while the balls roll never gives it back.
 const KINDS=['hall','two','solo'];
 function keep(g){if(M&&KINDS.includes(M.kind))store('save-'+M.kind,{rung:M.rung,g})}
 const drop=k=>{try{localStorage.removeItem('ps-save-'+k)}catch(e){}};
-function saved(k){const s=load('save-'+k,null),g=s&&s.g;return g&&Array.isArray(g.balls)&&g.balls.length===22&&g.n>0&&(k!=='hall'||s.rung>=0&&s.rung<=rung&&RUNGS[s.rung])?s:null}
+function saved(k){const s=load('save-'+k,null),g=s&&s.g;return g&&Array.isArray(g.balls)&&g.balls.length===22&&g.n>0&&(k!=='hall'||RUNGS[s.rung])?s:null}
 const PLAY={
   hall:(i,g)=>{const {name,hall}=RUNGS[i];again=()=>PLAY.hall(i);start({kind:'hall',rung:i,hall,lv:lvOf(i),names:['You',name],cues:[cue,hall]},g||E.newFrame(reds,starter++%2))},
   two:(i,g)=>{again=()=>PLAY.two();start({kind:'two',names:['Player 1','Player 2'],cues:[cue,cue]},g||E.newFrame(reds,starter++%2))},
@@ -554,24 +564,22 @@ function over(){
   if(M.kind==='hall'||M.kind==='online'){stats.played++;if(won)stats.won++}
   store('stats',stats);
   M.news='';
-  if(M.kind==='hall'&&won&&M.rung===rung){
-    const had=cuesWon();rung++;store('rung',rung);
-    if(rung===TOP)M.news='<p><b>You are the champion of the world!</b> Everyone on the ladder is beaten.</p>';
-    else if(rung%3===0)M.news=`<p>You have cleared ${HALLS[M.hall].name}. Next stop: <b>${HALLS[M.hall+1].name}</b>.</p>`;
-    if(cuesWon()>had){cue=cuesWon()-1;store('cue',cue);M.news+=`<p>You have won a new cue: <b>${CUES[cue].name}</b>.</p>`}
+  if(M.kind==='hall'&&won){
+    const i=M.rung;if(!beaten.has(i))M.news=`<p class="won">${CUP} You have won ${name(1)}’s trophy${i===TOP-1?', and you are <b>champion of the world</b>':''}!</p>`+award([i]);
+    M.news+=`<p>${name(1)}’s code: <b class="word">${CODES[i]}</b></p>`;
   }
-  if(won)sfx.clap(2);
-  if(M.kind==='hall'&&won)M.news+=`<p>${name(1)}’s code: <b class="word">${CODES[M.rung]}</b></p>`;
   later(result,900);
 }
 function result(){
+  // after a win, offer the next person up who has not been beaten
+  const nx=M.kind==='hall'?RUNGS.findIndex((_,i)=>i>M.rung&&!beaten.has(i)):-1;
   const w=G.winner,you=name(w)==='You';
   const row=(l,a,b)=>`<tr><td>${l}</td><td>${a}</td>${M.kind==='solo'?'':`<td>${b}</td>`}</tr>`,L=side(0),Z=side(1);
   card(`<div class="hd"><h2>${M.kind==='solo'?'Table cleared':you?'You win!':esc(name(w))+' wins'}</h2></div>
   ${G.quit!=null?`<p>${esc(name(G.quit))} conceded.</p>`:''}${M.news}
   <table>${M.kind==='solo'?'':`<tr><td></td><td>${esc(name(L))}</td><td>${esc(name(Z))}</td></tr>`}${row('Points',G.score[L],G.score[Z])}${row('Highest break',G.hi[L],G.hi[Z])}</table>
   ${M.kind==='online'?(O?lob.readyHtml('Play again')+'<button class="alt" data-lob="leave">Leave</button>':'<button class="alt" data-do="menu">Menu</button>'):
-  `<div class="two">${M.kind==='hall'&&you&&M.rung+1<TOP?`<button class="go" data-rung="${M.rung+1}">Next: ${RUNGS[M.rung+1].name}</button>`:`<button class="go" data-do="again">${M.kind==='hall'&&!you?'Try again':'Play again'}</button>`}<button class="alt" data-do="menu">Menu</button></div>`}`);
+  `<div class="two">${you&&nx>0?`<button class="go" data-rung="${nx}">Next: ${RUNGS[nx].name}</button>`:`<button class="go" data-do="again">${M.kind==='hall'&&!you?'Try again':'Play again'}</button>`}<button class="alt" data-do="menu">Menu</button></div>`}`);
 }
 
 // ---- cards
@@ -593,34 +601,36 @@ let again=null;
 function menu(){
   gid++;st='menu';M=null;G=null;sim=pending=ai=null;drops=[];
   demo();theme();hud();again=menu;
-  card(`<div class="hd"><h2>Potting Shed</h2><span class="mut">${rung} of ${TOP} beaten</span></div>
+  card(`<div class="hd"><h2>Potting Shed</h2><span class="won">${CUP} ${beaten.size} of ${TOP}</span></div>
   ${KINDS.map(k=>[k,saved(k)]).filter(q=>q[1]).map(([k,s])=>`<button class="go keep" data-resume="${k}">Carry on<small>${about(k,s)}</small></button>`).join('')}
-  ${rung<TOP?saved('hall')?'':`<button class="go" data-rung="${rung}">Play ${RUNGS[rung].name}</button>`:'<p><b>You are the champion of the world!</b> Play anyone again.</p>'}
   ${redsSeg()}
+  <p>Play anyone you like. Beat them to win their trophy.</p>
   <div class="list">${HALLS.map((h,i)=>`<div class="rung" style="--b:${h.baize}"><div>${h.name}<small>${h.note}</small></div><div class="who">${h.who.map((w,k)=>{const n=i*3+k;
-    return `<button data-rung="${n}" class="${n<rung?'done':n===rung?'next':''}" ${n>rung?'disabled':''} aria-label="${w}${n<rung?', beaten':n>rung?', not reached yet':', next'}">${n<rung?'✓ ':''}${w}</button>`}).join('')}</div></div>`).join('')}</div>
-  <div class="two"><button class="alt wide" data-do="online">Play a friend online</button><button class="alt" data-do="two">Two players, one screen</button><button class="alt" data-do="solo">Practise alone</button><button class="alt" data-do="cues">Cues</button><button class="alt" data-do="code">Enter a code</button></div>
-  ${rung?`<p>Your latest code: <b class="word">${CODES[rung-1]}</b><br>Enter it on another device to carry on from here.</p>`:''}
+    const b=beaten.has(n);return `<button data-rung="${n}" class="${b?'done':''}" aria-label="${w}${b?', beaten':''}">${b?CUP:''}<span>${w}</span></button>`}).join('')}</div></div>`).join('')}</div>
+  <div class="two"><button class="alt wide" data-do="online">Play a friend online</button><button class="alt" data-do="two">Two players, one screen</button><button class="alt" data-do="solo">Practise alone</button><button class="alt" data-do="cues">Cues</button><button class="alt" data-do="code">Codes</button></div>
   <details class="mg-fold" data-first><summary>How to play</summary>${HOW}</details>
   ${stats.played||stats.best?`<p>Frames won: <b>${stats.won}</b> of ${stats.played}. Highest break: <b>${stats.best}</b></p>`:''}`);
 }
 function cues(){
   const bar=(l,v)=>`<span>${l}</span><s style="--v:${Math.round(v*100)}%"></s>`;
-  card(`<h2>Cues</h2><p>Clear a hall to win the next cue.</p><div class="list">${CUES.map((c,i)=>{const own=i<cuesWon();
-    return `<button class="hall" data-cue="${i}" ${own?'':'disabled'}><i style="--b:linear-gradient(${c.c.join()})"></i><span>${c.name}${own?'':`<small>Clear ${HALLS[i-1].name}</small>`}<span class="bars">${bar('Power',(c.v-200)/130)}${bar('Aim line',c.line/68)}${bar('Spin',c.spin)}</span></span><span>${i===cue?'In use':own?'Use':''}</span></button>`}).join('')}</div><button class="alt" data-do="menu">Back</button>`);
+  card(`<h2>Cues</h2><p>Beat anyone in a hall to win its cue, and the ones before it.</p><div class="list">${CUES.map((c,i)=>{const own=i<cuesWon();
+    return `<button class="hall" data-cue="${i}" ${own?'':'disabled'}><i style="--b:linear-gradient(${c.c.join()})"></i><span>${c.name}${own?'':`<small>Beat anyone at ${HALLS[i-1].name}</small>`}<span class="bars">${bar('Power',(c.v-200)/130)}${bar('Aim line',c.line/68)}${bar('Spin',c.spin)}</span></span><span>${i===cue?'In use':own?'Use':''}</span></button>`}).join('')}</div><button class="alt" data-do="menu">Back</button>`);
 }
-function codeCard(err=''){
-  card(`<h2>Enter a code</h2><p>You get a code for each opponent you beat. Enter your latest one to carry on from there.</p>
-  <input class="fld code" id="psCode" maxlength="12" placeholder="CODE" aria-label="Code" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false">
-  <p class="err" role="alert">${err}</p><div class="two"><button class="go" data-do="useCode">Enter</button><button class="alt" data-do="menu">Back</button></div>`);$('psCode').focus();
+function codeCard(err='',typed=''){
+  const own=[...beaten].sort((a,b)=>a-b).map(i=>CODES[i]);
+  card(`<h2>Codes</h2><p>Everyone you beat gives you a code. Enter it on another device to have their trophy there too. You can type several, with spaces between.</p>
+  <input class="fld code" id="psCode" maxlength="200" placeholder="CODE" aria-label="Codes" value="${esc(typed)}" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false">
+  <p class="err" role="alert">${err}</p><div class="two"><button class="go" data-do="useCode">Enter</button><button class="alt" data-do="menu">Back</button></div>
+  ${own.length?`<p>Your codes:<br><span class="word">${own.join(' ')}</span></p>`:''}`);$('psCode').focus();
 }
 function useCode(){
-  const i=CODES.indexOf($('psCode').value.toUpperCase().replace(/[^A-Z]/g,''));
-  if(i<0)return codeCard('That isn’t one of the codes. Check the spelling and try again.');
-  if(i<rung)return codeCard(`You have already beaten ${RUNGS[i].name} here.`);
-  rung=i+1;store('rung',rung);cue=cuesWon()-1;store('cue',cue);sfx.win();
-  card(`<h2>Code accepted</h2><p>${rung===TOP?'<b>You are the champion of the world!</b> Everyone on the ladder is beaten.':`You have beaten <b>${RUNGS[i].name}</b>${i?' and everyone before':''}. Next up: <b>${RUNGS[rung].name}</b> at ${HALLS[RUNGS[rung].hall].name}.`}</p><p>Your cue: <b>${CUES[cue].name}</b></p>
-  <div class="two">${rung<TOP?`<button class="go" data-rung="${rung}">Play ${RUNGS[rung].name}</button>`:''}<button class="alt" data-do="menu">Menu</button></div>`);
+  const typed=$('psCode').value,words=typed.toUpperCase().split(/[^A-Z]+/).filter(Boolean),bad=words.filter(w=>!CODES.includes(w));
+  if(!words.length)return codeCard('Type a code first.');
+  if(bad.length)return codeCard(`${bad.map(esc).join(', ')} ${bad.length>1?'aren’t codes':'isn’t one of the codes'}. Check the spelling and try again.`,typed);
+  const got=[...new Set(words.map(w=>CODES.indexOf(w)))].filter(i=>!beaten.has(i)).sort((a,b)=>a-b);
+  if(!got.length)return codeCard(words.length>1?'You already have all of those trophies here.':`You already have ${RUNGS[CODES.indexOf(words[0])].name}’s trophy here.`);
+  const extra=award(got);sfx.win();
+  card(`<h2>Code accepted</h2><p class="won">${CUP} ${got.map(i=>RUNGS[i].name).join(', ')}</p>${extra}<button class="go" data-do="menu">Menu</button>`);
 }
 $('card').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='psCode'){e.preventDefault();useCode()}});
 function pick(t){
