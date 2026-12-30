@@ -430,13 +430,13 @@ const wantsReset=(G,rnd)=>chances(G,rnd)<.7*chances(resetBil(G),rnd);
 // ---- Cricket, from the Universal Rules of Cricket. The batter pots colours for their snooker values, and they come back. The
 // bowler pots reds, which don't, and the innings is over when they have all gone. Then the two swap. Most points wins.
 // A foul by the bowler gives the batter points as in snooker. After a foul by the batter, the bowler takes any red off (take).
-function rackCricket(){   // all 21 in a triangle from the pink spot, the colours in the middle with the reds all round them
+function rackCricket(reds){   // all 21 in a triangle from the pink spot, the colours in the middle with the reds all round them. Fewer reds: some go from the back
   const b=Array.from({length:22},()=>({x:0,y:0,on:true})),D=2*R+.03;b[0]={x:BX-5,y:61,on:true};
   let red=1,col=0;const inner=[21,16,20,17,19,18];
-  for(let row=0;row<6;row++)for(let k=0;k<=row;k++){const edge=k===0||k===row||row===5,i=edge?red++:inner[col++];b[i]={x:SPOT[20][0]+row*D*.8661,y:50+(k-row/2)*D,on:true}}
+  for(let row=0;row<6;row++)for(let k=0;k<=row;k++){const edge=k===0||k===row||row===5,i=edge?red++:inner[col++];b[i]={x:SPOT[20][0]+row*D*.8661,y:50+(k-row/2)*D,on:!edge||i<=reds}}
   return b;
 }
-const newCricket=(turn=0)=>({game:'cri',balls:rackCricket(),score:[0,0],turn,bat:1-turn,inns:1,opening:true,take:false,phase:'bowl',free:false,hand:true,brk:0,balled:[],hi:[0,0],
+const newCricket=(reds=15,turn=0)=>({game:'cri',reds,balls:rackCricket(reds),score:[0,0],turn,bat:1-turn,inns:1,opening:true,take:false,phase:'bowl',free:false,hand:true,brk:0,balled:[],hi:[0,0],
   solo:false,decider:false,winner:null,last:null,n:0,tally:[0,1].map(()=>({shots:0,good:0,balls:0,reds:0,taken:0,fouls:0,given:0}))});
 const role=G=>{G.phase=G.turn===G.bat?'bat':'bowl'};
 // winner is -1 for a tie. The second innings also ends as soon as the batter is ahead, as nothing after that can change who won.
@@ -445,7 +445,7 @@ function innings(G){
   else if(!redsLeft(G)){
     G.take=false;G.last.over=true;
     if(G.inns===2)G.winner=G.score[0]===G.score[1]?-1:1-G.bat;
-    else{G.inns=2;G.bat=1-G.bat;G.turn=1-G.bat;G.balls=rackCricket();placeCue(G);G.hand=G.opening=true;G.brk=0}
+    else{G.inns=2;G.bat=1-G.bat;G.turn=1-G.bat;G.balls=rackCricket(G.reds||15);placeCue(G);G.hand=G.opening=true;G.brk=0}
   }
   if(G.winner!==null)G.take=false;
   role(G);return G;
@@ -616,7 +616,7 @@ const SAYS=['Good shot!','Unlucky','Well played','Oops','Nice break','Good luck'
 // beaten holds the places in RUNGS of everyone beaten, plus TOP for those beaten at billiards and 2*TOP at cricket. Early versions had a ladder, and saved only how far up it you were.
 const beaten=new Set(load('beaten',Array.from({length:clamp(load('rung',0)|0,0,TOP)},(_,i)=>i)).filter(i=>i>=0&&i<3*TOP));
 const GAMES={snk:'Snooker',bil:'Billiards',cri:'Cricket'},GK=Object.keys(GAMES);
-let game=load('game','snk'),target=load('target',50);if(!GAMES[game])game='snk';   // what the menu is set to; a frame in play has its own G.game
+let game=load('game','snk'),target=load('target',50),creds=load('creds',9);if(!GAMES[game])game='snk';   // what the menu is set to; a frame in play has its own G.game
 const isBil=g=>g.game==='bil',isCri=g=>g.game==='cri',gOf=g=>g.game||'snk',base=k=>GK.indexOf(k)*TOP,kOf=i=>GK[Math.floor(i/TOP)],cups=k=>[...beaten].filter(i=>kOf(i)===k).length,
   who=i=>RUNGS[i%TOP].name+(i<TOP?'':` (${GAMES[kOf(i)].toLowerCase()})`),tail=k=>k==='snk'?'':'-'+k;
 let cue=load('cue',0),reds=load('reds',6),muted=load('mute',0),stats={};for(const k of GK)stats[k]=load('stats'+tail(k),{won:0,played:0,best:0});
@@ -644,7 +644,7 @@ const speed=p=>14+(myCue().v-14)*Math.pow(p,1.6);
 const KINDS=['hall','two','solo'];
 function keep(g){if(M&&KINDS.includes(M.kind))store(slot(M.kind,gOf(g)),{rung:M.rung,g})}
 const slot=(k,g)=>'save-'+k+tail(g),drop=(k,g)=>{try{localStorage.removeItem('ps-'+slot(k,g))}catch(e){}};
-const newG=(turn,solo)=>game==='cri'?E.newCricket(turn):game==='bil'?E.newBilliards(target,turn,solo):E.newFrame(reds,turn,solo);
+const newG=(turn,solo)=>game==='cri'?E.newCricket(creds,turn):game==='bil'?E.newBilliards(target,turn,solo):E.newFrame(reds,turn,solo);
 function saved(k){const s=load(slot(k,game),null),g=s&&s.g;return g&&Array.isArray(g.balls)&&g.balls.length===22&&g.n>0&&(k!=='hall'||RUNGS[s.rung])?s:null}
 const PLAY={
   hall:(i,g)=>{const {name,hall}=RUNGS[i];again=()=>PLAY.hall(i);start({kind:'hall',rung:i,hall,lv:lvOf(i),names:['You',name],cues:[cue,hall]},g||newG(starter++%2))},
@@ -792,6 +792,7 @@ const RULES=`<li>Pot a <b>red</b> (1), then any <b>colour</b>, then a red, and s
 <li><b>The break:</b> the bowler starts each innings from the D, and must send at least two balls to a cushion. Hit the front red hard and nearly straight on.</li>
 <li>If the <b>bowler fouls</b>, by hitting a colour first, missing or potting the cue ball, the batter gets 4 to 7 points.</li>
 <li>If the <b>batter fouls</b>, by hitting a red first, missing or potting the cue ball, the bowler takes any red off the table.</li>
+<li>Choose 5 or 9 reds for a shorter match, or 15 for the full one.</li>
 <li>The second innings stops early if the batter goes ahead, because they have won.</li>`;
 const HOW=k=>`<ul class="how"><li><b>Aim:</b> drag round the cue ball, or tap where you want it to go. The strip on the right makes tiny changes.</li>
 <li><b>Shoot:</b> pull the cue down on the left, then let go. Slide it back up to cancel. The lines reach further the harder you pull, but how far the balls will run is for you to judge.</li>
@@ -800,7 +801,7 @@ const HOW=k=>`<ul class="how"><li><b>Aim:</b> drag round the cue ball, or tap wh
 ${{snk:RULES,bil:RULES_BIL,cri:RULES_CRI}[k]}
 <li><b>Keyboard:</b> left and right to aim (with Shift for tiny changes), up and down for power, Space to shoot.</li></ul>`;
 const seg=(label,key,list,on)=>`<div class="seg" role="group" aria-label="${label}">${list.map(([v,l])=>`<button data-${key}="${v}" aria-pressed="${v===on}">${l}</button>`).join('')}</div>`;
-const optSeg=()=>seg('Game','game',Object.entries(GAMES),game)+(game==='cri'?'<p>One innings each. The batter pots colours for points, and the bowler pots the reds to end the innings.</p>':game==='bil'?seg('Points to win','target',[30,50,100].map(n=>[n,'First to '+n]),target):seg('Number of reds','reds',[6,10,15].map(n=>[n,n+' reds']),reds));
+const optSeg=()=>seg('Game','game',Object.entries(GAMES),game)+(game==='cri'?'<p>One innings each. The batter pots colours for points, and the bowler pots the reds to end the innings.</p>'+seg('Number of reds','creds',[5,9,15].map(n=>[n,n+' reds']),creds):game==='bil'?seg('Points to win','target',[30,50,100].map(n=>[n,'First to '+n]),target):seg('Number of reds','reds',[6,10,15].map(n=>[n,n+' reds']),reds));
 let again=null;
 function menu(){
   gid++;st='menu';M=null;G=null;sim=pending=ai=null;drops=[];
@@ -855,7 +856,7 @@ function pauseCard(){
 }
 $('card').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
-  if(d.reds||d.game||d.target){if(d.reds)store('reds',reds=+d.reds);if(d.game)store('game',game=d.game);if(d.target)store('target',target=+d.target);if(!M)demo();const inLob=!!b.closest('[data-lobby]');return inLob?lob.menu():menu()}
+  if(d.reds||d.game||d.target||d.creds){if(d.creds)store('creds',creds=+d.creds);if(d.reds)store('reds',reds=+d.reds);if(d.game)store('game',game=d.game);if(d.target)store('target',target=+d.target);if(!M)demo();const inLob=!!b.closest('[data-lobby]');return inLob?lob.menu():menu()}
   if(d.rung)return newFrom('hall',+d.rung);
   if(d.resume){const s=saved(d.resume);return s?PLAY[d.resume](s.rung,s.g):menu()}
   if(d.new)return PLAY[d.new](+d.i);
@@ -1066,7 +1067,7 @@ function ball(i,x,y,k=1,al=1,l=look(i)){
     for(const [a,b,d] of orient){if(d<.08)continue;const [u,v]=T.up?[b,-a]:[a,b],q=Math.atan2(v,u);cx.beginPath();cx.ellipse(X+u*r*.93,Y+v*r*.93,r*.2*Math.max(.15,d),r*.2,q,0,7);cx.fill()}}
   cx.globalAlpha=1;
 }
-let demoB=null;const demo=()=>{demoB=game==='cri'?E.newCricket().balls:game==='bil'?E.newBilliards(50,0,true).balls:E.newFrame(15).balls;demoB[0]={x:36,y:57,on:true}};
+let demoB=null;const demo=()=>{demoB=game==='cri'?E.newCricket(creds).balls:game==='bil'?E.newBilliards(50,0,true).balls:E.newFrame(15).balls;demoB[0]={x:36,y:57,on:true}};
 function line(x,y,x2,y2,c,w=1.6){cx.strokeStyle=c;cx.lineWidth=w;cx.beginPath();cx.moveTo(...toScreen(x,y));cx.lineTo(...toScreen(x2,y2));cx.stroke()}
 // Where the cue ball would go with the power and spin in hand. Worked out again only when something changes.
 let rk='',rv=null;

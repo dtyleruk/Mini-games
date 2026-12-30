@@ -179,7 +179,7 @@ test('billiards: the computer finishes games, and better players win',()=>{
 });
 
 // ---- cricket. Player 0 bowls first here, so player 1 bats.
-function cri(o={}){const G=E.newCricket(0);G.hand=G.opening=false;G.balls.forEach((b,i)=>{if(i>15)[b.x,b.y]=E.SPOT[i]});G.balls[0]={x:60,y:20,on:true};return Object.assign(G,o)}
+function cri(o={}){const G=E.newCricket(15,0);G.hand=G.opening=false;G.balls.forEach((b,i)=>{if(i>15)[b.x,b.y]=E.SPOT[i]});G.balls[0]={x:60,y:20,on:true};return Object.assign(G,o)}
 const bat=(o={})=>cri({turn:1,phase:'bat',...o});
 function ball1(G,first,potted=[],rails=[]){const b=E.copy(G).balls;for(const i of potted)b[i].on=false;return E.judge(G,{nom:null},{b,first,touch:[],potted,rails})}
 test('cricket: the rack is a triangle from the pink spot with the colours inside the reds',()=>{
@@ -210,6 +210,12 @@ test('cricket: the innings ends with the last red, they swap, and most points wi
 });
 test('cricket: the computer finishes games and can make the break',()=>{
   const r=rng(9);let f=0;for(let i=0;i<8;i++)if(E.play(E.newCricket(),E.choose(E.newCricket(),3,r)).after.last.foul)f++;A.ok(f<=1);
-  let G=E.newCricket(1);while(G.winner===null&&G.n<700){G=G.take?E.takeRed(G,E.chooseRed(G,2)):E.play(G,E.choose(G,3,r)).after;A.equal(G.phase,G.turn===G.bat?'bat':'bowl');A.ok(G.balls[0].on&&G.balls.slice(16).every(o=>o.on))}
+  let G=E.newCricket(9,1);while(G.winner===null&&G.n<700){G=G.take?E.takeRed(G,E.chooseRed(G,2)):E.play(G,E.choose(G,3,r)).after;A.equal(G.phase,G.turn===G.bat?'bat':'bowl');A.ok(G.balls[0].on&&G.balls.slice(16).every(o=>o.on))}
   A.ok(G.winner!==null);
+});
+test('cricket: shorter matches take reds from the back, in both innings',()=>{
+  const full=E.newCricket().balls;for(const n of [5,9,15]){const G=E.newCricket(n),b=G.balls;A.equal(E.redsLeft(G),n);A.ok(b.slice(16).every(o=>o.on));A.deepEqual([b[1].x,b[1].y],E.SPOT[20]);
+    const back=Math.max(...b.filter((o,i)=>i&&i<16&&o.on).map(o=>o.x));A.ok(full.every((o,i)=>!i||i>15||b[i].on||o.x>=back-.01));
+    G.balls.forEach((o,i)=>{if(i>1&&i<16)o.on=false});G.opening=false;const a=ball1(G,1,[1]);A.equal(a.inns,2);A.equal(E.redsLeft(a),n)}
+  const old=E.newCricket();delete old.reds;old.opening=false;old.balls.forEach((o,i)=>{if(i>1&&i<16)o.on=false});A.equal(E.redsLeft(ball1(old,1,[1])),15,'a match saved before this');
 });
