@@ -653,7 +653,7 @@ let G=null,M=null,O=null,st='menu',view={a:0,pow:0,sx:0,sy:0},goal=null,lock=nul
 const mine=()=>st==='aim',human=i=>M.kind==='two'||(M.kind==='online'?i===M.me:i===0),side=i=>M.kind==='online'&&M.me===1?1-i:i;
 const myCue=()=>CUES[M?M.cues[G.turn]:cue];
 const later=(fn,ms)=>{const g=gid;setTimeout(()=>{if(g===gid)fn()},ms)};
-const speed=p=>14+(myCue().v-14)*Math.pow(p,1.6);
+const CURVE=1.1,speed=p=>14+(myCue().v-14)*Math.pow(p,CURVE);   // a pull of the cue (0 to 1) to a speed: a little finer at the soft end
 // Frames save themselves, one for each way of playing each game on this device: the computer (hall), two players and practice. A shot is
 // saved as it is played, with its result, so leaving while the balls roll never gives it back.
 const KINDS=['hall','two','solo'];
@@ -810,7 +810,7 @@ const RULES=`<li>Pot a <b>red</b> (1), then any <b>colour</b>, then a red, and s
 <li>Choose 5 or 9 reds for a shorter match, or 15 for the full one.</li>
 <li>The second innings stops early if the batter goes ahead, because they have won.</li>`;
 const HOW=k=>`<ul class="how"><li><b>Aim:</b> drag round the cue ball, or tap where you want it to go. The strip on the right makes tiny changes.</li>
-<li><b>Shoot:</b> pull the cue down on the left, then let go. Slide it back up to cancel. The lines reach further the harder you pull, but how far the balls will run is for you to judge.</li>
+<li><b>Shoot:</b> pull the cue down on the left, then let go. Slide it back up to cancel. If the line fades out before it gets to a ball, the shot won’t reach it. The lines go further the harder you pull, but how far the balls will run is for you to judge.</li>
 <li>With spin on, a <b>blue line</b> shows roughly where the cue ball goes after it hits.</li>
 <li><b>Spin:</b> tap the white ball at the top right. Top makes the cue ball run on, bottom brings it back, and the sides change how it leaves a cushion.</li>
 ${{snk:RULES,bil:RULES_BIL,cri:RULES_CRI}[k]}
@@ -1090,11 +1090,11 @@ function reachNow(){
   if(!mine())return null;
   const spun=Math.hypot(view.sx,view.sy)>.08,est=view.pow<.02;if(est&&!spun)return null;   // spin set but no power yet: show a medium shot
   const c=G.balls[0],k=[G.n,c.x,c.y,view.a,view.pow,view.sx,view.sy].join();
-  if(k!==rk){rk=k;rv=E.reach(G.balls,{a:view.a,v:speed(est?.5:view.pow),sx:view.sx*.8*myCue().spin,sy:view.sy*myCue().spin});rv.est=est;rv.spun=spun}
+  if(k!==rk){rk=k;rv=E.reach(G.balls,{a:view.a,v:speed(est?.36:view.pow),sx:view.sx*.8*myCue().spin,sy:view.sy*myCue().spin});rv.est=est;rv.spun=spun}
   return rv;
 }
-// The guide lines fade to nothing and reach further with more power. They never show where a ball stops: judging the weight of
-// a shot is the player's job.
+// The guide lines fade to nothing and reach further with more power. They never mark where a ball stops after the contact:
+// judging the weight of a shot is the player's job. A shot too soft to reach anything does fade out on the way.
 const stretch=()=>.45+1.35*(mine()&&view.pow>=.02?view.pow:.4);
 function fade(x,y,x2,y2,rgb){const a=toScreen(x,y),b=toScreen(x2,y2),g=cx.createLinearGradient(...a,...b);g.addColorStop(0,`rgba(${rgb},.9)`);g.addColorStop(.4,`rgba(${rgb},.6)`);g.addColorStop(1,`rgba(${rgb},0)`);line(x,y,x2,y2,g)}
 // The cue ball's way after the contact: far enough to see spin bend it, and past the next cushion if there is side on it.
@@ -1112,9 +1112,11 @@ function draw(now){
   if(aiming&&st!=='strike'){
     const c=bs[0],g=E.trace(bs,view.a),me=mine(),ok=!me||legal(g.hit),L=myCue().line,dx=Math.cos(view.a),dy=Math.sin(view.a),far=reachNow();
     if(far&&far.cue&&(ok||g.hit===null))cuePath(g,far,L);
-    line(c.x+dx*R,c.y+dy*R,g.x-dx*R*(g.t>2*R?1:0),g.y-dy*R*(g.t>2*R?1:0),'#ffffffd0');
-    const [X,Y]=toScreen(g.x,g.y);cx.strokeStyle=ok||g.hit===null?'#fff':'#ff5a4d';cx.lineWidth=1.6;cx.beginPath();cx.arc(X,Y,rs-.8,0,7);cx.stroke();
-    if(g.hit!==null){
+    const weak=far&&far.short&&!far.est;   // it will stop before it hits anything
+    if(weak)fade(c.x+dx*R,c.y+dy*R,far.short.x,far.short.y,'255,255,255');
+    else line(c.x+dx*R,c.y+dy*R,g.x-dx*R*(g.t>2*R?1:0),g.y-dy*R*(g.t>2*R?1:0),'#ffffffd0');
+    const [X,Y]=toScreen(g.x,g.y);if(!weak){cx.strokeStyle=ok||g.hit===null?'#fff':'#ff5a4d';cx.lineWidth=1.6;cx.beginPath();cx.arc(X,Y,rs-.8,0,7);cx.stroke()}
+    if(g.hit!==null&&!weak){
       if(ok){const o=bs[g.hit],q=L*(.35+.65*g.full)*stretch();fade(o.x+g.ox*R,o.y+g.oy*R,o.x+g.ox*(R+q),o.y+g.oy*(R+q),'255,255,255');const z=Math.hypot(g.cx,g.cy);if(z>.02&&!(far&&far.cue)){const u=R+z*L*.8*stretch();fade(g.x+g.cx/z*R,g.y+g.cy/z*R,g.x+g.cx/z*u,g.y+g.cy/z*u,'255,255,255')}}
       else{const k=rs*.62;cx.beginPath();cx.moveTo(X-k,Y-k);cx.lineTo(X+k,Y+k);cx.stroke()}
     }
@@ -1141,7 +1143,7 @@ function runAI(dt){
   }else if(ai.phase==='turn'){
     const u=Math.min(1,ai.t/ai.dur),e=u*u*(3-2*u),c=G.balls[0];view.a=ai.from+ai.turn*e+Math.sin(u*Math.PI*3)*(1-u)*.05;
     if(G.hand&&ai.shot.c){c.x=ai.c[0]+(ai.shot.c[0]-ai.c[0])*Math.min(1,e*2);c.y=ai.c[1]+(ai.shot.c[1]-ai.c[1])*Math.min(1,e*2)}
-    if(ai.t>ai.dur+.25){ai.phase='pull';ai.t=0;ai.p=clamp(Math.pow(Math.max(0,ai.shot.v-14)/316,1/1.6),.06,1)}
+    if(ai.t>ai.dur+.25){ai.phase='pull';ai.t=0;ai.p=clamp(Math.pow(Math.max(0,ai.shot.v-14)/316,1/CURVE),.06,1)}
   }else{
     const u=Math.min(1,ai.t/.6);view.pow=ai.p*u*(2-u);view.a=ai.from+ai.turn+ai.end*u;
     if(ai.t>.75){const s=ai.shot,p=ai.p;ai=null;strike(s,E.play(G,s).after,p)}
