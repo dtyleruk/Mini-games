@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Mastermind</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Righteous&family=Outfit:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f3dfb8;--panel:#fff5df;--text:#35190d;--muted:#7a5138;--accent:#c2410c;--onacc:#fff;box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root{--bg:#21130c;--panel:#3a2317;--text:#ffeed3;--muted:#d3ae90;--accent:#ff9350;--onacc:#2b1207}}
+*,*:before,*:after{box-sizing:inherit}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:500 16px/1.35 Outfit,system-ui,sans-serif;overflow:hidden}
+#app{max-width:480px;margin:0 auto;height:calc(100% - 32px);padding:10px 12px 14px;display:flex;flex-direction:column;gap:10px}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+h1,h2{font:400 26px/1.1 Righteous,Outfit,sans-serif;margin:0;color:var(--accent)}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--text);outline-offset:2px}
+.btns{display:flex;gap:6px}
+.pill{background:var(--panel);border:0;border-radius:99px;padding:6px 14px;min-height:40px;font-weight:700;white-space:nowrap}
+@media(max-width:350px){h1{font-size:21px}.pill{padding:6px 11px}}
+.hidden{display:none!important}
+
+/* The board. --p is the size of one hole, as big as fits the space both ways. */
+#wrap{flex:1 1 auto;min-height:0;container-type:size;display:flex;align-items:center;justify-content:center}
+#board{--p:min(calc(100cqh / (var(--rows) + 2)),calc(100cqw / (var(--n) + 2.9)),54px);
+  background:linear-gradient(160deg,#8a4a26,#6b3418);border-radius:calc(var(--p)*.4);padding:calc(var(--p)*.25) calc(var(--p)*.3);box-shadow:0 6px 0 #45200d,0 12px 22px #0004}
+.row{display:grid;grid-template-columns:calc(var(--p)*.8) repeat(var(--n),var(--p)) calc(var(--p)*1.2);align-items:center;height:var(--p);border-radius:calc(var(--p)*.3);color:#f7d9b4}
+.row .no{text-align:center;font-weight:700;font-size:max(11px,calc(var(--p)*.36));opacity:.8}
+.row.on{background:#ffe2b2;color:#35190d}
+.row.on .no{opacity:1}
+#code{position:relative;height:calc(var(--p)*1.2);margin-bottom:calc(var(--p)*.12)}
+.hole{width:var(--p);height:var(--p);padding:0;border:0;background:none;display:grid;place-items:center;border-radius:50%}
+button.hole:focus-visible{outline-offset:-2px;outline-color:#35190d}
+.hole:before{content:"";grid-area:1/1;width:46%;height:46%;border-radius:50%;background:#3d1b0a;box-shadow:inset 0 2px 3px #0008}
+.hole.sel:before{background:#c2410c;box-shadow:0 0 0 3px #c2410c55}
+.peg{grid-area:1/1;position:relative;width:84%;height:84%;border-radius:50%;background:radial-gradient(circle at 35% 28%,#fff9 0,#fff0 38%),var(--c);box-shadow:0 2px 3px #0007,inset 0 -3px 5px #0004;display:grid;place-items:center}
+.peg svg{width:56%;height:56%;fill:var(--k)}
+.peg.in{animation:drop .16s ease-out}
+@keyframes drop{from{transform:scale(1.5);opacity:.3}}
+.row.won .peg{animation:hop .5s calc(var(--i)*70ms) 2}
+@keyframes hop{40%{transform:translateY(-28%)}}
+.keys{justify-self:center;display:grid;grid-template-columns:repeat(var(--kc),1fr);gap:calc(var(--p)*.07);width:calc(var(--p)*.42*var(--kc));max-width:calc(var(--p)*1.1);padding:calc(var(--p)*.08);background:#f7e3c0;border-radius:calc(var(--p)*.16)}
+.key{aspect-ratio:1;border-radius:50%;border:max(1.5px,calc(var(--p)*.045)) solid #35190d2e;transform:scale(.6)}
+.key.hit{background:#17100c;border-color:#17100c;transform:none}
+.key.near{background:#fff;border-color:#17100c;transform:none}
+.key.in{animation:drop .16s ease-out}
+#lid{position:absolute;inset:4% 0;border-radius:calc(var(--p)*.25);background:repeating-linear-gradient(90deg,#d9601c 0 12px,#c95413 12px 24px);color:#fff;display:grid;place-items:center;font:400 calc(var(--p)*.55)/1 Righteous,sans-serif;letter-spacing:.3em;text-indent:.3em;text-shadow:0 2px 0 #0004;transform-origin:top;transition:transform .45s,opacity .45s}
+#lid.up{transform:rotateX(90deg);opacity:0}
+
+footer{display:flex;flex-direction:column;gap:10px}
+#msg{min-height:2.7em;display:grid;place-content:center;text-align:center;font-weight:700}
+#pal{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px}
+#pal button{height:52px;border:0;background:var(--panel);border-radius:14px;display:grid;place-items:center;padding:0}
+#pal .peg{width:auto;height:auto;width:min(40px,86%);aspect-ratio:1}
+#pal button:active .peg{transform:scale(.9)}
+.acts{display:grid;grid-template-columns:1fr 2fr;gap:8px}
+.go{background:var(--accent);color:var(--onacc);border:0;border-radius:14px;padding:10px 18px;min-height:48px;font-weight:700;font-size:18px}
+.alt{background:var(--panel);border:0;border-radius:14px;padding:10px 14px;min-height:48px;font-weight:700}
+.go:disabled,.alt:disabled{opacity:.4;cursor:default}
+
+.cover{position:fixed;inset:0;background:color-mix(in srgb,var(--bg) 90%,transparent);display:flex;padding:44px 16px 16px;z-index:10;overflow:auto}
+.card{margin:auto;background:var(--panel);border-radius:20px;padding:20px;max-width:410px;width:100%;display:flex;flex-direction:column;gap:14px}
+.card h2{font-size:36px}
+.card p{margin:0}
+.card .alt{background:var(--bg)}
+.mut{color:var(--muted)}
+.hows{display:flex;flex-direction:column;gap:10px;padding-bottom:6px}
+.kd{display:inline-block;width:.85em;height:.85em;border-radius:50%;border:2px solid #17100c;background:#fff;vertical-align:-.06em;box-shadow:0 0 0 1.5px #f7e3c0}
+.kd.b{background:#17100c}
+.opts{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}
+.opts button{background:var(--bg);border:3px solid transparent;border-radius:12px;min-height:48px;padding:4px;font-weight:700}
+.opts button[aria-pressed=true]{border-color:var(--accent)}
+#lvInfo{min-height:4.05em}
+@media(orientation:landscape) and (max-height:520px){ /* phone on its side: board on the left, everything else beside it */
+  #app{display:grid;grid-template:auto 1fr/minmax(0,1fr) minmax(0,1fr);max-width:900px;gap:10px 18px;padding:6px 12px}
+  #wrap{grid-area:1/1/3/2}header{grid-column:2}footer{grid-column:2;justify-content:center}
+}
+@media(prefers-reduced-motion:reduce){.peg,.key,.row.won .peg{animation:none!important}#lid{transition:none}}
+</style><script src="../back.js" defer></script>
+</head><body>
+<div id="app">
+<header><h1>Mastermind</h1><div class="btns"><button class="pill" id="menu">Menu</button><button class="pill" id="snd"></button></div></header>
+<div id="wrap"><div id="board"></div></div>
+<footer>
+  <div id="msg" role="status"></div>
+  <div id="pal" role="group" aria-label="Colours"></div>
+  <div class="acts"><button class="alt" id="undo">Undo</button><button class="go" id="check">Check</button></div>
+</footer>
+</div>
+
+<div class="cover" id="start"><div class="card">
+  <h2>Mastermind</h2>
+  <p>Someone has hidden a row of coloured pegs. Work out which colours, and in what order, before you run out of guesses.</p>
+  <details class="mg-fold" data-first><summary>How to play</summary><div class="hows">
+    <p>Tap colours to fill the row, then tap <b>Check</b>. Tap a peg in the row to take it out again.</p>
+    <p>Each guess earns small pegs:</p>
+    <p><span class="kd b"></span> <b>Black:</b> a right colour in the right place.<br><span class="kd"></span> <b>White:</b> a right colour in the wrong place.</p>
+    <p>They don't tell you <i>which</i> of your pegs they're for. That's the puzzle.</p>
+  </div></details>
+  <div class="opts" id="who" role="group" aria-label="Who sets the code"></div>
+  <div class="opts" id="lvs" role="group" aria-label="Level"></div>
+  <p class="mut" id="lvInfo"></p>
+  <button class="go" id="carry">Carry on</button>
+  <button class="go" id="play">Play</button>
+</div></div>
+
+<script id="engine">
+// The rules, with no drawing. A code is a list of colour numbers, 0 up.
+const LEVELS=[
+  {id:'easy',name:'Easy',n:4,colours:6,rows:10,repeats:false},
+  {id:'classic',name:'Classic',n:4,colours:6,rows:10,repeats:true},
+  {id:'hard',name:'Hard',n:5,colours:8,rows:12,repeats:true}];
+function makeCode(L,rand=Math.random){
+  const bag=Array.from({length:L.colours},(_,i)=>i);
+  return Array.from({length:L.n},()=>{const i=Math.floor(rand()*bag.length);return L.repeats?bag[i]:bag.splice(i,1)[0]});
+}
+// Can this row be the secret code? (Guesses may repeat a colour at any level.)
+const allowed=(L,row)=>row.length===L.n&&row.every(c=>Number.isInteger(c)&&c>=0&&c<L.colours)&&(L.repeats||new Set(row).size===L.n);
+// hit: right colour, right place. near: right colour, wrong place. Each peg in the code counts once at most.
+function score(code,guess){
+  let hit=0,both=0;
+  const count=(row,c)=>row.filter(x=>x===c).length;
+  code.forEach((c,i)=>{if(guess[i]===c)hit++});
+  for(const c of new Set(code))both+=Math.min(count(code,c),count(guess,c));
+  return {hit,near:both-hit};
+}
+// 'won', 'lost' or null while there are guesses left
+function result(L,code,guesses){
+  const last=guesses[guesses.length-1];
+  return last&&score(code,last).hit===L.n?'won':guesses.length>=L.rows?'lost':null;
+}
+if(typeof module!=='undefined')module.exports={LEVELS,makeCode,allowed,score,result};
+</script>
+<script>
+const $=id=>document.getElementById(id),calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem('mm-'+k);if(v===null)localStorage.removeItem('mm-'+k);else localStorage.setItem('mm-'+k,v)}catch(e){}return null};
+const load=k=>{try{return JSON.parse(store(k))}catch(e){return null}};
+// Every colour has its own mark, so nobody has to tell them apart by colour alone.
+const D='#2b160c',W='#fff';
+const COL=[
+  ['Red','#d92b2b',W,'<circle cx="12" cy="12" r="8"/>'],
+  ['Yellow','#ffce1f',D,'<path d="M12 2l10.5 19h-21z"/>'],
+  ['Green','#2f9e44',W,'<path d="M4 4h16v16h-16z"/>'],
+  ['Blue','#2468d6',W,'<path d="M12 1l3.2 7.3 7.8.7-5.9 5.2 1.8 7.8-6.9-4.1-6.9 4.1 1.8-7.8-5.9-5.2 7.8-.7z"/>'],
+  ['White','#f6f2ea',D,'<path d="M8.5 2h7v6.5h6.5v7h-6.5v6.5h-7v-6.5h-6.5v-7h6.5z"/>'],
+  ['Purple','#7d3bbd',W,'<path d="M12 1l9 11-9 11-9-11z"/>'],
+  ['Orange','#f5821f',D,'<path d="M2 8h20v8h-20z"/>'],
+  ['Pink','#ff9ecb',D,'<path d="M12 21.5C-6 9 6-2 12 6 18-2 30 9 12 21.5z"/>']];
+const peg=(c,cls='',i=0)=>`<span class="peg ${cls}" style="--c:${COL[c][1]};--k:${COL[c][2]};--i:${i}"><svg viewBox="0 0 24 24" aria-hidden="true">${COL[c][3]}</svg></span>`;
+const plural=(n,w)=>`${n} ${w}${n===1?'':'es'}`;
+
+let lv=LEVELS.findIndex(l=>l.id===store('level'));if(lv<0)lv=1;
+let two=store('two')==='1';
+// G: {lv, two, code, guesses, cur, sel, phase:'set'|'play'|'over'}. cur is the row being filled (null for an empty hole).
+// With two players, setter (0 or 1) hides the code and the other one guesses. first is how many guesses the first of the pair took.
+let G=null,busy=false,gid=0;
+
+// ---- sound
+let AC=null,muted=store('mute')==='1';
+function wake(){if(!AC)try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}if(AC&&AC.state==='suspended')AC.resume()}
+function tone(f,f2,d,type='sine',g=.15,dl=0){if(!AC||muted)return;const t=AC.currentTime+dl,o=AC.createOscillator(),v=AC.createGain();o.type=type;
+  o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f2,t+d);v.gain.setValueAtTime(g,t);v.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(v).connect(AC.destination);o.start(t);o.stop(t+d)}
+const sfx={put:()=>tone(420,240,.07,'triangle',.25),out:()=>tone(240,380,.06,'triangle',.18),hit:()=>tone(784,784,.13,'triangle',.18),near:()=>tone(523,523,.11,'sine',.16),
+  none:()=>tone(190,150,.18,'sine',.2),win:()=>[523,659,784,1047].forEach((f,i)=>tone(f,f,.26,'triangle',.18,i*.11)),lose:()=>[392,330,262].forEach((f,i)=>tone(f,f*.97,.3,'triangle',.16,i*.18))};
+function sndUI(){$('snd').textContent=muted?'Sound off':'Sound on'}
+$('snd').onclick=()=>{muted=!muted;store('mute',muted?1:0);sndUI();wake()};sndUI();
+document.addEventListener('pointerdown',wake);
+
+// ---- drawing
+const L=()=>LEVELS[G.lv];
+const say=t=>{$('msg').textContent=t};
+// shown: how many small pegs of the last guess have appeared so far. fresh: the hole a peg has just gone into.
+function draw(shown=99,fresh=-1){
+  const l=L(),live=G.phase!=='over'&&!busy,setting=G.phase==='set';
+  const holes=(row,on)=>row.map((c,i)=>on
+    ?`<button class="hole ${G.sel===i?'sel':''}" data-i="${i}" aria-label="Hole ${i+1}, ${c===null?'empty':COL[c][0].toLowerCase()+', tap to take out'}">${c===null?'':peg(c,i===fresh?'in':'')}</button>`
+    :`<span class="hole">${c===null?'':peg(c,'',i)}</span>`).join('');
+  const empty=Array(l.n).fill(null),open=setting||G.phase==='over';
+  let h=`<div class="row ${setting?'on':''}" id="code"><span></span>${holes(setting?G.cur:open?G.code:empty,setting)}<span></span><div id="lid" class="${open?'up':''}" ${open?'aria-hidden="true"':'role="img" aria-label="The hidden code"'}>${'?'.repeat(l.n)}</div></div>`;
+  for(let r=l.rows-1;r>=0;r--){
+    const g=G.guesses[r],on=G.phase==='play'&&live&&r===G.guesses.length,last=r===G.guesses.length-1;
+    const s=g?score(G.code,g):{hit:0,near:0},keys=Array.from({length:l.n},(_,i)=>{
+      const k=i<s.hit?'hit':i<s.hit+s.near?'near':'';return `<i class="key ${last&&i>=shown?'':k+(last&&i===shown-1?' in':'')}"></i>`}).join('');
+    const label=g?`Guess ${r+1}: ${g.map(c=>COL[c][0].toLowerCase()).join(', ')}. ${s.hit} black, ${s.near} white.`:'';
+    h+=`<div class="row ${on?'on':''} ${last&&G.phase==='over'&&G.won?'won':''}" ${g?`role="img" aria-label="${label}"`:on?`role="group" aria-label="Guess ${r+1}"`:'aria-hidden="true"'}><span class="no">${r+1}</span>${holes(g||(on?G.cur:empty),on)}<span class="keys">${keys}</span></div>`;
+  }
+  const b=$('board'),had=document.activeElement&&document.activeElement.dataset.i;
+  b.style.cssText=`--n:${l.n};--rows:${l.rows};--kc:${Math.ceil(l.n/2)}`;b.innerHTML=h;
+  if(had!==undefined){const e=b.querySelector(`button[data-i="${had}"]`);if(e)e.focus()}
+  const over=G.phase==='over',full=live&&!G.cur.includes(null);
+  $('pal').style.visibility=over?'hidden':'';
+  $('undo').textContent=over?'Menu':'Undo';$('undo').disabled=!over&&(!live||G.cur.every(c=>c===null));
+  $('check').textContent=over?G.two?'Swap over':'Play again':setting?'Hide the code':'Check';
+  $('check').disabled=!over&&!(full&&(!setting||allowed(l,G.cur)));
+  if(setting)say(full&&!allowed(l,G.cur)?'On Easy, every peg in the code must be a different colour.':`Player ${G.setter+1}, set the code while Player ${2-G.setter} looks away.`);
+}
+function palette(){
+  $('pal').innerHTML=COL.slice(0,L().colours).map((c,i)=>`<button data-c="${i}" aria-label="${c[0]}">${peg(i)}</button>`).join('');
+}
+
+// ---- play
+const blank=()=>{G.cur=Array(L().n).fill(null);G.sel=0};
+function save(){store('game',G&&G.phase==='play'?JSON.stringify(G):null)}
+function begin(setter=0,first=null){
+  gid++;busy=false;
+  G={lv,two,guesses:[],phase:two?'set':'play',code:two?null:makeCode(LEVELS[lv]),setter,first};
+  blank();palette();draw();save();
+  if(!two)say('The code is hidden. Make your first guess.');
+}
+function put(c){
+  if(!G||busy||G.phase==='over'||c>=L().colours)return;
+  let i=G.sel;if(i<0)return;
+  G.cur[i]=c;sfx.put();
+  // on to the next empty hole, going round to the start; none left means the row is full
+  const n=L().n;G.sel=-1;
+  for(let k=1;k<=n;k++)if(G.cur[(i+k)%n]===null){G.sel=(i+k)%n;break}
+  draw(99,i);save();
+}
+function tapHole(i){
+  if(busy||G.phase==='over')return;
+  if(G.cur[i]!==null){G.cur[i]=null;sfx.out()}
+  G.sel=i;draw();save();
+}
+function undo(){
+  if(busy||G.phase==='over')return;
+  const i=G.cur.findLastIndex(c=>c!==null);if(i>=0)tapHole(i);
+}
+const wait=ms=>new Promise(r=>setTimeout(r,calm?0:ms));
+async function check(){
+  if(busy||G.phase==='over'||G.cur.includes(null))return;
+  if(G.phase==='set'){
+    if(!allowed(L(),G.cur))return;
+    G.code=G.cur;G.phase='play';blank();draw();save();sfx.out();
+    return say(`Code hidden. Pass it to Player ${2-G.setter} for the first guess.`);
+  }
+  const l=L(),g=G.cur,s=score(G.code,g),id=++gid;
+  G.guesses.push(g);blank();
+  const end=result(l,G.code,G.guesses);
+  // settle the result before the show, so closing the page halfway can't undo it
+  if(end){G.won=end==='won';store('game',null);tally()}else save();
+  busy=true;draw(0);say('Checking…');
+  for(let k=1;k<=s.hit+s.near;k++){
+    await wait(190);if(id!==gid)return;
+    draw(k);sfx[k<=s.hit?'hit':'near']();
+  }
+  await wait(end?420:200);if(id!==gid)return;
+  busy=false;
+  if(end)return finish();
+  if(!s.hit&&!s.near)sfx.none();
+  draw();
+  const left=l.rows-G.guesses.length,part=[s.hit?`${s.hit} in the right place`:'',s.near?`${s.near} right colour, wrong place`:''].filter(Boolean).join('. ');
+  say(`${part||'None of those colours are in the code'}. ${left===1?'Last guess!':left+' guesses left.'}`);
+}
+const stats=()=>{const s=load('stats');return s&&typeof s==='object'?s:{}};
+function tally(){
+  if(G.two)return;
+  const all=stats(),s=all[L().id]=Object.assign({played:0,won:0,streak:0,best:0},all[L().id]),n=G.guesses.length;
+  s.played++;G.record=false;
+  if(G.won){s.won++;s.streak++;G.record=s.best>0&&n<s.best;s.best=s.best?Math.min(s.best,n):n}else s.streak=0;
+  G.streak=s.streak;store('stats',JSON.stringify(all));
+}
+function finish(){
+  G.phase='over';draw();
+  // open the lid after it has been drawn shut, so it swings
+  const lid=$('lid');lid.classList.remove('up');void lid.offsetWidth;lid.classList.add('up');
+  sfx[G.won?'win':'lose']();
+  const n=G.guesses.length,took=plural(n,'guess');
+  if(!G.two)return say(G.won?`Cracked it in ${took}!${G.record?' Your best yet.':''}${G.streak>1?` That's ${G.streak} in a row.`:''}`:'Out of guesses. The code is at the top.');
+  const me=2-G.setter,mine=G.won?n:n+1;
+  let t=G.won?`Player ${me} cracked it in ${took}!`:`Player ${me} ran out of guesses.`;
+  if(G.first===null){G.next=mine;t+=` Now Player ${me} sets a code.`}
+  // the second of the pair to guess: compare with the first, who is setting this time
+  else{G.next=null;t+=mine===G.first?" It's a draw.":` Player ${mine<G.first?me:3-me} wins the match!`}
+  say(t);
+}
+
+// ---- menus
+const shown=()=>!$('start').classList.contains('hidden');
+function menu(){
+  gid++;if(busy){busy=false;if(G.won!==undefined)G.phase='over'}
+  $('start').classList.remove('hidden');$('app').inert=true;
+  menuUI();
+}
+function closeMenu(){$('start').classList.add('hidden');$('app').inert=false}
+function menuUI(){
+  $('who').innerHTML=['Computer sets it','Two on one screen'].map((t,i)=>`<button data-two="${i}" aria-pressed="${two===!!i}">${t}</button>`).join('');
+  $('lvs').innerHTML=LEVELS.map((l,i)=>`<button data-lv="${i}" aria-pressed="${lv===i}">${l.name}</button>`).join('');
+  const l=LEVELS[lv],s=stats()[l.id];
+  $('lvInfo').textContent=`${l.n} pegs, ${l.colours} colours, ${l.rows} guesses. ${l.repeats?'A colour can be used more than once.':'Every peg is a different colour.'} `+
+    (two?'Take a turn each at setting the code. Fewest guesses wins.':s?`Cracked ${s.won} of ${s.played}${s.best?`, best ${plural(s.best,'guess')}`:''}.`:'');
+  const on=!!G&&G.phase!=='over';
+  $('carry').classList.toggle('hidden',!on);$('play').className=on?'alt':'go';$('play').textContent=on?'New game':'Play';
+}
+$('who').onclick=e=>{const b=e.target.closest('button');if(b){two=b.dataset.two==='1';store('two',two?1:0);menuUI();$('who').children[+two].focus()}};
+$('lvs').onclick=e=>{const b=e.target.closest('button');if(b){lv=+b.dataset.lv;store('level',LEVELS[lv].id);menuUI();$('lvs').children[lv].focus()}};
+$('play').onclick=()=>{closeMenu();begin()};
+$('carry').onclick=()=>{
+  closeMenu();lv=G.lv;two=G.two;palette();draw();
+  if(G.phase==='play')say(`${G.two?`Player ${2-G.setter}, guess`:'Guess'} ${G.guesses.length+1} of ${L().rows}.`);
+};
+$('menu').onclick=menu;
+$('pal').onclick=e=>{const b=e.target.closest('button');if(b)put(+b.dataset.c)};
+$('board').onclick=e=>{const b=e.target.closest('button');if(b)tapHole(+b.dataset.i)};
+$('undo').onclick=()=>G.phase==='over'?menu():undo();
+$('check').onclick=()=>{if(G.phase!=='over')return check();lv=G.lv;two=G.two;G.two?begin(1-G.setter,G.next):begin()};
+// let go of the focus after a click or tap, so Enter then means Check and not the same colour again
+$('app').addEventListener('click',e=>{if(e.detail&&document.activeElement!==document.body)document.activeElement.blur()});
+document.addEventListener('keydown',e=>{
+  if(shown()||!G||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.key>='1'&&e.key<='8')put(e.key-1);
+  else if(e.key==='Backspace'){e.preventDefault();undo()}
+  else if(e.key==='Enter'&&!e.repeat&&!e.target.closest('button')){e.preventDefault();$('check').click()}
+});
+
+// Pick up a game that was left unfinished.
+const old=load('game');
+if(old&&LEVELS[old.lv]&&old.phase==='play'&&Array.isArray(old.code)&&allowed(LEVELS[old.lv],old.code)&&Array.isArray(old.guesses)&&Array.isArray(old.cur)){G=old;lv=G.lv;two=G.two}
+if(G){palette();draw()}else{G={lv,two:false,guesses:[],code:null,phase:'play',setter:0,first:null};blank();palette();draw();G=null}
+menu();
+</script>
+</body></html>
