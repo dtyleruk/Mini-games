@@ -68,6 +68,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .fld{width:100%;min-height:48px;border-radius:12px;border:2px solid var(--panel2);background:var(--bg);color:var(--text);font:inherit;font-weight:600;padding:4px 12px;-webkit-user-select:text;user-select:text}
 .code{text-transform:uppercase;letter-spacing:.2em}.err{color:#ff9d92!important}.rw{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td{padding:5px 0;border-bottom:1px solid var(--panel2)}td+td{text-align:right;font-weight:700}
+.vs{table-layout:fixed}.vs td{font-weight:700;width:29%}.vs th{font-weight:500;color:var(--muted);border-bottom:1px solid var(--panel2);padding:5px 0}.vs td:last-child{text-align:right}.vs .top{color:var(--gold)}.vs tr:first-child :is(td,th){color:var(--muted);font-weight:600}
 ul.how{margin:0 0 8px;padding-left:20px;color:var(--muted);display:grid;gap:5px}
 @media(orientation:landscape) and (max-height:520px){
   #app{display:grid;grid-template:"a t b" 58px "m t s" 58px "p t s" 1fr/112px 1fr 112px;padding:5px 8px;gap:5px}
@@ -76,7 +77,7 @@ ul.how{margin:0 0 8px;padding-left:20px;color:var(--muted);display:grid;gap:5px}
   .pl{height:auto;padding:4px!important;gap:5px;pointer-events:auto}.av{width:38px;height:38px;padding:3px}.nm b{font-size:24px}.nm div{font-size:15px}
   #pow{pointer-events:auto;height:100%}
   #right{display:flex;grid-area:s;width:54px;justify-self:center;position:relative;align-items:center;min-height:0}#wheel{width:46px}
-  .card{max-width:680px;padding:14px;gap:9px}.card h2{font-size:26px}
+  .card{max-width:680px;padding:14px;gap:9px}.card table{order:1}.card h2{font-size:26px}
 }
 @media(max-width:420px){#app{padding:6px}#row{gap:4px}#pow,#right,#spin,.ic{width:40px}#spin{height:40px}.ic{font-size:15px}#mid{width:104px}.pl .av{width:40px;height:40px}.nm b{font-size:25px}}
 </style><script src="../back.js" defer></script>
@@ -249,8 +250,10 @@ function rack(reds){
   for(const c of COLS)b[c]={x:SPOT[c][0],y:SPOT[c][1],on:true};
   return b;
 }
+// What each player has done this frame: shots played, shots that scored, balls potted, fouls, points given away and snookers laid.
+const tally=()=>[0,1].map(()=>({shots:0,good:0,balls:0,fouls:0,given:0,snooks:0}));
 const newFrame=(reds,turn=0,solo=false)=>({reds,balls:rack(reds),score:[0,0],turn,phase:'red',free:false,hand:true,brk:0,balled:[],hi:[0,0],solo,
-  decider:false,winner:null,last:null,n:0});
+  decider:false,winner:null,last:null,n:0,tally:tally()});
 const redsLeft=G=>{let n=0;for(let i=1;i<16;i++)if(G.balls[i].on)n++;return n};
 const lowest=G=>COLS.find(c=>G.balls[c].on);
 // The balls that can be hit first. A free ball adds every colour.
@@ -305,6 +308,7 @@ function putBack(G0){const G=copy(G0);G.n++;G.last={who:G.turn,back:true,foul:fa
 function judge(G0,shot,S){
   const G=copy(G0),was=G.balls,b=G.balls=S.b.map(o=>({x:o.x,y:o.y,on:o.on})),nom=shot.nom,pots=S.potted.filter(i=>i),inOff=S.potted.includes(0);
   G.n++;G.hand=G.putIn=false;
+  const me=(G.tally=G.tally||tally())[G.turn];me.shots++;
   const phase=G.phase,low=COLS.find(c=>was[c].on),base=phase==='red'?1:phase==='clear'?val(low):val(nom);
   const free=G.free&&nom&&needsNom(G0,nom)?nom:null,okFirst=i=>phase==='colour'?i===nom:free?i===free:phase==='red'?isRed(i):i===low;
   const okPot=i=>phase==='colour'?i===nom:i===free||(phase==='red'?isRed(i):i===low);
@@ -321,16 +325,17 @@ function judge(G0,shot,S){
     const T=Object.assign({},G,{phase:redsLeft(G)?'red':'clear'});
     if(!(phase==='clear'&&low===20)&&snookered(T)&&!snookered(T,free))f(0,'snookered behind the free ball');
   }
-  if(bad){foul(G,bad,why);G.last.potted=pots;return G}
+  if(bad){me.fouls++;me.given+=bad;foul(G,bad,why);G.last.potted=pots;return G}
   G.free=false;
   const pts=phase==='red'?pots.length:pots.length?base:0;
   G.last={who:G.turn,foul:false,pts,potted:pots};
   if(pts){
+    me.good++;me.balls+=phase==='red'?pots.length:1;
     G.score[G.turn]+=pts;G.brk+=pts;G.hi[G.turn]=Math.max(G.hi[G.turn],G.brk);
     G.balled.push(...(phase==='red'?pots:[phase==='clear'?low:nom]));
     G.phase=phase==='red'?'colour':redsLeft(G)?'red':'clear';
     if(phase==='clear'&&low===21&&cleared)finish(G,G.n);
-  }else{pass(G);G.phase=redsLeft(G)?'red':'clear'}
+  }else{pass(G);G.phase=redsLeft(G)?'red':'clear';if(!G.solo&&snookered(G))me.snooks++}
   return G;
 }
 function play(G,shot){
@@ -574,10 +579,15 @@ function result(){
   // after a win, offer the next person up who has not been beaten
   const nx=M.kind==='hall'?RUNGS.findIndex((_,i)=>i>M.rung&&!beaten.has(i)):-1;
   const w=G.winner,you=name(w)==='You';
-  const row=(l,a,b)=>`<tr><td>${l}</td><td>${a}</td>${M.kind==='solo'?'':`<td>${b}</td>`}</tr>`,L=side(0),Z=side(1);
+  // one line for each figure, the better one in gold. low: fewer is better.
+  const L=side(0),Z=side(1),solo=M.kind==='solo',Y=G.tally,rate=i=>Y[i].shots?Math.round(100*Y[i].good/Y[i].shots):0;
+  const row=(l,f,unit='',low)=>{const a=f(L),b=f(Z),up=low?a<b:a>b;
+    return solo?`<tr><td>${l}</td><td>${a}${unit}</td></tr>`:`<tr><td class="${a!==b&&up?'top':''}">${a}${unit}</td><th scope="row">${l}</th><td class="${a!==b&&!up?'top':''}">${b}${unit}</td></tr>`};
+  const rows=row('Points',i=>G.score[i])+row('Highest break',i=>G.hi[i])+(Y?row('Balls potted',i=>Y[i].balls)+row('Shots that potted',rate,'%')+
+    (solo?row('Shots played',i=>Y[i].shots):row('Snookers laid',i=>Y[i].snooks))+row('Fouls',i=>Y[i].fouls,'',1)+(solo?'':row('Points given away',i=>Y[i].given,'',1)):'');
   card(`<div class="hd"><h2>${M.kind==='solo'?'Table cleared':you?'You win!':esc(name(w))+' wins'}</h2></div>
   ${G.quit!=null?`<p>${esc(name(G.quit))} conceded.</p>`:''}${M.news}
-  <table>${M.kind==='solo'?'':`<tr><td></td><td>${esc(name(L))}</td><td>${esc(name(Z))}</td></tr>`}${row('Points',G.score[L],G.score[Z])}${row('Highest break',G.hi[L],G.hi[Z])}</table>
+  <table class="${solo?'':'vs'}">${solo?'':`<tr><td>${esc(name(L))}</td><th></th><td>${esc(name(Z))}</td></tr>`}${rows}</table>
   ${M.kind==='online'?(O?lob.readyHtml('Play again')+'<button class="alt" data-lob="leave">Leave</button>':'<button class="alt" data-do="menu">Menu</button>'):
   `<div class="two">${you&&nx>0?`<button class="go" data-rung="${nx}">Next: ${RUNGS[nx].name}</button>`:`<button class="go" data-do="again">${M.kind==='hall'&&!you?'Try again':'Play again'}</button>`}<button class="alt" data-do="menu">Menu</button></div>`}`);
 }

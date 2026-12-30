@@ -77,6 +77,16 @@ test('the computer puts you back in only when it has nothing on, and weaker ones
   A.ok(!E.wantsBack(easy,4));A.ok(E.wantsBack(hard,4));A.ok(!E.wantsBack(hard,1.4));
   A.ok(!E.wantsBack(Object.assign(hard,{free:true}),4));
 });
+test('the match stats add up',()=>{
+  let G=set({0:[20,85],1:[160,20],2:[170,80]});
+  G=rule(G,1,[1,2]);G=rule(G,BLUE,[BLUE],BLUE);G=rule(G,Y,[]);
+  A.deepEqual(G.tally[0],{shots:3,good:2,balls:3,fouls:0,given:0,snooks:0});A.deepEqual(G.tally[1].shots,0);
+  G=rule(G,PINK,[]);A.equal(G.tally[1].fouls,1);A.equal(G.tally[1].given,6);A.equal(E.putBack(G).tally[1].shots,1);
+  const s=set({0:[60,50],1:[140,50]});s.balls[BLUE]={x:70,y:50,on:true};A.equal(rule(s,1,[]).tally[0].snooks,1);
+  delete s.tally;A.equal(rule(s,1,[]).tally[0].shots,1,'a frame saved before stats were kept');
+  const r=rng(8);let F=E.newFrame(6);while(F.winner===null&&F.n<400)F=E.play(F,E.choose(F,3,r)).after;
+  A.equal(F.tally[0].shots+F.tally[1].shots,F.n);A.ok(F.score[0]>=F.tally[1].given&&F.score[1]>=F.tally[0].given);
+});
 test('no ball ever leaves the table, overlaps another or fails to stop',()=>{
   const r=rng(5);let G=E.newFrame(15);
   for(let i=0;i<250;i++){
