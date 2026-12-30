@@ -412,18 +412,33 @@ function tryBil(G,spin,rnd){
   return{a,v:55+Math.pow(rnd(),1.3)*210,sx:0,sy:spin&&rnd()<.6?spin*(rnd()*2-1):0,nom:null,c};
 }
 function* planBil(G,lv,rnd){
-  const L=levelOf(lv),N=Math.round(12+lv*48);let list=[],safe=null,n=0;
+  const L=levelOf(lv),N=Math.round(12+lv*32),sure=1-lv/4*(1-STEADY);let list=[],safe=null,n=0;
+  const test=(o,times)=>{for(let i=0;i<times;i++){const A=play(G,wobble(o.shot,lv,rnd)).after,l=A.last;o.sum+=l.foul?-2:l.pts?l.pts+2:0;o.k++;if(!l.foul&&l.pts)o.next.push(A)}n+=times},rate=o=>o.sum/o.k,add=(shot,into)=>into.push({shot,sum:0,k:0,next:[]});
   for(let i=0;i<N;i++){
-    const shot=tryBil(G,L.spin,rnd),l=play(G,shot).after.last;if(++n%4===0)yield;
-    if(l.foul)continue;safe=safe||shot;if(l.pts)list.push({shot,sum:0,k:0});
+    const shot=tryBil(G,L.spin,rnd),l=play(G,shot).after.last;shot.sure=sure;if(++n%4===0)yield;
+    if(l.foul)continue;safe=safe||shot;if(l.pts)add(shot,list);
   }
   // Which of them still score when the aim is as shaky as this player's? Keep testing the better half.
-  for(let keep=list.length,times=2;list.length;times++){
-    for(const o of list)for(let i=0;i<times;i++){const l=play(G,wobble(o.shot,lv,rnd)).after.last;o.sum+=l.foul?-2:l.pts?l.pts+2:0;o.k++;if(++n%4===0)yield}
-    list.sort((a,b)=>b.sum/b.k-a.sum/a.k);if(keep<=3)break;keep=Math.ceil(keep/3);list=list.slice(0,keep);
+  const sift=function*(to){for(let keep=list.length,times=2;list.length;times++){
+    for(const o of list){test(o,times);yield}
+    list.sort((a,b)=>rate(b)-rate(a));if(keep<=to)break;keep=Math.max(to,Math.ceil(keep/3));list=list.slice(0,keep);
+  }};
+  if(lv<1.5||!list.length){yield* sift(3);return list.length?list[0].shot:safe||tryBil(G,0,rnd)}
+  // Good players nudge the best few until they are surer, then think about where the balls will finish: of the shots they
+  // expect to make, they take the one that leaves most ways to score next.
+  yield* sift(5);
+  const more=[];for(const {shot:s} of list.slice(0,5))for(let i=0;i<4;i++)add(Object.assign({},s,{a:s.a+gauss(rnd)*.006,v:clamp(s.v*(1+gauss(rnd)*.12),50,280)}),more);
+  for(const o of more){test(o,3);yield}
+  list=[...list,...more].sort((a,b)=>rate(b)-rate(a)).slice(0,6);for(const o of list){test(o,4);yield}
+  const M=Math.round(lv*5);let top=null,m=-1e9;
+  for(const o of list){
+    const p=o.next.length/o.k;let ways=0,w=0;
+    for(const A of o.next.slice(-3)){if(A.winner!==null){ways+=M;w+=M;continue}for(let i=0;i<M;i++){const l=play(A,tryBil(A,L.spin,rnd)).after.last;if(!l.foul&&l.pts)ways++;w++;if(++n%4===0)yield}}
+    const q=p*(1+.08*rate(o)+AHEAD*(w?ways/w:0));if(q>m){m=q;top=o}
   }
-  return list.length?list[0].shot:safe||tryBil(G,0,rnd);
+  return top.shot;
 }
+const AHEAD=6,STEADY=.4;   // how much the next shot matters, and how much steadier than at snooker the best players are
 const chances=(G,rnd)=>{let k=0;for(let i=0;i<50;i++){const l=play(G,tryBil(G,0,rnd)).after.last;if(!l.foul&&l.pts)k++}return k};
 const wantsReset=(G,rnd)=>chances(G,rnd)<.7*chances(resetBil(G),rnd);
 
@@ -578,7 +593,7 @@ function* plan(G,lv,rnd){
 }
 // Would the computer rather you played again? Only good players think of it, and only when there is nothing on for them.
 const wantsBack=(G,lv,rnd=Math.random)=>G.game==='bil'?wantsReset(G,rnd):lv>=1.7&&!G.free&&!G.hand&&best(G,levelOf(lv).sigma)<.2&&best(G,.01)<.3;
-function wobble(shot,lv,rnd){const L=levelOf(lv);return Object.assign({},shot,{a:shot.a+gauss(rnd)*L.sigma,v:clamp(shot.v*(1+gauss(rnd)*L.pow),15,330)})}
+function wobble(shot,lv,rnd){const L=levelOf(lv),k=shot.sure||1;return Object.assign({},shot,{a:shot.a+gauss(rnd)*L.sigma*k,v:clamp(shot.v*(1+gauss(rnd)*L.pow*k),15,330)})}
 function choose(G,lv,rnd){const g=plan(G,lv,rnd);let r;do r=g.next();while(!r.done);return wobble(r.value,lv,rnd)}
 
 return {W,H,R,DT,BX,DR,CJ,CA,MJ,MB,SPOT,COLS,POCKETS,JAWS,LEVELS,val,isRed,name,Sim,trace,reach,newFrame,newBilliards,OTHER,newCricket,takeRed,chooseRed,redsLeft,lowest,ballsOn,needsNom,left,canPlace,inD,snookered,judge,play,putBack,wantsBack,plan,wobble,choose,clamp,copy,respot};

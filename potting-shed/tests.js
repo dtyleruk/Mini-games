@@ -219,3 +219,7 @@ test('cricket: shorter matches take reds from the back, in both innings',()=>{
     G.balls.forEach((o,i)=>{if(i>1&&i<16)o.on=false});G.opening=false;const a=ball1(G,1,[1]);A.equal(a.inns,2);A.equal(E.redsLeft(a),n)}
   const old=E.newCricket();delete old.reds;old.opening=false;old.balls.forEach((o,i)=>{if(i>1&&i<16)o.on=false});A.equal(E.redsLeft(ball1(old,1,[1])),15,'a match saved before this');
 });
+test('billiards: the best player is steadier than at snooker, and makes breaks',()=>{
+  const r=rng(3);let G=E.newBilliards(1000),v=0;const shot=E.choose(G,4,r);A.ok(E.play(G,shot).after);
+  for(let i=0;i<14;i++){G=E.play(G,E.choose(G,4,r)).after;if(G.last.pts&&!G.last.foul)v++}A.ok(v>=9,'scored with '+v+' of 14');
+});
