@@ -77,6 +77,16 @@ test('the computer puts you back in only when it has nothing on, and weaker ones
   A.ok(!E.wantsBack(easy,4));A.ok(E.wantsBack(hard,4));A.ok(!E.wantsBack(hard,1.4));
   A.ok(!E.wantsBack(Object.assign(hard,{free:true}),4));
 });
+test('the match stats add up',()=>{
+  let G=set({0:[20,85],1:[160,20],2:[170,80]});
+  G=rule(G,1,[1,2]);G=rule(G,BLUE,[BLUE],BLUE);G=rule(G,Y,[]);
+  A.deepEqual(G.tally[0],{shots:3,good:2,balls:3,fouls:0,given:0,snooks:0});A.deepEqual(G.tally[1].shots,0);
+  G=rule(G,PINK,[]);A.equal(G.tally[1].fouls,1);A.equal(G.tally[1].given,6);A.equal(E.putBack(G).tally[1].shots,1);
+  const s=set({0:[60,50],1:[140,50]});s.balls[BLUE]={x:70,y:50,on:true};A.equal(rule(s,1,[]).tally[0].snooks,1);
+  delete s.tally;A.equal(rule(s,1,[]).tally[0].shots,1,'a frame saved before stats were kept');
+  const r=rng(8);let F=E.newFrame(6);while(F.winner===null&&F.n<400)F=E.play(F,E.choose(F,3,r)).after;
+  A.equal(F.tally[0].shots+F.tally[1].shots,F.n);A.ok(F.score[0]>=F.tally[1].given&&F.score[1]>=F.tally[0].given);
+});
 test('no ball ever leaves the table, overlaps another or fails to stop',()=>{
   const r=rng(5);let G=E.newFrame(15);
   for(let i=0;i<250;i++){
@@ -133,4 +143,79 @@ test('bottom spin brings the cue ball back, even with the starter cue, and a sof
 test('a level between two others aims somewhere between them',()=>{
   const off=lv=>{const r=rng(4);let s=0;for(let i=0;i<400;i++)s+=Math.abs(E.wobble({a:0,v:100},lv,r).a);return s};
   let last=Infinity;for(let i=0;i<15;i++){const o=off(i*4/14);A.ok(o<last);last=o}
+});
+
+// ---- billiards. The player at the table is ball 0; the other cue ball is OTHER.
+const OT=E.OTHER;
+function bil(o={}){const G=E.newBilliards(50);G.hand=false;G.balls[0]={x:60,y:20,on:true};G.balls[1]={x:120,y:70,on:true};G.balls[OT]={x:90,y:80,on:true};return Object.assign(G,o)}
+function stroke(G,touch,potted=[],railOut=false){const b=E.copy(G).balls;for(const i of potted)b[i].on=false;return E.judge(G,{nom:null},{b,first:touch[0]??null,touch,potted,railOut})}
+test('billiards: cannons, pots and in-offs score, and add up',()=>{
+  for(const [touch,pot,pts] of [[[1,OT],[],2],[[1],[1],3],[[OT],[OT],2],[[1],[0],3],[[OT],[0],2],[[1,OT],[1],5],[[OT,1],[0],4],[[1,OT],[0,1,OT],10]]){
+    const a=stroke(bil(),touch,pot);A.equal(a.score[0],pts,touch+'|'+pot);A.equal(a.turn,0);A.equal(a.brk,pts);A.ok(a.balls[1].on);A.equal(a.hand,pot.includes(0));A.ok(a.balls[0].on);
+    A.equal(a.balls[OT].on,!pot.includes(OT),'the other ball stays off until its turn');
+  }
+});
+test('billiards: a turn that ends swaps the cue balls, and a potted one comes back in hand',()=>{
+  const G=bil(),a=stroke(G,[1]);A.equal(a.turn,1);A.deepEqual(a.balls[0],G.balls[OT]);A.deepEqual(a.balls[OT],G.balls[0]);A.ok(!a.hand&&!a.putIn);
+  const b=stroke(stroke(G,[OT],[OT]),[1]);A.equal(b.turn,1);A.ok(b.hand&&b.balls[0].on);
+  const c=stroke(E.newBilliards(50),[1]);A.ok(c.hand&&c.balls[0].on&&c.balls[OT].on,'the second player starts in hand');
+});
+test('billiards: fouls give 2 and the choice of a reset',()=>{
+  const a=stroke(bil(),[]);A.deepEqual(a.score,[0,2]);A.ok(a.putIn);A.equal(a.turn,1);
+  const z=E.putBack(a);A.equal(z.turn,1);A.ok(z.hand&&!z.putIn);A.deepEqual([z.balls[1].x,z.balls[OT].x],[E.SPOT[21][0],100]);
+  const h=bil({hand:true});h.balls[1]={x:20,y:20,on:true};A.ok(stroke(h,[1]).last.foul);A.ok(!stroke(h,[1],[],true).last.foul);A.ok(!stroke(h,[OT,1]).last.foul);
+  A.deepEqual(E.ballsOn(h),[OT]);const f=stroke(h,[1],[0]);A.ok(!f.balls[OT].on);A.equal(f.score[0],0);
+  const l=bil({haz:15});A.ok(stroke(l,[1],[1]).last.foul);A.equal(stroke(l,[1,OT],[1]).haz,0);
+});
+test('billiards: the red goes to the middle when potted twice running from its spot, and the target ends it',()=>{
+  let G=stroke(bil(),[1],[1]);A.equal(G.balls[1].x,E.SPOT[21][0]);G=stroke(G,[1],[1]);A.equal(G.balls[1].x,100);G=stroke(G,[1],[1]);A.equal(G.balls[1].x,E.SPOT[21][0]);
+  A.equal(stroke(bil({score:[48,3]}),[1,OT]).winner,0);A.equal(stroke(bil({score:[48,48]}),[]).winner,1);
+  const s=E.newBilliards(50,0,true),m=stroke(Object.assign(s,{hand:false}),[OT],[OT]);A.ok(stroke(m,[1]).balls[OT].on);A.equal(stroke(m,[1]).turn,0);
+});
+test('billiards: the computer finishes games, and better players win',()=>{
+  const r=rng(5);let w=0;for(let s=0;s<2;s++){let G=E.newBilliards(20,s%2);while(G.winner===null&&G.n<400){
+    if(G.putIn&&E.wantsBack(G,1,r)){G=E.putBack(G);continue}G=E.play(G,E.choose(G,G.turn?2.5:0,r)).after;A.ok(G.balls[0].on&&G.balls[1].on);A.equal(G.balls.filter((o,i)=>o.on&&![0,1,OT].includes(i)).length,0)}
+    A.ok(G.winner!==null);w+=G.winner}A.equal(w,2);
+});
+
+// ---- cricket. Player 0 bowls first here, so player 1 bats.
+function cri(o={}){const G=E.newCricket(15,0);G.hand=G.opening=false;G.balls.forEach((b,i)=>{if(i>15)[b.x,b.y]=E.SPOT[i]});G.balls[0]={x:60,y:20,on:true};return Object.assign(G,o)}
+const bat=(o={})=>cri({turn:1,phase:'bat',...o});
+function ball1(G,first,potted=[],rails=[]){const b=E.copy(G).balls;for(const i of potted)b[i].on=false;return E.judge(G,{nom:null},{b,first,touch:[],potted,rails})}
+test('cricket: the rack is a triangle from the pink spot with the colours inside the reds',()=>{
+  const b=E.newCricket().balls;A.equal(b.filter(o=>o.on).length,22);A.deepEqual([b[1].x,b[1].y],E.SPOT[20]);
+  const d=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y);for(let i=1;i<22;i++)for(let j=1;j<i;j++)A.ok(d(b[i],b[j])>2*E.R);
+  for(let c=16;c<22;c++)A.equal(b.filter((o,i)=>i&&i!==c&&d(o,b[c])<2*E.R+.2).length,6,'every colour is surrounded');
+  for(let c=16;c<22;c++)A.ok(b[c].x>E.SPOT[20][0]+7&&b[c].x<Math.max(...b.slice(1).map(o=>o.x))-3);
+});
+test('cricket: the bowler pots reds for no points, the batter pots colours, which come back',()=>{
+  let a=ball1(cri(),1,[1,2]);A.deepEqual([a.score,a.turn,a.phase,a.balls[1].on],[[0,0],0,'bowl',false]);A.deepEqual(E.ballsOn(a).length,13);
+  a=ball1(cri(),1);A.deepEqual([a.turn,a.phase],[1,'bat']);A.deepEqual(E.ballsOn(a),[16,17,18,19,20,21]);
+  a=ball1(bat(),21,[21]);A.deepEqual([a.score,a.turn,a.brk,a.balls[21].on],[[0,7],1,7,true]);
+  a=ball1(bat(),18);A.deepEqual([a.turn,a.phase,a.take],[0,'bowl',false]);
+});
+test('cricket: fouls by the bowler give points, fouls by the batter cost a red',()=>{
+  for(const [first,pot,pts] of [[null,[],4],[21,[],7],[17,[],4],[1,[20],6],[1,[0],4],[1,[1,0],4]]){const a=ball1(cri(),first,pot);A.deepEqual([a.score,a.turn,a.take,a.hand],[[0,pts],1,false,pot.includes(0)],first+'|'+pot);A.equal(a.balls[1].on,!pot.includes(1))}
+  for(const [first,pot] of [[null,[]],[1,[]],[21,[3]],[21,[21,0]]]){const a=ball1(bat(),first,pot);A.deepEqual([a.score,a.turn,a.take],[[0,0],0,true]);A.equal(a.balls[3].on,!pot.includes(3));A.ok(a.balls[21].on);
+    A.equal(E.takeRed(a,20),a,'only a red');const z=E.takeRed(a,5);A.deepEqual([z.take,z.turn,z.balls[5].on],[false,0,false])}
+  const o=cri({opening:true});A.ok(ball1(o,1,[],[1]).last.foul);A.ok(!ball1(o,1,[],[1,2]).last.foul);A.ok(!ball1(o,1,[4],[2]).last.foul);
+});
+test('cricket: the innings ends with the last red, they swap, and most points wins',()=>{
+  const one=o=>{o.balls.forEach((b,i)=>{if(i>1&&i<16)b.on=false});return o};
+  let a=ball1(one(cri({score:[0,30]})),1,[1]);A.deepEqual([a.inns,a.bat,a.turn,a.phase,a.opening,a.hand,a.winner,a.score],[2,0,1,'bowl',true,true,null,[0,30]]);A.equal(E.redsLeft(a),15);
+  a=E.takeRed(ball1(one(bat()),null),1);A.deepEqual([a.inns,a.bat,a.turn,a.last.over],[2,0,1,true]);
+  const two=s=>one(cri({inns:2,bat:0,turn:1,score:s}));
+  A.equal(ball1(two([20,30]),1,[1]).winner,1);A.equal(ball1(two([30,30]),1,[1]).winner,-1);A.equal(ball1(two([28,30]),20).winner,0);
+  A.equal(ball1(Object.assign(two([28,30]),{turn:0,phase:'bat'}),17,[17]).winner,0);
+});
+test('cricket: the computer finishes games and can make the break',()=>{
+  const r=rng(9);let f=0;for(let i=0;i<8;i++)if(E.play(E.newCricket(),E.choose(E.newCricket(),3,r)).after.last.foul)f++;A.ok(f<=1);
+  let G=E.newCricket(9,1);while(G.winner===null&&G.n<700){G=G.take?E.takeRed(G,E.chooseRed(G,2)):E.play(G,E.choose(G,3,r)).after;A.equal(G.phase,G.turn===G.bat?'bat':'bowl');A.ok(G.balls[0].on&&G.balls.slice(16).every(o=>o.on))}
+  A.ok(G.winner!==null);
+});
+test('cricket: shorter matches take reds from the back, in both innings',()=>{
+  const full=E.newCricket().balls;for(const n of [5,9,15]){const G=E.newCricket(n),b=G.balls;A.equal(E.redsLeft(G),n);A.ok(b.slice(16).every(o=>o.on));A.deepEqual([b[1].x,b[1].y],E.SPOT[20]);
+    const back=Math.max(...b.filter((o,i)=>i&&i<16&&o.on).map(o=>o.x));A.ok(full.every((o,i)=>!i||i>15||b[i].on||o.x>=back-.01));
+    G.balls.forEach((o,i)=>{if(i>1&&i<16)o.on=false});G.opening=false;const a=ball1(G,1,[1]);A.equal(a.inns,2);A.equal(E.redsLeft(a),n)}
+  const old=E.newCricket();delete old.reds;old.opening=false;old.balls.forEach((o,i)=>{if(i>1&&i<16)o.on=false});A.equal(E.redsLeft(ball1(old,1,[1])),15,'a match saved before this');
 });
