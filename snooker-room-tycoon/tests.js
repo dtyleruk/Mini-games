@@ -81,3 +81,13 @@ test('the frames on show: balls drop, better players pot more, and no ball gets 
   const low=rate('snooker',.2),high=rate('snooker',.95);
   assert(low>.12&&high>low+.04&&high<.8,`${low} ${high}`);assert(rate('pool',.35)>.3);
 });
+test('everyone is somebody, and always the same somebody, with something to say at every moment',()=>{
+  const S=start(8);fair(S);E.openUp(S);const names=new Set();let n=0;
+  day(S,S=>{if(++n%9)return;for(const p of S.parties)for(const m of p.m){
+    const w=E.who(p.folk,m.look);assert.deepEqual(w,E.who(p.folk,m.look));names.add(w.name);assert(w.age>15&&w.age<90&&w.job&&w.quirk&&w.best<=147);
+    const t=E.thoughts(S,p,m);assert(t.length,`${p.st} thinks nothing`);for(const[x]of t)assert(!/undefined|NaN/.test(x),x);
+    assert(Number.isFinite(E.budget(S,p)));if(p.st==='play')assert(E.score(S,p)>=0)}});
+  assert(names.size>25);
+  const T=start(9);T.items=T.items.filter(i=>i.k!=='pool');T.layout++;fair(T,3);E.openUp(T);const why=new Set();
+  day(T,S=>{for(const p of S.parties)if(p.why){why.add(p.why);assert.equal(E.thoughts(S,p,p.m[0])[0][1],-1)}});assert(why.has('nopool')&&why.has('dear'));
+});

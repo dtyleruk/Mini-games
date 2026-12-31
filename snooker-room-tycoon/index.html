@@ -132,6 +132,7 @@ tr.sum td{font-weight:700}
 .sheet input{border:0;border-radius:11px;min-height:48px;padding:8px 14px;background:#fffaf0;color:var(--ink);font-weight:700;width:100%}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 22px;align-items:start}
 .talk{display:flex;flex-wrap:wrap;gap:6px}.talk span{border-radius:9px;padding:3px 10px;font-weight:700;font-size:15px;background:#ffe1dc;color:#8a1420}.talk .y{background:#d6f0de;color:#0a4f33}
+.mind{display:grid;gap:6px}.mind p{background:#efe2c4;border-radius:12px 12px 12px 3px;padding:6px 12px;justify-self:start}.mind .y{background:#d6f0de;color:#0a4f33}.mind .n{background:#ffe1dc;color:#8a1420}
 .sheet ul{margin:0;padding-left:20px;display:grid;gap:6px}
 @media(max-width:899px){#cover.title{background:linear-gradient(#1a0a0c00 25%,#1a0a0ce8 60%)}#cover.title .sheet{margin:auto auto 0;gap:12px;padding:12px 8px}}
 @media(max-height:500px){#cover.title{padding-top:36px}#cover.title .sheet{gap:7px;padding:4px 8px}#cover.title h1{font-size:44px}#cover.title h1 span{display:inline}#cover.title p{font-size:16px!important;max-width:none!important}}
@@ -492,7 +493,7 @@ function tend(S,dt){             // the bar: you, plus anyone you have hired, ea
     if(!stroll(m,dt)||n>=1+S.staff.bar)return;
     m.sv+=dt;if(m.sv<b.time)return;
     const heads=p.m.length,sum=heads*b.spend*S.drink*between(S,.8,1.25);
-    book(S,'in','Bar',sum);book(S,'out','Stock',heads*b.stock);p.rounds++;p.svc.push(S.day*1440+S.t-m.q);m.pint=1;hook('pay',{sum,x:m.x,z:m.z});
+    book(S,'in','Bar',sum);book(S,'out','Stock',heads*b.stock);p.rounds++;p.spent=(p.spent||0)+sum;p.svc.push(S.day*1440+S.t-m.q);m.pint=1;hook('pay',{sum,x:m.x,z:m.z});
     goHome(S,p,m);
   });
 }
@@ -500,22 +501,23 @@ function amuse(S,p){             // a go on something on the way out, or while w
   const i=S.items.filter(i=>KINDS[i.k].fun&&!S.parties.some(o=>o.fun===i.id));if(!i.length)return false;
   const f=pick(S,i);p.fun=f.id;p.funT=between(S,6,14);const c=front(f.k,f.x,f.z,f.r)[0];p.m.forEach((m,n)=>send(S,m,[c[0]+.5+n*.25,c[1]+.5]));return true;
 }
-function mark(S,p){              // how happy they were, 0 to 100
-  const sv=p.svc.length?p.svc.reduce((a,b)=>a+b,0)/p.svc.length:6,svc=clamp(112-sv*5,0,100),md=mood(S),cl=clean(S);let s;
+const waited=p=>p.svc.length?p.svc.reduce((a,b)=>a+b,0)/p.svc.length:6;      // minutes at the bar, on average
+function score(S,p){             // how happy they are, 0 to 100
+  const svc=clamp(112-waited(p)*5,0,100),md=mood(S),cl=clean(S);let s;
   if(p.watch)s=md*.45+cl*.2+svc*.2+(p.sat0?15:5);
-  else{
-    const v=clamp(50+130*(1-p.rate/p.val),0,100);
-    s=p.q*.42+md*.22+cl*.12+svc*.1+v*.2-p.sh*10-Math.min(10,p.wait*.3)-Math.max(0,FOLK[p.folk].fussy-p.q)*.4;
-    if(p.wear>.6)say(S,'worn');if(p.q>72)say(S,'table');if(v>68)say(S,'value');if(p.sh>.3&&rnd(S)<.5)say(S,'cramped');
-  }
-  if(p.noWc)s-=9;
+  else s=p.q*.42+md*.22+cl*.12+svc*.1+clamp(50+130*(1-p.rate/p.val),0,100)*.2-p.sh*10-Math.min(10,p.wait*.3)-Math.max(0,FOLK[p.folk].fussy-p.q)*.4;
+  return clamp((s-(p.noWc?9:0))*1.07,0,100);
+}
+function mark(S,p){              // their verdict on the way out, with anything they would say aloud
+  const sv=waited(p),md=mood(S),cl=clean(S);
+  if(!p.watch){if(p.wear>.6)say(S,'worn');if(p.q>72)say(S,'table');if(50+130*(1-p.rate/p.val)>68)say(S,'value');if(p.sh>.3&&rnd(S)<.5)say(S,'cramped')}
   if(cl<55)say(S,'dirty');if(md<22&&rnd(S)<.5)say(S,'drab');if(md>62)say(S,'mood');if(sv>14)say(S,'queue');else if(p.svc.length&&sv<6)say(S,'bar');
-  return clamp(s*1.07,0,100);
+  return score(S,p);
 }
 function finish(S,p){
   const t=S.items.find(i=>i.id===p.table),mins=S.t-p.from;
   const sum=(p.entry||0)+(p.entry?0:p.rate*mins/60);
-  book(S,'in',p.entry?'Entry fees':p.folk==='learner'?'Lessons':'Tables',sum);t.took+=sum;t.all+=sum;hook('pay',{sum,x:centre(t)[0],z:centre(t)[1],big:1});
+  book(S,'in',p.entry?'Entry fees':p.folk==='learner'?'Lessons':'Tables',sum);p.spent=(p.spent||0)+sum;t.took+=sum;t.all+=sum;hook('pay',{sum,x:centre(t)[0],z:centre(t)[1],big:1});
   t.wear=clamp(t.wear+mins/60*.0125*[1,.75,.6][t.gear.cloth]*Math.pow(.45,S.staff.fit)*(KINDS[t.k].table==='pool'?.8:1));
   t.busy=0;p.table=0;S.dirt=clamp(S.dirt+p.m.length*.42,0,100);S.today.served++;S.total.served++;
   const s=p.sat=mark(S,p);S.rep=clamp(S.rep+(s-S.rep)*.014,0,100);if(p.ev)S.today.event.push(s);
@@ -526,13 +528,13 @@ function stepParty(S,p,dt){
   switch(p.st){
     case'arrive':{let all=true;for(const m of p.m)all=stroll(m,dt)&&all;
       if(!all)return;
-      if(p.watch){book(S,'in','Tickets',p.watch*p.m.length);hook('pay',{sum:p.watch*p.m.length,x:2,z:.5});settle(S,p);p.st='watch';p.sat0=p.seat;p.until=Math.min(SHUT-5,S.t+between(S,90,170));p.wcAt=rnd(S)<.3?S.t+60:0;return}
+      if(p.watch){book(S,'in','Tickets',p.watch*p.m.length);p.spent=p.watch*p.m.length;hook('pay',{sum:p.watch*p.m.length,x:2,z:.5});settle(S,p);p.st='watch';p.sat0=p.seat;p.until=Math.min(SHUT-5,S.t+between(S,90,170));p.wcAt=rnd(S)<.3?S.t+60:0;return}
       if(S.phase!=='open')return leave(S,p);
       return choose(S,p)}
     case'wait':{
       for(const m of p.m)if(!m.do)stroll(m,dt);
       p.wait+=dt;const fun=p.fun?S.items.find(i=>i.id===p.fun):null;
-      if(fun&&(p.funT-=dt)<0){book(S,'in','Machines',KINDS[fun.k].fun);hook('pay',{sum:KINDS[fun.k].fun,x:p.m[0].x,z:p.m[0].z});p.fun=0;p.patience+=8}
+      if(fun&&(p.funT-=dt)<0){book(S,'in','Machines',KINDS[fun.k].fun);p.spent=(p.spent||0)+KINDS[fun.k].fun;hook('pay',{sum:KINDS[fun.k].fun,x:p.m[0].x,z:p.m[0].z});p.fun=0;p.patience+=8}
       errands(S,p,dt);
       if(p.wait>p.patience*(p.seat?1.6:.8)||S.phase!=='open')return quit(S,p,p.seat?'wait':'full');
       if(!p.fun&&!p.tried&&p.wait>4){p.tried=1;if(!p.seat&&rnd(S)<.6)amuse(S,p)}
@@ -547,10 +549,57 @@ function stepParty(S,p,dt){
     case'watch':for(const m of p.m)if(!m.do)stroll(m,dt);errands(S,p,dt);
       if(S.t>=p.until){const s=mark(S,p);S.rep=clamp(S.rep+(s-S.rep)*.003,0,100);S.today.event?.push(s);S.dirt=clamp(S.dirt+p.m.length*.3,0,100);leave(S,p)}return;
     case'fun':for(const m of p.m)stroll(m,dt);
-      if((p.funT-=dt)<0){const f=S.items.find(i=>i.id===p.fun);if(f){book(S,'in','Machines',KINDS[f.k].fun);hook('pay',{sum:KINDS[f.k].fun,x:p.m[0].x,z:p.m[0].z})}leave(S,p)}return;
+      if((p.funT-=dt)<0){const f=S.items.find(i=>i.id===p.fun);if(f){book(S,'in','Machines',KINDS[f.k].fun);p.spent=(p.spent||0)+KINDS[f.k].fun;hook('pay',{sum:KINDS[f.k].fun,x:p.m[0].x,z:p.m[0].z})}leave(S,p)}return;
     case'leave':{let all=true;for(const m of p.m)all=stroll(m,dt)&&all;if(all)p.gone=1}
   }
 }
+
+// ---- Who people are. It all comes from the number each person arrives with, so it never changes and needs no saving.
+const NAMES={old:['Arthur','Beryl','Cliff','Doreen','Eric','Frank','Gladys','Harold','Irene','Jean','Ken','Lionel','Maureen','Norman','Pat','Reg','Sheila','Stan','Vera','Winston'],
+  young:['Aisha','Alfie','Beth','Callum','Chloe','Dev','Ella','Finn','Grace','Hamza','Jade','Josh','Kai','Leah','Mia','Noah','Priya','Rhys','Tom','Zara'],
+  any:['Andy','Bev','Carl','Dawn','Dez','Gary','Helen','Imran','Jackie','Jo','Kev','Linda','Marcus','Mo','Nige','Paula','Raj','Steph','Terry','Yusuf']},
+  LAST=['Abbott','Ahmed','Barlow','Bright','Cole','Cooper','Dhillon','Ellis','Fletcher','Gill','Hargreaves','Hughes','Jenkins','Khan','Lowe','Mistry','Morgan','Nolan','Okafor','Patel','Pickles','Quinn','Rowe','Shaw','Sutton','Tate','Walsh','Webb','Yates'],
+  JOBS={senior:['Retired bus driver','Retired postal worker','Retired dinner lady','Used to run a hardware shop','Forty years at the biscuit factory','Retired maths teacher','Former lighthouse keeper'],
+    student:['Studies geography, in theory','Studying engineering','Training to be a chef','Studying history of art','Doing a master’s in something about soil','Studies drama and it shows'],
+    any:['Plumber','Drives a taxi','Works at the council','Hairdresser','Fits kitchens','Sells insurance','Teaches at the primary school','Night shifts at the hospital','Runs a market stall','Fixes lifts','Builds websites','Baker, up since four']},
+  QUIRKS=['Always blames the chalk.','Has never once admitted to a foul.','Hums while cueing.','Keeps a lucky 50p in one shoe.','Tells the same story about meeting a famous referee.','Only trusts the blue ball.','Brings sandwiches and thinks nobody has noticed.','Can’t play without a waistcoat somewhere nearby.','Apologises to the balls.','Celebrates other people’s misses very quietly.','Once potted the black by accident and still talks about it.','Walks round the table twice before every shot.','Allergic to cats, owns three.','Says “unlucky” before the ball has stopped.','Learnt everything from watching television.','Will explain side spin to anyone who stands still.','Owes someone here a fiver.','Afraid of pigeons.','Swears the floor slopes.','Gives every cue a name.'],
+  PLAYS={local:'Plays for fun, mostly',senior:'Plays slowly and wins',student:'Pool only, and loudly',club:'Club player with their own cue',pro:'Plays seriously and notices everything',learner:'Here for a lesson with the coach'};
+const from=(look,n,list)=>list[(Math.imul(look+n*7919+1,2654435761)>>>9)%list.length];
+function who(folk,look){
+  const pool=folk==='senior'?NAMES.old:folk==='student'?NAMES.young:NAMES.any,h=(Math.imul(look+31,1597334677)>>>8)/16777216,[a,b]=folk==='senior'?[65,88]:folk==='student'?[18,24]:folk==='learner'?[16,60]:[24,62],k=FOLK[folk]?FOLK[folk].skill:.5;
+  return{first:from(look,1,pool),name:from(look,1,pool)+' '+from(look,2,LAST),age:Math.floor(a+h*(b-a)),job:from(look,3,JOBS[folk]||JOBS.any),quirk:from(look,4,QUIRKS),plays:PLAYS[folk],best:Math.max(3,Math.round(k*k*(70+h*77)))};
+}
+const WHY={wait:'We gave up waiting for a table.',full:'No table, and nowhere to sit while we waited.',dear:'Not at those prices.',nopool:'We wanted pool, and there isn’t a pool table.',nosnooker:'We came for snooker and there’s no snooker table.',poor:'The tables aren’t good enough for us.'};
+// What is on someone's mind, most pressing first, as [words, 1 good / 0 neither / -1 bad]. All of it is true.
+function thoughts(S,p,m){
+  const o=[],add=(t,g=0)=>o.push([t,g]),md=mood(S),cl=clean(S),sv=waited(p),playing=p.st==='play';
+  if(p.why&&WHY[p.why])add(WHY[p.why],-1);
+  else if(p.st==='leave'&&p.sat!=null)p.sat>=70?add('That was a great visit. We’ll tell people.',1):p.sat>=45?add('Decent enough. We’d come back.'):add('We won’t be rushing back.',-1);
+  else if(p.st==='leave')add('Time to go home.');
+  if(m.do==='bar'){const n=barQueue(S).findIndex(q=>q[1]===m);n>S.staff.bar+1?add(`${n} people ahead of me at the bar.`,-1):add('Just getting the drinks in.')}
+  if(m.do==='wc')add('Back in a minute.');
+  if(p.st==='arrive')add(p.watch?'Can’t wait to see this.':'Let’s see if there’s a table free.');
+  if(p.st==='go')add('That one will do us nicely.');
+  if(p.st==='fun')add('One go on this, then home.');
+  if(p.st==='watch')add('Good night out, this.',p.sat0?1:0);
+  if(p.st==='wait'){
+    const left=p.patience*(p.seat?1.6:.8)-p.wait;add(left<6?'If nothing comes up soon, we’re off.':`Waiting for ${p.wants==='pool'?'a pool table':p.wants==='snooker'?'a snooker table':'any table'}.`,left<6?-1:0);
+    p.seat?add('At least there’s somewhere to sit.',1):add('I wish there was somewhere to sit.',-1)}
+  if(playing){
+    const v=p.rate/p.val,f=FOLK[p.folk].fussy;
+    if(!p.entry)v<.86?add(`£${Math.round(p.rate)} an hour is a bargain for this.`,1):v>1?add(`£${Math.round(p.rate)} an hour is a bit steep.`,-1):add(`£${Math.round(p.rate)} an hour is about right.`);
+    p.q>72?add('This is a lovely table.',1):p.q<f?add('I expected a better table than this.',-1):add('The table plays all right.');
+    if(p.wear>.6)add('This cloth is worn through.',-1);
+    if(p.sh>.3)add('We keep bumping cues with the next table.',-1);
+    if(p.wait>8)add(`We waited ${Math.round(p.wait)} minutes for this.`,-1)}
+  if(p.noWc)add('There are no toilets. In this day and age.',-1);
+  if(p.st!=='arrive'){
+    if(p.svc.length)sv>14?add('It takes an age to get served.',-1):sv<6&&add('They’re quick behind the bar.',1);
+    if(cl<55)add('My shoes are sticking to the floor.',-1);
+    md<22?add('It’s a bit grim in here.',-1):md>62&&add('I love the feel of this place.',1)}
+  return o;
+}
+const budget=(S,p)=>{const t=S.items.find(i=>i.id===p.table)||tables(S).filter(t=>p.wants==='any'||KINDS[t.k].table===p.wants).sort((a,b)=>quality(S,b)-quality(S,a))[0];return t?Math.floor(will(S,p,t)/(p.folk==='learner'?2:1)):0};
 
 // ---- The day
 function startDay(S){
@@ -633,7 +682,7 @@ const OFFERS=[
 const offer=S=>OFFERS.find(o=>o.id===S.offer);
 function answer(S,yes){const o=offer(S);S.offer=null;return(yes?o.a:o.b)[1](S)}
 
-if(typeof module!=='undefined')module.exports={MODES,ROOMS,KINDS,GEAR,BAR,FOLK,STAFF,EVENTS,PROMOS,GOALS,LOANS,OFFERS,TALK,CARPETS,WALLS,DOOR,OPEN,SHUT,setHook,newClub,blocked,buy,move,sell,upgrade,recover,upgradeBar,decorate,decorCost,expand,hire,promote,bookEvent,eventBlock,borrow,repay,openUp,tick,nextDay,answer,offer,tables,bar,quality,fairPrice,priceWord,shared,mood,crowd,walk,ring,cells,front,grid,daily,weekly,gearCost,clothCost,resale,debt,rentIn,endDay};
+if(typeof module!=='undefined')module.exports={MODES,ROOMS,KINDS,GEAR,BAR,FOLK,STAFF,EVENTS,PROMOS,GOALS,LOANS,OFFERS,TALK,CARPETS,WALLS,DOOR,OPEN,SHUT,setHook,newClub,blocked,buy,move,sell,upgrade,recover,upgradeBar,decorate,decorCost,expand,hire,promote,bookEvent,eventBlock,borrow,repay,openUp,tick,nextDay,answer,offer,tables,bar,quality,fairPrice,priceWord,shared,mood,crowd,walk,ring,cells,front,grid,daily,weekly,who,thoughts,score,budget,gearCost,clothCost,resale,debt,rentIn,endDay};
 </script>
 <script>
 // The 3D room. It reads S and never decides anything, except where a player stands round the table while they play.
@@ -913,7 +962,7 @@ function person(x,z,a,o){          // o: look, folk, walk (step phase), lean 0-1
   else{const a1=o.pint?-1.1:o.cue?-.75:-sw*.8,a2=o.serve?-1.0+Math.sin(o.walk)*.25:o.sit?-.7:sw*.8;limb('arm',U,.25,.56,0,a1,0,.1,top);limb('arm',U,-.25,.56,0,a2,0,-.1,top);
     if(o.cue)limb('cue',M,.29,.72,.33,0,0,0,o.cue===2?'#c9c2b0':'#e0b878');if(o.pint)limb('pint',M,.27,hip+.36,.42,0,0,0,'#f2b445')}
 }
-const wanderers=[];
+const wanderers=[];let onShow=[];     // everyone drawn this frame, and where, so they can be tapped
 function wander(kind,n,dt){        // hired staff who walk about. Only for show: their work is done by the rules.
   let mine=wanderers.filter(w=>w.kind===kind);while(mine.length>n){wanderers.splice(wanderers.indexOf(mine.pop()),1)}
   while(mine.length<n){const w={kind,x:2.5,z:1.5,path:[],face:0,rest:0,look:(kind.length*977+mine.length*3571+S.seed0|0)&0xfffff};wanderers.push(w);mine.push(w)}
@@ -926,7 +975,7 @@ function wander(kind,n,dt){        // hired staff who walk about. Only for show:
     else stroll(w,dt*2*speed)}
 }
 function drawPeople(dt,now){
-  for(const n in parts)counts[n]=0;
+  for(const n in parts)counts[n]=0;onShow=[];
   const mv=Math.min(1,dt*12);
   const draw=(m,o)=>{const b=bod(m),d=Math.hypot(m.x-b.x,m.z-b.z);b.x=m.x;b.z=m.z;b.ph+=Math.min(d,.5)*5.2;o.moving=d>.002&&speed>0;b.still=o.moving?0:(b.still||0)+dt;if(b.still<.12&&b.still>0)o.moving=true;o.walk=b.ph;let g=((m.face-b.a)%(2*PI)+3*PI)%(2*PI)-PI;b.a+=g*mv;o.lean=o.moving?0:o.lean;person(m.x,m.z,b.a,o)};
   for(const p of S.parties){
@@ -937,11 +986,12 @@ function drawPeople(dt,now){
       if(fun&&still&&!m.do){const[x,z]=DIRS[fun.r];m.face=Math.atan2(-x,-z)}
       if(seat&&still&&!m.do&&!fun&&m.sit>=0&&(p.st==='wait'||p.st==='watch')){
         const stool=seat.k==='stools',[cx,cz]=centre(seat),[x,z]=turnTo(seat,stool?.22:m.sit?.42:-.42,stool?.24:0),f=stool?seat.r*PI/2-2.4:seat.r*PI/2;
-        person(cx+x,cz+z,f,{...o,sit:1,y:stool?.06:.02});b.x=m.x;b.z=m.z;return}
-      draw(m,o)})}
+        person(cx+x,cz+z,f,{...o,sit:1,y:stool?.06:.02});onShow.push({x:cx+x,z:cz+z,p,m,sit:1});b.x=m.x;b.z=m.z;return}
+      draw(m,o);onShow.push({x:m.x,z:m.z,p,m})})}
   const B=bar(S),[bx,bz]=centre(B),n=1+S.staff.bar,q=barQueue(S).length;
-  if(!(placing&&placing.id===B.id))for(let i=0;i<n;i++){const[x,z]=turnTo(B,n===1?Math.sin(now*.25)*.5:-1.4+i*2.8/(n-1||1)+Math.sin(now*.3+i)*.2,-.12);person(bx+x,bz+z,B.r*PI/2,{look:i?4211*i+(S.seed0&4095):90142,folk:'local',top:i?'#f1ece0':'#ffffff',vest:i?'#6a1424':'#0c6a45',serve:i<q,walk:now*7})}
+  if(!(placing&&placing.id===B.id))for(let i=0;i<n;i++){const[x,z]=turnTo(B,n===1?Math.sin(now*.25)*.5:-1.4+i*2.8/(n-1||1)+Math.sin(now*.3+i)*.2,-.12);onShow.push({x:bx+x,z:bz+z,job:i?'bar':'you',n:i,look:4211*i+(S.seed0&4095)});person(bx+x,bz+z,B.r*PI/2,{look:i?4211*i+(S.seed0&4095):90142,folk:'local',top:i?'#f1ece0':'#ffffff',vest:i?'#6a1424':'#0c6a45',serve:i<q,walk:now*7})}
   wander('clean',S.phase==='prep'?0:S.staff.clean,dt);wander('fit',S.phase==='prep'?0:S.staff.fit,dt);wander('coach',S.phase==='prep'?0:S.staff.coach,dt);
+  for(const w of wanderers)onShow.push({x:w.x,z:w.z,job:w.kind,look:w.look,n:w.look});
   for(const w of wanderers)draw(w,{look:w.look,folk:'local',top:{clean:'#6fb7c9',fit:'#4a4f57',coach:'#c8142b'}[w.kind],cue:w.kind==='fit'?0:w.kind==='clean'?2:1});
   for(const n in parts){const m=parts[n];m.count=Math.min(counts[n],m.instanceMatrix.count);m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true}
 }
@@ -966,6 +1016,11 @@ const toScreen=(x,y,z)=>{const v=new T3.Vector3(x,y,z).project(camera);return[(v
 const ray=new T3.Raycaster();
 function floorAt(e){const r=canvas.getBoundingClientRect();ray.setFromCamera(new T3.Vector2((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2),camera);const o=ray.ray.origin,d=ray.ray.direction;if(d.y>-.01)return null;const t=-o.y/d.y;return[o.x+d.x*t,o.z+d.z*t]}
 function itemAt(e){floorAt(e);const h=ray.intersectObjects(itemsRoot.children.map(g=>g.children[0]),false);return h[0]?.object.parent.userData.id}
+function personAt(e){             // whoever is nearest the finger, front ones first
+  const r=canvas.getBoundingClientRect(),X=e.clientX-r.left,Y=e.clientY-r.top;let best=null;
+  for(const o of onShow){const[a,b]=toScreen(o.x,.15,o.z),[c,d,ok]=toScreen(o.x,o.sit?1.3:1.65,o.z);if(!ok)continue;const l=(c-a)**2+(d-b)**2||1,t=clamp(((X-a)*(c-a)+(Y-b)*(d-b))/l),w=Math.max(e.pointerType==='mouse'?7:12,Math.sqrt(l)*.17),q=Math.hypot(X-a-(c-a)*t,Y-b-(d-b)*t);
+    if(q<w){const z=camera.position.distanceToSquared(new T3.Vector3(o.x,.8,o.z));if(!best||z<best.z)best={o,z}}}
+  return best?.o}
 function light(){                 // the light outside follows the clock
   const h=S.t/60,day=clamp(Math.min((h-7)/2,(20.2-h)/3.2)),n=1-day;
   sky.intensity=1.05+day*.95;sky.color.set('#ffdfb4').lerp(C('#fff4e2'),day);sun.intensity=.75+day*1.5;sun.color.set('#ff9d5c').lerp(C('#fff2d8'),clamp(day*1.6));
@@ -1009,6 +1064,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
 const money=(n,p)=>(n<0&&Math.round(n)?'−':p?'+':'')+'£'+Math.abs(Math.round(n)).toLocaleString('en-GB');
 const starRow=r=>{let o='';for(let i=0;i<5;i++){const f=clamp(r/20-i);o+=`<svg viewBox="0 0 20 20" aria-hidden="true"><defs><linearGradient id="s${i}_${Math.round(f*20)}"><stop offset="${f}" stop-color="#f4c33a"/><stop offset="${f}" stop-color="#0004"/></linearGradient></defs><path fill="url(#s${i}_${Math.round(f*20)})" d="M10 1l2.7 5.8 6.3.8-4.6 4.4 1.2 6.3L10 15.2l-5.6 3.1 1.2-6.3L1 7.6l6.3-.8z"/></svg>`}return`<span class="stars">${o}</span>`};
 const num=t=>tables(S).indexOf(t)+1;
+let chosen=null,follow=false;     // chosen: someone tapped, {p:party id,i} or {job,n,look}
 let panel=null,tab='tables',picked=null,demo=false,cover=null,lastSave=0;
 
 // ---- Sound
@@ -1026,6 +1082,14 @@ function drawTags(now){
   const want=panel==='prices'||picked?tables(S).filter(t=>panel==='prices'||t.id===picked):[];
   const key=want.map(t=>t.id+':'+t.price+':'+num(t)).join();if(key!==plates.key){plates.forEach(p=>p.e.remove());plates=want.map(t=>{const e=document.createElement('div');e.className='plate';e.innerHTML=`<span>${num(t)}: £${t.price}</span>`;$('tags').append(e);return{e,t}});plates.key=key}
   for(const p of plates){const[x,z]=centre(p.t);put(p.e,x,1.3,z)}
+}
+let badge=null,halo=null;
+function drawChosen(dt){
+  const c=panel==='person'&&chosen,o=c&&onShow.find(o=>c.job?o.job===c.job&&o.n===c.n:o.p?.id===c.p&&o.p.m.indexOf(o.m)===c.i);
+  if(!badge){badge=document.createElement('div');badge.className='plate';badge.append(document.createElement('span'));$('tags').append(badge);halo=new T3.Mesh(new T3.RingGeometry(.3,.4,28).rotateX(-PI/2),new T3.MeshBasicMaterial({color:'#ffe27a',transparent:true,opacity:.95,depthWrite:false}));halo.renderOrder=3;scene.add(halo)}
+  halo.visible=!!o;badge.style.display=o?'':'none';if(!o)return;
+  halo.position.set(o.x,.04,o.z);badge.firstChild.textContent=c.job==='you'?'You':who(o.p?o.p.folk:'staff',o.p?o.m.look:o.look).first;put(badge,o.x,o.sit?1.65:2.05,o.z);
+  if(follow){const k=Math.min(1,dt*4);cam.x+=(o.x-cam.x)*k;cam.z+=(o.z-cam.z)*k;cam.dist+=(Math.min(cam.dist,11)-cam.dist)*k}
 }
 function put(e,x,y,z){const[a,b]=toScreen(x,y,z);e.style.transform=`translate(${a.toFixed(1)}px,${b.toFixed(1)}px) translate(-50%,-100%)`}
 function toast(text,win){const d=document.createElement('div');if(win)d.className='win';d.textContent=text;$('toasts').append(d);while($('toasts').children.length>3)$('toasts').firstChild.remove();setTimeout(()=>d.remove(),3700)}
@@ -1060,7 +1124,7 @@ $('cam').innerHTML=[['Turn left','<path d="M4 12a8 8 0 1 0 3-6.200M4 3v5h5"/>'],
 
 // ---- Panels
 function open3(p,id){
-  panel=p;picked=p==='item'?id:null;$('panel').classList.toggle('hidden',!p);$('app').classList.toggle('open',!!p);
+  panel=p;picked=p==='item'?id:null;chosen=p==='person'?id:null;if(p!=='person')follow=false;$('panel').classList.toggle('hidden',!p);$('app').classList.toggle('open',!!p);
   document.querySelectorAll('#nav button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.p===p));
   if(p)$('body').scrollTop=0;resize();draw();
 }
@@ -1090,23 +1154,39 @@ const PANELS={
     <div class="card"><h3>Today so far</h3>${rows(D.in)||rows(D.out)?`<table>${rows(D.in)}</table>${rows(D.out)?`<b>Spent</b><table>${rows(D.out)}</table>`:''}`:'<p class="mut">Nothing yet.</p>'}</div>
     ${S.hist.length?`<div class="card"><h3>Last ${Math.min(7,S.hist.length)===1?'day':`${Math.min(7,S.hist.length)} days`}</h3><table><tr><th>Day</th><th>Served</th><th>Lost</th><th>Profit</th></tr>${S.hist.slice(-7).reverse().map(h=>`<tr><td>${dayName(h.day).slice(0,3)} ${h.day}</td><td>${h.served}</td><td>${h.lost}</td><td class="${h.profit<0?'bad':''}">${money(h.profit)}</td></tr>`).join('')}</table><p class="mut">Profit is before rent, loans and anything you bought.</p></div>`:''}
     <div class="card"><h3>The bank</h3>${S.loans.map((l,i)=>`<div class="row"><span>${money(l.left)} owed, ${money(Math.min(l.left,l.weekly))} a week</span>${btn('repay:'+i,'Pay it off',{no:S.cash<l.left})}</div>`).join('')}<p>Paid back over ${LOAN_WEEKS} weeks with 15% on top. Two at most.</p><div class="pick">${LOANS.map((L,i)=>`<button data-act="loan:${i}" ${S.rep<L.rep||S.loans.length>1?'disabled style="opacity:.55"':''}>${money(L.sum)}<small>${S.rep<L.rep?`${(L.rep/20).toFixed(2).replace(/0$/,'')} stars`:`${money(Math.ceil(L.sum*LOAN_COST/LOAN_WEEKS))} a week`}</small></button>`).join('')}</div></div>`]},
+  person:()=>{
+    const c=chosen,mind=l=>`<div class="card"><b>On their mind</b><div class="mind">${l.map(([t,g])=>`<p class="${g>0?'y':g<0?'n':''}">${t}</p>`).join('')}</div></div>`,track=btn('follow',follow?'Stop following':'Follow them');
+    if(c.job==='you')return['You',`<div class="card"><b>The owner</b><p>Runs the bar, mops the floor, signs the cheques. Took on a damp back room and called it ${esc(S.name)}.</p></div>`+mind([[S.cash<weekly(S)?`${money(weekly(S))} due on Sunday, and ${money(S.cash)} in the bank.`:'The rent is covered, at least.',S.cash<weekly(S)?-1:1],...(barQueue(S).length>S.staff.bar+2?[['I could do with a hand behind this bar.',-1]]:[])])];
+    if(c.job){const w=who('staff',c.look),J=STAFF[c.job],n=S.staff[c.job],T=tables(S),worn=[...T].sort((a,b)=>b.wear-a.wear)[0],q=barQueue(S).length;if(!onShow.some(o=>o.job===c.job&&o.n===c.n))return null;
+      const t=c.job==='bar'?[q>n+1?[`${q} at the bar. We’re rushed off our feet.`,-1]:q?['Keeping up nicely.',1]:['Nice and quiet. Might polish some glasses.',0]]:c.job==='clean'?[S.dirt>45?['I can’t keep up with this lot. It needs another pair of hands.',-1]:S.dirt>15?['Nearly on top of it.',0]:['You could eat off this floor.',1]]:c.job==='fit'?[worn&&worn.wear>.5?[`Table ${num(worn)} wants a new cloth. I can’t iron out ${Math.round(worn.wear*100)}% wear.`,-1]:['Every cloth is in decent shape.',1]]:[S.parties.some(p=>p.folk==='learner'&&p.st==='play')?['Good session today. They’re starting to listen.',1]:['Waiting on my next lesson.',0]];
+      return[w.name,`<div class="card"><b>${J.name}, ${w.age}</b><p>${w.quirk}</p><p class="mut">Paid £${J.wage} a day.</p></div>${mind(t)}${track}`]}
+    const p=S.parties.find(p=>p.id===c.p),m=p?.m[c.i];if(!m)return[c.name||'Gone home','<div class="card"><p>They’ve gone home for the night.</p></div>'];
+    const w=who(p.folk,m.look),t=S.items.find(i=>i.id===p.table),pals=p.m.map((x,i)=>i===c.i?'':`<button class="alt" data-act="person:${p.id}:${i}">${who(p.folk,x.look).name}</button>`).join('');c.name=w.name;
+    const doing=m.do==='bar'?'At the bar':m.do==='wc'?'In the toilets':p.st==='play'?`Playing on table ${num(t)}`:p.st==='go'?`Heading for table ${num(t)}`:p.st==='wait'?'Waiting for a table':p.st==='watch'?'Here to watch':p.st==='fun'?`On the ${KINDS[S.items.find(i=>i.id===p.fun)?.k]?.name.toLowerCase()||'machines'}`:p.st==='leave'?'On the way out':'Just arrived';
+    const happy=p.st==='play'||p.st==='watch'?score(S,p):p.sat,left=clamp(100-p.wait/(p.patience*(p.seat?1.6:.8))*100,0,100);
+    return[w.name,`<div class="card"><b>${FOLK[p.folk].name.replace('ies','y').replace(/s$/,'')}, ${w.age}</b><p>${w.job}. ${w.quirk}</p><p class="mut">${w.plays}.${p.folk==='student'?'':` Highest break ${w.best}.`}</p></div>
+    <div class="card"><b>${doing}</b>${happy!=null?`<div class="row"><span>Enjoying it</span><b>${Math.round(happy)} of 100</b></div>${meter(happy,happy<40)}`:p.st==='wait'?`<div class="row"><span>Patience left</span><b>${Math.round(left)}%</b></div>${meter(left,left<30)}`:''}
+      <table><tr><td>Group has spent</td><td>${money(p.spent||0)}</td></tr>${p.st==='play'&&!p.entry?`<tr><td>Table bill so far</td><td>${money(p.rate*(S.t-p.from)/60)}</td></tr>`:''}${!p.watch&&!p.entry&&p.st!=='leave'&&budget(S,p)?`<tr><td>Would pay up to</td><td>£${budget(S,p)} an hour</td></tr>`:''}</table></div>
+    ${mind(thoughts(S,p,m).slice(0,5))}${pals?`<div class="card"><b>Here with</b>${pals}</div>`:''}${p.st==='leave'?'':track}`]},
   item:()=>{
     const i=S.items.find(i=>i.id===picked);if(!i)return null;const K=KINDS[i.k],busy=inUse(S,i),acts=`<div class="acts">${btn('move:'+i.id,'Move',{no:busy})}${i.k==='bar'?'':btn('sell:'+i.id,`Sell for ${money(resale(i))}`,{no:busy})}</div>${busy?'<p class="mut">Someone is using it, so it can’t be moved just now.</p>':''}`;
     if(!i.gear)return[i.k==='bar'?BAR[i.level].name:K.name,`<div class="card"><p>${i.k==='bar'?'You serve here. Upgrade it from the Club panel, and hire bar staff when queues build up.':K.about}</p>${K.amb?`<p class="mut">Adds to the atmosphere. More than one of the same thing adds less each time.</p>`:''}</div>${acts}`];
-    const q=quality(S,i),sh=Math.round(shared(S,i)*100);
+    const on3=S.parties.find(p=>p.id===i.busy),q=quality(S,i),sh=Math.round(shared(S,i)*100);
     return[`Table ${num(i)}`,`<div class="card"><b>${K.name}</b><div class="row"><span>Quality</span><b>${Math.round(q)} of 100</b></div>${meter(q)}<div class="row"><span>Cloth wear</span><b>${Math.round(i.wear*100)}%</b></div>${meter(i.wear*100,1)}${btn('recover:'+i.id,`New cloth, ${money(clothCost(i))}`,{no:i.wear<.02||S.cash<clothCost(i)})}<p>${sh>30?`${sh}% of the space round it is shared with another table, so players bump cues.`:sh?'A little of the space round it is shared. Barely noticed.':'Plenty of room to cue.'}</p></div>
     <div class="card"><div class="row"><div><b>Price an hour</b><div>${word3(i)}</div></div>${stepper('price:'+i.id,'£'+i.price,{l:'Price',min:i.price<=2,max:i.price>=60})}</div><div class="row"><span>Taken today</span><b>${money(i.took)}</b></div></div>
+    ${on3?`<div class="card"><b>On this table now</b>${on3.m.map((x,n)=>`<button class="alt" data-act="person:${on3.id}:${n}">${who(on3.folk,x.look).name}</button>`).join('')}</div>`:''}
     ${Object.entries(GEAR).map(([g,G])=>{const l=i.gear[g],c=l<2?gearCost(i,g,l+1):0;return`<div class="card"><div class="row"><div><b>${G.name}</b><div class="mut">${G.levels[l]}${G.about?'. '+G.about:''}</div></div></div>${l<2?btn(`gear:${i.id}:${g}`,`${G.levels[l+1]}, ${money(c)} for +${G.q[l+1]-G.q[l]} quality`,{no:S.cash<c}):'<p class="good">The best there is</p>'}</div>`}).join('')}${acts}`]}
 };
 function draw(){
   if(!panel||!S)return;const r=PANELS[panel]();if(!r)return open3(null);
   const f=document.activeElement?.dataset?.act,y=$('body').scrollTop;
-  $('ptitle').textContent=r[0];$('body').innerHTML=r[1];$('tabs').classList.toggle('hidden',panel!=='build');
+  $('ptitle').textContent=r[0];if(draw.last!==r[1]){draw.last=r[1];$('body').innerHTML=r[1]}$('tabs').classList.toggle('hidden',panel!=='build');
   $('tabs').innerHTML=TABS.map(([k,t])=>`<button data-tab="${k}" aria-pressed="${k===tab}">${t}</button>`).join('');
   $('body').scrollTop=y;if(f)[...$('body').querySelectorAll('[data-act]')].find(b=>b.dataset.act===f)?.focus({preventScroll:true});
 }
 $('tabs').onclick=e=>{const b=e.target.closest('button');if(b){tab=b.dataset.tab;$('body').scrollTop=0;draw()}};
 const ACT={
+  person:(p,i)=>open3('person',{p:+p,i:+i}),follow:()=>{follow=!follow},
   place:k=>startPlacing(k),item:id=>open3('item',+id),move:id=>startPlacing(null,+id),
   price:(id,d)=>{const t=S.items.find(i=>i.id===+id);t.price=clamp(t.price+ +d,2,60)},
   fair:()=>{for(const t of tables(S))t.price=fairPrice(S,t);toast('Every table is at a fair price')},
@@ -1116,7 +1196,7 @@ const ACT={
   loan:n=>borrow(S,+n),repay:n=>repay(S,+n),recover:id=>recover(S,+id),gear:(id,g)=>upgrade(S,+id,g),
   sell:id=>{const no=sell(S,+id);if(!no)open3(null);return no}
 };
-$('body').onclick=e=>{const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const[a,...r]=b.dataset.act.split(':'),no=ACT[a](...r);if(no){toast(no);sfx.no()}else if(!['place','item','move','price'].includes(a))sfx.put();after();draw()};
+$('body').onclick=e=>{const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const[a,...r]=b.dataset.act.split(':'),no=ACT[a](...r);if(no){toast(no);sfx.no()}else if(!['place','item','move','price','person','follow'].includes(a))sfx.put();after();draw()};
 function after(){buildRoom();syncItems();save()}
 
 // ---- Placing
@@ -1143,6 +1223,11 @@ $('foot').onclick=e=>{const a=e.target.closest('[data-act]')?.dataset.act;if(a==
   if(a==='open'){const no=openUp(S);if(no)toast(no);else{sfx.bell();if(!speed)setSpeed(1);foot();save()}}};
 
 // ---- Fingers and mouse
+// A tap on the room can open a panel right under the finger. The click that follows the tap must not press anything in it.
+let tapped=false,held=false;addEventListener('pointerdown',()=>{tapped=false},true);
+document.addEventListener('click',e=>{if(tapped&&e.target.closest('#panel')){e.stopPropagation();e.preventDefault()}},true);
+// and nothing is redrawn while a finger is down on a panel
+$('panel').addEventListener('pointerdown',()=>{held=true});for(const n of['pointerup','pointercancel'])addEventListener(n,()=>{held=false},true);
 const ptr=new Map();let drag=null;
 canvas.addEventListener('pointerdown',e=>{
   if(demo)return;canvas.setPointerCapture(e.pointerId);ptr.set(e.pointerId,{x:e.clientX,y:e.clientY});cam.turn=null;
@@ -1164,8 +1249,9 @@ canvas.addEventListener('pointermove',e=>{
 const lift=e=>{
   if(!ptr.delete(e.pointerId)||demo||e.type==='pointercancel')return;if(ptr.size)return;
   if(drag&&drag.moved<=6&&!drag.pan){
+    if(e.pointerType!=='mouse')tapped=true;
     if(placing){const f=floorAt(e);if(f&&!drag.ghost){const[a,b]=size(placing.k,placing.r);shift(f[0]-a/2,f[1]-b/2)}if(e.pointerType==='mouse')putDown()}
-    else{const id=itemAt(e);if(id)open3('item',id);else if(panel==='item')open3(null)}
+    else{const w=personAt(e),id=w?0:itemAt(e);if(w)open3('person',w.job?{job:w.job,n:w.n,look:w.look}:{p:w.p.id,i:w.p.m.indexOf(w.m)});else if(id)open3('item',id);else if(panel==='item'||panel==='person')open3(null)}
   }drag=null};
 canvas.addEventListener('pointerup',lift);canvas.addEventListener('pointercancel',lift);
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
@@ -1188,7 +1274,7 @@ document.addEventListener('click',e=>{if(e.detail)e.target.closest('#app button'
 function show(html,title){cover=true;const c=$('cover');c.className=title?'title':'';c.innerHTML=`<div class="sheet">${html}</div>`;c.scrollTop=0;c.querySelector('button.go')?.focus({preventScroll:true})}
 function hide(){cover=null;$('cover').className='hidden';$('cover').innerHTML=''}
 const on=(id,f)=>{const b=$(id);if(b)b.onclick=f};
-const HELP=`<ul><li>In <b>Build</b>, pick something, move it into place, then buy it. Tables need one clear square all round for cueing.</li><li>Tables can share that space, but players then bump cues and enjoy it less.</li><li>In <b>Prices</b>, charge what each table is worth. Tap a table to give it better cloth, balls, lights and cues, so it is worth more.</li><li>Happy customers slowly raise your stars. Stars bring bigger crowds, fussier players and bigger rooms.</li><li>Rent is due every Sunday night. Five days running in the red and you are finished.</li></ul><p class="mut">Drag to turn the room, pinch or scroll to zoom, two fingers or right-drag to slide it. Keys: Space pauses, 1 to 3 set the speed, Q and E turn, R turns what you are placing.</p>`;
+const HELP=`<ul><li>In <b>Build</b>, pick something, move it into place, then buy it. Tables need one clear square all round for cueing.</li><li>Tables can share that space, but players then bump cues and enjoy it less.</li><li>In <b>Prices</b>, charge what each table is worth. Tap a table to give it better cloth, balls, lights and cues, so it is worth more.</li><li>Tap anyone to see who they are and what they think of the place.</li><li>Happy customers slowly raise your stars. Stars bring bigger crowds, fussier players and bigger rooms.</li><li>Rent is due every Sunday night. Five days running in the red and you are finished.</li></ul><p class="mut">Drag to turn the room, pinch or scroll to zoom, two fingers or right-drag to slide it. Keys: Space pauses, 1 to 3 set the speed, Q and E turn, R turns what you are placing.</p>`;
 function titleCard(){
   const old=load();if(old){S=old;demo=true}else startDemo();
   roomKey='';enter();setSpeed(1);
@@ -1249,10 +1335,11 @@ function frame(now){
   if(v)setSpeed.last=v;
   if(demo){cam.yaw+=calm?0:dt*.05}
   if(cam.turn!=null){const d=cam.turn-cam.yaw;cam.yaw+=calm?d:d*Math.min(1,dt*9);if(Math.abs(d)<.002)cam.turn=null}
-  const key=S.items.map(i=>i.busy?1:0).join('')+Math.floor(S.t/15);if(key!==shown){shown=key;syncItems();if(panel&&panel!=='build'&&!$('body').matches(':active'))draw()}
+  const key=S.items.map(i=>i.busy?1:0).join('')+Math.floor(S.t/15);if(key!==shown){shown=key;syncItems();if(panel&&panel!=='build'&&!held)draw()}
   resize();light();look();const kp=speed;speed=v;drawPeople(dt,v?now/1000:0);speed=kp;drawBalls();top3();foot();
   if(demo&&view.w>900)camera.setViewOffset(view.w,view.h,-view.w*.2,0,view.w,view.h);else if(demo)camera.setViewOffset(view.w,view.h,0,view.h*.24,view.w,view.h);else camera.clearViewOffset();
-  gl.render(scene,camera);drawTags(now);
+  drawChosen(dt);gl.render(scene,camera);drawTags(now);
+  if(panel==='person'&&now-(drawChosen.at||0)>600&&!held){drawChosen.at=now;draw()}
   if(now-lastSave>8000)save();
 }
 try{
