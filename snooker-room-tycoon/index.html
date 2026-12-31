@@ -40,7 +40,7 @@ h2{font-size:30px}h3{font-size:21px}
 .plate span{display:block;background:var(--ink);color:var(--cream);border-radius:7px;padding:2px 8px;font-weight:700;font-size:14px}
 @keyframes rise{0%{transform:translateY(8px);opacity:0}12%{transform:none;opacity:1}70%{opacity:1}100%{transform:translateY(-26px);opacity:0}}
 #goal{position:absolute;left:10px;top:10px;max-width:min(340px,calc(100% - 76px));background:#fffaf0f2;border-radius:12px;padding:7px 13px;font-weight:700;line-height:1.25;box-shadow:0 3px 10px #0004}
-#goal small{display:block;font-weight:500;font-size:14px;color:var(--mut)}
+#goal{min-width:200px}#goal .bar{margin:6px 0 4px}#goal small{display:flex;justify-content:space-between;gap:14px;font-weight:500;font-size:14px;color:var(--mut)}
 #cam{position:absolute;right:10px;top:10px;display:grid;gap:6px}
 #cam button{width:44px;height:44px;border:0;border-radius:12px;background:#fffaf0e6;display:grid;place-items:center;box-shadow:0 2px 8px #0004}
 #cam svg{width:22px;height:22px;fill:none;stroke:var(--ink);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
@@ -240,30 +240,32 @@ const EVENTS={
   masters:{name:'The Masters final',cost:6000,rep:76,gain:8,about:'The big one, live on television. £25 a ticket.',
     need:S=>S.room<3?'Needs the grand hall':S.items.filter(i=>i.k==='champ'&&quality(S,i)>=85).length>=2||'Needs two championship tables at 85 quality or better'}};
 const LOANS=[{sum:2000,rep:0},{sum:5000,rep:35},{sum:15000,rep:55}],LOAN_DAYS=35,LOAN_COST=1.15;
+// at: how far along it is, as [so far, needed, what it is counted in]. For something that needs several things, the one furthest behind.
+const behind=(...l)=>l.reduce((a,b)=>b[0]/b[1]<a[0]/a[1]?b:a);
 const GOALS=[
-  {text:'Put in your first table',pay:0,done:S=>tables(S).length>=1},
-  {text:'Have three tables',pay:150,done:S=>tables(S).length>=3},
-  {text:'Open the doors and look after 10 groups',pay:200,done:S=>S.total.served>=10},
-  {text:'Install toilets',pay:200,done:S=>S.items.some(i=>i.k==='wc')},
-  {text:'Make £200 profit in a day',pay:250,done:S=>S.best>=200},
+  {text:'Put in your first table',at:S=>[tables(S).length,1],pay:0,done:S=>tables(S).length>=1},
+  {text:'Have three tables',at:S=>[tables(S).length,3],pay:150,done:S=>tables(S).length>=3},
+  {text:'Open the doors and look after 10 groups',at:S=>[S.total.served,10],pay:200,done:S=>S.total.served>=10},
+  {text:'Install toilets',at:S=>[S.cash,850,'£'],pay:200,done:S=>S.items.some(i=>i.k==='wc')},
+  {text:'Make £200 profit in a day',at:S=>[S.best,200,'£'],pay:250,done:S=>S.best>=200},
   {text:'Upgrade something on a table',pay:200,done:S=>tables(S).some(t=>Object.values(t.gear).some(v=>v>0))},
-  {text:'Reach two stars',pay:400,done:S=>S.rep>=40},
-  {text:'Move up to a bigger room',pay:1000,done:S=>S.room>=1},
-  {text:'Win over three regulars',pay:300,done:S=>ours(S).length>=3},
-  {text:'Put in a draught bar',pay:600,done:S=>bar(S).level>=2},
-  {text:'Enter a team in the league',pay:400,done:S=>!!S.league},
-  {text:'Hold a club open',pay:800,done:S=>!!S.held.open},
-  {text:'Reach three stars',pay:1500,done:S=>S.rep>=60},
+  {text:'Reach two stars',at:S=>[S.rep,40,'*'],pay:400,done:S=>S.rep>=40},
+  {text:'Move up to a bigger room',at:S=>behind([S.rep,ROOMS[1].rep,'*'],[S.cash,ROOMS[1].cost,'£']),pay:1000,done:S=>S.room>=1},
+  {text:'Win over three regulars',at:S=>[ours(S).length,3],pay:300,done:S=>ours(S).length>=3},
+  {text:'Put in a draught bar',at:S=>[S.cash,BAR[2].cost,'£'],pay:600,done:S=>bar(S).level>=2},
+  {text:'Enter a team in the league',at:S=>[ours(S).filter(canPlay).length,3,'snooker regulars'],pay:400,done:S=>!!S.league},
+  {text:'Hold a club open',at:S=>behind([S.rep,EVENTS.open.rep,'*'],[tables(S,'snooker').length,3,'snooker tables'],[S.cash,EVENTS.open.cost,'£']),pay:800,done:S=>!!S.held.open},
+  {text:'Reach three stars',at:S=>[S.rep,60,'*'],pay:1500,done:S=>S.rep>=60},
   {text:'Beat the Golden Cue in a derby',pay:1500,done:S=>S.total.derbies>0},
-  {text:'Buy a championship table',pay:1500,done:S=>S.items.some(i=>i.k==='champ')},
-  {text:'Make £1,500 profit in a day',pay:2500,done:S=>S.best>=1500},
-  {text:'Reach four stars',pay:4000,done:S=>S.rep>=80},
-  {text:'Move into the grand hall',pay:5000,done:S=>S.room>=3},
-  {text:'Host the Masters final',pay:20000,done:S=>!!S.held.masters},
+  {text:'Buy a championship table',at:S=>[S.cash,KINDS.champ.cost,'£'],pay:1500,done:S=>S.items.some(i=>i.k==='champ')},
+  {text:'Make £1,500 profit in a day',at:S=>[S.best,1500,'£'],pay:2500,done:S=>S.best>=1500},
+  {text:'Reach four stars',at:S=>[S.rep,80,'*'],pay:4000,done:S=>S.rep>=80},
+  {text:'Move into the grand hall',at:S=>S.room<2?[S.room,3,'moves']:behind([S.rep,ROOMS[3].rep,'*'],[S.cash,ROOMS[3].cost,'£']),pay:5000,done:S=>S.room>=3},
+  {text:'Host the Masters final',at:S=>behind([S.room,3,'moves'],[S.rep,EVENTS.masters.rep,'*'],[S.items.filter(i=>i.k==='champ'&&quality(S,i)>=85).length,2,'top tables'],[S.cash,EVENTS.masters.cost,'£']),pay:20000,done:S=>!!S.held.masters},
   {text:'Win the league',pay:5000,done:S=>S.league?.titles>0},
-  {text:'Win every match in a season',pay:8000,done:S=>S.total.sweep>0},
-  {text:'Make £5,000 profit in a day',pay:10000,done:S=>S.best>=5000},
-  {text:'Win the league three times',pay:15000,done:S=>S.league?.titles>2}];
+  {text:'Win every match in a season',at:S=>[S.league?S.league.rows[0].w:0,6,'wins'],pay:8000,done:S=>S.total.sweep>0},
+  {text:'Make £5,000 profit in a day',at:S=>[S.best,5000,'£'],pay:10000,done:S=>S.best>=5000},
+  {text:'Win the league three times',at:S=>[S.league?.titles||0,3,'titles'],pay:15000,done:S=>S.league?.titles>2}];
 // What people say, good and bad.
 const TALK={
   wait:['No table free',-1],dear:['Too dear',-1],nopool:['No pool table',-1],nosnooker:['No snooker table',-1],full:['Nowhere to sit and wait',-1],
@@ -1289,7 +1291,8 @@ function top3(){
   set('name',esc(S.name));set('cash',money(S.cash));$('cash').classList.toggle('neg',S.cash<0);
   set('stars',starRow(S.rep));$('stars').setAttribute('aria-label',`${(S.rep/20).toFixed(1)} stars out of five`);
   set('when',`${dayName(S.day)} ${S.phase==='prep'?'morning':S.phase==='closing'?'closing':S.phase==='open'?clock(S.t):'closed'}<small>Day ${S.day}${S.phase==='open'||S.phase==='prep'||S.phase==='closing'?`, <span class="${S.cash<bills(S)?'short':''}">bills tonight ${money(bills(S))}</span>`:''}</small>`);
-  const g=GOALS[S.goal];set('goal',S.deal&&S.deal.day===S.day?`${KINDS[S.deal.k].name} at half price<small>Today only, in Build</small>`:g?`${esc(g.text)}<small>${g.pay?`Goal, pays ${money(g.pay)}`:'Start here: open Build and pick a table'}</small>`:'Every goal done<small>The club is yours to enjoy</small>');
+  const g=GOALS[S.goal],a=g?.at?.(S),of=a&&(a[2]==='*'?`${(Math.floor(a[0]/2)/10).toFixed(1)} of ${(a[1]/20).toFixed(2).replace(/0$/,'')} stars`:a[2]==='£'?a[0]>=a[1]?`You have the ${money(a[1])}`:`${money(Math.max(0,Math.floor(a[0])))} of ${money(a[1])}`:`${Math.min(a[0],a[1])} of ${a[1]}${a[2]?' '+a[2]:''}`);
+  set('goal',S.deal&&S.deal.day===S.day?`${KINDS[S.deal.k].name} at half price<small>Today only, in Build</small>`:g?`${esc(g.text)}${a?`<div class="bar"><i style="width:${Math.round(clamp(a[0]/a[1])*100)}%"></i></div>`:''}<small>${a&&S.goal?`<span>${of}</span>`:''}<span>${g.pay?`Pays ${money(g.pay)}`:'Start here: open Build and pick a table'}</span></small>`:'Every goal done<small>The club is yours to enjoy</small>');
   $('goal').classList.toggle('hidden',demo||!!placing);
 }
 const NAV=[['build','Build','<path d="M3 7h18v8H3zM5 15v5M19 15v5M9 11h.01M13 10h.01M15 12h.01"/>'],['prices','Prices','<path d="M17 6.5A4.5 4.5 0 0 0 8.500 8c0 4 1 6-2 11h11M6 13h8"/>'],['staff','Staff','<circle cx="12" cy="7" r="4"/><path d="M4 21c0-5 3.500-7 8-7s8 2 8 7"/>'],['team','Team','<path d="M7 4h10v5a5 5 0 0 1-10 0zM7 5H3c0 4 2 5 4 5M17 5h4c0 4-2 5-4 5M12 14v4M8 20h8"/>'],['events','Events','<path d="M4 6h16v14H4zM4 11h16M8 3v5M16 3v5"/>'],['club','Club','<path d="M3 21V10l9-6 9 6v11zM10 21v-6h4v6"/>'],['money','Money','<ellipse cx="12" cy="7" rx="7" ry="3"/><path d="M5 7v5c0 1.700 3 3 7 3s7-1.300 7-3V7M5 12v5c0 1.700 3 3 7 3s7-1.300 7-3v-5"/>']];

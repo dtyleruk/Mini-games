@@ -131,3 +131,8 @@ test('a home match does not queue behind people who wandered in',()=>{
   const M=S.today.match;assert(M.derby&&M.home);while(S.t<1150)E.tick(S,.25);assert.equal(S.parties.filter(p=>p.match!=null&&(p.st==='go'||p.st==='play')).length,2);
   day(S);assert(M.frames.filter(f=>f.live).length>=2);assert.equal(M.final>0,true);assert(M.rows.length===4);
 });
+test('goal bars: always a sensible number, and full once the goal is done',()=>{
+  const S=start(16);for(const g of E.GOALS)if(g.at){const[a,b]=g.at(S);assert(Number.isFinite(a)&&b>0,g.text)}
+  S.rep=95;S.best=6000;S.total.served=50;S.cash=1e6;for(let i=0;i<4;i++)E.addRegular(S,'club',1000+i*777,95);
+  for(const text of['Have three tables','Reach four stars','Win over three regulars','Make £5,000 profit in a day']){const g=E.GOALS.find(g=>g.text===text),[a,b]=g.at(S);assert(g.done(S)&&a>=b,text)}
+});
