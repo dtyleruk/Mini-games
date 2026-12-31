@@ -40,7 +40,9 @@ h2{font-size:30px}h3{font-size:21px}
 .plate span{display:block;background:var(--ink);color:var(--cream);border-radius:7px;padding:2px 8px;font-weight:700;font-size:14px}
 @keyframes rise{0%{transform:translateY(8px);opacity:0}12%{transform:none;opacity:1}70%{opacity:1}100%{transform:translateY(-26px);opacity:0}}
 #goal{position:absolute;left:10px;top:10px;max-width:min(340px,calc(100% - 76px));background:#fffaf0f2;border-radius:12px;padding:7px 13px;font-weight:700;line-height:1.25;box-shadow:0 3px 10px #0004}
-#goal{min-width:200px}#goal .bar{margin:6px 0 4px}#goal small{display:flex;justify-content:space-between;gap:14px;font-weight:500;font-size:14px;color:var(--mut)}
+#goal{min-width:200px;min-height:44px;border:0;text-align:start}#goal .bar{display:block;margin:6px 0 4px}
+#goal b{display:flex;align-items:center;justify-content:space-between;gap:12px}#goal svg{flex:none;width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;transform:rotate(180deg)}
+#goal.shut{min-width:0}#goal.shut .bar{width:56px;margin:0}#goal.shut svg{transform:none}#goal small{display:flex;justify-content:space-between;gap:14px;font-weight:500;font-size:14px;color:var(--mut)}
 #cam{position:absolute;right:10px;top:10px;display:grid;gap:6px}
 #cam button{width:44px;height:44px;border:0;border-radius:12px;background:#fffaf0e6;display:grid;place-items:center;box-shadow:0 2px 8px #0004}
 #cam svg{width:22px;height:22px;fill:none;stroke:var(--ink);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
@@ -154,7 +156,7 @@ tr.sum td,tr.us td{font-weight:700}.match td:nth-child(2){text-align:center;whit
   <main id="stage">
     <canvas id="c" aria-label="Your club, seen from above. Everything in it can also be reached from the panels."></canvas>
     <div id="tags" aria-hidden="true"></div>
-    <div id="goal"></div>
+    <button id="goal"></button>
     <div id="cam"></div>
     <div id="toasts" role="status"></div>
     <div id="foot"></div>
@@ -1287,12 +1289,16 @@ $('skip').onclick=()=>{if(demo||cover)return;if(S.phase!=='open'&&S.phase!=='clo
 function setSpeed(v){speed=v;$('speed').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v!=null&&+b.dataset.v===v))}
 const clock=t=>{const h=Math.floor(t/60)%24,m=Math.floor(t%60);return`${h%12||12}:${String(m-m%5).padStart(2,'0')}${h<12?'am':'pm'}`};
 const was={};const set=(id,h)=>{if(was[id]!==h){was[id]=h;$(id).innerHTML=h}};
+let goalShut=store.get('srt-goal')==='shut';
+$('goal').onclick=()=>{goalShut=!goalShut;store.set('srt-goal',goalShut?'shut':'open');top3()};
 function top3(){
   set('name',esc(S.name));set('cash',money(S.cash));$('cash').classList.toggle('neg',S.cash<0);
   set('stars',starRow(S.rep));$('stars').setAttribute('aria-label',`${(S.rep/20).toFixed(1)} stars out of five`);
   set('when',`${dayName(S.day)} ${S.phase==='prep'?'morning':S.phase==='closing'?'closing':S.phase==='open'?clock(S.t):'closed'}<small>Day ${S.day}${S.phase==='open'||S.phase==='prep'||S.phase==='closing'?`, <span class="${S.cash<bills(S)?'short':''}">bills tonight ${money(bills(S))}</span>`:''}</small>`);
   const g=GOALS[S.goal],a=g?.at?.(S),of=a&&(a[2]==='*'?`${(Math.floor(a[0]/2)/10).toFixed(1)} of ${(a[1]/20).toFixed(2).replace(/0$/,'')} stars`:a[2]==='£'?a[0]>=a[1]?`You have the ${money(a[1])}`:`${money(Math.max(0,Math.floor(a[0])))} of ${money(a[1])}`:`${Math.min(a[0],a[1])} of ${a[1]}${a[2]?' '+a[2]:''}`);
-  set('goal',S.deal&&S.deal.day===S.day?`${KINDS[S.deal.k].name} at half price<small>Today only, in Build</small>`:g?`${esc(g.text)}${a?`<div class="bar"><i style="width:${Math.round(clamp(a[0]/a[1])*100)}%"></i></div>`:''}<small>${a&&S.goal?`<span>${of}</span>`:''}<span>${g.pay?`Pays ${money(g.pay)}`:'Start here: open Build and pick a table'}</span></small>`:'Every goal done<small>The club is yours to enjoy</small>');
+  const deal=S.deal&&S.deal.day===S.day,bar3=a?`<span class="bar"><i style="width:${Math.round(clamp(a[0]/a[1])*100)}%"></i></span>`:'',arrow='<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4"/></svg>';
+  set('goal',goalShut?`<b>${deal?'Offer':'Goal'}${deal?'':bar3}${arrow}</b>`:`<b>${deal?`${KINDS[S.deal.k].name} at half price`:g?esc(g.text):'Every goal done'}${arrow}</b>${deal?'<small>Today only, in Build</small>':g?`${bar3}<small>${a&&S.goal?`<span>${of}</span>`:''}<span>${g.pay?`Pays ${money(g.pay)}`:'Start here: open Build and pick a table'}</span></small>`:'<small>The club is yours to enjoy</small>'}`);
+  $('goal').classList.toggle('shut',goalShut);$('goal').setAttribute('aria-expanded',!goalShut);
   $('goal').classList.toggle('hidden',demo||!!placing);
 }
 const NAV=[['build','Build','<path d="M3 7h18v8H3zM5 15v5M19 15v5M9 11h.01M13 10h.01M15 12h.01"/>'],['prices','Prices','<path d="M17 6.5A4.5 4.5 0 0 0 8.500 8c0 4 1 6-2 11h11M6 13h8"/>'],['staff','Staff','<circle cx="12" cy="7" r="4"/><path d="M4 21c0-5 3.500-7 8-7s8 2 8 7"/>'],['team','Team','<path d="M7 4h10v5a5 5 0 0 1-10 0zM7 5H3c0 4 2 5 4 5M17 5h4c0 4-2 5-4 5M12 14v4M8 20h8"/>'],['events','Events','<path d="M4 6h16v14H4zM4 11h16M8 3v5M16 3v5"/>'],['club','Club','<path d="M3 21V10l9-6 9 6v11zM10 21v-6h4v6"/>'],['money','Money','<ellipse cx="12" cy="7" rx="7" ry="3"/><path d="M5 7v5c0 1.700 3 3 7 3s7-1.300 7-3V7M5 12v5c0 1.700 3 3 7 3s7-1.300 7-3v-5"/>']];
