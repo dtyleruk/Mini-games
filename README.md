@@ -38,7 +38,9 @@ Players lay pieces (straights, turns, S-bends, a bridge, an X) on a 10 by 6 grid
 
 The rules are in the `engine` script of `snooker-room-tycoon/index.html`, with no drawing in them. The whole club is one plain object, `S`, which is also the save. All the prices, wages and customer types are in tables at the top of that script. `MODES` holds the difficulty: there is only `tough` so far, and a gentler one is another entry there plus a choice when a club is started (`newClub` already takes the mode). `node --test snooker-room-tycoon/tests.js` checks the rules and plays whole weeks to make sure sensible play survives and greedy pricing goes bust.
 
-The 3D view uses three.js (0.188), bundled in `lib/three.min.js` as the global `THREE` so any other game can use it. Every model is built in code, and the frames people play on the tables are real ball movement but only for show: they don't affect the money.
+The 3D view uses three.js (0.188), bundled in `lib/three.min.js` as the global `THREE` so any other game can use it. Every model is built in code, and the view only reads `S`.
+
+Frames are real. The rules roll the balls for every shot (`takeShot`, `roll`, `afterShot`), so winners, breaks and league results hold at any speed, and the view rolls the same shot again to show it. Regulars are in `S.regs`, the rival club in `S.rival` and the league in `S.league`. `update` brings a save from before those existed up to date, so add to it when `S` gains something new.
 
 ## Adding a game
 
