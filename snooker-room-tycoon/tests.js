@@ -163,3 +163,17 @@ test('the event forecast is a number with reasons, and better clubs get a better
   for(const k in E.EVENTS){const f=E.forecast(S,k);assert(f.score>=0&&f.score<=100&&f.why.length<=2,k)}
   const a=E.forecast(S,'exhibition').score;E.decorate(S,'carpet',4);E.decorate(S,'wall',4);S.staff.bar=3;assert(E.forecast(S,'exhibition').score>a+5);
 });
+test('match day: the order and a word change the frames, until the players arrive',()=>{
+  const S=start(21);fair(S);for(let i=0;i<5;i++)E.addRegular(S,'club',1000+i*777,95);E.joinLeague(S);E.openUp(S);
+  while(!S.today.match){day(S);E.nextDay(S);S.offer=null}
+  const M=S.today.match,T=[...S.league.team];assert.equal(T.length,3);assert(E.canChange(S));
+  assert.equal(S.guests.filter(g=>g.x.match!=null).length,M.home?3:0);
+  E.lineUp(S,[T[2],T[0],T[1]]);assert.deepEqual(M.frames.map(f=>f.id),[T[2],T[0],T[1]]);
+  const r=S.regs.find(r=>r.id===T[2]),was=M.frames[0].sk[0],k=M.them[0].style==='tight'?'attack':'tight';
+  E.lineUp(S,null,{id:r.id,k});assert(M.frames[0].sk[0]>=Math.min(.99,was+.1));assert.equal(M.frames[0].style[0],k);
+  E.lineUp(S,null,{id:r.id,k:k==='tight'?'attack':'tight'});assert(M.frames[0].sk[0]<was);
+  E.lineUp(S,null,null);assert(Math.abs(M.frames[0].sk[0]-was)<1e-9);
+  assert.equal(S.guests.filter(g=>g.x.match!=null).length,M.home?3:0,'nobody turns up twice');
+  while(S.t<1026)E.tick(S,.25);assert(!E.canChange(S));day(S);
+  assert(M.frames.every(f=>f.win===0||f.win===1));assert.equal(r.nights,1);assert(S.regs.every(r=>Math.abs(r.form||0)<=1));
+});
