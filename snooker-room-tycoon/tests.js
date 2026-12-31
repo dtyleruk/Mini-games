@@ -128,8 +128,8 @@ test('a club saved before the league existed still opens and plays',()=>{
 });
 test('a home match does not queue behind people who wandered in',()=>{
   const S=start(15);fair(S);for(let i=0;i<4;i++)E.addRegular(S,'club',1000+i*777,95);E.joinLeague(S);S.league.round=5;S.league.next=1;E.openUp(S);
-  const M=S.today.match;assert(M.derby&&M.home);while(S.t<1150)E.tick(S,.25);assert.equal(S.parties.filter(p=>p.match!=null&&(p.st==='go'||p.st==='play')).length,2);
-  day(S);assert(M.frames.filter(f=>f.live).length>=2);assert.equal(M.final>0,true);assert(M.rows.length===4);
+  const M=S.today.match;assert(M.derby&&M.home);while(S.t<1090)E.tick(S,.25);assert.equal(S.parties.filter(p=>p.match!=null&&(p.st==='go'||p.st==='play')).length,2);
+  day(S);assert(M.frames.every(f=>f.live),'the whole match is seen');assert.equal(M.final>0,true);assert(M.rows.length===4);
 });
 test('goal bars: always a sensible number, and full once the goal is done',()=>{
   const S=start(16);for(const g of E.GOALS)if(g.at){const[a,b]=g.at(S);assert(Number.isFinite(a)&&b>0,g.text)}

@@ -351,9 +351,9 @@ const TOP={snooker:{hw:1.88,hd:.96,L:1.68,W:.77,h:.86,r:.046},pool:{hw:.98,hd:.5
 for(const t of Object.values(TOP)){t.pk=[];for(const a of[-1,0,1])for(const b of[-1,1])t.pk.push([a*(t.L+.02),b*(t.W+(a?.02:.05))])}
 const STEP=.008,VALUE={red:1,yellow:2,green:3,brown:4,blue:5,pink:6,black:7},COLOURS=['yellow','green','brown','blue','pink','black'],REDS=6;
 const SPOT=(()=>{const{L,W}=TOP.snooker;return{yellow:[-L*.586,W*.33],green:[-L*.586,-W*.33],brown:[-L*.586,0],blue:[0,0],pink:[L*.5,0],black:[L*.82,0]}})();
-function rack(kind){
+function rack(kind,reds=REDS){
   const{L,W,r}=TOP[kind],b=[{x:-L*.62,z:W*.2,c:'white'}],tri=(x0,n,f)=>{let k=0;for(let i=0;i<n;i++)for(let j=0;j<=i;j++)b.push({x:x0+i*r*1.78,z:(j-i/2)*r*2.04,c:f(k++)})};
-  if(kind==='snooker'){for(const c of COLOURS)b.push({x:SPOT[c][0],z:SPOT[c][1],c});tri(L*.5+r*2.1,REDS===3?2:3,()=>'red')}
+  if(kind==='snooker'){for(const c of COLOURS)b.push({x:SPOT[c][0],z:SPOT[c][1],c});tri(L*.5+r*2.1,reds===3?2:3,()=>'red')}
   else tri(L*.42,4,k=>k===4?'black':k%2?'yellow':'red');
   return{kind,b,turn:0,visit:0,sc:[0,0],red:true,first:true,n:0,run:0,tops:[0,0],over:null,shot:null};
 }
@@ -549,7 +549,7 @@ function choose(S,p){            // find a table, wait for one, or give up
   if(!good.length)return quit(S,p,'poor');
   const ok=p.entry?good:good.filter(t=>rateFor(S,p,t)<=will(S,p,t));
   if(!ok.length)return quit(S,p,'dear');
-  const fav=regular(S,p.reg)?.fav,held=S.t>1000&&toStart(S)>0&&toStart(S)>=tables(S,'snooker').filter(t=>!t.busy).length,first=ahead(S,p),free=ok.filter(t=>!t.busy&&!first.some(q=>suits(S,q,t))&&!(held&&KINDS[t.k].table==='snooker')).map(t=>[quality(S,t)*.12+will(S,p,t)-priceNow(S,t)+(t.id===fav?9:0),t]).sort((a,b)=>b[0]-a[0]);
+  const fav=regular(S,p.reg)?.fav,held=S.t>945&&toStart(S)>0&&toStart(S)>=tables(S,'snooker').filter(t=>!t.busy).length,first=ahead(S,p),free=ok.filter(t=>!t.busy&&!first.some(q=>suits(S,q,t))&&!(held&&KINDS[t.k].table==='snooker')).map(t=>[quality(S,t)*.12+will(S,p,t)-priceNow(S,t)+(t.id===fav?9:0),t]).sort((a,b)=>b[0]-a[0]);
   if(free.length&&SHUT-S.t>25){sit(S,p,free[0][1]);return}
   if(p.st==='wait')return;
   settle(S,p);
@@ -644,7 +644,7 @@ function stepParty(S,p,dt){
       const t=S.items.find(i=>i.id===p.table),pool=KINDS[t.k].table==='pool';
       p.st='play';p.fun=0;p.from=S.t;p.rate=p.match!=null?0:rateFor(S,p,t);p.saved=p.match!=null||p.entry?0:priceNow(S,t)*(p.folk==='learner'?2:1)-p.rate;p.q=quality(S,t);p.val=rated(S,t,FOLK[p.folk].ref);p.sh=shared(S,t);p.wear=t.wear;
       p.until=S.t+(pool?between(S,32,75):between(S,48,110));breakOff(S,p,t);p.wcAt=p.until-S.t>40&&rnd(S)<.45?S.t+between(S,18,38):0;return}
-    case'play':errands(S,p,dt);if(S.t>=(p.match!=null?SHUT+30:SHUT-3)&&p.match==null)finish(S,p);else playStep(S,p,S.items.find(i=>i.id===p.table));return;
+    case'play':if(p.match==null||p.m.some(m=>m.do))errands(S,p,p.match!=null?(p.nextDrink=1e9,p.wcAt=0,dt):dt);if(S.t>=(p.match!=null?SHUT+30:SHUT-3)&&p.match==null)finish(S,p);else playStep(S,p,S.items.find(i=>i.id===p.table));return;
     case'watch':for(const m of p.m)if(!m.do)stroll(m,dt);errands(S,p,dt);
       if(S.t>=p.until){const s=mark(S,p);S.rep=clamp(S.rep+(s-S.rep)*.003,0,100);S.today.event?.push(s);S.dirt=clamp(S.dirt+p.m.length*.3,0,100);footfall(S,p.m.length);leave(S,p)}return;
     case'fun':for(const m of p.m)stroll(m,dt);
@@ -658,7 +658,7 @@ const PER=.011;                  // game minutes to each step a ball rolls
 const skillOf=(S,p,i)=>{if(p.sk)return p.sk[i];const r=!i&&regular(S,p.reg);return r?r.skill:clamp(FOLK[p.folk].skill+((p.m[i].look>>4)%21-10)*.01,.1,.97)};
 const nameOf=(p,i)=>who(p.looks?p.looks[i][1]:p.folk,p.m[i].look);
 function breakOff(S,p,t){
-  const old=t.f,f=t.f=rack(KINDS[t.k].table);p.won??=p.m.map(()=>0);p.frame=(p.frame||0)+1;f.key=p.id+'.'+p.frame;f.turn=rnd(S)<.5?0:1;f.who=[0,1];
+  const old=t.f,f=t.f=rack(KINDS[t.k].table,p.match!=null?3:REDS);p.won??=p.m.map(()=>0);p.frame=(p.frame||0)+1;f.key=p.id+'.'+p.frame;f.turn=rnd(S)<.5?0:1;f.who=[0,1];
   if(p.m.length>2&&old?.who&&old.over!==null){const w=old.who[old.over],l=old.who[1-old.over];f.who=[w,3-w-l]}
 }
 function playStep(S,p,t){
@@ -719,7 +719,7 @@ const pull=S=>clamp(1+gap(S)*(gap(S)<0?.012:.004),.5,1.12)*(S.rival.war>0?.86:1)
 const rivalSays=S=>{const l=RIVAL.says[gap(S)>8?'high':gap(S)<-8?'low':'even'];return l[S.day%l.length]};
 function rivalDay(S){const R=S.rival;R.rep=clamp(R.rep+(Math.min(76,26+S.day*.55)-R.rep)*.05+(rnd(S)-.5)*1.4,10,90);if(R.war>0&&!--R.war)news(S,`${RIVAL.name} has put its prices back up.`)}
 
-// ---- The league: four clubs, six matches a season on Thursdays, three frames a match. The last one is always the derby, at home.
+// ---- The league: four clubs, six matches a season on Thursdays, three frames a match, with three reds so that a night fits in one evening. The last one is always the derby, at home.
 const CLUBS=[null,{name:RIVAL.name,str:.66},{name:'Railway Institute',str:.58},{name:'St Anne’s Legion',str:.62}],FIX=[[2,1],[1,0],[3,1],[2,0],[3,0],[1,1]],MATCH_DAY=4;
 const canPlay=r=>r.folk!=='student'&&r.folk!=='learner';
 const squad=S=>S.league.team.map(i=>regular(S,i)).filter(r=>r&&!r.gone);
@@ -738,14 +738,14 @@ function rivals(S,opp){             // three players for the other side. Anyone 
 function matchDay(S){
   const L=S.league;if(!L||L.next!==S.day)return;const F=fixture(S),us=squad(S),them=rivals(S,F.opp),D=S.today.match={...F,frames:[],n:us.length};
   for(let i=0;i<3;i++){const a=us[i],b=them[i];D.frames.push({a:a?regName(a):null,b:who(b.folk,b.look).name,id:a?.id,ex:b.ex,sk:[a?a.skill+(F.home?.03:-.03):0,b.skill],win:a?null:0,sc:a?null:[0,0]});
-    if(F.home&&a)S.guests.push({t:1095+i*5,folk:a.folk,x:{match:i,wants:'snooker',patience:400,looks:[[a.look,a.folk],[b.look,b.folk]],sk:[a.skill+.03,b.skill]}})}
-  if(F.home)for(let i=0;i<(F.derby?20:8);i++)S.guests.push({t:between(S,1050,1130),folk:'local',x:{watch:F.derby?5:3,away:F.derby&&i%3===0}});
+    if(F.home&&a)S.guests.push({t:1030+i*5,folk:a.folk,x:{match:i,wants:'snooker',patience:400,looks:[[a.look,a.folk],[b.look,b.folk]],sk:[a.skill+.03,b.skill]}})}
+  if(F.home)for(let i=0;i<(F.derby?20:8);i++)S.guests.push({t:between(S,1035,1110),folk:'local',x:{watch:F.derby?5:3,away:F.derby&&i%3===0}});
 }
 const toStart=S=>{const M=S.today.match;return M?.home?M.frames.filter((F,i)=>F.a&&F.win===null&&!S.parties.some(p=>p.match===i&&(p.st==='go'||p.st==='play'))).length:0};      // tables to keep back for the team
 function matchFrame(S,p,f){const F=S.today.match?.frames[p.match];if(F){F.win=f.over===0?1:0;F.sc=[...f.sc];F.live=1}}
 function matchEnd(S){               // anything unfinished is played out, then the league table moves on
   const D=S.today.match,L=S.league;if(!D)return;const rand=()=>rnd(S);
-  D.frames.forEach((F,i)=>{if(F.win!==null)return;const t=tables(S).find(t=>t.f&&S.parties.some(p=>p.match===i&&p.table===t.id)),f=playOut(t?dup(t.f):rack('snooker'),...F.sk,rand);F.win=f.over===0?1:0;F.sc=[...f.sc]});
+  D.frames.forEach((F,i)=>{if(F.win!==null)return;const t=tables(S).find(t=>t.f&&S.parties.some(p=>p.match===i&&p.table===t.id)),f=playOut(t?dup(t.f):rack('snooker',3),...F.sk,rand);F.win=f.over===0?1:0;F.sc=[...f.sc]});
   const us=D.frames.reduce((n,F)=>n+F.win,0),row=(i,a,b)=>{const r=L.rows[i];r.p++;r.f+=a;r.a+=b;if(a>b){r.w++;r.pts+=2}else r.l++};
   D.us=us;D.won=us>1;row(0,us,3-us);row(D.opp,3-us,us);
   const[x,y]=[1,2,3].filter(i=>i!==D.opp),q=clamp(.5+(CLUBS[x].str-CLUBS[y].str)*2.5,.1,.9);let k=0;for(let i=0;i<3;i++)k+=rnd(S)<q;row(x,k,3-k);row(y,3-k,k);
@@ -859,7 +859,7 @@ function tick(S,dt){
   for(const p of S.parties)stepParty(S,p,dt);
   tend(S,dt);
   if(S.parties.some(p=>p.gone))S.parties=S.parties.filter(p=>!p.gone);
-  if(S.phase==='closing'&&(!S.parties.length||S.t>SHUT+45&&(S.t>SHUT+120||!S.parties.some(p=>p.match!=null&&p.st==='play'))))endDay(S);
+  if(S.phase==='closing'&&(!S.parties.length||S.t>SHUT+45&&(S.t>SHUT+120||!S.parties.some(p=>p.match!=null&&p.st!=='leave'&&p.st!=='fun'))))endDay(S);
 }
 function endDay(S){
   const D=S.today;if(D.match)matchEnd(S);S.parties=[];for(const t of tables(S)){t.busy=0;t.f=null}D.dirt=S.dirt;
@@ -870,10 +870,10 @@ function endDay(S){
   if(D.event){const a=D.event.length?D.event.reduce((x,y)=>x+y,0)/D.event.length:0,E=EVENTS[S.event.k],good=a>=48;
     D.verdict={k:S.event.k,good,avg:a};S.rep=clamp(S.rep+(good?E.gain:0),0,100);S.held[S.event.k]=(S.held[S.event.k]||0)+1;S.cool[S.event.k]=S.day+7;S.event=null}
   // running profit: what the club itself made after rent and wages, leaving out buying things, goals and loans
-  const once=['Equipment','Upgrades','Decorating','Building work','Sold equipment','Goals','Prize money'],sum=(o,f)=>Object.entries(o).reduce((s,[k,v])=>s+(f(k)?v:0),0);
+  const once=['Equipment','Upgrades','Decorating','Building work','Sold equipment','Goals','Prize money','Wagers'],sum=(o,f)=>Object.entries(o).reduce((s,[k,v])=>s+(f(k)?v:0),0);
   D.profit=sum(D.in,k=>!once.includes(k))-sum(D.out,k=>!once.includes(k)&&k!=='Loan repayments');
   D.net=sum(D.in,()=>1)-sum(D.out,()=>1);
-  S.best=Math.max(S.best,D.profit);S.total.profit+=D.profit;
+  S.best=Math.max(S.best,Math.round(D.profit));S.total.profit+=D.profit;
   S.dirt=clamp(S.dirt-20-S.staff.clean*10,0,100);
   goals(S);D.rep1=S.rep;D.day=S.day;D.cash=S.cash;
   S.hist.push({day:S.day,served:D.served,lost:D.lost,profit:Math.round(D.profit),rep:S.rep,cash:Math.round(S.cash)});if(S.hist.length>60)S.hist.shift();
@@ -1374,7 +1374,7 @@ const leagueRows=rows=>`<table><tr><th></th><th>Played</th><th>Won</th><th>Frame
 const inDays=n=>n<=0?'today':n===1?'tomorrow':`in ${n} days`;
 function teamPanel(){
   const R=S.rival,L=S.league,o=ours(S).sort((a,b)=>b.love-a.love),M=members(S).length,p=Math.round((pull(S)-1)*100),F=L&&fixture(S),T=L?squad(S):[],lost=S.regs.filter(r=>r.gone);
-  return['Regulars and team',`${L?`<div class="card"><h3>${S.today.match?'Tonight':'Next match'}</h3><p><b>${F.derby?'The derby: ':''}${CLUBS[F.opp].name}, ${F.home?'at home':'away'}</b>, ${inDays(L.next-S.day)}. ${F.derby?'Win and one of theirs may join you. Lose and one of yours may go.':F.home?'People will pay to watch, and tables are kept back for the team from teatime.':'Your team will be out for the evening.'}</p><p><b>Your team:</b> ${T.map(regName).join(', ')||'nobody yet'}${T.length<3?` <span class="bad">You need three. An empty place loses its frame.</span>`:''}</p>${S.today.match?'<p class="mut">Changes now count from the next match.</p>':''}</div>
+  return['Regulars and team',`${L?`<div class="card"><h3>${S.today.match?'Tonight':'Next match'}</h3><p><b>${F.derby?'The derby: ':''}${CLUBS[F.opp].name}, ${F.home?'at home':'away'}</b>, ${inDays(L.next-S.day)}. ${F.derby?'Win and one of theirs may join you. Lose and one of yours may go.':F.home?'People will pay to watch, and tables are kept back for the team from mid-afternoon.':'Your team will be out for the evening.'}</p><p><b>Your team:</b> ${T.map(regName).join(', ')||'nobody yet'}${T.length<3?` <span class="bad">You need three. An empty place loses its frame.</span>`:''}</p>${S.today.match?'<p class="mut">Changes now count from the next match.</p>':''}</div>
     <div class="card"><h3>League, season ${L.season}</h3>${leagueRows(standing(S))}<p class="mut">Six matches a season, on Thursdays. First place wins ${money(1500*(1+(L.season-1)*.25))}.${L.titles?` You have won it ${L.titles===1?'once':L.titles===2?'twice':L.titles+' times'}.`:''}</p></div>`
     :`<div class="card"><h3>The Thursday league</h3><p>Three of your regulars take on three other clubs, home and away. Home matches bring a paying crowd, and the season ends with a derby against ${RIVAL.name}.</p>${btn('league',leagueBlock(S)||'Enter a team, £150',{go:1,no:leagueBlock(S)})}</div>`}
     <div class="card"><h3>${RIVAL.name}</h3><div class="row"><span>${RIVAL.owner}’s place across town</span><span>${starRow(R.rep)}</span></div><p>${rivalSays(S)}</p><p class="${p<0?'bad':'good'}">${R.war>0?'They have cut their prices for now. ':''}${p<-1?`They are pulling away ${-p}% of your crowd.`:p>1?`Being the better club brings you ${p}% more people.`:'People see little between you.'}</p>${gap(S)<-6?'<p class="mut">People compare you with them, which drags your stars down until you catch up.</p>':''}</div>
@@ -1464,6 +1464,7 @@ canvas.addEventListener('pointerup',lift);canvas.addEventListener('pointercancel
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 canvas.addEventListener('wheel',e=>{e.preventDefault();if(!demo)cam.dist*=Math.exp(clamp(e.deltaY,-120,120)*.0014)},{passive:false});
 addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&cover&&!demo&&$('ok'))return $('ok').click();
   if(!S||demo||cover||e.ctrlKey||e.metaKey||e.altKey||/INPUT/.test(e.target.tagName))return;const k=e.key.toLowerCase(),onb=e.target.closest('button,summary');
   if(k===' '&&!onb){setSpeed(speed?0:setSpeed.last||1);e.preventDefault()}
   else if('123'.includes(k))setSpeed([1,2,5][k-1]);
