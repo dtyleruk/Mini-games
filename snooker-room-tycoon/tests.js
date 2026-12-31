@@ -111,7 +111,7 @@ test('the league: a whole season adds up, home and away, and the derby comes las
   let S=start(12);fair(S);assert.match(E.joinLeague(S),/three regulars/);for(let i=0;i<4;i++)E.addRegular(S,'club',1000+i*777,95);
   assert.equal(E.joinLeague(S),null);assert.equal(E.squad(S).length,3);const P=S.league.team[0];E.pickPlayer(S,P);assert.equal(E.squad(S).length,2);E.pickPlayer(S,P);
   E.openUp(S);const seen=[];let live=0;
-  while(seen.length<6){assert(S.day<60);S.cash=5000;day(S);const M=S.today.match;if(M){assert.equal((S.day-1)%7,3,'a Thursday');assert.equal(M.us,M.frames.filter(f=>f.win).length);assert.equal(M.won,M.us>1);live+=M.frames.filter(f=>f.live).length;seen.push(M);
+  while(seen.length<6){assert(S.day<60);S.cash=5000;day(S);const M=S.today.match;if(M){seen.length?assert.equal((S.day-1)%7,3,'a Thursday'):assert.equal(S.day,3,'the first is two days after joining');assert.equal(M.us,M.frames.filter(f=>f.win).length);assert.equal(M.won,M.us>1);live+=M.frames.filter(f=>f.live).length;seen.push(M);
       const rows=M.rows||S.league.rows,n=seen.length;for(const r of rows){assert.equal(r.p,n);assert.equal(r.pts,r.w*2);assert.equal(r.f+r.a,n*3)}}
     S=JSON.parse(JSON.stringify(S));E.nextDay(S);S.offer=null;upkeep(S)}
   assert(seen[5].derby&&seen[5].home);assert.equal(seen.filter(m=>m.home).length,3);assert(live>0,'home frames are played at the tables');assert.equal(S.league.season,2);assert.equal(S.league.round,0);
@@ -147,4 +147,19 @@ test('a member gets the next free table',()=>{
   const S=start(18);fair(S);S.dues=2;const r=E.addRegular(S,'senior',4242,90);E.openUp(S);let n=0,late=0;
   for(let d=0;d<14;d++){day(S,S=>{const q=S.parties.find(p=>p.reg===r.id&&p.st==='wait'&&p.wait>1.5);if(q){n++;if(E.tables(S,'snooker').some(t=>!t.busy))late++}});E.nextDay(S);S.offer=null;r.love=90;upkeep(S)}
   assert(n>0&&late/n<.1,late+' of '+n);
+});
+test('club prices: follow quality, split by game, and leave hand-set tables alone',()=>{
+  const S=start(19),[a,b,p]=E.tables(S);a.price=30;E.setAuto(S,{on:true});for(const t of[a,b,p])assert.equal(t.price,E.fairPrice(S,t));
+  E.setAuto(S,{split:true});E.setAuto(S,{pool:50});assert(p.price>E.fairPrice(S,p)*1.35);assert.equal(a.price,E.fairPrice(S,a));
+  E.setAuto(S,{pool:500});assert.equal(S.auto.pool,60);E.setAuto(S,{pool:0});
+  S.cash=9000;const was=a.price;E.upgrade(S,a.id,'cloth');E.upgrade(S,a.id,'light');assert(a.price>was);assert.equal(a.price,E.fairPrice(S,a));
+  b.price=25;b.own=true;E.openUp(S);for(let d=0;d<4;d++){day(S);E.nextDay(S);S.offer=null}assert.equal(b.price,25);assert.equal(a.price,E.fairPrice(S,a));
+  E.setAuto(S,{on:false});a.price=3;day(S);assert.equal(a.price,3);
+  E.setAuto(S,{on:true});assert.equal(b.price,E.fairPrice(S,b));E.setAuto(S,{snooker:20});E.setAuto(S,{split:false});assert.equal(S.auto.all,20);
+  const o=E.newClub('x',1);delete o.auto;E.update(o);assert.equal(o.auto.on,false);
+});
+test('the event forecast is a number with reasons, and better clubs get a better one',()=>{
+  const S=start(20);S.room=3;S.layout++;S.cash=1e6;E.buy(S,'champ',13,3,0);E.buy(S,'champ',13,7,0);E.buy(S,'pool',18,11,0);
+  for(const k in E.EVENTS){const f=E.forecast(S,k);assert(f.score>=0&&f.score<=100&&f.why.length<=2,k)}
+  const a=E.forecast(S,'exhibition').score;E.decorate(S,'carpet',4);E.decorate(S,'wall',4);S.staff.bar=3;assert(E.forecast(S,'exhibition').score>a+5);
 });

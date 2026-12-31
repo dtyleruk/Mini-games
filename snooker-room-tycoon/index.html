@@ -429,6 +429,11 @@ const PAR=14.5;                  // what an hour on an average table is worth to
 const worth=(ref,q)=>ref*(.36+q*.0145);
 const rated=(S,t,ref)=>worth(ref,quality(S,t))*(KINDS[t.k].table==='pool'?.8:1.04);      // pool is the cheaper game
 const fairPrice=(S,t)=>Math.max(2,Math.round(rated(S,t,PAR)*.94));
+// Prices the club keeps for you: so much over or under fair, for every table or with pool and snooker apart. A table priced by hand is left alone.
+const AUTO={on:false,split:false,all:0,pool:0,snooker:0},LEVELS=[-40,60];
+const levelFor=(S,t)=>S.auto.split?S.auto[KINDS[t.k].table]:S.auto.all;
+function keepPrices(S){if(S.auto?.on)for(const t of tables(S))if(!t.own)t.price=clamp(Math.round(rated(S,t,PAR)*.94*(1+levelFor(S,t)/100)),2,60)}
+function setAuto(S,x){const A=S.auto={...AUTO,...S.auto};if(x.split&&!A.split)A.pool=A.snooker=A.all;if(x.split===false&&A.split)A.all=A.snooker;if(x.on&&!A.on)for(const t of tables(S))t.own=false;Object.assign(A,x);for(const k of['all','pool','snooker'])A[k]=clamp(A[k],...LEVELS);keepPrices(S)}
 function priceWord(S,t){const r=t.price/rated(S,t,PAR);return r<.7?'A bargain':r<.86?'Cheap':r<1.02?'Fair':r<1.22?'Dear':'Very dear'}
 const priceNow=(S,t)=>S.t<1020?t.price*(1-S.disc):t.price;
 function mood(S){
@@ -451,13 +456,13 @@ function crowd(S){           // how many groups of each kind to expect in a whol
 function newClub(name,seed,m='tough'){
   const S={v:1,mode:m,name:name||'The Black Ball',seed:seed??(Math.random()*2**31|0),cash:MODES[m].cash,rep:22,day:1,t:OPEN,phase:'prep',room:0,items:[],next:1,layout:1,
     parties:[],nextP:1,staff:{bar:0,clean:0,fit:0,coach:0},loans:[],disc:0,drink:1,carpet:0,wall:0,dirt:25,promos:[],event:null,guests:[],held:{},cool:{},offer:null,deal:null,rentUp:1,risk:0,
-    goal:0,over:0,best:0,total:{served:0,profit:0},today:null,hist:[],won:false,lastOffer:0,regs:[],nextR:1,dues:0,rival:{rep:27,war:0},league:null,tired:{carpet:0,wall:0},record:null};
+    goal:0,over:0,best:0,total:{served:0,profit:0},today:null,hist:[],won:false,lastOffer:0,regs:[],nextR:1,dues:0,rival:{rep:27,war:0},league:null,tired:{carpet:0,wall:0},record:null,auto:{...AUTO}};
   S.today=blankDay(S);
   add(S,'bar',8,0,0).level=1;
   return S;
 }
 // A club saved before there were regulars, a rival or a league
-function update(S){if(S.rival)return S;Object.assign(S,{regs:[],nextR:1,dues:0,rival:{rep:clamp(26+S.day*.55,26,Math.max(30,S.rep)),war:0},league:null,tired:{carpet:.3,wall:.2},record:null});
+function update(S){S.auto??={...AUTO};if(S.rival)return S;Object.assign(S,{regs:[],nextR:1,dues:0,rival:{rep:clamp(26+S.day*.55,26,Math.max(30,S.rep)),war:0},league:null,tired:{carpet:.3,wall:.2},record:null});
   if(S.goal>12)S.goal+=2;else if(S.goal>10)S.goal+=1;return S}
 const blankDay=S=>({groups:0,served:0,lost:0,rep0:S.rep,in:{},out:{},talk:{},event:null});
 const book=(S,side,what,sum)=>{S.today[side][what]=(S.today[side][what]||0)+sum;S.cash+=side==='in'?sum:-sum};
@@ -475,7 +480,7 @@ function spend(S,what,c){book(S,'out',what,c)}
 function buy(S,k,x,z,r){
   const c=costOf(S,k),no=short(S,c)||blocked(S,k,x,z,r);if(no)return no;
   spend(S,'Equipment',c);if(S.deal&&S.deal.k===k)S.deal=null;
-  add(S,k,x,z,r);relayout(S);goals(S);return null;
+  add(S,k,x,z,r);keepPrices(S);relayout(S);goals(S);return null;
 }
 const inUse=(S,i)=>KINDS[i.k].table?!!i.busy:S.parties.some(p=>p.seat===i.id||p.fun===i.id||p.m.some(m=>m.wc===i.id));
 function move(S,id,x,z,r){
@@ -494,9 +499,9 @@ function relayout(S){             // the furniture moved, so everyone on foot fi
 function upgrade(S,id,g){
   const t=S.items.find(i=>i.id===id),l=t.gear[g]+1;if(l>2)return'Already the best';
   const c=gearCost(t,g,l),no=short(S,c);if(no)return no;
-  spend(S,'Upgrades',c);t.gear[g]=l;if(g==='cloth')t.wear=0;goals(S);return null;
+  spend(S,'Upgrades',c);t.gear[g]=l;if(g==='cloth')t.wear=0;keepPrices(S);goals(S);return null;
 }
-function recover(S,id){const t=S.items.find(i=>i.id===id),c=clothCost(t),no=short(S,c);if(no)return no;spend(S,'Upkeep',c);t.wear=0;return null}
+function recover(S,id){const t=S.items.find(i=>i.id===id),c=clothCost(t),no=short(S,c);if(no)return no;spend(S,'Upkeep',c);t.wear=0;keepPrices(S);return null}
 const clothCost=t=>Math.round(KINDS[t.k].cloth*(1+t.gear.cloth*.25)/5)*5;
 function upgradeBar(S){const b=bar(S);if(b.level>=3)return'Already the best';const c=BAR[b.level+1].cost,no=short(S,c);if(no)return no;spend(S,'Upgrades',c);b.level++;S.layout++;goals(S);return null}
 const decorCost=(S,list,n)=>Math.round(list[n].cost*Math.sqrt(ROOMS[S.room].w*ROOMS[S.room].d/108)/10)*10;
@@ -506,6 +511,16 @@ function expand(S){const R=ROOMS[S.room+1];if(!R)return'This is as big as it get
 function hire(S,k,n){const v=S.staff[k]+n;if(v<0||v>STAFF[k].max)return'No more needed';if(S.phase!=='prep')(S.today.crew??={})[k]=onShift(S,k);S.staff[k]=v;goals(S);return null}
 function promote(S,k){if(S.promos.some(p=>p.k===k))return'Already running';const no=short(S,PROMOS[k].cost);if(no)return no;spend(S,'Advertising',PROMOS[k].cost);S.promos.push({k,left:PROMOS[k].days});return null}
 function eventBlock(S,k){const E=EVENTS[k];if(S.event)return'One event at a time';if(S.cool[k]>S.day)return`Again in ${S.cool[k]-S.day} day${S.cool[k]-S.day>1?'s':''}`;if(S.rep<E.rep)return`Needs ${(E.rep/20).toFixed(1)} stars`;const n=E.need(S);return n===true?short(S,E.cost):n}
+// How an event would probably go as the club stands, on the same scale as the real verdict, and what is holding it back.
+const CROWD={poolnight:[12,0,'pool','student'],open:[8,9,'snooker','club'],exhibition:[0,24],masters:[4,38,'snooker','pro']};
+function forecast(S,k){
+  const[n,w,type,folk]=CROWD[k],L=S.last,busy=(L?.svcN?L.svc/L.svcN:7)+(n+w)*.3/(1+S.staff.bar),svc=clamp(112-busy*5,0,100),md=mood(S),cl=Math.max(0,clean(S)-8),seat=clamp(seats(S).length/Math.max(4,(n+w)*.6)),wc=S.items.some(i=>i.k==='wc')?0:4,fin=s=>clamp((s-wc-4)*1.15,0,100);
+  let sum=w*fin(md*.45+cl*.2+svc*.2+5+seat*10),q=99,wait=0;
+  if(n){const T=tables(S,type).sort((a,b)=>quality(S,b)-quality(S,a)).slice(0,n),avg=f=>T.length?T.reduce((s,t)=>s+f(t),0)/T.length:0;q=avg(t=>quality(S,t));wait=clamp((n/Math.max(1,T.length)-2)*6,0,30);
+    sum+=n*fin(q*.45+md*.22+cl*.12+svc*.1+avg(t=>clamp(50+130*(1-t.price/rated(S,t,FOLK[folk].ref)),0,100)*.2-shared(S,t)*10)-Math.min(10,wait*.3)-Math.max(0,FOLK[folk].fussy-q)*.4)}
+  const why=[[md<45,45-md,'a nicer atmosphere'],[cl<65,65-cl,'a cleaner room'],[busy>11,(busy-11)*4,'more bar staff'],[w&&seat<.7,(1-seat)*20,'more seats'],[q<50,(50-q)*1.2,`better ${type} tables`],[wait>12,wait,`more ${type} tables`],[wc>0,15,'toilets']].filter(x=>x[0]).sort((a,b)=>b[1]-a[1]).slice(0,2).map(x=>x[2]);
+  return{score:clamp(sum/(n+w)-7,0,100),why};      // real nights come out about 7 lower, checked on many clubs
+}
 function bookEvent(S,k){const no=eventBlock(S,k);if(no)return no;spend(S,'Events',EVENTS[k].cost);S.event={k,day:S.day+1};return null}
 const debt=S=>S.loans.reduce((s,l)=>s+l.left,0);
 function borrow(S,n){const L=LOANS[n];if(S.rep<L.rep)return`Needs ${(L.rep/20).toFixed(2).replace(/0$/,'')} stars`;if(S.loans.length>=2)return'The bank won’t lend you more yet';
@@ -618,7 +633,7 @@ function finish(S,p){
   const sum=(p.entry||0)+(p.entry?0:p.rate*mins/60);
   if(sum)book(S,'in',p.entry?'Entry fees':p.folk==='learner'?'Lessons':'Tables',sum);p.spent=(p.spent||0)+sum;if(p.saved>0)S.today.perks=(S.today.perks||0)+p.saved*mins/60;t.took+=sum;t.all+=sum;if(sum)hook('pay',{sum,x:centre(t)[0],z:centre(t)[1],big:1});
   const w0=t.wear;t.wear=clamp(t.wear+mins/60*.0125*[1,.75,.6][t.gear.cloth]*Math.pow(.45,S.staff.fit)*(KINDS[t.k].table==='pool'?.8:1));
-  S.today.rub=(S.today.rub||0)+(t.wear-w0)*clothCost(t);t.busy=0;t.f=null;p.table=0;footfall(S,p.m.length);S.dirt=clamp(S.dirt+p.m.length*.42,0,100);if(p.match==null){S.today.served++;S.total.served++}
+  S.today.rub=(S.today.rub||0)+(t.wear-w0)*clothCost(t);t.busy=0;t.f=null;p.table=0;keepPrices(S);footfall(S,p.m.length);S.dirt=clamp(S.dirt+p.m.length*.42,0,100);if(p.match==null){S.today.served++;S.total.served++}
   const s=p.sat=mark(S,p),said=s-Math.max(0,-gap(S))*.4;S.rep=clamp(S.rep+(said-S.rep)*(said>S.rep?.032:.02),0,100);visited(S,p,s);if(p.ev)S.today.event.push(s);
   for(const m of p.m)m.do='';
   if(S.t<SHUT-20&&rnd(S)<.4&&amuse(S,p))p.st='fun';else leave(S,p);
@@ -726,7 +741,7 @@ const squad=S=>S.league.team.map(i=>regular(S,i)).filter(r=>r&&!r.gone);
 const bestTeam=S=>ours(S).filter(canPlay).sort((a,b)=>b.skill-a.skill).slice(0,3).map(r=>r.id);
 const leagueBlock=S=>S.league?'Already in':ours(S).filter(canPlay).length<3?'Needs three regulars who play snooker':!tables(S,'snooker').length?'Needs a snooker table':short(S,150);
 const nextMatch=(S,least=1)=>{let d=S.day+least;while((d-1)%7!==MATCH_DAY-1)d++;return d};
-function season(S,n){S.league={...S.league,season:n,round:0,next:nextMatch(S,2),rows:CLUBS.map((c,i)=>({i,p:0,w:0,l:0,f:0,a:0,pts:0})),results:[]}}
+function season(S,n){S.league={...S.league,season:n,round:0,next:n>1?nextMatch(S,2):S.day+2,rows:CLUBS.map((c,i)=>({i,p:0,w:0,l:0,f:0,a:0,pts:0})),results:[]}}
 function joinLeague(S){const no=leagueBlock(S);if(no)return no;spend(S,'League',150);S.league={team:bestTeam(S),titles:0};season(S,1);goals(S);return null}
 function pickPlayer(S,id){const T=S.league.team,n=T.indexOf(id);if(n>=0)T.splice(n,1);else{if(T.length>2)return'Three to a team. Take someone out first';T.push(id)}return null}
 const clubName=(S,i)=>i?CLUBS[i].name:S.name;
@@ -756,7 +771,7 @@ function matchEnd(S){               // anything unfinished is played out, then t
     if(D.won){const back=S.regs.filter(r=>r.gone).sort((a,b)=>b.skill-a.skill)[0];if(back){back.gone=0;back.love=50;back.gripe=null;news(S,`${regName(back)} wants to come back from ${RIVAL.name}.`)}else{const n=addRegular(S,'club',Math.floor(rnd(S)*1e6),55);news(S,`${regName(n)} has left ${RIVAL.name} to play for you.`)}}
     else{const r=ours(S).filter(r=>!L.team.includes(r.id)).sort((a,b)=>a.love-b.love)[0];if(r){fond(S,r,-14);if(r.love<30)defect(S,r);else news(S,`${regName(r)} has been seen at ${RIVAL.name}.`)}}
   }
-  L.results.push({opp:D.opp,home:D.home,us});L.round++;L.next=nextMatch(S);
+  L.results.push({opp:D.opp,home:D.home,us});L.round++;L.next=nextMatch(S,3);
   if(L.round===FIX.length){if(L.rows[0].w===FIX.length)S.total.sweep=1;const T=standing(S),n=T.findIndex(r=>!r.i);D.final=n+1;D.prize=[1500,600,200,0][n]*(1+(L.season-1)*.25);if(D.prize)book(S,'in','Prize money',D.prize);
     if(!n){L.titles++;S.rep=clamp(S.rep+3,0,100)}D.rows=T.map(r=>({...r}));season(S,L.season+1)}
 }
@@ -884,7 +899,7 @@ function endDay(S){
 }
 function nextDay(S){
   S.last=S.today;S.day++;S.t=OPEN;S.phase='open';S.today=blankDay(S);rivalDay(S);S.promos=S.promos.filter(p=>--p.left>0);
-  for(const t of tables(S))t.took=0;S.deal=null;S.offer=null;
+  for(const t of tables(S))t.took=0;keepPrices(S);S.deal=null;S.offer=null;
   if(S.day>3&&S.day-S.lastOffer>2&&rnd(S)<.3){const o=OFFERS.filter(o=>o.id!==S.lastKind&&o.when(S));if(o.length){const k=pick(S,o);S.offer=k.id;S.lastKind=k.id;S.lastOffer=S.day}}
   startDay(S);
 }
@@ -913,7 +928,7 @@ const OFFERS=[
 const offer=S=>OFFERS.find(o=>o.id===S.offer);
 function answer(S,yes){const o=offer(S);S.offer=null;return(yes?o.a:o.b)[1](S)}
 
-if(typeof module!=='undefined')module.exports={MODES,ROOMS,KINDS,GEAR,BAR,FOLK,STAFF,EVENTS,PROMOS,GOALS,LOANS,OFFERS,TALK,CARPETS,WALLS,DOOR,OPEN,SHUT,setHook,newClub,blocked,buy,move,sell,upgrade,recover,upgradeBar,decorate,decorCost,expand,hire,promote,bookEvent,eventBlock,borrow,repay,openUp,tick,nextDay,answer,offer,tables,bar,quality,fairPrice,priceWord,shared,mood,crowd,walk,ring,cells,front,grid,bills,rent,wages,repayments,who,thoughts,score,budget,gearCost,clothCost,resale,debt,endDay,TOP,rack,takeShot,afterShot,playOut,update,ours,PLANS,isMember,regular,regName,members,addRegular,joinLeague,leagueBlock,pickPlayer,fixture,standing,squad,RIVAL,FIX,CLUBS,pull,shabby,freshen,freshCost,worthIt,seats,defect};
+if(typeof module!=='undefined')module.exports={MODES,ROOMS,KINDS,GEAR,BAR,FOLK,STAFF,EVENTS,PROMOS,GOALS,LOANS,OFFERS,TALK,CARPETS,WALLS,DOOR,OPEN,SHUT,setHook,newClub,blocked,buy,move,sell,upgrade,recover,upgradeBar,decorate,decorCost,expand,hire,promote,bookEvent,eventBlock,borrow,repay,openUp,tick,nextDay,answer,offer,tables,bar,quality,fairPrice,priceWord,shared,mood,crowd,walk,ring,cells,front,grid,bills,rent,wages,repayments,who,thoughts,score,budget,gearCost,clothCost,resale,debt,endDay,TOP,rack,takeShot,afterShot,playOut,update,ours,setAuto,keepPrices,forecast,PLANS,isMember,regular,regName,members,addRegular,joinLeague,leagueBlock,pickPlayer,fixture,standing,squad,RIVAL,FIX,CLUBS,pull,shabby,freshen,freshCost,worthIt,seats,defect};
 </script>
 <script>
 // The 3D room. It reads S and never decides anything, except where a player stands round the table while they play.
@@ -1326,14 +1341,17 @@ const word3=t=>{const w=priceWord(S,t);return`<span class="${/ear/.test(w)?'bad'
 const TABS=[['tables','Tables'],['comfort','Comfort'],['fun','Fun'],['decor','Decor']];
 const PANELS={
   build:()=>['Build',Object.entries(KINDS).filter(([k,K])=>K.cat===tab).map(([k,K])=>{const c=costOf(S,k),no=S.cash<c;return`<button class="shop ${no?'no':''}" data-act="place:${k}"><img src="${picture(k)}" alt=""><span><b>${K.name}<i>${money(c)}</i></b>${K.about}${K.table?` Quality ${K.q}.`:''}</span></button>`}).join('')],
-  prices:()=>['Prices',(tables(S).length?`<p class="mut">What each table costs an hour. Better tables can charge more. Dear prices send people away and slowly give the club a bad name.</p>${btn('fair','Set every table to a fair price')}`:'<p>Put in a table first, from Build.</p>')+
-    tables(S).map(t=>`<div class="card"><div class="row"><div><b>${num(t)}. ${KINDS[t.k].name}</b><div>${word3(t)} <span class="mut">for quality ${Math.round(quality(S,t))}</span></div></div>${stepper('price:'+t.id,'£'+t.price,{l:'Price',min:t.price<=2,max:t.price>=60})}</div>${btn('item:'+t.id,'Look after this table')}</div>`).join('')+
+  prices:()=>{const A=S.auto,T=tables(S),lvl=v=>v?`${Math.abs(v)}% ${v>0?'over':'under'} fair`:'Fair price',range=l=>{const p=l.map(t=>t.price);return p.length?Math.min(...p)===Math.max(...p)?`Now £${p[0]} an hour`:`Now £${Math.min(...p)} to £${Math.max(...p)} an hour`:'None yet'},
+      row=(k,name,l)=>`<div class="row"><div><b>${name}</b><div class="${A[k]>20?'bad':''}">${lvl(A[k])}</div><div class="mut">${range(l.filter(t=>!t.own))}</div></div>${stepper('level:'+k,(A[k]>0?'+':A[k]<0?'−':'')+Math.abs(A[k])+'%',{l:name,min:A[k]<=LEVELS[0],max:A[k]>=LEVELS[1]})}</div>`;
+    return['Prices',(T.length?`<div class="card"><b>Table prices</b><div class="pick">${[[1,'One setting'],[0,'Table by table']].map(([v,l])=>`<button data-act="auto:${v}" aria-pressed="${!!A.on===!!v}">${l}</button>`).join('')}</div>
+      ${A.on?`<p class="mut">Prices follow each table’s quality as it wears or improves.</p>${A.split?row('pool','Pool',tables(S,'pool'))+row('snooker','Snooker',tables(S,'snooker')):row('all','Every table',T)}<div class="pick">${[[0,'Same for both'],[1,'Split pool and snooker']].map(([v,l])=>`<button data-act="split:${v}" aria-pressed="${!!A.split===!!v}">${l}</button>`).join('')}</div>`:`<p class="mut">Better tables can charge more. Dear prices send people away and slowly give the club a bad name.</p>${btn('fair','Set every table to a fair price')}`}</div>`:'<p>Put in a table first, from Build.</p>')+
+    T.map(t=>`<div class="card"><div class="row"><div><b>${num(t)}. ${KINDS[t.k].name}</b><div>${word3(t)} <span class="mut">for quality ${Math.round(quality(S,t))}</span></div></div>${stepper('price:'+t.id,'£'+t.price,{l:'Price',min:t.price<=2,max:t.price>=60})}</div>${A.on&&t.own?`<p class="mut">Priced by hand.</p>${btn('unown:'+t.id,'Follow the club price')}`:''}${btn('item:'+t.id,'Look after this table')}</div>`).join('')+
     `<div class="card"><b>Money off before 5pm</b><p class="mut">Pensioners like it, and it fills quiet hours.</p><div class="pick">${[[0,'None'],[.2,'20%'],[.4,'40%']].map(([v,l])=>`<button data-act="disc:${v}" aria-pressed="${S.disc===v}">${l}</button>`).join('')}</div></div>
-    <div class="card"><b>Bar prices</b><p class="mut">Dearer drinks earn more a round, but people buy fewer and enjoy the visit less.</p><div class="pick">${[[.8,'Cheap'],[1,'Normal'],[1.3,'Dear']].map(([v,l])=>`<button data-act="drink:${v}" aria-pressed="${S.drink===v}">${l}</button>`).join('')}</div></div>`],
+    <div class="card"><b>Bar prices</b><p class="mut">Dearer drinks earn more a round, but people buy fewer and enjoy the visit less.</p><div class="pick">${[[.8,'Cheap'],[1,'Normal'],[1.3,'Dear']].map(([v,l])=>`<button data-act="drink:${v}" aria-pressed="${S.drink===v}">${l}</button>`).join('')}</div></div>`]},
   staff:()=>['Staff',`<p class="mut">You run the bar yourself. Everyone else is paid each night. Let someone go and they still get today’s wage.</p>`+Object.entries(STAFF).map(([k,s])=>`<div class="card"><div class="row"><div><b>${s.name}</b><div class="mut">£${s.wage} a day each</div></div>${stepper('hire:'+k,S.staff[k],{l:s.name,min:!S.staff[k],max:S.staff[k]>=s.max})}</div><p>${s.about}</p>${S.staff[k]<s.max?(([t,g])=>`<p class="${g>0?'good':g<0?'mut':''}">${t}</p>`)(worthIt(S,k)):''}</div>`).join('')],
   team:()=>teamPanel(),
   events:()=>['Events',(S.event?`<div class="card"><h3>${EVENTS[S.event.k].name} is ${S.event.day===S.day?'tonight':'tomorrow'}</h3><p>${EVENTS[S.event.k].about.replace('tomorrow evening','on the night')} Keep some tables and seats ready.</p></div>`:'')+
-    `<h3>Nights</h3>`+Object.entries(EVENTS).map(([k,E])=>{const no=eventBlock(S,k);return`<div class="card"><div class="row"><b>${E.name}</b><b>${money(E.cost)}</b></div><p>${E.about} A good night earns the club a better name.</p>${btn('event:'+k,no||'Book it for tomorrow',{go:1,no})}</div>`}).join('')+
+    `<h3>Nights</h3>`+Object.entries(EVENTS).map(([k,E])=>{const no=eventBlock(S,k);return`<div class="card"><div class="row"><b>${E.name}</b><b>${money(E.cost)}</b></div><p>${E.about} A good night earns the club a better name.</p>${typeof E.need(S)==='string'||S.rep<E.rep?'':(({score,why})=>`<p class="${score>=52?'good':score<44?'bad':''}"><b>${score>=52?'Looks like a good night.':score<44?'Likely to fall flat.':'Could go either way.'}</b>${score<52&&why.length?` It would help to have ${why.join(' and ')}.`:''}</p>`)(forecast(S,k))}${btn('event:'+k,no||'Book it for tomorrow',{go:1,no})}</div>`}).join('')+
     `<h3>Advertising</h3>`+Object.entries(PROMOS).map(([k,P])=>{const on=S.promos.find(p=>p.k===k);return`<div class="card"><div class="row"><b>${P.name}</b><b>${money(P.cost)}</b></div><p>${P.about}</p>${btn('promo:'+k,on?`${on.left} day${on.left>1?'s':''} left`:S.cash<P.cost?'You can’t afford that':'Start today',{go:1,no:on||S.cash<P.cost})}</div>`}).join('')],
   club:()=>{const R=ROOMS[S.room+1],b=bar(S),B=BAR[b.level+1],md=mood(S),cl=100-S.dirt,dec=(what,list,cols)=>`<div class="card"><b>${what==='carpet'?'Carpet':'Walls'}</b><div class="pick">${list.map((c,i)=>`<button data-act="${what}:${i}" aria-pressed="${S[what]===i}" ${S[what]!==i&&S.cash<decorCost(S,list,i)?'disabled style="opacity:.55"':''}><i style="background:${cols[i]}"></i>${c.name}<small>${S[what]===i?'Now':money(decorCost(S,list,i))}</small></button>`).join('')}</div></div>`;
     return['Club',`<div class="card"><div class="row"><b>Atmosphere</b><span>${Math.round(md)} of 100</span></div>${meter(md,md<25)}<div class="row"><b>Cleanliness</b><span>${Math.round(cl)} of 100</span></div>${meter(cl,cl<55)}<p class="mut">You mop up a little each night. A bigger crowd needs a cleaner.</p></div>
@@ -1375,8 +1393,8 @@ const inDays=n=>n<=0?'today':n===1?'tomorrow':`in ${n} days`;
 function teamPanel(){
   const R=S.rival,L=S.league,o=ours(S).sort((a,b)=>b.love-a.love),M=members(S).length,p=Math.round((pull(S)-1)*100),F=L&&fixture(S),T=L?squad(S):[],lost=S.regs.filter(r=>r.gone);
   return['Regulars and team',`${L?`<div class="card"><h3>${S.today.match?'Tonight':'Next match'}</h3><p><b>${F.derby?'The derby: ':''}${CLUBS[F.opp].name}, ${F.home?'at home':'away'}</b>, ${inDays(L.next-S.day)}. ${F.derby?'Win and one of theirs may join you. Lose and one of yours may go.':F.home?'People will pay to watch, and tables are kept back for the team from mid-afternoon.':'Your team will be out for the evening.'}</p><p><b>Your team:</b> ${T.map(regName).join(', ')||'nobody yet'}${T.length<3?` <span class="bad">You need three. An empty place loses its frame.</span>`:''}</p>${S.today.match?'<p class="mut">Changes now count from the next match.</p>':''}</div>
-    <div class="card"><h3>League, season ${L.season}</h3>${leagueRows(standing(S))}<p class="mut">Six matches a season, on Thursdays. First place wins ${money(1500*(1+(L.season-1)*.25))}.${L.titles?` You have won it ${L.titles===1?'once':L.titles===2?'twice':L.titles+' times'}.`:''}</p></div>`
-    :`<div class="card"><h3>The Thursday league</h3><p>Three of your regulars take on three other clubs, home and away. Home matches bring a paying crowd, and the season ends with a derby against ${RIVAL.name}.</p>${btn('league',leagueBlock(S)||'Enter a team, £150',{go:1,no:leagueBlock(S)})}</div>`}
+    <div class="card"><h3>League, season ${L.season}</h3>${leagueRows(standing(S))}<p class="mut">Six matches a season, on Thursdays after your first. First place wins ${money(1500*(1+(L.season-1)*.25))}.${L.titles?` You have won it ${L.titles===1?'once':L.titles===2?'twice':L.titles+' times'}.`:''}</p></div>`
+    :`<div class="card"><h3>The Thursday league</h3><p>Three of your regulars take on three other clubs, home and away. Your first match is at home in two days, then every Thursday. Home matches bring a paying crowd, and the season ends with a derby against ${RIVAL.name}.</p>${btn('league',leagueBlock(S)||'Enter a team, £150',{go:1,no:leagueBlock(S)})}</div>`}
     <div class="card"><h3>${RIVAL.name}</h3><div class="row"><span>${RIVAL.owner}’s place across town</span><span>${starRow(R.rep)}</span></div><p>${rivalSays(S)}</p><p class="${p<0?'bad':'good'}">${R.war>0?'They have cut their prices for now. ':''}${p<-1?`They are pulling away ${-p}% of your crowd.`:p>1?`Being the better club brings you ${p}% more people.`:'People see little between you.'}</p>${gap(S)<-6?'<p class="mut">People compare you with them, which drags your stars down until you catch up.</p>':''}</div>
     <h3>Regulars, ${o.length} of ${maxRegs(S)}</h3>${o.length?'':'<p>Nobody yet. People who enjoy themselves may start coming back.</p>'}
     ${o.length?`<div class="card"><b>Membership</b><p class="mut">Regulars who are fond of the club pay a small fee every day for money off their tables. Members get the next free table, come more often and won’t listen to ${RIVAL.owner}. Everyone else waits a little longer.</p><div class="pick">${PLANS.map(P=>`<button data-act="dues:${P.fee}" aria-pressed="${S.dues===P.fee}">${P.fee?`${P.off*100}% off<small>£${P.fee} a day</small>`:'None'}</button>`).join('')}</div>${S.dues?`<p>${M} member${M===1?'':'s'}, paying ${money(M*S.dues)} a day.${S.last?.perks?` Yesterday their discount saved them ${money(S.last.perks)}.`:''}</p>`:''}</div>`:''}
@@ -1394,7 +1412,8 @@ $('tabs').onclick=e=>{const b=e.target.closest('button');if(b){tab=b.dataset.tab
 const ACT={
   person:(p,i)=>open3('person',{p:+p,i:+i}),follow:()=>{follow=!follow},
   place:k=>startPlacing(k),item:id=>open3('item',+id),move:id=>startPlacing(null,+id),
-  price:(id,d)=>{const t=S.items.find(i=>i.id===+id);t.price=clamp(t.price+ +d,2,60)},
+  price:(id,d)=>{const t=S.items.find(i=>i.id===+id);t.price=clamp(t.price+ +d,2,60);if(S.auto.on)t.own=true},
+  auto:v=>setAuto(S,{on:!!+v}),split:v=>setAuto(S,{split:!!+v}),level:(k,d)=>setAuto(S,{[k]:S.auto[k]+10*d}),unown:id=>{S.items.find(i=>i.id===+id).own=false;keepPrices(S)},
   fair:()=>{for(const t of tables(S))t.price=fairPrice(S,t);toast('Every table is at a fair price')},
   disc:v=>{S.disc=+v},drink:v=>{S.drink=+v},
   hire:(k,d)=>hire(S,k,+d),event:k=>bookEvent(S,k),promo:k=>promote(S,k),expand:()=>expand(S),bar:()=>upgradeBar(S),
@@ -1403,7 +1422,7 @@ const ACT={
   loan:n=>borrow(S,+n),repay:n=>repay(S,+n),recover:id=>recover(S,+id),gear:(id,g)=>upgrade(S,+id,g),
   sell:id=>{const no=sell(S,+id);if(!no)open3(null);return no}
 };
-$('body').onclick=e=>{const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const[a,...r]=b.dataset.act.split(':'),no=ACT[a](...r);if(no){toast(no);sfx.no()}else if(!['place','item','move','price','person','follow','pick'].includes(a))sfx.put();after();draw()};
+$('body').onclick=e=>{const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const[a,...r]=b.dataset.act.split(':'),no=ACT[a](...r);if(no){toast(no);sfx.no()}else if(!['place','item','move','price','level','person','follow','pick'].includes(a))sfx.put();after();draw()};
 function after(){buildRoom();syncItems();save()}
 
 // ---- Placing
