@@ -810,7 +810,7 @@ const RULES=`<li>Pot a <b>red</b> (1), then any <b>colour</b>, then a red, and s
 <li>Choose 5 or 9 reds for a shorter match, or 15 for the full one.</li>
 <li>The second innings stops early if the batter goes ahead, because they have won.</li>`;
 const HOW=k=>`<ul class="how"><li><b>Aim:</b> drag round the cue ball, or tap where you want it to go. The strip on the right makes tiny changes.</li>
-<li><b>Shoot:</b> pull the cue down on the left, then let go. Slide it back up to cancel. If the line fades out before it gets to a ball, the shot won’t reach it. The lines go further the harder you pull, but how far the balls will run is for you to judge.</li>
+<li><b>Shoot:</b> pull the cue down on the left, then let go. Slide it back up to cancel. If the line fades out before it gets to a ball, the shot won’t reach it. The lines after a hit go further the harder you pull, and get shorter on long shots, but how far the balls will run is for you to judge.</li>
 <li>With spin on, a <b>blue line</b> shows roughly where the cue ball goes after it hits.</li>
 <li><b>Spin:</b> tap the white ball at the top right. Top makes the cue ball run on, bottom brings it back, and the sides change how it leaves a cushion.</li>
 ${{snk:RULES,bil:RULES_BIL,cri:RULES_CRI}[k]}
@@ -1095,11 +1095,12 @@ function reachNow(){
 }
 // The guide lines fade to nothing and reach further with more power. They never mark where a ball stops after the contact:
 // judging the weight of a shot is the player's job. A shot too soft to reach anything does fade out on the way.
-const stretch=()=>.45+1.35*(mine()&&view.pow>=.02?view.pow:.4);
+// They also get shorter the further the cue ball has to go (d) to the contact, so long shots take more judging.
+const stretch=d=>(.45+1.35*(mine()&&view.pow>=.02?view.pow:.4))*clamp(1.1-d/170,.25,1);
 function fade(x,y,x2,y2,rgb){const a=toScreen(x,y),b=toScreen(x2,y2),g=cx.createLinearGradient(...a,...b);g.addColorStop(0,`rgba(${rgb},.9)`);g.addColorStop(.4,`rgba(${rgb},.6)`);g.addColorStop(1,`rgba(${rgb},0)`);line(x,y,x2,y2,g)}
 // The cue ball's way after the contact: far enough to see spin bend it, and past the next cushion if there is side on it.
 function cuePath(g,f,L){
-  const far=(18+L*.7)*stretch(),end=Math.min(f.cue.run*.7,Math.abs(view.sx)>.08&&f.bounce<far*1.6?Math.max(far,f.bounce+16):far);let a=[g.x,g.y];cx.lineCap='round';
+  const far=(18+L*.7)*stretch(g.t),end=Math.min(f.cue.run*.7,Math.abs(view.sx)>.08&&f.bounce<far*1.6?Math.max(far,f.bounce+16):far);let a=[g.x,g.y];cx.lineCap='round';
   for(const [x,y,d] of f.path){if(d>end)break;cx.globalAlpha=.95*Math.pow(1-d/end,.8);line(a[0],a[1],x,y,f.spun?'#8fd8ff':'#fff',f.spun?2.2:1.6);a=[x,y]}
   cx.globalAlpha=1;cx.lineCap='butt';
 }
@@ -1117,7 +1118,7 @@ function draw(now){
     else line(c.x+dx*R,c.y+dy*R,g.x-dx*R*(g.t>2*R?1:0),g.y-dy*R*(g.t>2*R?1:0),'#ffffffd0');
     const [X,Y]=toScreen(g.x,g.y);if(!weak){cx.strokeStyle=ok||g.hit===null?'#fff':'#ff5a4d';cx.lineWidth=1.6;cx.beginPath();cx.arc(X,Y,rs-.8,0,7);cx.stroke()}
     if(g.hit!==null&&!weak){
-      if(ok){const o=bs[g.hit],q=L*(.35+.65*g.full)*stretch();fade(o.x+g.ox*R,o.y+g.oy*R,o.x+g.ox*(R+q),o.y+g.oy*(R+q),'255,255,255');const z=Math.hypot(g.cx,g.cy);if(z>.02&&!(far&&far.cue)){const u=R+z*L*.8*stretch();fade(g.x+g.cx/z*R,g.y+g.cy/z*R,g.x+g.cx/z*u,g.y+g.cy/z*u,'255,255,255')}}
+      if(ok){const o=bs[g.hit],q=L*(.35+.65*g.full)*stretch(g.t);fade(o.x+g.ox*R,o.y+g.oy*R,o.x+g.ox*(R+q),o.y+g.oy*(R+q),'255,255,255');const z=Math.hypot(g.cx,g.cy);if(z>.02&&!(far&&far.cue)){const u=R+z*L*.8*stretch(g.t);fade(g.x+g.cx/z*R,g.y+g.cy/z*R,g.x+g.cx/z*u,g.y+g.cy/z*u,'255,255,255')}}
       else{const k=rs*.62;cx.beginPath();cx.moveTo(X-k,Y-k);cx.lineTo(X+k,Y+k);cx.stroke()}
     }
     const n=me?nomNow():goal?goal.n:null;if(n){const [A,B]=toScreen(bs[n].x,bs[n].y);cx.strokeStyle='#ffe07a';cx.lineWidth=2;cx.beginPath();cx.arc(A,B,rs+3+Math.sin(now/220),0,7);cx.stroke()}
