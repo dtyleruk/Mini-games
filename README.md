@@ -20,6 +20,7 @@ A collection of small browser games made with Claude. Each one is a single page 
 | Flipping Burgers: grill, flip and serve burgers from a van before the queue loses patience | [`flipping-burgers/`](flipping-burgers/) |
 | Pirate Broadside: secret orders, two ships or two fleets, every turn at once | [`pirate-broadside/`](pirate-broadside/) |
 | Mastermind: crack the hidden colour code, set by the computer or a friend | [`mastermind/`](mastermind/) |
+| Snooker Room Tycoon: run a snooker club in 3D, from one back room to a grand hall | [`snooker-room-tycoon/`](snooker-room-tycoon/) |
 
 ## How it fits together
 
@@ -27,11 +28,17 @@ A collection of small browser games made with Claude. Each one is a single page 
 - Each game lives in its own folder as `index.html`, with a `thumb.jpg` for its card.
 - `back.js` adds the "← All games" link to the top of every game page, and notes when the game was opened for the home page's "Recently played" order. Each game loads it with `<script src="../back.js" defer></script>`. It also runs the folding "How to play" sections: wrap the instructions in `<details class="mg-fold" data-first><summary>How to play</summary>…</details>` and they are open on someone's first visit and folded after that.
 - `net.js` lets browsers play each other online with a four-letter room code, and `lobby.js` is the online menu and waiting room built on it (Claw Snatch, Redline Ladder, Bubble Drop, Vector Grand Prix, Slot Racer, Fleabag, Potting Shed and Pirate Broadside use both). See below.
-- Every game saves to the browser under its own key prefix (`vgp-`, `bd-`, `redline-ladder-`, `st-`, `cs-`, `sr-`, `tt-`, `ss-`, `ge-`, `sm-`, `hz-`, `fb-`, `ps-`, `bg-`, `pb-`, `mm-`), so they don't overwrite each other.
+- Every game saves to the browser under its own key prefix (`vgp-`, `bd-`, `redline-ladder-`, `st-`, `cs-`, `sr-`, `tt-`, `ss-`, `ge-`, `sm-`, `hz-`, `fb-`, `ps-`, `bg-`, `pb-`, `mm-`, `srt-`), so they don't overwrite each other.
 
 ## Slot Racer's track builder
 
 Players lay pieces (straights, turns, S-bends, a bridge, an X) on a 10 by 6 grid, and any single closed loop can be raced. The pieces are listed in `PIECES` in the `engine` script of `slot-racer/index.html`. A track is stored as a short code, two characters a piece, and a share link carries that code after the `#`, so nothing is stored on a server. The code numbers pieces by their place in `PIECES`, so add new pieces at the end or old links will break. `node --test slot-racer/tests.js` checks the pieces, codes and lots of random tracks.
+
+## Snooker Room Tycoon
+
+The rules are in the `engine` script of `snooker-room-tycoon/index.html`, with no drawing in them. The whole club is one plain object, `S`, which is also the save. All the prices, wages and customer types are in tables at the top of that script. `MODES` holds the difficulty: there is only `tough` so far, and a gentler one is another entry there plus a choice when a club is started (`newClub` already takes the mode). `node --test snooker-room-tycoon/tests.js` checks the rules and plays whole weeks to make sure sensible play survives and greedy pricing goes bust.
+
+The 3D view uses three.js (0.188), bundled in `lib/three.min.js` as the global `THREE` so any other game can use it. Every model is built in code, and the frames people play on the tables are real ball movement but only for show: they don't affect the money.
 
 ## Adding a game
 

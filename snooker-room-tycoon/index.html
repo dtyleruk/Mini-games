@@ -1,0 +1,1253 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Snooker Room Tycoon</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Barlow:wght@500;700&family=Yellowtail&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--maroon:#6a1424;--deep:#480c18;--cream:#f7ecd4;--card:#fffaf0;--ink:#2a1614;--mut:#75574c;--line:#e0cfae;--green:#0c6a45;--red:#b3202c;--gold:#f4c33a;--night:#123a35;
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);background:var(--deep)}
+*,*:before,*:after{box-sizing:inherit}
+html,body{height:100%}
+body{margin:0;background:var(--night);color:var(--ink);font:500 16px/1.4 Barlow,system-ui,sans-serif;overflow:hidden}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+h2,h3,p{margin:0}
+h2,h3,.big{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:800;line-height:1.05}
+h2{font-size:30px}h3{font-size:21px}
+.hidden{display:none!important}
+.mut{color:var(--mut)}.bad{color:var(--red)}.good{color:var(--green)}
+#app{height:calc(100% - 32px);display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr);grid-template-areas:"top" "stage" "nav"}
+
+/* Top bar */
+#top{grid-area:top;background:var(--maroon);color:var(--cream);display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;padding:6px 12px}
+#top .big{font-size:28px}
+#cash{min-width:4.2em}#cash.neg{color:#ffb3a6}
+#when{line-height:1.15;font-weight:700;white-space:nowrap}#when small{display:block;font-size:14px;font-weight:500;color:#eccdb8}
+.stars{display:inline-flex;gap:1px;vertical-align:-2px}.stars svg{width:18px;height:18px}
+#speed{margin-left:auto;display:flex;gap:4px}
+#speed button,#more{min-width:42px;height:42px;border:0;border-radius:9px;background:var(--deep);color:var(--cream);font-weight:700;padding:0 8px;display:grid;place-items:center}
+#speed button[aria-pressed=true]{background:var(--gold);color:var(--ink)}
+#speed svg{width:16px;height:16px;fill:currentColor}
+
+/* The room */
+#stage{grid-area:stage;position:relative;overflow:hidden;background:var(--night)}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline-offset:-3px}
+#tags{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#tags>*{position:absolute;left:0;top:0;white-space:nowrap;will-change:transform}
+.pay span{display:block;font:800 21px/1 "Barlow Condensed",sans-serif;color:#fff3b8;text-shadow:0 0 4px #000a,0 1px 2px #000;animation:rise 1.4s ease-out both}
+.say span{display:block;background:#fff;border-radius:10px;padding:3px 9px;font-weight:700;font-size:14px;box-shadow:0 2px 6px #0006;animation:rise 2.6s ease-out both}
+.say.no span{background:#ffe1dc;color:#8a1420}.say.yes span{background:#dcf5e4;color:#0a4f33}
+.plate span{display:block;background:var(--ink);color:var(--cream);border-radius:7px;padding:2px 8px;font-weight:700;font-size:14px}
+@keyframes rise{0%{transform:translateY(8px);opacity:0}12%{transform:none;opacity:1}70%{opacity:1}100%{transform:translateY(-26px);opacity:0}}
+#goal{position:absolute;left:10px;top:10px;max-width:min(340px,calc(100% - 76px));background:#fffaf0f2;border-radius:12px;padding:7px 13px;font-weight:700;line-height:1.25;box-shadow:0 3px 10px #0004}
+#goal small{display:block;font-weight:500;font-size:14px;color:var(--mut)}
+#cam{position:absolute;right:10px;top:10px;display:grid;gap:6px}
+#cam button{width:44px;height:44px;border:0;border-radius:12px;background:#fffaf0e6;display:grid;place-items:center;box-shadow:0 2px 8px #0004}
+#cam svg{width:22px;height:22px;fill:none;stroke:var(--ink);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+#toasts{position:absolute;left:50%;top:74px;transform:translateX(-50%);display:grid;gap:6px;justify-items:center;width:min(92%,420px);pointer-events:none}
+#toasts div{background:var(--ink);color:var(--cream);border-radius:12px;padding:9px 16px;font-weight:700;text-align:center;box-shadow:0 4px 14px #0006;animation:toast 3.6s both}
+#toasts .win{background:var(--gold);color:var(--ink)}
+@keyframes toast{0%{opacity:0;transform:translateY(-10px)}8%,88%{opacity:1;transform:none}100%{opacity:0}}
+#foot{position:absolute;left:0;right:0;bottom:12px;display:grid;justify-items:center;padding:0 10px;pointer-events:none}
+#foot>*{pointer-events:auto}
+#placing{background:var(--card);border-radius:16px;padding:10px 12px;box-shadow:0 6px 20px #0006;width:min(100%,470px);display:grid;gap:8px}
+#placing p{font-weight:700;text-align:center;min-height:1.4em}
+.acts{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
+.go,.alt{border:0;border-radius:11px;min-height:46px;padding:8px 14px;font-weight:700;line-height:1.15}
+.go{background:var(--green);color:#fff}.alt{background:#eadbba}
+.go.wide{font-size:20px;padding:12px 30px;box-shadow:0 5px 18px #0007}
+.go:disabled,.alt:disabled{background:#e6dcc6;color:#7d6c5e;cursor:default}
+
+/* Panels: a sheet on phones, a side column on wide screens */
+#panel{background:var(--cream);display:flex;flex-direction:column;min-height:0;position:relative}
+#panel header{display:flex;align-items:center;gap:10px;padding:10px 14px 6px}
+#panel header h2{flex:1;font-size:27px}
+#shut{width:44px;height:44px;border:0;border-radius:50%;background:#eadbba;display:grid;place-items:center}
+#shut svg{width:18px;height:18px;stroke:var(--ink);stroke-width:3;stroke-linecap:round}
+#body{overflow-y:auto;padding:4px 14px 18px;display:grid;gap:10px;align-content:start;flex:1;min-height:0}
+.card{background:var(--card);border-radius:13px;padding:11px 13px;display:grid;gap:7px}
+.row{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.row>:first-child{min-width:0}
+.row b{line-height:1.2}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:2px 14px 6px;flex:none}
+.tabs button{flex:none;border:0;border-radius:99px;background:#eadbba;padding:7px 15px;min-height:40px;font-weight:700}
+.tabs button[aria-pressed=true]{background:var(--maroon);color:var(--cream)}
+.shop{display:grid;grid-template-columns:104px minmax(0,1fr);gap:12px;align-items:center;text-align:start;border:0;width:100%;padding:8px 12px 8px 8px;background:var(--card);border-radius:13px}
+.shop img{width:104px;height:78px;border-radius:9px;background:#d8e6da;display:block}
+.shop span{display:block;font-size:15px;line-height:1.3;color:var(--mut)}
+.shop b{display:flex;justify-content:space-between;gap:8px;line-height:1.2}
+.shop b i{font-style:normal;color:var(--green);white-space:nowrap}
+.shop.no b i{color:var(--red)}
+.step{display:flex;align-items:center;gap:4px;flex:none}
+.step button{width:42px;height:42px;border:0;border-radius:10px;background:#eadbba;font-weight:700;font-size:22px;line-height:1}
+.step button:disabled{opacity:.4}
+.step b{min-width:46px;text-align:center;font:800 23px/1 "Barlow Condensed",sans-serif}
+.pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:6px}
+.pick button{border:3px solid transparent;border-radius:11px;background:#eadbba;min-height:46px;padding:5px;font-weight:700;line-height:1.15}
+.pick button[aria-pressed=true]{border-color:var(--maroon)}
+.pick small{display:block;font-weight:500}
+.pick i{display:block;height:22px;border-radius:6px;margin-bottom:4px}
+.bar{height:9px;border-radius:9px;background:#e4d5b3;overflow:hidden}.bar i{display:block;height:100%;background:var(--green)}
+.bar.r i{background:var(--red)}
+table{width:100%;border-collapse:collapse}td,th{padding:4px 0;text-align:end;font-variant-numeric:tabular-nums}
+td:first-child,th:first-child{text-align:start}th{color:var(--mut);font-weight:500;font-size:14px}tr+tr td{border-top:1px solid var(--line)}
+tr.sum td{font-weight:700}
+
+#nav{grid-area:nav;background:var(--maroon);display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;padding:6px 8px}
+#nav button{border:0;border-radius:11px;background:none;color:var(--cream);font-weight:700;font-size:14px;line-height:1;padding:6px 0 7px;display:grid;justify-items:center;gap:4px;min-height:50px}
+#nav button[aria-pressed=true]{background:var(--cream);color:var(--ink)}
+#nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+/* Tall and narrow: panels come up from the bottom */
+#app.open{grid-template:auto minmax(0,1fr) minmax(0,1.15fr) auto/minmax(0,1fr);grid-template-areas:"top" "stage" "panel" "nav"}
+#panel{grid-area:panel;border-radius:18px 18px 0 0;margin-top:-14px;z-index:2}
+/* Wide, or a phone on its side: panels sit beside the room */
+@media (min-width:820px),(orientation:landscape) and (max-height:500px){
+  #app{grid-template:auto minmax(0,1fr)/92px minmax(0,1fr);grid-template-areas:"top top" "nav stage"}
+  #app.open{grid-template:auto minmax(0,1fr)/92px min(370px,46vw) minmax(0,1fr);grid-template-areas:"top top top" "nav panel stage"}
+  #panel{border-radius:0;margin:0;z-index:auto}
+  #nav{grid-auto-flow:row;grid-auto-rows:66px;align-content:start;padding:10px 8px}
+  #top{padding:7px 18px;gap:4px 26px}#top .big{font-size:32px}
+}
+@media(orientation:landscape) and (max-height:500px){
+  #top{flex-wrap:nowrap;gap:12px;padding:3px 10px}#top .big{font-size:26px}#name{display:none}#speed button,#more{height:38px}
+  #nav{grid-auto-rows:minmax(0,1fr);align-content:stretch;padding:4px 6px;gap:2px}#nav svg{display:none}#nav button{min-height:0;align-content:center;padding:0}
+  #cam button:nth-child(n+3),#app.open #goal{display:none}#toasts{top:10px}
+}
+@media not all and (min-width:820px){#app.open #goal,#app.open #cam button:nth-child(n+3){display:none}}
+@media(max-width:480px){#top{gap:3px 10px;padding:5px 9px}#top .big{font-size:25px}#cash{min-width:3.6em}#name{display:none}.stars svg{width:15px;height:15px}#speed button,#more{min-width:38px}#speed{gap:3px}}
+#name{font:400 25px/1 Yellowtail,cursive;max-width:9em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:2px 4px 2px 0}
+
+#app.demo>#top,#app.demo>#nav,#app.demo #cam{display:none}
+#app.demo{display:block}#app.demo>#stage{height:100%}
+
+/* Cards in front of everything */
+#cover{position:fixed;inset:0;z-index:20;display:flex;padding:44px 14px 14px;overflow:auto;background:#1a0a0c99}
+#cover.title{background:linear-gradient(90deg,#1a0a0ce0,#1a0a0c40)}
+.sheet{margin:auto;background:var(--cream);border-radius:20px;padding:20px;width:min(100%,460px);display:grid;gap:13px}
+#cover.title .sheet{background:none;color:var(--cream);margin:auto auto auto max(0px,calc(50vw - 520px));gap:16px}
+#cover.title h1{font:400 clamp(58px,15vw,96px)/.86 Yellowtail,cursive;margin:0;color:#fff;text-shadow:0 0 14px #ff4d5e,0 0 40px #ff2f45}
+#cover.title h1 span{display:block;font:800 .44em/1.1 "Barlow Condensed",sans-serif;text-shadow:none;color:var(--gold)}
+#cover.title .alt{background:#fffaf0;color:var(--ink)}
+.sheet label{display:grid;gap:5px;font-weight:700}
+.sheet input{border:0;border-radius:11px;min-height:48px;padding:8px 14px;background:#fffaf0;color:var(--ink);font-weight:700;width:100%}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 22px;align-items:start}
+.talk{display:flex;flex-wrap:wrap;gap:6px}.talk span{border-radius:9px;padding:3px 10px;font-weight:700;font-size:15px;background:#ffe1dc;color:#8a1420}.talk .y{background:#d6f0de;color:#0a4f33}
+.sheet ul{margin:0;padding-left:20px;display:grid;gap:6px}
+@media(max-width:899px){#cover.title{background:linear-gradient(#1a0a0c00 25%,#1a0a0ce8 60%)}#cover.title .sheet{margin:auto auto 0;gap:12px;padding:12px 8px}}
+@media(max-height:500px){#cover.title{padding-top:36px}#cover.title .sheet{gap:7px;padding:4px 8px}#cover.title h1{font-size:44px}#cover.title h1 span{display:inline}#cover.title p{font-size:16px!important;max-width:none!important}}
+@media(prefers-reduced-motion:reduce){.pay span,.say span,#toasts div{animation-timing-function:step-end}}
+</style><script src="../lib/three.min.js"></script><script src="../back.js" defer></script>
+</head><body>
+<div id="app">
+  <div id="top">
+    <span id="name"></span>
+    <b class="big" id="cash"></b>
+    <span id="stars" role="img"></span>
+    <span id="when"></span>
+    <div id="speed" role="group" aria-label="Speed"></div>
+    <button id="more">Menu</button>
+  </div>
+  <nav id="nav" aria-label="Run the club"></nav>
+  <section id="panel" class="hidden" aria-label="Panel"><header><h2 id="ptitle"></h2><button id="shut" aria-label="Close"><svg viewBox="0 0 20 20"><path d="M3 3l14 14M17 3L3 17"/></svg></button></header><div class="tabs hidden" id="tabs"></div><div id="body"></div></section>
+  <main id="stage">
+    <canvas id="c" aria-label="Your club, seen from above. Everything in it can also be reached from the panels."></canvas>
+    <div id="tags" aria-hidden="true"></div>
+    <div id="goal"></div>
+    <div id="cam"></div>
+    <div id="toasts" role="status"></div>
+    <div id="foot"></div>
+  </main>
+</div>
+<div id="cover" class="hidden" role="dialog" aria-modal="true"></div>
+<script id="engine">
+// The rules, with no drawing. Everything about a club is in one plain object, S, so a save is just JSON.
+// Distances are in floor squares (about a metre), x to the right and z towards the front. Times are game minutes since midnight.
+
+// ---- Numbers to tune. A gentler game later is another entry in MODES, picked when a club is started.
+const MODES={
+  tough:{cash:6000,rent:1,wages:1,crowd:1,overdraft:3000,overdays:5,canFail:true}
+};
+const OPEN=600,SHUT=1380,LAST_IN=1330;
+const DAYS=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+const ROOMS=[
+  {name:'The back room',w:12,d:9,rent:320,power:14,cost:0,rep:0},
+  {name:'Knocked through',w:16,d:11,rent:680,power:30,cost:4000,rep:35},
+  {name:'The whole floor',w:20,d:13,rent:1400,power:60,cost:11000,rep:48},
+  {name:'The grand hall',w:25,d:16,rent:2900,power:100,cost:27000,rep:64}];
+// w and d are the squares it covers facing the front. use: people need to get to its front. amb: how much nicer it makes the place.
+const KINDS={
+  pool:{cat:'tables',name:'Pub pool table',w:2,d:1,cost:650,table:'pool',q:32,rate:10,cloth:140,about:'Cheap, small and what students want.'},
+  pool2:{cat:'tables',name:'Match pool table',w:2,d:1,cost:1700,table:'pool',q:54,rate:15,cloth:200,about:'Slate bed and fast cloth. Worth charging more for.'},
+  old:{cat:'tables',name:'Second-hand snooker table',w:4,d:2,cost:1000,table:'snooker',q:28,rate:9,cloth:320,about:'Full size, saw better days in 1984.'},
+  club:{cat:'tables',name:'Club snooker table',w:4,d:2,cost:2400,table:'snooker',q:44,rate:14,cloth:380,about:'A proper table that club players respect.'},
+  champ:{cat:'tables',name:'Championship table',w:4,d:2,cost:6000,table:'snooker',q:62,rate:20,cloth:520,about:'Steel-block cushions, as used on the telly.'},
+  bar:{cat:'fixed',name:'Bar',w:4,d:2,cost:0,use:2,amb:0,about:'Where you stand.'},
+  wc:{cat:'comfort',name:'Toilets',w:2,d:2,cost:850,use:1,about:'People notice when there are none.'},
+  bench:{cat:'comfort',name:'Bench',w:2,d:1,cost:110,use:1,seats:2,amb:1,about:'Two seats. People wait longer sitting down.'},
+  sofa:{cat:'comfort',name:'Leather sofa',w:2,d:1,cost:380,use:1,seats:2,amb:6,about:'Two seats, and looks the part.'},
+  stools:{cat:'comfort',name:'Table and stools',w:1,d:1,cost:160,use:1,seats:1,amb:2,about:'One seat in one square.'},
+  heater:{cat:'comfort',name:'Stove',w:1,d:1,cost:420,amb:8,about:'Warm hands play better.'},
+  fruit:{cat:'fun',name:'Fruit machine',w:1,d:1,cost:600,use:1,amb:2,fun:7,about:'Takes about £7 a go from people waiting or leaving.'},
+  arcade:{cat:'fun',name:'Arcade cabinet',w:1,d:1,cost:850,use:1,amb:5,fun:6,about:'A bit less money than a fruit machine, a bit more charm.'},
+  darts:{cat:'fun',name:'Dartboard',w:1,d:1,cost:220,use:1,amb:4,fun:3,about:'Cheap way to keep a queue happy.'},
+  juke:{cat:'fun',name:'Jukebox',w:1,d:1,cost:520,use:1,amb:9,fun:2,about:'Small change, big atmosphere.'},
+  tv:{cat:'fun',name:'Television',w:1,d:1,cost:450,amb:9,about:'Snooker on all day.'},
+  plant:{cat:'decor',name:'Pot plant',w:1,d:1,cost:45,amb:4,about:'Hard to kill.'},
+  coats:{cat:'decor',name:'Coat stand',w:1,d:1,cost:60,amb:3,about:'Keeps wet jackets off the tables.'},
+  rack:{cat:'decor',name:'Cue rack',w:1,d:1,cost:180,amb:6,about:'Members keep their cues here.'},
+  fish:{cat:'decor',name:'Fish tank',w:2,d:1,cost:750,amb:13,about:'Oddly calming at 40 behind.'},
+  trophy:{cat:'decor',name:'Trophy cabinet',w:2,d:1,cost:1100,amb:16,about:'Nobody asks who won them.'}
+};
+// What goes on a table. Each has a basic level that comes with it and two better ones. Pool costs less.
+const GEAR={
+  cloth:{name:'Cloth',levels:['Worn-in nap','Club cloth','Tournament cloth'],q:[0,6,12],cost:[0,300,850],about:'Better cloth also lasts longer.'},
+  balls:{name:'Balls',levels:['Chipped set','Club set','Match set'],q:[0,4,7],cost:[0,110,320]},
+  light:{name:'Lights',levels:['Two bulbs','Canopy','Match lighting'],q:[0,5,9],cost:[0,220,700]},
+  cues:{name:'Cues and rests',levels:['Bent ones','Straight ones','Hand-spliced'],q:[0,4,7],cost:[0,130,420]},
+  score:{name:'Scoreboard',levels:['Chalk','Brass sliders','Electronic'],q:[0,2,4],cost:[0,60,260]}
+};
+const BAR=[null,
+  {name:'Tea urn and cans',spend:2.6,stock:1,time:2.6,amb:0,cost:0},
+  {name:'Draught bar',spend:4.6,stock:1.7,time:2,amb:8,cost:2200},
+  {name:'Bar and kitchen',spend:7.6,stock:2.8,time:1.7,amb:15,cost:8000}];
+const CARPETS=[
+  {name:'Threadbare',amb:0,cost:0},{name:'Burgundy',amb:8,cost:400},{name:'Tartan',amb:12,cost:900},{name:'Deep green',amb:16,cost:1500},{name:'Royal blue',amb:24,cost:3800}];
+const WALLS=[
+  {name:'Stained magnolia',amb:0,cost:0},{name:'Cream and green',amb:6,cost:300},{name:'Oak panels',amb:14,cost:1500},{name:'Midnight blue',amb:18,cost:2300},{name:'Red and gold',amb:23,cost:3800}];
+const STAFF={
+  bar:{name:'Bar staff',wage:65,max:4,about:'Serves alongside you, so queues move.'},
+  clean:{name:'Cleaner',wage:50,max:4,about:'Keeps the place clean while you are open.'},
+  fit:{name:'Table fitter',wage:80,max:2,about:'Brushes and irons the tables, so cloths wear out far slower.'},
+  coach:{name:'Coach',wage:90,max:2,about:'Brings in learners, who pay double for a lesson.'}};
+// ref: what an hour is worth to them on an average table. fussy: the table quality they expect. hours: when they come, from 10 in the morning.
+const FOLK={
+  local:{name:'Locals',plays:'any',ref:14.5,fussy:20,thirst:1,skill:.45,hours:[2,3,4,4,4,5,6,8,10,10,8,4,1]},
+  senior:{name:'Pensioners',plays:'snooker',ref:13.8,fussy:25,thirst:.8,skill:.6,hours:[8,9,8,6,6,5,3,1,0,0,0,0,0]},
+  student:{name:'Students',plays:'pool',ref:13.8,fussy:15,thirst:1.3,skill:.35,hours:[0,0,1,2,3,4,6,8,10,11,10,6,1]},
+  club:{name:'Club players',plays:'snooker',ref:17.5,fussy:46,thirst:1,skill:.8,hours:[0,1,2,2,3,3,5,9,12,11,8,3,0]},
+  pro:{name:'Serious players',plays:'snooker',ref:24,fussy:72,thirst:.9,skill:.95,hours:[1,2,3,3,3,3,3,5,7,7,5,2,0]},
+  learner:{name:'Learners',plays:'any',ref:26,fussy:10,thirst:.7,skill:.2,hours:[1,2,2,2,3,4,5,4,3,1,0,0,0]}};
+const WEEK=[.75,.8,.85,.95,1.25,1.4,1.05];
+const PROMOS={
+  leaflets:{name:'Leaflets',cost:70,days:3,mult:1.3,about:'30% more people for three days.'},
+  radio:{name:'Local radio',cost:280,days:5,mult:1.55,about:'55% more people for five days.'}};
+const EVENTS={
+  poolnight:{name:'Pool night',cost:90,rep:0,gain:2,about:'A crowd of students tomorrow evening.',need:S=>tables(S,'pool').length>=2||'Needs two pool tables'},
+  open:{name:'Club open',cost:400,rep:40,gain:4,about:'Eight pairs pay £30 to enter, and people pay £4 to watch.',need:S=>tables(S,'snooker').length>=3||'Needs three snooker tables'},
+  exhibition:{name:'Exhibition night',cost:1800,rep:62,gain:5,about:'A retired champion does trick shots. £12 a ticket.',need:S=>S.items.some(i=>i.k==='champ')||'Needs a championship table'},
+  masters:{name:'The Masters final',cost:6000,rep:84,gain:8,about:'The big one, live on television. £25 a ticket.',
+    need:S=>S.room<3?'Needs the grand hall':S.items.filter(i=>i.k==='champ'&&quality(S,i)>=85).length>=2||'Needs two championship tables at 85 quality or better'}};
+const LOANS=[{sum:2000,rep:0},{sum:5000,rep:35},{sum:15000,rep:55}],LOAN_WEEKS=5,LOAN_COST=1.15;
+const GOALS=[
+  {text:'Put in your first table',pay:0,done:S=>tables(S).length>=1},
+  {text:'Have three tables',pay:150,done:S=>tables(S).length>=3},
+  {text:'Open the doors and look after 10 groups',pay:200,done:S=>S.total.served>=10},
+  {text:'Install toilets',pay:200,done:S=>S.items.some(i=>i.k==='wc')},
+  {text:'Make £200 profit in a day',pay:250,done:S=>S.best>=200},
+  {text:'Upgrade something on a table',pay:200,done:S=>tables(S).some(t=>Object.values(t.gear).some(v=>v>0))},
+  {text:'Reach two stars',pay:400,done:S=>S.rep>=40},
+  {text:'Move up to a bigger room',pay:1000,done:S=>S.room>=1},
+  {text:'Hire someone',pay:300,done:S=>Object.values(S.staff).some(n=>n>0)},
+  {text:'Put in a draught bar',pay:600,done:S=>bar(S).level>=2},
+  {text:'Hold a club open',pay:800,done:S=>!!S.held.open},
+  {text:'Reach three stars',pay:1500,done:S=>S.rep>=60},
+  {text:'Buy a championship table',pay:1500,done:S=>S.items.some(i=>i.k==='champ')},
+  {text:'Make £1,500 profit in a day',pay:2500,done:S=>S.best>=1500},
+  {text:'Reach four stars',pay:4000,done:S=>S.rep>=80},
+  {text:'Move into the grand hall',pay:5000,done:S=>S.room>=3},
+  {text:'Host the Masters final',pay:20000,done:S=>!!S.held.masters}];
+// What people say, good and bad.
+const TALK={
+  wait:['No table free',-1],dear:['Too dear',-1],nopool:['No pool table',-1],nosnooker:['No snooker table',-1],full:['Nowhere to sit and wait',-1],
+  worn:['The cloth is worn out',-1],poor:['Not good enough for us',-1],dirty:['It is dirty',-1],cramped:['No room to cue',-1],wc:['Where are the toilets?',-1],queue:['Slow at the bar',-1],drab:['A bit grim in here',-1],
+  table:['Lovely table',1],value:['Good value',1],mood:['Great atmosphere',1],bar:['Quick service',1]};
+
+// ---- Small helpers
+let hook=()=>{};                      // the page listens here for things to show: hook(type,data)
+const setHook=f=>{hook=f};
+const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
+function rnd(S){let t=S.seed=(S.seed+0x6D2B79F5)|0;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}
+const between=(S,a,b)=>a+(b-a)*rnd(S),pick=(S,a)=>a[Math.floor(rnd(S)*a.length)];
+const DIRS=[[0,1],[1,0],[0,-1],[-1,0]];     // which way an item faces for r = 0,1,2,3
+const size=(k,r)=>r%2?[KINDS[k].d,KINDS[k].w]:[KINDS[k].w,KINDS[k].d];
+const tables=(S,type)=>S.items.filter(i=>KINDS[i.k].table&&(!type||KINDS[i.k].table===type));
+const bar=S=>S.items.find(i=>i.k==='bar');
+const stars=S=>S.rep/20;
+const mode=S=>MODES[S.mode]||MODES.tough;
+const centre=i=>{const[w,d]=size(i.k,i.r);return[i.x+w/2,i.z+d/2]};
+const dayName=n=>DAYS[(n-1)%7];
+
+// ---- The floor plan
+const DOOR=[[1,0],[2,0],[1,1],[2,1]];       // squares kept clear inside the door, which is in the back wall
+function cells(k,x,z,r){const[w,d]=size(k,r),o=[];for(let j=0;j<d;j++)for(let i=0;i<w;i++)o.push([x+i,z+j]);return o}
+function ring(k,x,z,r){const[w,d]=size(k,r),o=[];for(let j=-1;j<=d;j++)for(let i=-1;i<=w;i++)if(i<0||j<0||i>=w||j>=d)o.push([x+i,z+j]);return o}
+function front(k,x,z,r){const[w,d]=size(k,r),[dx,dz]=DIRS[r],o=[];
+  if(dz)for(let i=0;i<w;i++)o.push([x+i,dz>0?z+d:z-1]);else for(let j=0;j<d;j++)o.push([dx>0?x+w:x-1,z+j]);return o}
+function plan(S,items){
+  const{w,d}=ROOMS[S.room],g=new Uint8Array(w*d);           // 1 = something stands here
+  for(const i of items)for(const[x,z]of cells(i.k,i.x,i.z,i.r))g[z*w+x]=1;
+  return{w,d,g,free:(x,z)=>x>=0&&z>=0&&x<w&&z<d&&!g[z*w+x]};
+}
+const plans=new WeakMap();
+function grid(S){let p=plans.get(S);if(!p||p.v!==S.layout||p.room!==S.room){p=plan(S,S.items);p.v=S.layout;p.room=S.room;plans.set(S,p)}return p}
+function reach(p){const seen=new Uint8Array(p.w*p.d),q=[[1,0]];seen[1]=1;
+  while(q.length){const[x,z]=q.pop();for(const[a,b]of DIRS){const X=x+a,Z=z+b;if(p.free(X,Z)&&!seen[Z*p.w+X]){seen[Z*p.w+X]=1;q.push([X,Z])}}}
+  return seen}
+// Can this go here? Returns null if it can, or the reason it can't.
+function blocked(S,k,x,z,r,moving){
+  const others=S.items.filter(i=>i.id!==moving),{w,d}=ROOMS[S.room],p=plan(S,others),mine=cells(k,x,z,r);
+  if(mine.some(([a,b])=>a<0||b<0||a>=w||b>=d))return'That is outside the room';
+  if(mine.some(([a,b])=>!p.free(a,b)))return'Something is in the way';
+  if(mine.some(([a,b])=>DOOR.some(c=>c[0]===a&&c[1]===b)))return'Keep the doorway clear';
+  if(KINDS[k].table&&ring(k,x,z,r).some(([a,b])=>!p.free(a,b)))return'A table needs one clear square all round';
+  for(const o of others)if(KINDS[o.k].table&&ring(o.k,o.x,o.z,o.r).some(([a,b])=>mine.some(c=>c[0]===a&&c[1]===b)))return'Too close to a table to cue';
+  const all=[...others,{k,x,z,r}],n=plan(S,all),seen=reach(n);
+  for(const o of all){
+    const K=KINDS[o.k],need=K.table?1:K.use;if(!need)continue;
+    const spots=(K.table?ring:front)(o.k,o.x,o.z,o.r).filter(([a,b])=>n.free(a,b)&&seen[b*w+a]);
+    if(spots.length<need)return o.k===k&&o.x===x&&o.z===z?'People could not get to it':`That would block the ${K.name.toLowerCase()}`;
+  }
+  return null;
+}
+// Squares round a table that another table's players use too. Sharing is allowed, but people bump cues.
+function shared(S,t){const mine=ring(t.k,t.x,t.z,t.r),o=new Set();
+  for(const i of S.items)if(i.id!==t.id&&KINDS[i.k].table)for(const[a,b]of ring(i.k,i.x,i.z,i.r))o.add(a+','+b);
+  return mine.filter(c=>o.has(c.join())).length/mine.length}
+function clearLine(p,a,b){const n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])*4);
+  for(let i=0;i<=n;i++){const x=a[0]+(b[0]-a[0])*i/n,z=a[1]+(b[1]-a[1])*i/n;
+    for(const e of[-.28,.28])if(!p.free(Math.floor(x+e),Math.floor(z))||!p.free(Math.floor(x),Math.floor(z+e)))return false}
+  return true}
+// A walk from one point to another round the furniture, as a list of points.
+function walk(S,from,to){
+  const p=grid(S),{w,d}=p,near=([x,z])=>{let a=clamp(Math.floor(x),0,w-1),b=clamp(Math.floor(z),0,d-1);if(p.free(a,b))return[a,b];
+    let best=null,bd=1e9;for(let j=0;j<d;j++)for(let i=0;i<w;i++)if(p.free(i,j)){const e=Math.hypot(i+.5-x,j+.5-z);if(e<bd){bd=e;best=[i,j]}}return best||[1,0]};
+  const s=near(from),g=near(to),prev=new Int32Array(w*d).fill(-2),q=[g];prev[g[1]*w+g[0]]=-1;
+  for(let h=0;h<q.length;h++){const[x,z]=q[h];if(x===s[0]&&z===s[1])break;
+    for(const[a,b]of DIRS){const X=x+a,Z=z+b;if(p.free(X,Z)&&prev[Z*w+X]===-2){prev[Z*w+X]=z*w+x;q.push([X,Z])}}}
+  if(prev[s[1]*w+s[0]]===-2)return[to];
+  const pts=[];for(let c=s[1]*w+s[0];c>=0;c=prev[c])pts.push([c%w+.5,Math.floor(c/w)+.5]);
+  const out=[];let i=0;
+  while(i<pts.length-1){let j=pts.length-1;while(j>i+1&&!clearLine(p,pts[i],pts[j]))j--;out.push(pts[j]);i=j}
+  if(!out.length)out.push(pts[0]);
+  if(p.free(Math.floor(to[0]),Math.floor(to[1])))out[out.length-1]=to;else out.push(to);
+  return out;
+}
+
+// ---- Tables, prices and how nice it is
+function gearCost(t,g,level){return Math.round(GEAR[g].cost[level]*(KINDS[t.k].table==='pool'?.55:1)/5)*5}
+function quality(S,t){let q=KINDS[t.k].q;for(const g in GEAR)q+=GEAR[g].q[t.gear[g]];return clamp(q-t.wear*32,5,100)}
+const PAR=14.5;                  // what an hour on an average table is worth to most people
+const worth=(ref,q)=>ref*(.42+q*.0125);
+const fairPrice=(S,t)=>Math.max(2,Math.round(worth(PAR,quality(S,t))*.94));
+function priceWord(S,t){const r=t.price/worth(PAR,quality(S,t));return r<.7?'A bargain':r<.86?'Cheap':r<1.02?'Fair':r<1.22?'Dear':'Very dear'}
+const priceNow=(S,t)=>S.t<1020?t.price*(1-S.disc):t.price;
+function mood(S){
+  const n={};let a=0;
+  for(const i of S.items){const v=KINDS[i.k].amb||0;n[i.k]=(n[i.k]||0)+1;a+=v*Math.pow(.62,n[i.k]-1)}
+  const area=ROOMS[S.room].w*ROOMS[S.room].d/108;
+  return clamp(6+a/Math.pow(area,.75)+CARPETS[S.carpet].amb+WALLS[S.wall].amb+BAR[bar(S).level].amb,0,100);
+}
+const clean=S=>100-S.dirt;
+function crowd(S){           // how many groups of each kind to expect in a whole day
+  const r=S.rep,wd=WEEK[(S.day-1)%7],n=tables(S);
+  const value=n.length?n.reduce((s,t)=>s+worth(PAR,quality(S,t))/Math.max(1,t.price*(1-S.disc*.4)),0)/n.length:1;
+  let m=mode(S).crowd*clamp(Math.pow(value,.7),.45,1.5);
+  for(const p of S.promos)m*=PROMOS[p.k].mult;
+  const wknd=(S.day-1)%7>4;
+  return{local:(9+r*.24)*wd*m,senior:(6+r*.14)*(wknd?.6:1.05)*m,student:(6+r*.26)*wd*m,club:Math.max(0,(r-26)*.62)*wd*m,pro:Math.max(0,(r-54)*.95)*wd*m,learner:S.staff.coach*5};
+}
+
+// ---- A new club
+function newClub(name,seed,m='tough'){
+  const S={v:1,mode:m,name:name||'The Black Ball',seed:seed??(Math.random()*2**31|0),cash:MODES[m].cash,rep:22,day:1,t:OPEN,phase:'prep',room:0,items:[],next:1,layout:1,
+    parties:[],nextP:1,staff:{bar:0,clean:0,fit:0,coach:0},loans:[],disc:0,drink:1,carpet:0,wall:0,dirt:25,promos:[],event:null,guests:[],held:{},cool:{},offer:null,deal:null,rentUp:1,risk:0,
+    goal:0,over:0,best:0,total:{served:0,profit:0},today:null,hist:[],won:false,lastOffer:0};
+  S.today=blankDay(S);
+  add(S,'bar',8,0,0).level=1;
+  return S;
+}
+const blankDay=S=>({groups:0,served:0,lost:0,rep0:S.rep,in:{},out:{},talk:{},event:null});
+const book=(S,side,what,sum)=>{S.today[side][what]=(S.today[side][what]||0)+sum;S.cash+=side==='in'?sum:-sum};
+const say=(S,key,at)=>{S.today.talk[key]=(S.today.talk[key]||0)+1;if(at)hook('say',{text:TALK[key][0],good:TALK[key][1]>0,x:at.x,z:at.z})};
+function add(S,k,x,z,r){
+  const i={id:S.next++,k,x,z,r};
+  if(KINDS[k].table)Object.assign(i,{price:KINDS[k].rate,wear:k==='old'?.35:0,gear:{cloth:0,balls:0,light:0,cues:0,score:0},busy:0,took:0,all:0});
+  S.items.push(i);S.layout++;return i;
+}
+
+// ---- Things the player does. Each returns null when done, or the reason it can't be.
+const short=(S,c)=>S.cash<c?'You can’t afford that':null;
+const costOf=(S,k)=>S.deal&&S.deal.k===k&&S.deal.day===S.day?Math.round(KINDS[k].cost*S.deal.off):KINDS[k].cost;
+function spend(S,what,c){book(S,'out',what,c)}
+function buy(S,k,x,z,r){
+  const c=costOf(S,k),no=short(S,c)||blocked(S,k,x,z,r);if(no)return no;
+  spend(S,'Equipment',c);if(S.deal&&S.deal.k===k)S.deal=null;
+  add(S,k,x,z,r);relayout(S);goals(S);return null;
+}
+const inUse=(S,i)=>KINDS[i.k].table?!!i.busy:S.parties.some(p=>p.seat===i.id||p.fun===i.id||p.m.some(m=>m.wc===i.id));
+function move(S,id,x,z,r){
+  const i=S.items.find(i=>i.id===id);if(inUse(S,i))return'Someone is using it';
+  const no=blocked(S,i.k,x,z,r,id);if(no)return no;
+  Object.assign(i,{x,z,r});S.layout++;relayout(S);return null;
+}
+const resale=i=>{let c=KINDS[i.k].cost*(1-(i.wear||0)*.2);if(i.gear)for(const g in i.gear)for(let l=1;l<=i.gear[g];l++)c+=gearCost(i,g,l)*.6;return Math.round(c*.5/5)*5};
+function sell(S,id){
+  const n=S.items.findIndex(i=>i.id===id),i=S.items[n];if(i.k==='bar')return'You can’t sell the bar';if(inUse(S,i))return'Someone is using it';
+  book(S,'in','Sold equipment',resale(i));S.items.splice(n,1);S.layout++;relayout(S);return null;
+}
+function relayout(S){             // the furniture moved, so everyone on foot finds a new way
+  for(const p of S.parties)for(const m of p.m)if(m.path.length&&p.st!=='arrive'&&!m.out)m.path=walk(S,[m.x,m.z],m.path[m.path.length-1]);
+}
+function upgrade(S,id,g){
+  const t=S.items.find(i=>i.id===id),l=t.gear[g]+1;if(l>2)return'Already the best';
+  const c=gearCost(t,g,l),no=short(S,c);if(no)return no;
+  spend(S,'Upgrades',c);t.gear[g]=l;if(g==='cloth')t.wear=0;goals(S);return null;
+}
+function recover(S,id){const t=S.items.find(i=>i.id===id),c=clothCost(t),no=short(S,c);if(no)return no;spend(S,'Upkeep',c);t.wear=0;return null}
+const clothCost=t=>Math.round(KINDS[t.k].cloth*(1+t.gear.cloth*.25)/5)*5;
+function upgradeBar(S){const b=bar(S);if(b.level>=3)return'Already the best';const c=BAR[b.level+1].cost,no=short(S,c);if(no)return no;spend(S,'Upgrades',c);b.level++;S.layout++;goals(S);return null}
+const decorCost=(S,list,n)=>Math.round(list[n].cost*Math.sqrt(ROOMS[S.room].w*ROOMS[S.room].d/108)/10)*10;
+function decorate(S,what,n){const list=what==='carpet'?CARPETS:WALLS,c=decorCost(S,list,n),no=short(S,c);if(no)return no;spend(S,'Decorating',c);S[what]=n;return null}
+function expand(S){const R=ROOMS[S.room+1];if(!R)return'This is as big as it gets';if(S.rep<R.rep)return`Needs ${R.rep/20} stars`;const no=short(S,R.cost);if(no)return no;
+  spend(S,'Building work',R.cost);S.room++;S.layout++;relayout(S);goals(S);return null}
+function hire(S,k,n){const v=S.staff[k]+n;if(v<0||v>STAFF[k].max)return'No more needed';S.staff[k]=v;goals(S);return null}
+function promote(S,k){if(S.promos.some(p=>p.k===k))return'Already running';const no=short(S,PROMOS[k].cost);if(no)return no;spend(S,'Advertising',PROMOS[k].cost);S.promos.push({k,left:PROMOS[k].days});return null}
+function eventBlock(S,k){const E=EVENTS[k];if(S.event)return'One event at a time';if(S.cool[k]>S.day)return`Again in ${S.cool[k]-S.day} day${S.cool[k]-S.day>1?'s':''}`;if(S.rep<E.rep)return`Needs ${(E.rep/20).toFixed(1)} stars`;const n=E.need(S);return n===true?short(S,E.cost):n}
+function bookEvent(S,k){const no=eventBlock(S,k);if(no)return no;spend(S,'Events',EVENTS[k].cost);S.event={k,day:S.day+1};return null}
+const debt=S=>S.loans.reduce((s,l)=>s+l.left,0);
+function borrow(S,n){const L=LOANS[n];if(S.rep<L.rep)return`Needs ${(L.rep/20).toFixed(2).replace(/0$/,'')} stars`;if(S.loans.length>=2)return'The bank won’t lend you more yet';
+  const all=Math.round(L.sum*LOAN_COST);S.cash+=L.sum;S.loans.push({left:all,weekly:Math.ceil(all/LOAN_WEEKS)});return null}
+function repay(S,n){const l=S.loans[n],no=short(S,l.left);if(no)return no;S.cash-=l.left;S.loans.splice(n,1);return null}
+const weekly=S=>Math.round(ROOMS[S.room].rent*S.rentUp*mode(S).rent)+S.loans.reduce((s,l)=>s+Math.min(l.left,l.weekly),0);
+const daily=S=>Math.round(Object.keys(STAFF).reduce((s,k)=>s+S.staff[k]*STAFF[k].wage,0)*mode(S).wages)+ROOMS[S.room].power+tables(S).length*2;
+const rentIn=S=>7-(S.day-1)%7;        // days until the rent, counting today
+function goals(S){while(S.goal<GOALS.length&&GOALS[S.goal].done(S)){const g=GOALS[S.goal++];if(g.pay)book(S,'in','Goals',g.pay);hook('goal',g)}}
+function openUp(S){if(!tables(S).length)return'Put in a table first';S.phase='open';startDay(S);return null}
+
+// ---- People
+const MPM=1.15;                  // squares walked in a game minute
+function stroll(m,dt){           // returns true when there
+  let left=MPM*dt;
+  while(m.path.length&&left>0){const[x,z]=m.path[0],d=Math.hypot(x-m.x,z-m.z);
+    if(d>.001)m.face=Math.atan2(x-m.x,z-m.z);
+    if(d<=left){m.x=x;m.z=z;m.path.shift();left-=d}else{m.x+=(x-m.x)/d*left;m.z+=(z-m.z)/d*left;left=0}}
+  return!m.path.length;
+}
+const send=(S,m,to)=>{m.path=walk(S,[m.x,m.z],to)};
+function arrive(S,folk,extra){
+  const F=FOLK[folk],n=extra?.watch?pick(S,[1,2,2,3]):F.plays==='pool'?pick(S,[2,2,3]):2;
+  const p={id:S.nextP++,folk,st:'arrive',wants:F.plays==='any'?(rnd(S)<.5?'any':pick(S,['pool','snooker'])):F.plays,purse:between(S,.92,1.4),wait:0,patience:between(S,14,28),svc:[],table:0,seat:0,fun:0,rounds:0,sat:null,m:[],...extra};
+  for(let i=0;i<n;i++)p.m.push({x:2+i*.5-.4,z:-3.4-i*.6,path:[[2+(i%2?.3:-.3),-.4],[2+(i%2?.3:-.3),1-.3*i+.3]],face:0,look:Math.floor(rnd(S)*1e6),do:''});
+  S.parties.push(p);if(!p.watch)S.today.groups++;
+  return p;
+}
+const will=(S,p,t)=>worth(FOLK[p.folk].ref,quality(S,t))*p.purse;
+function choose(S,p){            // find a table, wait for one, or give up
+  const all=tables(S).filter(t=>p.wants==='any'||KINDS[t.k].table===p.wants);
+  if(!all.length)return quit(S,p,p.wants==='pool'?'nopool':'nosnooker');
+  const fussy=FOLK[p.folk].fussy,good=all.filter(t=>quality(S,t)>=fussy-14);
+  if(!good.length)return quit(S,p,'poor');
+  const ok=p.entry?good:good.filter(t=>priceNow(S,t)*(p.folk==='learner'?2:1)<=will(S,p,t));
+  if(!ok.length)return quit(S,p,'dear');
+  const free=ok.filter(t=>!t.busy).map(t=>[quality(S,t)*.12+will(S,p,t)-priceNow(S,t),t]).sort((a,b)=>b[0]-a[0]);
+  if(free.length&&SHUT-S.t>25){sit(S,p,free[0][1]);return}
+  if(p.st==='wait')return;
+  settle(S,p);
+}
+function seatFor(S){for(const i of S.items){const n=KINDS[i.k].seats;if(n&&!S.parties.some(p=>p.seat===i.id))return i}}
+function settle(S,p){            // somewhere to sit, or else somewhere to stand
+  p.st='wait';const s=seatFor(S);
+  if(s){p.seat=s.id;const f=front(s.k,s.x,s.z,s.r);p.m.forEach((m,i)=>{const c=f[i%f.length];send(S,m,[c[0]+.5,c[1]+.5]);m.sit=i<KINDS[s.k].seats?i:-1})}
+  else{const p0=grid(S),spots=[],rings=new Set();for(const t of tables(S))for(const c of ring(t.k,t.x,t.z,t.r))rings.add(c.join());
+    const b=front('bar',bar(S).x,bar(S).z,bar(S).r);for(const c of b)rings.add(c.join());
+    for(let z=0;z<p0.d;z++)for(let x=0;x<p0.w;x++)if(p0.free(x,z)&&!rings.has(x+','+z)&&!(z<2&&x>0&&x<3))spots.push([x,z]);
+    const c=spots.length?pick(S,spots):[3,1];p.m.forEach((m,i)=>send(S,m,[c[0]+.2+i*.3,c[1]+.4+(i%2)*.25]))}
+}
+function sit(S,p,t){
+  t.busy=p.id;p.table=t.id;p.seat=0;p.fun=0;p.st='go';p.m.forEach(m=>{m.sit=-1});
+  const r=ring(t.k,t.x,t.z,t.r);p.m.forEach((m,i)=>{const c=r[(i*5+2)%r.length];if(!m.do)send(S,m,[c[0]+.5,c[1]+.5])});
+}
+function quit(S,p,why){p.why=why;say(S,why,p.m[0]);S.today.lost++;S.rep=clamp(S.rep+(12-S.rep)*(why==='wait'||why==='dear'?.004:.0025),0,100);leave(S,p)}
+function leave(S,p){p.st='leave';p.seat=0;p.fun=0;
+  p.m.forEach((m,i)=>{m.do='';m.sit=-1;m.wc=0;m.hide=0;m.out=1;m.path=[...walk(S,[m.x,m.z],[2,.5]),[2,-.5],[2+(p.id%2?3:-3)+i*.4,-2.6-i*.4],[p.id%2?ROOMS[S.room].w+4:-5,-2.6-i*.4]]})}
+function barSpot(S,n){const b=bar(S),f=front('bar',b.x,b.z,b.r),p=grid(S),ok=f.filter(([x,z])=>p.free(x,z)),c=ok[n%ok.length],[dx,dz]=DIRS[b.r],row=Math.floor(n/ok.length);return[c[0]+.5+dx*row*.55,c[1]+.5-dz*.12+dz*row*.55]}
+const barQueue=S=>{const q=[];for(const p of S.parties)for(const m of p.m)if(m.do==='bar')q.push([p,m]);return q.sort((a,b)=>a[1].q-b[1].q)};
+function thirsty(S,p){const m=p.m.find((m,i)=>i&&!m.do)||(p.m.length===1&&!p.m[0].do?p.m[0]:null);if(!m)return;
+  m.do='bar';m.q=S.day*1440+S.t;m.sv=0;m.sit=-1;send(S,m,barSpot(S,barQueue(S).length-1))}
+const homeSpot=(S,p,i)=>{const t=S.items.find(o=>o.id===(p.table||p.seat));if(!t)return null;const r=(p.table?ring:front)(t.k,t.x,t.z,t.r),c=r[(p.table?i*5+2:i)%r.length];return[c[0]+.5,c[1]+.5]};
+function goHome(S,p,m){m.do='';const i=p.m.indexOf(m),h=homeSpot(S,p,i);if(h){m.do='back';send(S,m,h);if(p.seat)m.sit=i<KINDS[S.items.find(o=>o.id===p.seat).k].seats?i:-1}}
+function errands(S,p,dt){        // trips to the bar and the toilets, which happen while the others play on or wait
+  if(S.t>=(p.nextDrink??=S.t+between(S,4,22))&&S.t<SHUT-15){p.nextDrink=S.t+between(S,22,48)/FOLK[p.folk].thirst*(S.drink>1.1?1.4:S.drink<.95?.85:1);thirsty(S,p)}
+  if(p.wcAt&&S.t>=p.wcAt){p.wcAt=0;const w=S.items.find(i=>i.k==='wc'),m=p.m.find(m=>!m.do);
+    if(!w){p.noWc=1;say(S,'wc',p.m[0])}else if(m){const f=front('wc',w.x,w.z,w.r),g=grid(S),c=f.find(([x,z])=>g.free(x,z));m.do='wc';m.wc=w.id;m.sit=-1;m.for=0;send(S,m,[c[0]+.5,c[1]+.5])}}
+  for(const m of p.m){
+    if(m.do==='wc'&&stroll(m,dt)){m.hide=1;m.for+=dt;if(m.for>3){m.hide=0;m.wc=0;goHome(S,p,m)}}
+    else if(m.do==='back'&&stroll(m,dt))m.do='';
+  }
+}
+function tend(S,dt){             // the bar: you, plus anyone you have hired, each serve one person at a time
+  const q=barQueue(S),b=BAR[bar(S).level];
+  q.forEach(([p,m],n)=>{
+    const s=barSpot(S,n);if(!m.path.length&&Math.hypot(m.x-s[0],m.z-s[1])>.2)m.path=[s];
+    if(!stroll(m,dt)||n>=1+S.staff.bar)return;
+    m.sv+=dt;if(m.sv<b.time)return;
+    const heads=p.m.length,sum=heads*b.spend*S.drink*between(S,.8,1.25);
+    book(S,'in','Bar',sum);book(S,'out','Stock',heads*b.stock);p.rounds++;p.svc.push(S.day*1440+S.t-m.q);m.pint=1;hook('pay',{sum,x:m.x,z:m.z});
+    goHome(S,p,m);
+  });
+}
+function amuse(S,p){             // a go on something on the way out, or while waiting
+  const i=S.items.filter(i=>KINDS[i.k].fun&&!S.parties.some(o=>o.fun===i.id));if(!i.length)return false;
+  const f=pick(S,i);p.fun=f.id;p.funT=between(S,6,14);const c=front(f.k,f.x,f.z,f.r)[0];p.m.forEach((m,n)=>send(S,m,[c[0]+.5+n*.25,c[1]+.5]));return true;
+}
+function mark(S,p){              // how happy they were, 0 to 100
+  const sv=p.svc.length?p.svc.reduce((a,b)=>a+b,0)/p.svc.length:6,svc=clamp(112-sv*5,0,100),md=mood(S),cl=clean(S);let s;
+  if(p.watch)s=md*.45+cl*.2+svc*.2+(p.sat0?15:5);
+  else{
+    const v=clamp(50+130*(1-p.rate/p.val),0,100);
+    s=p.q*.42+md*.22+cl*.12+svc*.1+v*.2-p.sh*10-Math.min(10,p.wait*.3)-Math.max(0,FOLK[p.folk].fussy-p.q)*.4;
+    if(p.wear>.6)say(S,'worn');if(p.q>72)say(S,'table');if(v>68)say(S,'value');if(p.sh>.3&&rnd(S)<.5)say(S,'cramped');
+  }
+  if(p.noWc)s-=9;
+  if(cl<55)say(S,'dirty');if(md<22&&rnd(S)<.5)say(S,'drab');if(md>62)say(S,'mood');if(sv>14)say(S,'queue');else if(p.svc.length&&sv<6)say(S,'bar');
+  return clamp(s*1.07,0,100);
+}
+function finish(S,p){
+  const t=S.items.find(i=>i.id===p.table),mins=S.t-p.from;
+  const sum=(p.entry||0)+(p.entry?0:p.rate*mins/60);
+  book(S,'in',p.entry?'Entry fees':p.folk==='learner'?'Lessons':'Tables',sum);t.took+=sum;t.all+=sum;hook('pay',{sum,x:centre(t)[0],z:centre(t)[1],big:1});
+  t.wear=clamp(t.wear+mins/60*.0125*[1,.75,.6][t.gear.cloth]*Math.pow(.45,S.staff.fit)*(KINDS[t.k].table==='pool'?.8:1));
+  t.busy=0;p.table=0;S.dirt=clamp(S.dirt+p.m.length*.42,0,100);S.today.served++;S.total.served++;
+  const s=p.sat=mark(S,p);S.rep=clamp(S.rep+(s-S.rep)*.014,0,100);if(p.ev)S.today.event.push(s);
+  for(const m of p.m)m.do='';
+  if(S.t<SHUT-20&&rnd(S)<.4&&amuse(S,p))p.st='fun';else leave(S,p);
+}
+function stepParty(S,p,dt){
+  switch(p.st){
+    case'arrive':{let all=true;for(const m of p.m)all=stroll(m,dt)&&all;
+      if(!all)return;
+      if(p.watch){book(S,'in','Tickets',p.watch*p.m.length);hook('pay',{sum:p.watch*p.m.length,x:2,z:.5});settle(S,p);p.st='watch';p.sat0=p.seat;p.until=Math.min(SHUT-5,S.t+between(S,90,170));p.wcAt=rnd(S)<.3?S.t+60:0;return}
+      if(S.phase!=='open')return leave(S,p);
+      return choose(S,p)}
+    case'wait':{
+      for(const m of p.m)if(!m.do)stroll(m,dt);
+      p.wait+=dt;const fun=p.fun?S.items.find(i=>i.id===p.fun):null;
+      if(fun&&(p.funT-=dt)<0){book(S,'in','Machines',KINDS[fun.k].fun);hook('pay',{sum:KINDS[fun.k].fun,x:p.m[0].x,z:p.m[0].z});p.fun=0;p.patience+=8}
+      errands(S,p,dt);
+      if(p.wait>p.patience*(p.seat?1.6:.8)||S.phase!=='open')return quit(S,p,p.seat?'wait':'full');
+      if(!p.fun&&!p.tried&&p.wait>4){p.tried=1;if(!p.seat&&rnd(S)<.6)amuse(S,p)}
+      if((p.check=(p.check||0)+dt)>1){p.check=0;choose(S,p);if(p.st==='wait'&&!p.seat&&!p.fun&&p.m.every(m=>!m.do)&&seatFor(S))settle(S,p)}
+      return}
+    case'go':{let all=true;for(const m of p.m)if(!m.do)all=stroll(m,dt)&&all;errands(S,p,dt);
+      if(!all||p.m.every(m=>m.do))return;
+      const t=S.items.find(i=>i.id===p.table),pool=KINDS[t.k].table==='pool';
+      p.st='play';p.fun=0;p.from=S.t;p.rate=priceNow(S,t)*(p.folk==='learner'?2:1);p.q=quality(S,t);p.val=worth(FOLK[p.folk].ref,p.q);p.sh=shared(S,t);p.wear=t.wear;
+      p.until=Math.min(SHUT-3,S.t+(pool?between(S,32,75):between(S,48,110)));p.wcAt=p.until-S.t>40&&rnd(S)<.45?S.t+between(S,18,38):0;return}
+    case'play':errands(S,p,dt);if(S.t>=p.until)finish(S,p);return;
+    case'watch':for(const m of p.m)if(!m.do)stroll(m,dt);errands(S,p,dt);
+      if(S.t>=p.until){const s=mark(S,p);S.rep=clamp(S.rep+(s-S.rep)*.003,0,100);S.today.event?.push(s);S.dirt=clamp(S.dirt+p.m.length*.3,0,100);leave(S,p)}return;
+    case'fun':for(const m of p.m)stroll(m,dt);
+      if((p.funT-=dt)<0){const f=S.items.find(i=>i.id===p.fun);if(f){book(S,'in','Machines',KINDS[f.k].fun);hook('pay',{sum:KINDS[f.k].fun,x:p.m[0].x,z:p.m[0].z})}leave(S,p)}return;
+    case'leave':{let all=true;for(const m of p.m)all=stroll(m,dt)&&all;if(all)p.gone=1}
+  }
+}
+
+// ---- The day
+function startDay(S){
+  S.guests=[];S.today.event=null;
+  if(S.event&&S.event.day===S.day){
+    S.today.event=[];const k=S.event.k,put=(n,a,b,folk,x)=>{for(let i=0;i<n;i++)S.guests.push({t:between(S,a,b),folk,x:{ev:1,...x}})};
+    if(k==='poolnight')put(12,1050,1230,'student');
+    if(k==='open'){put(8,1050,1200,'club',{entry:30,patience:150});put(9,1060,1200,'local',{watch:4})}
+    if(k==='exhibition')put(24,1050,1170,'local',{watch:12});
+    if(k==='masters'){put(4,1020,1140,'pro',{entry:100,patience:200});put(38,1020,1170,'local',{watch:25})}
+    S.guests.sort((a,b)=>a.t-b.t);
+  }
+}
+function tick(S,dt){
+  if(S.phase!=='open'&&S.phase!=='closing')return;
+  S.t+=dt;
+  if(S.phase==='open'){
+    if(S.t<LAST_IN){
+      const h=clamp(Math.floor((S.t-600)/60),0,12),c=S.crowdV===`${S.day}|${h}|${S.layout}|${S.disc}`?S.crowdC:(S.crowdV=`${S.day}|${h}|${S.layout}|${S.disc}`,S.crowdC=crowd(S));
+      for(const f in c){const H=FOLK[f].hours;if(rnd(S)<c[f]*H[h]/H.reduce((a,b)=>a+b)*dt/60&&S.parties.length<70)arrive(S,f)}
+    }
+    while(S.guests.length&&S.guests[0].t<=S.t){const g=S.guests.shift();arrive(S,g.folk,g.x)}
+    if(S.t>=SHUT)S.phase='closing';
+  }
+  S.dirt=clamp(S.dirt-S.staff.clean*dt/60*2.6,0,100);
+  for(const p of S.parties)stepParty(S,p,dt);
+  tend(S,dt);
+  if(S.parties.some(p=>p.gone))S.parties=S.parties.filter(p=>!p.gone);
+  if(S.phase==='closing'&&(!S.parties.length||S.t>SHUT+45))endDay(S);
+}
+function endDay(S){
+  const D=S.today;S.parties=[];for(const t of tables(S))t.busy=0;
+  const wages=daily(S)-ROOMS[S.room].power-tables(S).length*2;if(wages)book(S,'out','Wages',wages);
+  book(S,'out','Electricity',ROOMS[S.room].power+tables(S).length*2);
+  if(rentIn(S)===1){
+    book(S,'out','Rent',Math.round(ROOMS[S.room].rent*S.rentUp*mode(S).rent));
+    for(const l of S.loans){const p=Math.min(l.left,l.weekly);l.left-=p;book(S,'out','Loan repayments',p)}
+    S.loans=S.loans.filter(l=>l.left>0);
+  }
+  if(D.event){const a=D.event.length?D.event.reduce((x,y)=>x+y,0)/D.event.length:0,E=EVENTS[S.event.k],good=a>=48;
+    D.verdict={k:S.event.k,good,avg:a};S.rep=clamp(S.rep+(good?E.gain:0),0,100);S.held[S.event.k]=(S.held[S.event.k]||0)+1;S.cool[S.event.k]=S.day+7;S.event=null}
+  // running profit: what the club itself made, leaving out buying things, goals and loans
+  const once=['Equipment','Upgrades','Decorating','Building work','Sold equipment','Goals'],sum=(o,f)=>Object.entries(o).reduce((s,[k,v])=>s+(f(k)?v:0),0);
+  D.profit=sum(D.in,k=>!once.includes(k))-sum(D.out,k=>!once.includes(k)&&k!=='Rent'&&k!=='Loan repayments');
+  D.net=sum(D.in,()=>1)-sum(D.out,()=>1);
+  S.best=Math.max(S.best,D.profit);S.total.profit+=D.profit;
+  S.dirt=clamp(S.dirt-20-S.staff.clean*10,0,100);
+  goals(S);D.rep1=S.rep;D.day=S.day;D.cash=S.cash;
+  S.hist.push({day:S.day,served:D.served,lost:D.lost,profit:Math.round(D.profit),rep:S.rep,cash:Math.round(S.cash)});if(S.hist.length>60)S.hist.shift();
+  S.over=S.cash<0?S.over+1:0;
+  const M=mode(S);S.phase=M.canFail&&(S.over>=M.overdays||S.cash<-M.overdraft)?'bust':'report';
+  if(S.held.masters&&!S.won){S.won=true;D.won=1}
+  hook('day',D);
+}
+function nextDay(S){
+  S.last=S.today;S.day++;S.t=OPEN;S.phase='open';S.today=blankDay(S);S.promos=S.promos.filter(p=>--p.left>0);
+  for(const t of tables(S))t.took=0;S.deal=null;S.offer=null;
+  if(S.day>3&&S.day-S.lastOffer>2&&rnd(S)<.3){const o=OFFERS.filter(o=>o.id!==S.lastKind&&o.when(S));if(o.length){const k=pick(S,o);S.offer=k.id;S.lastKind=k.id;S.lastOffer=S.day}}
+  startDay(S);
+}
+// ---- Things that turn up in the morning. Each has two answers. do() returns what happened, in words.
+const pay=(S,what,c)=>book(S,'out',what,c);
+const OFFERS=[
+  {id:'pipe',title:'Burst pipe',text:'There is an inch of water behind the bar. A plumber can be here in ten minutes.',when:()=>true,
+    a:['Pay £220',S=>{pay(S,'Repairs',220);return'Dry by opening time.'}],b:['Mop it up myself',S=>{S.dirt=clamp(S.dirt+38,0,100);return'It smells of wet dog and the floor is filthy.'}]},
+  {id:'spill',title:'A pint on the cloth',text:'Someone knocked a full pint over your busiest table last night.',when:S=>tables(S).length>1,
+    a:['Get the cloth cleaned, £60',S=>{pay(S,'Repairs',60);return'You would hardly know.'}],b:['Leave it to dry',S=>{const t=tables(S).sort((a,b)=>b.all-a.all)[0];t.wear=clamp(t.wear+.4);return'It dried brown. That cloth has aged badly.'}]},
+  {id:'paper',title:'The local paper calls',text:'They want to photograph the club for the weekend pages, if you put on free tea and sandwiches.',when:()=>true,
+    a:['Lay it on, £150',S=>{pay(S,'Advertising',150);S.rep=clamp(S.rep+3,0,100);return'Half a page, and you look good in it.'}],b:['Too busy',()=>'They ran a piece on the bowls club instead.']},
+  {id:'hustler',title:'A stranger with a cue case',text:'He says he will beat anyone here, for £200. Old Reg puts his tea down and stands up.',when:S=>S.cash>500&&tables(S,'snooker').length>0,
+    a:['Back Reg for £200',S=>{if(rnd(S)<.52){book(S,'in','Wagers',200);S.rep=clamp(S.rep+1,0,100);return'Reg cleared the colours. £200 to you, and nobody will stop talking about it.'}pay(S,'Wagers',200);return'Reg went in-off on the black. You are £200 down.'}],b:['Not in my club',()=>'He finished his drink and left.']},
+  {id:'office',title:'Office night out',text:'A firm down the road wants somewhere for tonight. They will hand over £160 up front and leave a mess.',when:()=>true,
+    a:['Have them in',S=>{book(S,'in','Bookings',160);S.dirt=clamp(S.dirt+16,0,100);for(let i=0;i<4;i++)S.guests.push({t:1100+i*8,folk:'student',x:{}});S.guests.sort((a,b)=>a.t-b.t);return'£160 in the till. They arrive after six.'}],b:['Regulars first',S=>{S.rep=clamp(S.rep+.7,0,100);return'Your regulars heard, and liked it.'}]},
+  {id:'landlord',title:'The landlord drops by',text:'Rents are going up round here. He will leave yours alone for £500 in cash.',when:S=>S.day>8,
+    a:['Pay him £500',S=>{pay(S,'Rent',500);return'He counted it twice.'}],b:['Take the rise',S=>{S.rentUp=Math.min(1.6,S.rentUp*1.1);return'Rent is up 10% from this week.'}]},
+  {id:'dealer',title:'A club is closing down',text:'The place across town has gone under. The dealer has one club snooker table going at half price, today only.',when:()=>true,
+    a:['I’m interested',S=>{S.deal={k:'club',off:.5,day:S.day};return'Club snooker table, half price until you close tonight. It is in Build.'}],b:['No thanks',()=>'Someone will be glad of it.']},
+  {id:'wiring',title:'The wiring is buzzing',text:'An electrician says it should be put right for £320. It might be fine.',when:S=>S.day>5,
+    a:['Fix it, £320',S=>{pay(S,'Repairs',320);return'No more buzzing.'}],b:['Risk it',S=>{if(rnd(S)<.4){pay(S,'Repairs',780);return'It blew at lunchtime. The emergency call-out cost £780.'}return'It stopped buzzing on its own.'}]}];
+const offer=S=>OFFERS.find(o=>o.id===S.offer);
+function answer(S,yes){const o=offer(S);S.offer=null;return(yes?o.a:o.b)[1](S)}
+
+if(typeof module!=='undefined')module.exports={MODES,ROOMS,KINDS,GEAR,BAR,FOLK,STAFF,EVENTS,PROMOS,GOALS,LOANS,OFFERS,TALK,CARPETS,WALLS,DOOR,OPEN,SHUT,setHook,newClub,blocked,buy,move,sell,upgrade,recover,upgradeBar,decorate,decorCost,expand,hire,promote,bookEvent,eventBlock,borrow,repay,openUp,tick,nextDay,answer,offer,tables,bar,quality,fairPrice,priceWord,shared,mood,crowd,walk,ring,cells,front,grid,daily,weekly,gearCost,clothCost,resale,debt,rentIn,endDay};
+</script>
+<script>
+// The 3D room. It reads S and never decides anything, except where a player stands round the table while they play.
+const $=id=>document.getElementById(id),T3=THREE,PI=Math.PI;
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+let S=null,speed=1,view={};
+const col=h=>new T3.Color(h);
+
+// ---- Building models: lots of coloured boxes and tubes melted into one mesh
+class Model{
+  constructor(){this.p=[];this.n=[];this.c=[]}
+  put(g,colour,x,y,z,rx=0,ry=0,rz=0){
+    g=g.index?g.toNonIndexed():g;const m=new T3.Matrix4().makeRotationFromEuler(new T3.Euler(rx,ry,rz)).setPosition(x,y,z);g.applyMatrix4(m);
+    const c=col(colour),a=g.attributes;for(let i=0;i<a.position.count;i++){this.p.push(a.position.getX(i),a.position.getY(i),a.position.getZ(i));this.n.push(a.normal.getX(i),a.normal.getY(i),a.normal.getZ(i));this.c.push(c.r,c.g,c.b)}
+    return this}
+  box(w,h,d,x,y,z,c,rx,ry,rz){return this.put(new T3.BoxGeometry(w,h,d),c,x,y+h/2,z,rx,ry,rz)}          // y is the bottom
+  tube(r,R,h,x,y,z,c,n=12,rx,ry,rz){return this.put(new T3.CylinderGeometry(r,R,h,n),c,x,y+h/2,z,rx,ry,rz)}   // r on top, R below
+  ball(r,x,y,z,c,sy=1){const g=new T3.SphereGeometry(r,14,10);g.scale(1,sy,1);return this.put(g,c,x,y,z)}
+  geo(){const g=new T3.BufferGeometry();for(const[k,v]of[['position',this.p],['normal',this.n],['color',this.c]])g.setAttribute(k,new T3.Float32BufferAttribute(v,3));return g}
+}
+const WOOD='#5a2d18',DARK='#3a1b10',BRASS='#d9a53f',BLACK='#1c1719';
+const TOP={snooker:{hw:1.88,hd:.96,L:1.68,W:.77,h:.86,r:.046},pool:{hw:.98,hd:.56,L:.83,W:.41,h:.82,r:.042}};
+function tableModel(k,gear){
+  const m=new Model(),t=TOP[KINDS[k].table],w={pool:'#7a4524',pool2:'#2b2f3a',old:'#8a5a35',club:'#5a2413',champ:'#35130c'}[k],trim={pool:'#5b2f17',pool2:'#9aa4b5',old:'#6d4427',club:'#3f160b',champ:BRASS}[k],{hw,hd,h}=t;
+  // body, legs, rails
+  m.box(hw*2-.16,.2,hd*2-.16,0,h-.27,0,trim);
+  const legs=KINDS[k].table==='pool'?[[-1,-1],[1,-1],[-1,1],[1,1]]:[[-1,-1],[-.34,-1],[.34,-1],[1,-1],[-1,1],[-.34,1],[.34,1],[1,1]];
+  for(const[a,b]of legs){const x=a*(hw-.2),z=b*(hd-.18);if(KINDS[k].table==='pool')m.box(.13,h-.25,.13,x,0,z,w);else{m.tube(.065,.09,h-.25,x,0,z,w,10);m.ball(.105,x,h*.42,z,w,.9);m.tube(.1,.11,.07,x,0,z,trim,10)}}
+  const q=.085;for(const s of[-1,1]){m.box(hw*2,.13,q*1.5,0,h-.07,s*(hd-q*.75),w);m.box(q*1.5,.13,hd*2,s*(hw-q*.75),h-.07,0,w)}
+  if(k==='champ'||k==='pool2')for(const s of[-1,1])m.box(hw*2+.02,.03,.03,0,h-.12,s*hd,trim);
+  // pockets
+  for(const a of KINDS[k].table==='pool'?[-1,0,1]:[-1,0,1])for(const b of[-1,1]){const x=a*(t.L+.03),z=b*(t.W+(a?.03:.055));m.tube(.088,.088,.012,x,h+.056,z,'#0b0809',14);m.tube(.075,.045,.16,x,h-.24,z,'#1d1512',8);if(gear.cues>1||k==='champ')m.put(new T3.TorusGeometry(.09,.013,5,16),BRASS,x,h+.064,z,PI/2)}
+  // lights hang high enough to see under
+  if(gear.light===0)for(const x of KINDS[k].table==='pool'?[-.3,.3]:[-.75,.75]){m.tube(.008,.008,.75,x,1.9,0,BLACK,5);m.tube(.03,.17,.13,x,1.78,0,'#2f5a45',12)}
+  else{const L=hw*.78,D=.13;for(const s of[-1,1]){m.box(L*2,.05,.045,0,1.86,s*D*(gear.light>1?1.5:1),gear.light>1?'#22252d':'#4a1c10');m.tube(.008,.008,.7,s*L*.7,1.9,0,BLACK,5)}for(const s of[-1,1])m.box(.045,.05,D*2.2*(gear.light>1?1.5:1),s*L,1.86,0,gear.light>1?'#22252d':BRASS)}
+  if(gear.score){m.box(gear.score>1?.5:.6,.22,.03,0,h-.42,hd-.06,gear.score>1?BLACK:'#4a1c10');if(gear.score>1)for(const s of[-.12,.12])m.box(.14,.12,.012,s,h-.37,hd-.04,'#ff5a3c');else for(const s of[-.06,.06])m.box(.5,.025,.012,0,h-.31+s,hd-.04,BRASS)}
+  return m;
+}
+function clothModel(k){              // the bed and cushions, coloured by the table's own material
+  const t=TOP[KINDS[k].table],m=new Model(),W='#ffffff',c=.085;
+  m.box(t.L*2+.14,.03,t.W*2+.14,0,t.h-.03,0,W);
+  for(const s of[-1,1]){for(const e of[-1,1])m.box(t.L-.2,.055,c,e*t.L/2,t.h,s*(t.W+c/2),'#c4c4c4');m.box(c,.055,t.W*2-.2,s*(t.L+c/2),t.h,0,'#c4c4c4')}
+  return m;
+}
+const CLOTH={pool:'#2c8b5c',pool2:'#1f64b4',old:'#5b8a4e',club:'#17844d',champ:'#0f9a5b'};
+function itemModel(k,lv){
+  const m=new Model();
+  if(k==='bar'){                  // you stand along the back, customers at the front
+    m.box(3.9,.98,.55,0,0,.62,lv>2?'#2c2333':lv>1?'#5a2413':'#7d5231');m.box(3.98,.07,.68,0,.98,.62,lv>2?'#d8d2c6':'#35180e');m.box(3.9,.05,.05,0,.18,.93,BRASS);
+    for(let i=0;i<6;i++)m.box(.52,.6,.02,-1.6+i*.64,.26,.9,lv>2?'#3d3148':lv>1?'#6d3019':'#8c5f3a');
+    m.box(3.9,1,.35,0,0,-.8,DARK);m.box(3.9,.06,.4,0,1,-.8,'#35180e');for(const y of[1.45,1.9])m.box(3.5,.04,.26,0,y,-.85,'#4c2413');for(const s of[-1,1])m.box(.06,1.1,.28,s*1.75,1,-.85,'#4c2413');
+    const cs=['#2f7a3f','#9c3b1d','#d8b24a','#e9e1cc','#4a6fb0','#7a1f33'];for(let r=0;r<2;r++)for(let i=0;i<(lv>1?20:9);i++)m.tube(.022,.04,.22+(i*7%5)*.02,-1.6+i*(lv>1?.168:.38),[1.49,1.06][r],-.85,cs[(i*3+r)%6],7);
+    m.tube(.17,.17,.38,-1.45,1.05,.6,'#c9ccd0',14);m.tube(.03,.17,.1,-1.45,1.43,.6,'#c9ccd0',14);          // tea urn
+    m.box(.38,.3,.3,1.45,1.05,.55,'#4a4f57');m.box(.3,.14,.03,1.45,1.32,.44,'#8fd6a8',-.4);                 // till
+    if(lv>1)for(let i=0;i<4;i++){m.box(.07,.34,.09,-.75+i*.26,1.05,.6,BRASS);m.box(.09,.12,.05,-.75+i*.26,1.34,.68,['#b3202c','#1f64b4','#17844d','#f4c33a'][i])}
+    if(lv>2){m.box(1,.62,.05,1,1.5,-.7,'#22252d');for(let i=0;i<4;i++)m.box(.7,.03,.01,1,1.62+i*.11,-.67,'#fff3d8');m.box(.55,.35,.3,.6,1.05,.55,'#e8e0cf');m.box(.5,.28,.02,.6,1.09,.71,'#f3b95c')}
+  }
+  if(k==='wc'){const c='#d5e2dc',H=1.75;m.box(1.9,.03,1.9,0,0,0,'#e9eeea');for(let i=0;i<5;i++)for(let j=0;j<5;j++)if((i+j)%2)m.box(.38,.034,.38,-.76+i*.38,0,-.76+j*.38,'#3c5a66');      // no roof, so you can see in
+    m.box(1.96,H,.08,0,0,-.94,c);for(const s of[-1,1]){m.box(.08,H,1.96,s*.94,0,0,c);m.box(.6,H,.08,s*.68,0,.94,c);m.box(.1,.05,2,s*.94,H,0,'#2f5a52')}m.box(2,.05,.1,0,H,-.94,'#2f5a52');m.box(2,.3,.1,0,H-.25,.94,'#1c4f42');
+    m.box(.72,1.48,.05,0,.02,.95,'#7a3a20');m.ball(.035,.25,.75,1,BRASS);for(const x of[-.13,.13]){m.box(x<0?.06:.13,.12,.02,x,H-.22,1,'#fff');m.ball(.032,x,H-.06,1,'#fff')}
+    m.tube(.2,.15,.36,-.45,.03,-.5,'#fff',14);m.tube(.21,.21,.04,-.45,.39,-.5,'#5a2d18',14);m.box(.42,.34,.16,-.45,.42,-.78,'#fff');m.box(.5,.12,.36,.5,.68,-.68,'#fff');m.box(.12,.68,.12,.5,0,-.74,'#fff');m.box(.44,.5,.02,.5,1.05,-.89,'#a9d3e0')}
+  if(k==='bench'){m.box(1.8,.09,.5,0,.4,-.1,'#9a6236');for(const s of[-1,1]){m.box(.1,.4,.46,s*.75,0,-.1,WOOD)}m.box(1.8,.34,.07,0,.55,-.36,'#9a6236');for(const s of[-1,1])m.box(.07,.5,.07,s*.75,.4,-.36,WOOD)}
+  if(k==='sofa'){const c='#6e1f22',e='#842a2c';m.box(1.88,.34,.72,0,.08,-.06,c);for(const s of[-1,1]){m.box(.8,.16,.6,s*.41,.4,0,e);m.box(.8,.42,.17,s*.41,.5,-.34,e);m.tube(.12,.12,.72,s*.86,.3,-.06,c,12,PI/2);m.box(.2,.4,.72,s*.86,.08,-.06,c)}for(const a of[-1,1])for(const b of[-.36,.24])m.tube(.03,.02,.09,a*.85,0,b,BLACK,8)}
+  if(k==='stools'){m.tube(.31,.31,.05,-.12,.74,-.14,'#4a2413',18);m.tube(.035,.035,.7,-.12,.04,-.14,BLACK,8);m.tube(.2,.23,.04,-.12,0,-.14,BLACK,14);m.tube(.17,.17,.07,.22,.45,.24,'#8a2630',14);m.tube(.025,.13,.45,.22,0,.24,BLACK,8);m.tube(.045,.035,.13,-.2,.79,-.1,'#f2b445',9)}
+  if(k==='heater'){m.box(.62,.62,.46,0,.14,-.12,BLACK);m.box(.4,.3,.03,0,.28,.12,'#ff8a2b');for(let i=0;i<4;i++)m.box(.02,.3,.02,-.15+i*.1,.28,.145,BLACK);for(const a of[-1,1])for(const b of[-.3,.06])m.box(.06,.14,.06,a*.25,0,b,BLACK);m.tube(.07,.07,1.7,0,.76,-.2,'#2c2628',10);m.box(.7,.05,.52,0,.76,-.12,'#2c2628')}
+  if(k==='fruit'){m.box(.66,1.75,.55,0,0,-.12,'#7d1430');m.box(.54,.4,.03,0,.98,.17,'#fff0c4');for(let i=0;i<3;i++){m.box(.14,.28,.02,-.17+i*.17,1.04,.19,'#fff');m.ball(.05,-.17+i*.17,1.18,.2,['#d3202c','#f4c33a','#7a2fb0'][i])}m.box(.58,.22,.03,0,1.46,.17,'#ffd23f');m.box(.6,.12,.24,0,.8,.2,'#2b2f3a');for(let i=0;i<4;i++)m.ball(.03,-.2+i*.13,.93,.24,['#ff5a3c','#5ad86f','#4fc3ff','#ffd23f'][i]);m.box(.3,.14,.03,0,.2,.17,BLACK)}
+  if(k==='arcade'){m.box(.66,.8,.7,0,0,-.05,'#1f3f8f');m.box(.66,.95,.42,0,.8,-.19,'#1f3f8f');m.box(.52,.42,.02,0,.98,.05,'#11131a',-.2);m.box(.4,.3,.02,0,1.04,.055,'#53e0c4',-.2);m.box(.66,.2,.3,0,1.62,-.1,'#ff8b2e');m.box(.62,.06,.3,0,.8,.16,'#20242e');m.tube(.012,.012,.12,-.15,.86,.18,BLACK,6);m.ball(.035,-.15,1,.18,'#d3202c');for(const x of[.05,.17])m.tube(.03,.03,.03,x,.86,.18,'#ffd23f',10)}
+  if(k==='darts'){m.box(.8,.9,.06,0,1.1,-.42,DARK);m.tube(.3,.3,.05,0,1.5,-.4,BLACK,24,PI/2);for(const[r,c]of[[.25,'#efe4c6'],[.2,'#17784a'],[.14,'#efe4c6'],[.1,'#b3202c'],[.035,'#17784a']])m.tube(r,r,.012,0,1.545,-.365+(.25-r)*.05,c,20,PI/2);m.box(.07,1.15,.07,-.3,0,-.42,DARK);m.box(.07,1.15,.07,.3,0,-.42,DARK);m.box(.7,.02,.05,0,.005,.42,'#fff')}
+  if(k==='juke'){m.box(.74,.95,.5,0,0,-.16,'#6a2f16');m.tube(.37,.37,.5,0,.7,-.16,'#6a2f16',24,PI/2);m.tube(.31,.31,.02,0,.93,.09,'#ffcf5a',24,PI/2);m.tube(.22,.22,.02,0,.94,.105,'#ff5a7a',24,PI/2);m.box(.5,.34,.03,0,.2,.1,'#ffd98a');for(let i=0;i<5;i++)m.box(.03,.34,.02,-.18+i*.09,.2,.12,'#7d1430');for(const s of[-1,1])m.tube(.035,.035,.95,s*.34,.02,.11,'#4fe0d0',8)}
+  if(k==='tv'){m.box(.07,1.4,.07,0,0,-.35,BLACK);m.box(.5,.04,.4,0,0,-.3,BLACK);m.box(.98,.6,.07,0,1.3,-.3,BLACK);m.box(.9,.52,.02,0,1.34,-.26,'#1f9a5a');m.box(.6,.03,.01,0,1.42,-.245,'#0b5f36');for(let i=0;i<6;i++)m.ball(.02,-.3+i*.12,1.55+(i%3)*.06,-.245,i?'#d3202c':'#fff')}
+  if(k==='plant'){m.tube(.2,.15,.3,0,0,0,'#b4592f',12);m.tube(.17,.17,.02,0,.29,0,'#2a1a12',12);for(let i=0;i<11;i++){const a=i*2.4,r=.1+(i%4)*.06;const g=new T3.SphereGeometry(.13,7,5);g.scale(.55,1.7,.3);m.put(g,['#2f7a3f','#3d9150','#256634'][i%3],Math.sin(a)*r,.55+(i%5)*.08,Math.cos(a)*r,Math.cos(a)*.6,a,-Math.sin(a)*.2)}}
+  if(k==='coats'){m.tube(.03,.03,1.7,0,.04,0,WOOD,8);m.tube(.22,.25,.05,0,0,0,WOOD,14);const c=['#33475f','#7a3b22','#566038'];for(let i=0;i<3;i++){const a=i*2.1+.4;const g=new T3.CylinderGeometry(.07,.17,.85,8);g.scale(1,1,.6);m.put(g,c[i],Math.sin(a)*.17,1.12,Math.cos(a)*.17,0,a)}m.tube(.14,.17,.09,0,1.72,0,'#4a4038',12);m.tube(.24,.24,.02,0,1.72,0,'#4a4038',14)}
+  if(k==='rack'){m.box(.86,1.75,.07,0,.05,-.4,'#4a1c10');m.box(.86,.06,.2,0,.12,-.32,DARK);m.box(.86,.05,.13,0,1.2,-.34,DARK);for(let i=0;i<6;i++){m.tube(.012,.022,1.45,-.34+i*.136,.2,-.31,'#dcb377',6);m.tube(.023,.025,.4,-.34+i*.136,.19,-.31,BLACK,6)}}
+  if(k==='fish'){m.box(1.7,.62,.55,0,0,-.14,'#3c2016');m.box(1.7,.62,.52,0,.62,-.14,'#3fa9c9');m.box(1.74,.07,.57,0,1.24,-.14,BLACK);m.box(1.7,.08,.53,0,.62,-.14,'#e3c98a');for(let i=0;i<7;i++){const g=new T3.SphereGeometry(.055,8,6);g.scale(1.6,1,.5);m.put(g,['#ff8b2e','#ffd23f','#ff5a3c'][i%3],-.65+i*.21,.82+(i*5%4)*.09,.13)}for(let i=0;i<4;i++)m.box(.05,.3,.02,-.6+i*.4,.68,.125,'#2f8a4a')}
+  if(k==='trophy'){m.box(1.8,.4,.5,0,0,-.18,'#4a1c10');m.box(1.8,1.35,.05,0,.4,-.4,'#7a1f2a');for(const s of[-1,0,1])m.box(.05,1.35,.45,s*.88,.4,-.2,'#4a1c10');for(const y of[.4,.95,1.72])m.box(1.8,.04,.46,0,y,-.2,'#4a1c10');for(let i=0;i<8;i++){const x=-.7+(i%4)*.45+(i%4>1?.05:0),y=i<4?.44:.99,c=i%3?BRASS:'#d5d8dc';m.tube(.05,.06,.06,x,y,-.18,BLACK,10);m.tube(.015,.015,.1,x,y+.06,-.18,c,6);m.tube(.085,.03,.15,x,y+.15,-.18,c,12)}}
+  return m;
+}
+
+// ---- Scene
+const canvas=$('c');let gl,scene,camera;
+const mats={},geos={};
+const std=o=>new T3.MeshStandardMaterial({vertexColors:true,roughness:.72,...o});
+function dot(fn,w=128,h=128){const c=document.createElement('canvas');c.width=w;c.height=h;fn(c.getContext('2d'),w,h);const t=new T3.CanvasTexture(c);t.colorSpace=T3.SRGBColorSpace;t.anisotropy=4;return t}
+const glow=()=>dot((g,w)=>{const r=g.createRadialGradient(w/2,w/2,0,w/2,w/2,w/2);r.addColorStop(0,'#ffe2a6');r.addColorStop(.35,'#ffd58c70');r.addColorStop(1,'#ffd58c00');g.fillStyle=r;g.fillRect(0,0,w,w)});
+function carpet(n){return dot((g,w)=>{
+  const f=(c,...a)=>{g.fillStyle=c;g.fillRect(...a)};
+  if(n===0){f('#7d6a55',0,0,w,w);for(let i=0;i<260;i++)f(['#6c5a47','#8d7a63','#75624e','#5f4c3c'][i%4],Math.random()*w,Math.random()*w,2+Math.random()*7,2)}
+  if(n===1){f('#74192c',0,0,w,w);g.fillStyle='#8f2a3c';for(const[x,y]of[[32,32],[96,96]]){g.beginPath();g.moveTo(x,y-15);g.lineTo(x+15,y);g.lineTo(x,y+15);g.lineTo(x-15,y);g.fill()}g.fillStyle='#d6a24a';for(const[x,y]of[[32,96],[96,32]]){g.beginPath();g.arc(x,y,4,0,7);g.fill()}}
+  if(n===2){f('#7a1b26',0,0,w,w);for(const[p,s,c]of[[8,30,'#1f3f3788'],[70,22,'#1f3f3788'],[48,5,'#e8c35799'],[104,4,'#f5ead099']]){f(c,p,0,s,w);f(c,0,p,w,s)}}
+  if(n===3){f('#17483a',0,0,w,w);g.strokeStyle='#2c6a55';g.lineWidth=5;for(const[x,y]of[[0,0],[64,64],[128,128],[128,0],[0,128]]){g.beginPath();g.arc(x,y,30,0,7);g.stroke()}g.fillStyle='#d9b45a';g.beginPath();g.arc(64,64,5,0,7);g.arc(0,0,5,0,7);g.fill()}
+  if(n===4){f('#1d2f78',0,0,w,w);g.fillStyle='#d9b04a';for(const[x,y]of[[32,32],[96,96]]){for(let a=0;a<4;a++){g.beginPath();g.ellipse(x+Math.sin(a*PI/2)*9,y+Math.cos(a*PI/2)*9,a%2?9:4,a%2?4:9,0,0,7);g.fill()}}f('#3148a3',0,62,w,4);f('#3148a3',62,0,4,w)}
+})}
+const WALLC=[['#cdb98c','#b39f75','#8d7a57'],['#ece3c6','#2f6a4e','#e8d9ae'],['#e0cfa6','#6b371c','#4a2413'],['#26345f','#18223f',BRASS],['#8c1c2c','#5a0f1c',BRASS]];
+const PEOPLE=230,parts={};let floor,walls=[],sun,sky,itemsRoot,marks,balls,shade,staffFolk=[],roomKey='',sign,windows=[];
+function setup(){
+  gl=new T3.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});gl.shadowMap.enabled=true;gl.shadowMap.type=T3.PCFShadowMap;
+  gl.toneMapping=T3.ACESFilmicToneMapping;gl.toneMappingExposure=1.08;
+  scene=new T3.Scene();scene.background=col('#123a35');camera=new T3.PerspectiveCamera(32,1,.5,160);
+  sky=new T3.HemisphereLight('#fff2da','#5a3a30',1.7);scene.add(sky);
+  sun=new T3.DirectionalLight('#fff0d2',2);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0006;sun.shadow.normalBias=.02;scene.add(sun,sun.target);
+  mats.main=std();mats.glow=new T3.MeshBasicMaterial({map:glow(),transparent:true,blending:T3.AdditiveBlending,depthWrite:false,opacity:.34});
+  mats.bulb=new T3.MeshBasicMaterial({color:'#fff1c0'});mats.off=new T3.MeshBasicMaterial({color:'#5b5140'});
+  itemsRoot=new T3.Group();scene.add(itemsRoot);
+  // squares lit up while something is being placed
+  const sq=new T3.PlaneGeometry(.94,.94);sq.rotateX(-PI/2);marks=new T3.InstancedMesh(sq,new T3.MeshBasicMaterial({transparent:true,opacity:.6,depthWrite:false}),120);marks.count=0;marks.frustumCulled=false;marks.renderOrder=2;scene.add(marks);
+  balls=new T3.InstancedMesh(new T3.SphereGeometry(1,12,8),new T3.MeshStandardMaterial({roughness:.18}),22*20);balls.count=0;balls.frustumCulled=false;scene.add(balls);
+  // people are drawn a body part at a time, all of one part in one go
+  const part=(n,g,count=PEOPLE,o={})=>{const m=new T3.InstancedMesh(g,new T3.MeshStandardMaterial({roughness:.8,...o}),count);m.castShadow=true;m.frustumCulled=false;m.count=0;m.setColorAt(0,col('#fff'));scene.add(m);parts[n]=m};
+  const cap=(r,l,sx=1,sz=1)=>{const g=new T3.CapsuleGeometry(r,l,3,9);g.scale(sx,1,sz);return g};
+  part('leg',cap(.085,.6).translate(0,-.36,0),PEOPLE*2);part('body',cap(.2,.32,1,.72).translate(0,.34,0));part('head',new T3.SphereGeometry(.15,14,11));
+  part('hair',new T3.SphereGeometry(.17,16,9,0,7,0,1.7));part('arm',cap(.06,.42).translate(0,-.24,0),PEOPLE*2);
+  {const f=new Model();for(const s of[-1,1])f.ball(.021,s*.055,.02,.139,'#fff',1.3);const g=f.geo();g.deleteAttribute('color');part('eyes',g)}
+  part('cue',new T3.CylinderGeometry(.011,.02,1.5,6).translate(0,.1,0));part('pint',new T3.CylinderGeometry(.05,.038,.14,9));part('vest',cap(.206,.25,1,.75).translate(0,.3,0));
+}
+const place=(o,x,y,z)=>(o.position.set(x,y,z),o);
+function buildRoom(){
+  const key=[S.room,S.carpet,S.wall,S.name].join();if(key===roomKey)return;const grew=!roomKey.startsWith(S.room+',');roomKey=key;
+  if(floor){scene.remove(floor);floor.traverse(o=>{o.geometry?.dispose();if(o.material?.map&&o.material!==mats.glow)o.material.map.dispose()})}
+  floor=new T3.Group();walls=[];windows=[];scene.add(floor);const{w,d}=ROOMS[S.room],H=2.75,c=WALLC[S.wall];
+  const t=carpet(S.carpet);t.wrapS=t.wrapT=T3.RepeatWrapping;t.repeat.set(w/2,d/2);
+  const f=new T3.Mesh(new T3.PlaneGeometry(w,d).rotateX(-PI/2),new T3.MeshStandardMaterial({map:t,roughness:.95}));f.receiveShadow=true;floor.add(place(f,w/2,0,d/2));
+  const out=new Model();out.box(w+.5,.5,d+.5,w/2,-.52,d/2,'#2b1a17');out.box(w+60,.1,3.6,w/2,-.13,-2.2,'#8b8a86');for(let i=-22;i<w+22;i+=1.5)out.box(.03,.012,3.5,i,-.032,-2.2,'#71706d');out.box(w+60,.1,.25,w/2,-.1,-4.1,'#b5b3ad');
+  out.box(w+60,.06,6,w/2,-.2,-7.2,'#34373d');for(let i=-24;i<w+24;i+=3)out.box(1.4,.01,.12,i,-.135,-7.2,'#e8e2cf');
+  out.box(1.7,.02,.9,2,-.03,-.8,'#7a1f2a');for(const x of[-4,w+4]){out.tube(.05,.08,3.4,x,-.1,-3.5,'#1f2b2a',8);out.ball(.2,x,3.45,-3.5,'#ffe9b0')}
+  const o=new T3.Mesh(out.geo(),mats.main);o.receiveShadow=true;floor.add(o);
+  // four walls. Whichever ones are between you and the room are cut down to a skirting board.
+  const wall=(len,x,z,ry,gaps,n)=>{
+    const g=new T3.Group(),hi=new Model(),lo=new Model();let at=-len/2;
+    const seg=(a,b)=>{const L=b-a,m=(a+b)/2;hi.box(L,1,.16,m,0,-.08,c[1]);hi.box(L,H-1,.16,m,1,-.08,c[0]);hi.box(L,.07,.2,m,.98,-.07,c[2]);hi.box(L,.16,.2,m,0,-.07,c[2]);hi.box(L,.09,.22,m,H-.09,-.07,c[2]);for(let i=a+.5;i<b-.3;i+=1)hi.box(.62,.58,.03,i,.27,.005,c[2]);for(let i=a+.5;i<b-.3;i+=1)hi.box(.54,.5,.034,i,.31,.007,c[1]);lo.box(L,.2,.16,m,0,-.08,c[1]);lo.box(L,.03,.2,m,.2,-.08,c[2])};
+    for(const[a,b]of gaps){seg(at,a);at=b}seg(at,len/2);
+    const A=new T3.Mesh(hi.geo(),mats.main),B=new T3.Mesh(lo.geo(),mats.main);A.receiveShadow=true;g.add(A,B);g.position.set(x,0,z);g.rotation.y=ry;floor.add(g);const W={g,hi:[A],lo:B,n,x,z};walls.push(W);return W};
+  const back=wall(w,w/2,0,0,[[1-w/2,3-w/2]],[0,1]),left=wall(d,0,d/2,PI/2,[],[1,0]);wall(d,w,d/2,-PI/2,[],[-1,0]);wall(w,w/2,d,PI,[],[0,-1]);
+  const dm=new Model(),dx=2-w/2;dm.box(2.1,.12,.24,dx,2.15,-.08,c[2]);for(const s of[-1,1])dm.box(.1,2.2,.24,dx+s,0,-.08,c[2]);dm.box(2,H-2.27,.16,dx,2.27,-.08,c[0]);for(const s of[-1,1]){dm.box(.05,2.05,.86,dx+s*.93,.02,-.5,'#6b1f16');dm.box(.02,.6,.5,dx+s*.9,1.2,-.5,'#bfe0e6')}
+  const D=new T3.Mesh(dm.geo(),mats.main);back.g.add(D);back.hi.push(D);
+  // the club's name in neon
+  const st=dot((g,W,Hh)=>{let s=120;g.font=`${s}px Yellowtail, cursive`;while(g.measureText(S.name).width>W-70&&s>30)g.font=`${s-=4}px Yellowtail, cursive`;g.textAlign='center';g.textBaseline='middle';g.shadowColor='#ff2540';g.shadowBlur=34;g.fillStyle='#ff6f80';g.fillText(S.name,W/2,Hh/2);g.fillText(S.name,W/2,Hh/2);g.shadowBlur=8;g.fillStyle='#fff0f0';g.fillText(S.name,W/2,Hh/2)},1024,220);
+  const sw=Math.min(4.4,w*.38);sign=new T3.Mesh(new T3.PlaneGeometry(sw,sw*220/1024),new T3.MeshBasicMaterial({map:st,transparent:true,depthWrite:false,toneMapped:false}));back.g.add(place(sign,5.45-w/2+(w-12)*.22,2.05,.03));back.hi.push(sign);
+  for(let i=0;i<Math.floor(d/3.6);i++){const m=new Model(),x=-d/2+2+i*3.4;m.box(1.5,1.15,.06,x,1.25,.02,c[2]);const q=new T3.Mesh(m.geo(),mats.main),p=place(new T3.Mesh(new T3.PlaneGeometry(1.3,.95),new T3.MeshBasicMaterial({color:'#bfe3f2'})),x,1.82,.06),b=new Model();b.box(.05,.95,.03,x,1.35,.07,c[2]);b.box(1.3,.05,.03,x,1.8,.07,c[2]);const B=new T3.Mesh(b.geo(),mats.main);left.g.add(q,p,B);left.hi.push(q,p,B);windows.push(p.material)}
+  // a few framed pictures on the walls
+  walls.forEach((W,n)=>{if(!n||n===1)return;const len=n===2?d:w;for(let i=1.6;i<len-1;i+=2.6){const m=new Model(),x=i-len/2,k=(i*10+n)|0;m.box(.72,.54,.04,x,1.5,.01,k%2?BRASS:DARK);m.box(.6,.42,.02,x,1.56,.025,['#e8dcc0','#2f6a4e','#7f95a8','#c7a57a'][k%4]);m.ball(.07,x-.1,1.7,.03,['#b3202c','#f4c33a','#1c1719'][k%3]);m.box(.34,.05,.012,x+.05,1.62,.035,'#2a1614');const p=new T3.Mesh(m.geo(),mats.main);W.g.add(p);W.hi.push(p)}});
+  const R=Math.max(w,d)*.72+2,s=sun.shadow.camera;s.left=-R;s.right=R;s.top=R;s.bottom=-R;s.near=1;s.far=70;s.updateProjectionMatrix();sun.target.position.set(w/2,0,d/2);sun.position.set(w/2+7,20,d/2+9);
+  if(grew)home();
+}
+
+// ---- Items
+const looks=new Map();             // item id -> its 3D group
+const modelKey=i=>i.gear?[i.k,i.gear.light,i.gear.score,i.gear.cues>1].join():i.k+(i.level||'');
+function geoFor(i){const k=modelKey(i);return geos[k]??=(i.gear?tableModel(i.k,i.gear):itemModel(i.k,i.level)).geo()}
+function dress(i){                 // a group for one item
+  const g=new T3.Group(),b=new T3.Mesh(geoFor(i),mats.main);b.castShadow=b.receiveShadow=true;g.add(b);g.userData.key=modelKey(i);
+  if(i.gear){
+    const c=new T3.Mesh(geos['c'+i.k]??=clothModel(i.k).geo(),std({roughness:.95}));c.receiveShadow=true;g.add(c);g.userData.cloth=c.material;
+    const pool=KINDS[i.k].table==='pool',L=new Model();if(i.gear.light===0)for(const x of pool?[-.3,.3]:[-.75,.75])L.ball(.05,x,1.76,0,'#fff');else for(const s of[-1,1])L.box(TOP[KINDS[i.k].table].hw*1.5,.02,.03,0,1.845,s*.13*(i.gear.light>1?1.5:1),'#fff');
+    const u=new T3.Mesh(L.geo(),mats.bulb);g.add(u);g.userData.bulb=u;
+    const p=new T3.Mesh(geos.glow??=new T3.PlaneGeometry(1,1).rotateX(-PI/2),mats.glow);p.scale.set(pool?4.4:7,1,pool?3.4:5);p.position.y=.03;p.renderOrder=1;g.add(p);g.userData.pool=p;
+  }
+  return g;
+}
+function pose(g,i){const[x,z]=centre(i);g.position.set(x,0,z);g.rotation.y=i.r*PI/2}
+function tint(g,i,on){const u=g.userData;if(!u.cloth)return;const c=col(CLOTH[i.k]);if(i.gear.cloth===1)c.offsetHSL(0,.06,-.015);if(i.gear.cloth>1)c.offsetHSL(.01,.14,.0);c.lerp(col('#8b8a5c'),i.wear*.6);u.cloth.color.copy(c);u.cloth.emissive.copy(c);u.cloth.emissiveIntensity=on?.2:.02;u.bulb.material=on?mats.bulb:mats.off;u.pool.visible=on}
+function syncItems(){
+  const live=new Set();
+  for(const i of S.items){live.add(i.id);let g=looks.get(i.id);if(g&&g.userData.key!==modelKey(i)){itemsRoot.remove(g);g=null}
+    if(!g){g=dress(i);g.userData.id=i.id;looks.set(i.id,g);itemsRoot.add(g)}
+    pose(g,i);g.visible=!(placing&&placing.id===i.id);tint(g,i,!!i.busy)}
+  for(const[id,g]of looks)if(!live.has(id)){itemsRoot.remove(g);g.userData.cloth?.dispose();looks.delete(id);frames.delete(id)}
+}
+
+// ---- The frames people play. Real ball movement, just for show: it has no say in the money.
+const frames=new Map(),COL={red:'#c8142b',white:'#f7f1e2',yellow:'#f2c51d',green:'#0b7a43',brown:'#7a3d17',blue:'#1d57c9',pink:'#ee7f9d',black:'#17131a'};
+class Frame{
+  constructor(kind){this.t=TOP[kind];this.kind=kind;this.rack()}
+  rack(){
+    const{L,W,r}=this.t,b=this.b=[{x:-L*.62,z:W*.2,c:'white'}],tri=(x0,n,f)=>{let k=0;for(let i=0;i<n;i++)for(let j=0;j<=i;j++)b.push({x:x0+i*r*1.78,z:(j-i/2)*r*2.04,c:f(k++,i,j)})};
+    if(this.kind==='snooker'){this.spots={yellow:[-L*.586,W*.33],green:[-L*.586,-W*.33],brown:[-L*.586,0],blue:[0,0],pink:[L*.5,0],black:[L*.82,0]};for(const c in this.spots)b.push({x:this.spots[c][0],z:this.spots[c][1],c});tri(L*.5+r*2.1,5,()=>'red')}
+    else tri(L*.42,5,k=>k===4?'black':k%2?'yellow':'red');
+    for(const q of b)q.vx=q.vz=0;this.turn=0;this.red=true;this.first=true;this.st='think';this.wait=.6;this.side=Math.random()<.5?'red':'yellow';
+  }
+  pockets(){const{L,W}=this.t,p=[];for(const a of[-1,0,1])for(const b of[-1,1])p.push([a*(L+.02),b*(W+(a?.02:.05))]);return p}
+  aim(skill){                      // pick a ball and a pocket, then hit it nearly right
+    const{L,W,r}=this.t,cue=this.b[0],on=this.b.slice(1);let want;
+    if(this.kind==='snooker'){const reds=on.some(b=>b.c==='red');want=reds?on.filter(b=>this.red?b.c==='red':b.c!=='red'):[['yellow','green','brown','blue','pink','black'].map(c=>on.find(b=>b.c===c)).find(Boolean)].filter(Boolean)}
+    else{want=on.filter(b=>b.c===this.side);if(!want.length)want=on.filter(b=>b.c==='black')}
+    if(!want.length)return null;
+    let best=null;const free=(x,z,X,Z,skip)=>{const dx=X-x,dz=Z-z,l=Math.hypot(dx,dz);return on.every(b=>{if(b===skip)return true;const t=((b.x-x)*dx+(b.z-z)*dz)/l/l;return t<0||t>1||Math.hypot(b.x-x-dx*t,b.z-z-dz*t)>r*1.95})};
+    for(const b of want)for(const[px,pz]of this.pockets()){
+      const d=Math.hypot(px-b.x,pz-b.z),gx=b.x-(px-b.x)/d*r*2,gz=b.z-(pz-b.z)/d*r*2,D=Math.hypot(gx-cue.x,gz-cue.z)||.01,cut=((gx-cue.x)*(px-b.x)+(gz-cue.z)*(pz-b.z))/D/d;
+      if(cut<.25||!free(cue.x,cue.z,gx,gz,b)||!free(b.x,b.z,px,pz,b))continue;const s=cut*2-d*.5-D*.2;if(!best||s>best.s)best={s,a:Math.atan2(gz-cue.z,gx-cue.x),v:clamp(1.5+(d/cut+D)*.75,1.4,4.2)}}
+    if(this.first){this.first=false;const b=on[this.kind==='pool'?0:on.length-1];return{a:Math.atan2(b.z-cue.z+(this.kind==='pool'?.01:.03),b.x-cue.x),v:this.kind==='pool'?6:2.6}}
+    if(!best){const b=want[Math.random()*want.length|0];best={a:Math.atan2(b.z-cue.z,b.x-cue.x),v:1.9}}
+    best.a+=(Math.random()+Math.random()-1)*.055*(1.12-skill);return best}
+  roll(dt){
+    const{L,W,r}=this.t,b=this.b,n=Math.min(14,Math.ceil(dt/.007)),h=dt/n;let hit=0;
+    for(let s=0;s<n;s++){let any=false;
+      for(const q of b){const v=Math.hypot(q.vx,q.vz);if(!v)continue;any=true;const k=Math.max(0,v-.62*h)/v;q.vx*=k;q.vz*=k;q.x+=q.vx*h;q.z+=q.vz*h}
+      if(!any){this.st='done';break}
+      for(let i=0;i<b.length;i++)for(let j=i+1;j<b.length;j++){const A=b[i],B=b[j];if(!A.vx&&!A.vz&&!B.vx&&!B.vz)continue;const dx=B.x-A.x,dz=B.z-A.z,d=dx*dx+dz*dz;if(d>=4*r*r||!d)continue;const l=Math.sqrt(d),nx=dx/l,nz=dz/l,o=(2*r-l)/2;A.x-=nx*o;A.z-=nz*o;B.x+=nx*o;B.z+=nz*o;const p=((A.vx-B.vx)*nx+(A.vz-B.vz)*nz)*.97;if(p>0){A.vx-=p*nx;A.vz-=p*nz;B.vx+=p*nx;B.vz+=p*nz;hit=Math.max(hit,p)}}
+      for(let i=b.length-1;i>=0;i--){const q=b[i];if(!q.vx&&!q.vz)continue;
+        if(this.pockets().some(([x,z])=>Math.hypot(q.x-x,q.z-z)<r*1.75)){this.down.push(q);b.splice(i,1);hook('pot');continue}
+        if(Math.abs(q.x)>L-r){q.x=Math.sign(q.x)*(L-r);q.vx*=-.8}if(Math.abs(q.z)>W-r){q.z=Math.sign(q.z)*(W-r);q.vz*=-.8}}
+    }
+    if(hit>.3)hook('click',hit);
+  }
+  settle(){                        // after a shot: put back what should go back, and say whether the same player goes on
+    let made=false;const{L,W}=this.t;
+    for(const q of this.down){if(q.c==='white'){q.x=-L*.62;q.z=(Math.random()-.5)*W*.5;q.vx=q.vz=0;this.b.unshift(q);made=null;continue}
+      if(made!==null)made=true;
+      if(this.kind==='snooker'&&q.c!=='red'&&(this.b.some(b=>b.c==='red')||!this.red)){[q.x,q.z]=this.spots[q.c];q.vx=q.vz=0;this.b.push(q)}}
+    if(this.b[0].c!=='white'){const i=this.b.findIndex(b=>b.c==='white');this.b.unshift(...this.b.splice(i,1))}
+    if(this.kind==='snooker')this.red=made?!this.red:true;
+    if(!made){this.turn++;this.side=this.side==='red'?'yellow':'red'}
+    if(this.b.length<2||this.kind==='pool'&&!this.b.some(b=>b.c==='black'))this.rack();
+  }
+}
+// Where someone stands: a spot on the path round the table, as a distance along it.
+function edge(t,u){const a=t.hw+.36,b=t.hd+.36,P=4*(a+b);u=(u%P+P)%P;if(u<2*a)return[u-a,b];u-=2*a;if(u<2*b)return[a,b-u];u-=2*b;if(u<2*a)return[a-u,-b];return[-a,u-2*a-b]}
+function edgeAt(t,x,z){const a=t.hw+.36,b=t.hd+.36,k=Math.max(Math.abs(x)/a,Math.abs(z)/b)||1;x/=k;z/=k;if(z>=b-.001)return x+a;if(x>=a-.001)return 2*a+b-z;if(z<=-b+.001)return 2*a+2*b+a-x;return 4*a+2*b+z+b}
+const turnTo=(i,x,z)=>{const a=i.r*PI/2,c=Math.cos(a),s=Math.sin(a);return[x*c+z*s,-x*s+z*c]},turnBack=(i,x,z)=>{const a=-i.r*PI/2,c=Math.cos(a),s=Math.sin(a);return[x*c+z*s,-x*s+z*c]};
+const body=new WeakMap();const bod=m=>{let b=body.get(m);if(!b)body.set(m,b={x:m.x,z:m.z,ph:0,lean:0,a:m.face||0,u:null});return b};
+function playOn(dt){              // move every frame on
+  const D=Math.min(dt*Math.min(speed,3.2),.25);
+  for(const t of tables(S)){
+    const kind=KINDS[t.k].table;let f=frames.get(t.id);if(!f)frames.set(t.id,f=new Frame(kind));
+    const p=t.busy&&S.parties.find(p=>p.id===t.busy);if(!p||p.st!=='play'){if(f.was&&!p){f.rack();f.was=0}continue}
+    if(f.was!==p.id){f.was=p.id;f.rack()}
+    const here=p.m.filter(m=>!m.do),[cx,cz]=centre(t),T=f.t,P=4*(T.hw+T.hd+.72);
+    if(!here.length)continue;const up=here[f.turn%here.length];
+    here.forEach((m,n)=>{const b=bod(m);if(b.u===null||b.t!==t.id){const[x,z]=turnBack(t,m.x-cx,m.z-cz);b.u=edgeAt(T,x,z);b.t=t.id}
+      let to=m===up&&f.shot?f.shot.u:(b.idle??=(n*.5+.2+(m.look%20)/100)*P);
+      if(m!==up&&f.shot){const g=((to-f.shot.u)%P+P*1.5)%P-P/2;if(Math.abs(g)<.8)to+=g<0?-.9:.9}
+      let d=((to-b.u)%P+P*1.5)%P-P/2,s=clamp(d,-1.9*D,1.9*D);b.u+=s;b.at=Math.abs(d)<.03;
+      const[x,z]=turnTo(t,...edge(T,b.u));m.x=cx+x;m.z=cz+z;b.lean=0;
+      if(b.at){const q=m===up&&f.shot?f.shot.a:Math.atan2(-z,-x)+(m===up&&f.shot?0:0);if(m===up&&f.shot){const[ax,az]=turnTo(t,Math.cos(q),Math.sin(q));m.face=Math.atan2(ax,az)}else m.face=Math.atan2(-x,-z)}
+      else if(s)m.face=Math.atan2(...(([X,Z])=>[X-x,Z-z])(turnTo(t,...edge(T,b.u+Math.sign(d)*.2))))});
+    if(f.st==='think'&&(f.wait-=D)<0){f.down=[];const s=f.aim(FOLK[p.folk].skill);if(!s){f.rack();continue}
+      const c=f.b[0];s.u=edgeAtRay(T,c.x,c.z,-Math.cos(s.a),-Math.sin(s.a));f.shot=s;f.st='walk';f.wait=.75}
+    else if(f.st==='walk'){const b=bod(up);if(b.at&&b.u!==null){b.lean=1;if((f.wait-=D)<0){f.b[0].vx=Math.cos(f.shot.a)*f.shot.v;f.b[0].vz=Math.sin(f.shot.a)*f.shot.v;f.st='roll';f.wait=.35;hook('click',1.5)}}}
+    else if(f.st==='roll'){if((f.wait-=D)>0)bod(up).lean=1;f.roll(D)}
+    else if(f.st==='done'){f.settle();f.shot=null;if(f.st!=='think'){f.st='think';f.wait=.3+Math.random()*.5}}
+  }
+}
+function edgeAtRay(t,x,z,dx,dz){const a=t.hw+.36,b=t.hd+.36,k=Math.min(dx?((dx>0?a:-a)-x)/dx:1e9,dz?((dz>0?b:-b)-z)/dz:1e9);return edgeAt(t,x+dx*k,z+dz*k)}
+function drawBalls(){
+  let n=0;const m=new T3.Matrix4();
+  for(const t of tables(S)){if(placing&&placing.id===t.id)continue;const f=frames.get(t.id);if(!f)continue;const[cx,cz]=centre(t),r=f.t.r;
+    for(const b of f.b){if(n>=440)break;const[x,z]=turnTo(t,b.x,b.z);m.makeScale(r,r,r).setPosition(cx+x,f.t.h+r,cz+z);balls.setMatrixAt(n,m);balls.setColorAt(n++,view[b.c]??=col(COL[b.c]))}}
+  balls.count=n;balls.instanceMatrix.needsUpdate=true;if(balls.instanceColor)balls.instanceColor.needsUpdate=true;
+}
+
+// ---- People
+const SKIN=['#f0c8a4','#e3ae83','#c98a5c','#9a623c','#6b4128','#f5d6bb'],HAIR=['#2b1b14','#4a2d1a','#8a5a2b','#c99a4a','#1a1618','#7a3018'],GREY=['#d9d6cf','#b9b6b0','#efece6'];
+const TOPS={local:['#35557a','#7a3b2e','#4b6b46','#6d5a86','#b8763a'],senior:['#8a7a55','#6a7f8a','#7d5a5e','#5f6f52'],student:['#e0573e','#3fa7a0','#f0b63c','#7b56c4','#d9668f'],club:['#f1ece0'],pro:['#f4f0e8'],learner:['#59a5d8','#8cc152','#f08a4b']},LEGS=['#2c3242','#3b2f2a','#4a5568','#1f1f26'];
+const M=new T3.Matrix4(),Q=new T3.Matrix4(),R=new T3.Matrix4(),E3=new T3.Euler(),V3=new T3.Vector3(1,1,1);
+const counts={};const colours={};const C=h=>colours[h]??=col(h);
+function limb(n,base,x,y,z,rx,ry,rz,c,s=1){const m=parts[n],i=counts[n]++;if(i>=m.instanceMatrix.count)return;E3.set(rx,ry,rz);Q.makeRotationFromEuler(E3);if(s!==1)Q.scale(V3.setScalar(s));Q.setPosition(x,y,z);R.multiplyMatrices(base,Q);m.setMatrixAt(i,R);m.setColorAt(i,C(c))}
+function person(x,z,a,o){          // o: look, folk, walk (step phase), lean 0-1, sit, cue, pint, vest, y
+  const L=o.look,old=o.folk==='senior',skin=SKIN[L%6],hair=old?GREY[L%3]:HAIR[(L>>3)%6],top=o.top||(TOPS[o.folk]||TOPS.local)[(L>>5)%(TOPS[o.folk]||TOPS.local).length],leg=o.vest?'#1b1a20':LEGS[(L>>7)%4],tall=.94+((L>>9)%12)/100;
+  M.makeRotationY(a);M.scale(V3.setScalar(tall));M.setPosition(x,o.y||0,z);
+  const sw=Math.sin(o.walk||0)*(o.moving?.55:0),hip=o.sit?.5:.78;
+  if(o.sit){for(const s of[-1,1]){limb('leg',M,s*.1,.5,.02,-1.45,0,0,leg,.62);limb('leg',M,s*.1,.47,.42,0,0,0,leg,.6)}}
+  else for(const s of[-1,1])limb('leg',M,s*.1,.78,o.lean?-.1*s-.05:0,(s*sw)+(o.lean?.12*s:0),0,0,leg);
+  // from the hips up, leaning over for a shot
+  const lean=o.lean?1.12:o.sit?-.08:.03;E3.set(lean,0,0);const U=new T3.Matrix4().makeRotationFromEuler(E3).setPosition(0,hip-.04,o.lean?-.1:0);U.premultiply(M);
+  limb('body',U,0,0,0,0,0,0,top);if(o.vest)limb('vest',U,0,0,0,0,0,0,o.vest);
+  limb('head',U,0,.82,o.lean?.07:.01,o.lean?-1:0,0,0,skin);limb('eyes',U,0,.82,o.lean?.07:.01,o.lean?-1:0,0,0,'#1d1412');limb('hair',U,0,.835,o.lean?.045:-.015,(o.lean?-1:0)-.22-(old&&L%2?.5:0),0,0,hair);
+  if(o.lean){limb('arm',U,.21,.56,0,-2.7,0,.12,top);limb('arm',U,-.21,.56,0,.5,0,0,top);limb('cue',M,-.13,1,.2,PI/2,0,0,'#e0b878')}
+  else{const a1=o.pint?-1.1:o.cue?-.75:-sw*.8,a2=o.serve?-1.0+Math.sin(o.walk)*.25:o.sit?-.7:sw*.8;limb('arm',U,.25,.56,0,a1,0,.1,top);limb('arm',U,-.25,.56,0,a2,0,-.1,top);
+    if(o.cue)limb('cue',M,.29,.72,.33,0,0,0,o.cue===2?'#c9c2b0':'#e0b878');if(o.pint)limb('pint',M,.27,hip+.36,.42,0,0,0,'#f2b445')}
+}
+const wanderers=[];
+function wander(kind,n,dt){        // hired staff who walk about. Only for show: their work is done by the rules.
+  let mine=wanderers.filter(w=>w.kind===kind);while(mine.length>n){wanderers.splice(wanderers.indexOf(mine.pop()),1)}
+  while(mine.length<n){const w={kind,x:2.5,z:1.5,path:[],face:0,rest:0,look:(kind.length*977+mine.length*3571+S.seed0|0)&0xfffff};wanderers.push(w);mine.push(w)}
+  for(const w of mine){const p=grid(S);if(w.v!==S.layout){w.v=S.layout;w.path=[]}
+    if(!w.path.length){if((w.rest-=dt*speed)<0){w.rest=2+Math.random()*5;let to;const T=tables(S);
+        if(kind!=='clean'&&T.length){const idle=T.filter(t=>kind==='fit'?!t.busy:t.busy),t=(idle.length?idle:T)[Math.random()*(idle.length||T.length)|0],r=ring(t.k,t.x,t.z,t.r);to=r[Math.random()*r.length|0];w.look2=centre(t)}
+        else{let k=0;do to=[Math.random()*p.w|0,Math.random()*p.d|0];while(!p.free(...to)&&k++<40);w.look2=null}
+        if(p.free(...to))w.path=walk(S,[w.x,w.z],[to[0]+.5,to[1]+.5])}
+      else if(w.look2)w.face=Math.atan2(w.look2[0]-w.x,w.look2[1]-w.z)}
+    else stroll(w,dt*2*speed)}
+}
+function drawPeople(dt,now){
+  for(const n in parts)counts[n]=0;
+  const mv=Math.min(1,dt*12);
+  const draw=(m,o)=>{const b=bod(m),d=Math.hypot(m.x-b.x,m.z-b.z);b.x=m.x;b.z=m.z;b.ph+=Math.min(d,.5)*5.2;o.moving=d>.002&&speed>0;b.still=o.moving?0:(b.still||0)+dt;if(b.still<.12&&b.still>0)o.moving=true;o.walk=b.ph;let g=((m.face-b.a)%(2*PI)+3*PI)%(2*PI)-PI;b.a+=g*mv;o.lean=o.moving?0:o.lean;person(m.x,m.z,b.a,o)};
+  for(const p of S.parties){
+    const seat=p.seat&&S.items.find(i=>i.id===p.seat),fun=p.fun&&S.items.find(i=>i.id===p.fun),vest=p.folk==='club'?'#3a2f52':p.folk==='pro'?'#15141a':0;
+    p.m.forEach((m,n)=>{if(m.hide)return;const b=bod(m),still=!m.path.length,play=p.st==='play'&&!m.do;let o={look:m.look,folk:p.folk,vest,pint:m.pint&&!play,cue:(play||p.st==='go'&&!m.do)?1:0,lean:play?b.lean:0};
+      if(!play)b.u=null;
+      if(m.do==='bar'&&still){const B=bar(S),[x,z]=DIRS[B.r];m.face=Math.atan2(-x,-z)}
+      if(fun&&still&&!m.do){const[x,z]=DIRS[fun.r];m.face=Math.atan2(-x,-z)}
+      if(seat&&still&&!m.do&&!fun&&m.sit>=0&&(p.st==='wait'||p.st==='watch')){
+        const stool=seat.k==='stools',[cx,cz]=centre(seat),[x,z]=turnTo(seat,stool?.22:m.sit?.42:-.42,stool?.24:0),f=stool?seat.r*PI/2-2.4:seat.r*PI/2;
+        person(cx+x,cz+z,f,{...o,sit:1,y:stool?.06:.02});b.x=m.x;b.z=m.z;return}
+      draw(m,o)})}
+  const B=bar(S),[bx,bz]=centre(B),n=1+S.staff.bar,q=barQueue(S).length;
+  if(!(placing&&placing.id===B.id))for(let i=0;i<n;i++){const[x,z]=turnTo(B,n===1?Math.sin(now*.25)*.5:-1.4+i*2.8/(n-1||1)+Math.sin(now*.3+i)*.2,-.12);person(bx+x,bz+z,B.r*PI/2,{look:i?4211*i+(S.seed0&4095):90142,folk:'local',top:i?'#f1ece0':'#ffffff',vest:i?'#6a1424':'#0c6a45',serve:i<q,walk:now*7})}
+  wander('clean',S.phase==='prep'?0:S.staff.clean,dt);wander('fit',S.phase==='prep'?0:S.staff.fit,dt);wander('coach',S.phase==='prep'?0:S.staff.coach,dt);
+  for(const w of wanderers)draw(w,{look:w.look,folk:'local',top:{clean:'#6fb7c9',fit:'#4a4f57',coach:'#c8142b'}[w.kind],cue:w.kind==='fit'?0:w.kind==='clean'?2:1});
+  for(const n in parts){const m=parts[n];m.count=Math.min(counts[n],m.instanceMatrix.count);m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true}
+}
+
+// ---- Camera
+const cam={yaw:.62,pitch:.86,dist:20,x:6,z:4.5,want:null};
+function home(){const{w,d}=ROOMS[S.room];cam.x=w/2;cam.z=d/2;fit();}
+function fit(){                   // as close as it can be with every corner of the room in sight, and centred
+  const{w,d}=ROOMS[S.room];cam.x=w/2;cam.z=d/2;cam.dist=30;camera.clearViewOffset();const v=new T3.Vector3();
+  for(let n=0;n<14;n++){look(1);camera.updateMatrixWorld();let a=9,b=-9,c=9,e=-9;
+    for(const x of[0,w])for(const z of[0,d])for(const y of[-.4,2.8]){if(y>1&&!walls.some(W=>!W.lo.visible&&(W.n[0]?W.x===x:W.z===z)))continue;v.set(x,y,z).project(camera);a=Math.min(a,v.x);b=Math.max(b,v.x);c=Math.min(c,v.y);e=Math.max(e,v.y)}
+    const k=cam.dist*Math.tan(camera.fov*PI/360),my=(c+e)/2*k/Math.sin(cam.pitch),mx=(a+b)/2*k*camera.aspect,C=Math.cos(cam.yaw),Z=Math.sin(cam.yaw);
+    cam.x+=mx*C-my*Z;cam.z+=-mx*Z-my*C;cam.dist*=Math.max((b-a)/1.9,(e-c)/1.8)}
+}
+function look(free){
+  const{w,d}=ROOMS[S.room];if(!free){cam.x=clamp(cam.x,-2,w+2);cam.z=clamp(cam.z,-2,d+2)}cam.pitch=clamp(cam.pitch,.28,1.45);cam.dist=clamp(cam.dist,5,85);
+  const c=Math.cos(cam.pitch);camera.position.set(cam.x+Math.sin(cam.yaw)*c*cam.dist,Math.sin(cam.pitch)*cam.dist+.4,cam.z+Math.cos(cam.yaw)*c*cam.dist);camera.lookAt(cam.x,.4,cam.z);
+  for(const W of walls){const on=(camera.position.x-W.x)*W.n[0]+(camera.position.z-W.z)*W.n[1]>0;for(const m of W.hi)m.visible=on;W.lo.visible=!on}
+}
+function resize(){const r=canvas.parentElement.getBoundingClientRect();if(!r.width||!r.height)return;const first=!view.w,ch=view.w!==r.width||view.h!==r.height;if(!ch)return;view.w=r.width;view.h=r.height;gl.setPixelRatio(Math.min(devicePixelRatio||1,2));gl.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix();if(S)fit()}
+const toScreen=(x,y,z)=>{const v=new T3.Vector3(x,y,z).project(camera);return[(v.x+1)*view.w/2,(1-v.y)*view.h/2,v.z<1]};
+const ray=new T3.Raycaster();
+function floorAt(e){const r=canvas.getBoundingClientRect();ray.setFromCamera(new T3.Vector2((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2),camera);const o=ray.ray.origin,d=ray.ray.direction;if(d.y>-.01)return null;const t=-o.y/d.y;return[o.x+d.x*t,o.z+d.z*t]}
+function itemAt(e){floorAt(e);const h=ray.intersectObjects(itemsRoot.children.map(g=>g.children[0]),false);return h[0]?.object.parent.userData.id}
+function light(){                 // the light outside follows the clock
+  const h=S.t/60,day=clamp(Math.min((h-7)/2,(20.2-h)/3.2)),n=1-day;
+  sky.intensity=1.05+day*.95;sky.color.set('#ffdfb4').lerp(C('#fff4e2'),day);sun.intensity=.75+day*1.5;sun.color.set('#ff9d5c').lerp(C('#fff2d8'),clamp(day*1.6));
+  for(const m of windows)m.color.set('#12203f').lerp(C(h>16&&day<.9?'#f7a765':'#bfe3f2'),day);
+  scene.background.set('#0b1f24').lerp(C('#2f6e66'),day);mats.glow.opacity=.28+n*.34;
+}
+
+// ---- Putting things down
+let placing=null,ghost=null;       // placing: {k,x,z,r,id?,why}
+const markCol={yes:'#5fe39a',no:'#ff4a4a',near:'#f7c948',use:'#7cc7ff',sel:'#fff2c4'};
+function mark3(list){let n=0;const m=new T3.Matrix4();for(const[x,z,c]of list){if(n>=120)break;m.makeTranslation(x+.5,.035,z+.5);marks.setMatrixAt(n,m);marks.setColorAt(n++,C(markCol[c]))}marks.count=n;marks.instanceMatrix.needsUpdate=true;if(marks.instanceColor)marks.instanceColor.needsUpdate=true}
+function showGhost(){
+  if(ghost){itemsRoot.remove(ghost);ghost=null}
+  if(!placing){mark3([]);return}
+  const p=placing,src=p.id?S.items.find(i=>i.id===p.id):{k:p.k,wear:0,...(KINDS[p.k].table?{gear:{cloth:0,balls:0,light:0,cues:0,score:0}}:{})};
+  const i={...src,x:p.x,z:p.z,r:p.r};ghost=dress(i);pose(ghost,i);tint(ghost,i,true);ghost.position.y=.05;itemsRoot.add(ghost);
+  p.why=blocked(S,p.k,p.x,p.z,p.r,p.id);
+  const{w,d}=ROOMS[S.room],inside=([x,z])=>x>=0&&z>=0&&x<w&&z<d,list=cells(p.k,p.x,p.z,p.r).filter(inside).map(c=>[...c,p.why?'no':'yes']);
+  if(KINDS[p.k].table){const o=new Set();for(const t of tables(S))if(t.id!==p.id)for(const c of ring(t.k,t.x,t.z,t.r))o.add(c.join());let n=0;for(const c of ring(p.k,p.x,p.z,p.r))if(inside(c)){const s=o.has(c.join());n+=s;list.push([...c,!grid(S).free(...c)&&!(p.id&&cells(p.k,src.x,src.z,src.r).some(q=>q[0]===c[0]&&q[1]===c[1]))?'no':s?'near':'yes'])}p.tight=n}
+  else if(KINDS[p.k].use)for(const c of front(p.k,p.x,p.z,p.r))if(inside(c))list.push([...c,'use']);
+  mark3(list);
+}
+function firstSpot(k,r0=0){       // somewhere it fits, as near the middle of the view as possible
+  const{w,d}=ROOMS[S.room];let best=null;for(const r of[r0,(r0+1)%4,(r0+2)%4,(r0+3)%4]){for(let z=0;z<d;z++)for(let x=0;x<w;x++){const[a,b]=size(k,r),e=Math.hypot(x+a/2-cam.x,z+b/2-cam.z);if((!best||e<best.e)&&!blocked(S,k,x,z,r))best={e,x,z,r}}if(best)break}
+  return best||{x:Math.floor(w/2),z:Math.floor(d/2),r:r0,full:1};
+}
+// Little pictures for the shop, drawn once with the same models
+const pics={};
+function picture(k,gear){
+  const key=k+(gear?JSON.stringify(gear):'');if(pics[key])return pics[key];
+  const s=new T3.Scene(),i={id:0,k,x:0,z:0,r:0,wear:k==='old'?.35:0,level:1,...(KINDS[k].table?{gear:{cloth:0,balls:0,light:0,cues:0,score:0}}:{})},g=dress(i);tint(g,i,false);if(g.userData.pool)g.userData.pool.visible=false;s.add(g);s.background=col('#cfe0d2');
+  s.add(new T3.HemisphereLight('#fff','#a08a78',2.2));const l=new T3.DirectionalLight('#fff',2.4);l.position.set(3,5,4);s.add(l);
+  const b=new T3.Box3().setFromObject(g.children[0]),c=b.getCenter(new T3.Vector3()),z=b.getSize(new T3.Vector3()),q=new T3.PerspectiveCamera(26,4/3,.1,60),D=Math.max(z.x*1.02,z.y*1.35,z.z)*2.1+.7;q.position.set(c.x+D*.45,c.y+D*.55,c.z+D*.8);q.lookAt(c);
+  gl.setPixelRatio(1);gl.setSize(260,195,false);gl.render(s,q);const o=document.createElement('canvas');o.width=260;o.height=195;o.getContext('2d').drawImage(canvas,0,0);
+  gl.setPixelRatio(Math.min(devicePixelRatio||1,2));gl.setSize(view.w,view.h,false);return pics[key]=o.toDataURL('image/jpeg',.85);
+}
+// The buttons, panels and cards, and the clock that drives it all.
+const SAVE='srt-save',PREF='srt-sound';
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+const money=(n,p)=>(n<0&&Math.round(n)?'−':p?'+':'')+'£'+Math.abs(Math.round(n)).toLocaleString('en-GB');
+const starRow=r=>{let o='';for(let i=0;i<5;i++){const f=clamp(r/20-i);o+=`<svg viewBox="0 0 20 20" aria-hidden="true"><defs><linearGradient id="s${i}_${Math.round(f*20)}"><stop offset="${f}" stop-color="#f4c33a"/><stop offset="${f}" stop-color="#0004"/></linearGradient></defs><path fill="url(#s${i}_${Math.round(f*20)})" d="M10 1l2.7 5.8 6.3.8-4.6 4.4 1.2 6.3L10 15.2l-5.6 3.1 1.2-6.3L1 7.6l6.3-.8z"/></svg>`}return`<span class="stars">${o}</span>`};
+const num=t=>tables(S).indexOf(t)+1;
+let panel=null,tab='tables',picked=null,demo=false,cover=null,lastSave=0;
+
+// ---- Sound
+let ac=null,sound=store.get(PREF)!=='off',lastClick=0;
+function noise(f,len,vol,type='sine',to){if(!sound||!ac||demo)return;const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.type=type;o.frequency.setValueAtTime(f,t);if(to)o.frequency.exponentialRampToValueAtTime(to,t+len);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+len);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+len)}
+addEventListener('pointerdown',()=>{try{ac??=new(window.AudioContext||webkitAudioContext)();ac.resume?.()}catch(e){}},true);
+const sfx={click:v=>{const n=performance.now();if(n-lastClick<45)return;lastClick=n;noise(1900+Math.random()*500,.035,Math.min(.05,.014*v),'triangle',900)},pot:()=>noise(170,.12,.06,'sine',80),till:()=>{noise(1320,.09,.03);setTimeout(()=>noise(1760,.16,.03),70)},good:()=>[523,659,784,1047].forEach((f,i)=>setTimeout(()=>noise(f,.25,.05,'triangle'),i*90)),no:()=>noise(190,.18,.06,'square',120),put:()=>noise(120,.15,.12,'sine',60),bell:()=>{noise(880,1.1,.06);noise(1320,.8,.03)}};
+
+// ---- Things that float over the room
+const tags=[];
+function tag(cls,text,x,y,z,life){if(tags.length>(cls==='pay'?14:9))return;const e=document.createElement('div');e.className=cls;const s=document.createElement('span');s.textContent=text;e.append(s);$('tags').append(e);tags.push({e,x,y,z,end:performance.now()+life})}
+let plates=[];
+function drawTags(now){
+  for(let i=tags.length-1;i>=0;i--){const t=tags[i];if(now>t.end){t.e.remove();tags.splice(i,1);continue}put(t.e,t.x,t.y,t.z)}
+  const want=panel==='prices'||picked?tables(S).filter(t=>panel==='prices'||t.id===picked):[];
+  const key=want.map(t=>t.id+':'+t.price+':'+num(t)).join();if(key!==plates.key){plates.forEach(p=>p.e.remove());plates=want.map(t=>{const e=document.createElement('div');e.className='plate';e.innerHTML=`<span>${num(t)}: £${t.price}</span>`;$('tags').append(e);return{e,t}});plates.key=key}
+  for(const p of plates){const[x,z]=centre(p.t);put(p.e,x,1.3,z)}
+}
+function put(e,x,y,z){const[a,b]=toScreen(x,y,z);e.style.transform=`translate(${a.toFixed(1)}px,${b.toFixed(1)}px) translate(-50%,-100%)`}
+function toast(text,win){const d=document.createElement('div');if(win)d.className='win';d.textContent=text;$('toasts').append(d);while($('toasts').children.length>3)$('toasts').firstChild.remove();setTimeout(()=>d.remove(),3700)}
+setHook((type,d)=>{
+  if(type==='click')return sfx.click(d);if(type==='pot')return sfx.pot();
+  if(type==='pay'){tag('pay','+£'+Math.max(1,Math.round(d.sum)),d.x,1.7,d.z,1400);if(d.big)sfx.till();return}
+  if(type==='say'){if(demo)return;if(speed<5||Math.random()<.4)tag('say '+(d.good?'yes':'no'),d.text,d.x,2.1,d.z,2600);return}
+  if(demo)return;
+  if(type==='goal'){toast(`Done: ${d.text}.${d.pay?' '+money(d.pay,1):''}`,1);sfx.good()}
+  if(type==='day'){sfx.bell();save();setTimeout(()=>S.phase==='bust'?bustCard():reportCard(),350)}
+});
+
+// ---- Top bar
+const ICON={pause:'<svg viewBox="0 0 16 16"><path d="M3 2h4v12H3zM9 2h4v12H9z"/></svg>',play:'<svg viewBox="0 0 16 16"><path d="M4 1l10 7-10 7z"/></svg>'};
+$('speed').innerHTML=[[0,ICON.pause,'Pause'],[1,ICON.play,'Normal speed'],[2.5,'2×','Double speed'],[6,'5×','Five times speed']].map(([v,t,l])=>`<button data-v="${v}" aria-label="${l}">${t}</button>`).join('');
+const SPEEDS=[0,1,2,5];$('speed').querySelectorAll('button').forEach((b,i)=>{b.dataset.v=SPEEDS[i];b.onclick=()=>setSpeed(SPEEDS[i])});
+function setSpeed(v){speed=v;$('speed').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.v===v))}
+const clock=t=>{const h=Math.floor(t/60)%24,m=Math.floor(t%60);return`${h%12||12}:${String(m-m%5).padStart(2,'0')}${h<12?'am':'pm'}`};
+const was={};const set=(id,h)=>{if(was[id]!==h){was[id]=h;$(id).innerHTML=h}};
+function top3(){
+  set('name',esc(S.name));set('cash',money(S.cash));$('cash').classList.toggle('neg',S.cash<0);
+  set('stars',starRow(S.rep));$('stars').setAttribute('aria-label',`${(S.rep/20).toFixed(1)} stars out of five`);
+  const n=rentIn(S);set('when',`${dayName(S.day)} ${S.phase==='prep'?'morning':S.phase==='closing'?'closing':clock(S.t)}<small>Day ${S.day}, rent ${n===1?'due tonight':`in ${n-1} day${n>2?'s':''}`}</small>`);
+  const g=GOALS[S.goal];set('goal',S.deal&&S.deal.day===S.day?`${KINDS[S.deal.k].name} at half price<small>Today only, in Build</small>`:g?`${esc(g.text)}<small>${g.pay?`Goal, pays ${money(g.pay)}`:'Start here: open Build and pick a table'}</small>`:'Every goal done<small>The club is yours to enjoy</small>');
+  $('goal').classList.toggle('hidden',demo||!!placing);
+}
+const NAV=[['build','Build','<path d="M3 7h18v8H3zM5 15v5M19 15v5M9 11h.01M13 10h.01M15 12h.01"/>'],['prices','Prices','<path d="M17 6.5A4.5 4.5 0 0 0 8.500 8c0 4 1 6-2 11h11M6 13h8"/>'],['staff','Staff','<circle cx="12" cy="7" r="4"/><path d="M4 21c0-5 3.500-7 8-7s8 2 8 7"/>'],['events','Events','<path d="M4 6h16v14H4zM4 11h16M8 3v5M16 3v5"/>'],['club','Club','<path d="M3 21V10l9-6 9 6v11zM10 21v-6h4v6"/>'],['money','Money','<ellipse cx="12" cy="7" rx="7" ry="3"/><path d="M5 7v5c0 1.700 3 3 7 3s7-1.300 7-3V7M5 12v5c0 1.700 3 3 7 3s7-1.300 7-3v-5"/>']];
+$('nav').innerHTML=NAV.map(([k,t,i])=>`<button data-p="${k}" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true">${i}</svg>${t}</button>`).join('');
+$('nav').onclick=e=>{const b=e.target.closest('button');if(b){stopPlacing();open3(panel===b.dataset.p?null:b.dataset.p)}};
+$('cam').innerHTML=[['Turn left','<path d="M4 12a8 8 0 1 0 3-6.200M4 3v5h5"/>'],['Turn right','<path d="M20 12a8 8 0 1 1-3-6.200M20 3v5h-5"/>'],['Zoom in','<path d="M12 5v14M5 12h14"/>'],['Zoom out','<path d="M5 12h14"/>']].map(([l,i])=>`<button aria-label="${l}"><svg viewBox="0 0 24 24">${i}</svg></button>`).join('');
+[...$('cam').children].forEach((b,i)=>b.onclick=()=>{if(i<2)cam.turn=(cam.turn??cam.yaw)+(i?PI/4:-PI/4);else cam.dist*=i===2?.8:1.25});
+
+// ---- Panels
+function open3(p,id){
+  panel=p;picked=p==='item'?id:null;$('panel').classList.toggle('hidden',!p);$('app').classList.toggle('open',!!p);
+  document.querySelectorAll('#nav button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.p===p));
+  if(p)$('body').scrollTop=0;resize();draw();
+}
+$('shut').onclick=()=>open3(null);
+const btn=(act,text,o={})=>`<button class="${o.go?'go':'alt'}" data-act="${act}" ${o.no?'disabled':''}>${text}</button>`;
+const stepper=(act,val,o={})=>`<span class="step"><button data-act="${act}:-1" aria-label="${o.l||''} down" ${o.min?'disabled':''}>−</button><b>${val}</b><button data-act="${act}:1" aria-label="${o.l||''} up" ${o.max?'disabled':''}>+</button></span>`;
+const meter=(v,red)=>`<div class="bar ${red?'r':''}"><i style="width:${clamp(v,0,100)}%"></i></div>`;
+const word3=t=>{const w=priceWord(S,t);return`<span class="${/ear/.test(w)?'bad':/Fair/.test(w)?'':'good'}">${w}</span>`};
+const TABS=[['tables','Tables'],['comfort','Comfort'],['fun','Fun'],['decor','Decor']];
+const PANELS={
+  build:()=>['Build',Object.entries(KINDS).filter(([k,K])=>K.cat===tab).map(([k,K])=>{const c=costOf(S,k),no=S.cash<c;return`<button class="shop ${no?'no':''}" data-act="place:${k}"><img src="${picture(k)}" alt=""><span><b>${K.name}<i>${money(c)}</i></b>${K.about}${K.table?` Quality ${K.q}.`:''}</span></button>`}).join('')],
+  prices:()=>['Prices',(tables(S).length?`<p class="mut">What each table costs an hour. Better tables can charge more. Dear prices send people away and slowly give the club a bad name.</p>${btn('fair','Set every table to a fair price')}`:'<p>Put in a table first, from Build.</p>')+
+    tables(S).map(t=>`<div class="card"><div class="row"><div><b>${num(t)}. ${KINDS[t.k].name}</b><div>${word3(t)} <span class="mut">for quality ${Math.round(quality(S,t))}</span></div></div>${stepper('price:'+t.id,'£'+t.price,{l:'Price',min:t.price<=2,max:t.price>=60})}</div>${btn('item:'+t.id,'Look after this table')}</div>`).join('')+
+    `<div class="card"><b>Money off before 5pm</b><p class="mut">Pensioners like it, and it fills quiet hours.</p><div class="pick">${[[0,'None'],[.2,'20%'],[.4,'40%']].map(([v,l])=>`<button data-act="disc:${v}" aria-pressed="${S.disc===v}">${l}</button>`).join('')}</div></div>
+    <div class="card"><b>Bar prices</b><p class="mut">Dearer drinks earn more a round, but people buy fewer.</p><div class="pick">${[[.8,'Cheap'],[1,'Normal'],[1.3,'Dear']].map(([v,l])=>`<button data-act="drink:${v}" aria-pressed="${S.drink===v}">${l}</button>`).join('')}</div></div>`],
+  staff:()=>['Staff',`<p class="mut">You run the bar yourself. Everyone else is paid at the end of each day.</p>`+Object.entries(STAFF).map(([k,s])=>`<div class="card"><div class="row"><div><b>${s.name}</b><div class="mut">£${s.wage} a day each</div></div>${stepper('hire:'+k,S.staff[k],{l:s.name,min:!S.staff[k],max:S.staff[k]>=s.max})}</div><p>${s.about}</p></div>`).join('')],
+  events:()=>['Events',(S.event?`<div class="card"><h3>${EVENTS[S.event.k].name} is ${S.event.day===S.day?'tonight':'tomorrow'}</h3><p>${EVENTS[S.event.k].about.replace('tomorrow evening','on the night')} Keep some tables and seats ready.</p></div>`:'')+
+    `<h3>Nights</h3>`+Object.entries(EVENTS).map(([k,E])=>{const no=eventBlock(S,k);return`<div class="card"><div class="row"><b>${E.name}</b><b>${money(E.cost)}</b></div><p>${E.about} A good night earns the club a better name.</p>${btn('event:'+k,no||'Book it for tomorrow',{go:1,no})}</div>`}).join('')+
+    `<h3>Advertising</h3>`+Object.entries(PROMOS).map(([k,P])=>{const on=S.promos.find(p=>p.k===k);return`<div class="card"><div class="row"><b>${P.name}</b><b>${money(P.cost)}</b></div><p>${P.about}</p>${btn('promo:'+k,on?`${on.left} day${on.left>1?'s':''} left`:S.cash<P.cost?'You can’t afford that':'Start today',{go:1,no:on||S.cash<P.cost})}</div>`}).join('')],
+  club:()=>{const R=ROOMS[S.room+1],b=bar(S),B=BAR[b.level+1],md=mood(S),cl=100-S.dirt,dec=(what,list,cols)=>`<div class="card"><b>${what==='carpet'?'Carpet':'Walls'}</b><div class="pick">${list.map((c,i)=>`<button data-act="${what}:${i}" aria-pressed="${S[what]===i}" ${S[what]!==i&&S.cash<decorCost(S,list,i)?'disabled style="opacity:.55"':''}><i style="background:${cols[i]}"></i>${c.name}<small>${S[what]===i?'Now':money(decorCost(S,list,i))}</small></button>`).join('')}</div></div>`;
+    return['Club',`<div class="card"><div class="row"><b>Atmosphere</b><span>${Math.round(md)} of 100</span></div>${meter(md,md<25)}<div class="row"><b>Cleanliness</b><span>${Math.round(cl)} of 100</span></div>${meter(cl,cl<55)}<p class="mut">You mop up a little each night. A bigger crowd needs a cleaner.</p></div>
+    <div class="card"><h3>${R?R.name:'The grand hall'}</h3>${R?`<p>${R.w} by ${R.d} squares, up from ${ROOMS[S.room].w} by ${ROOMS[S.room].d}. Everything stays where it is. Rent goes from ${money(ROOMS[S.room].rent*S.rentUp)} to ${money(R.rent*S.rentUp)} a week.</p>${btn('expand',S.rep<R.rep?`Needs ${(R.rep/20).toFixed(2).replace(/0$/,'')} stars`:S.cash<R.cost?`${money(R.cost)}, you can’t afford that yet`:`Move up for ${money(R.cost)}`,{go:1,no:S.rep<R.rep||S.cash<R.cost})}`:'<p>There is nowhere bigger in town.</p>'}</div>
+    <div class="card"><h3>${BAR[b.level].name}</h3>${B?`<p>Next is the ${B.name.toLowerCase()}. People spend about £${B.spend.toFixed(2)} a head each round, up from £${BAR[b.level].spend.toFixed(2)}.</p>${btn('bar',S.cash<B.cost?`${money(B.cost)}, you can’t afford that yet`:`Upgrade for ${money(B.cost)}`,{go:1,no:S.cash<B.cost})}`:'<p>As good as it gets.</p>'}</div>`+
+    dec('carpet',CARPETS,['#7d6a55','#74192c','linear-gradient(90deg,#7a1b26 40%,#1f3f37 40% 60%,#e8c357 60% 66%,#7a1b26 66%)','#17483a','#1d2f78'])+dec('wall',WALLS,['linear-gradient(#cdb98c 55%,#b39f75 55%)','linear-gradient(#ece3c6 55%,#2f6a4e 55%)','linear-gradient(#e0cfa6 55%,#6b371c 55%)','linear-gradient(#26345f 55%,#18223f 55%)','linear-gradient(#8c1c2c 55%,#d9a53f 55% 62%,#5a0f1c 62%)'])]},
+  money:()=>{const D=S.today,rows=o=>Object.entries(o).filter(([,v])=>Math.round(v)).map(([k,v])=>`<tr><td>${k}</td><td>${money(v)}</td></tr>`).join('');
+    return['Money',`<div class="card"><h3>Bills to come</h3><table><tr><td>Tonight: wages and electricity</td><td>${money(daily(S))}</td></tr><tr><td>${rentIn(S)===1?'Tonight':'Sunday night'}: rent${S.loans.length?' and loans':''}</td><td>${money(weekly(S))}</td></tr></table><p class="mut">End ${mode(S).overdays} days running in the red, or fall ${money(mode(S).overdraft)} behind, and the club closes for good.</p></div>
+    <div class="card"><h3>Today so far</h3>${rows(D.in)||rows(D.out)?`<table>${rows(D.in)}</table>${rows(D.out)?`<b>Spent</b><table>${rows(D.out)}</table>`:''}`:'<p class="mut">Nothing yet.</p>'}</div>
+    ${S.hist.length?`<div class="card"><h3>Last ${Math.min(7,S.hist.length)===1?'day':`${Math.min(7,S.hist.length)} days`}</h3><table><tr><th>Day</th><th>Served</th><th>Lost</th><th>Profit</th></tr>${S.hist.slice(-7).reverse().map(h=>`<tr><td>${dayName(h.day).slice(0,3)} ${h.day}</td><td>${h.served}</td><td>${h.lost}</td><td class="${h.profit<0?'bad':''}">${money(h.profit)}</td></tr>`).join('')}</table><p class="mut">Profit is before rent, loans and anything you bought.</p></div>`:''}
+    <div class="card"><h3>The bank</h3>${S.loans.map((l,i)=>`<div class="row"><span>${money(l.left)} owed, ${money(Math.min(l.left,l.weekly))} a week</span>${btn('repay:'+i,'Pay it off',{no:S.cash<l.left})}</div>`).join('')}<p>Paid back over ${LOAN_WEEKS} weeks with 15% on top. Two at most.</p><div class="pick">${LOANS.map((L,i)=>`<button data-act="loan:${i}" ${S.rep<L.rep||S.loans.length>1?'disabled style="opacity:.55"':''}>${money(L.sum)}<small>${S.rep<L.rep?`${(L.rep/20).toFixed(2).replace(/0$/,'')} stars`:`${money(Math.ceil(L.sum*LOAN_COST/LOAN_WEEKS))} a week`}</small></button>`).join('')}</div></div>`]},
+  item:()=>{
+    const i=S.items.find(i=>i.id===picked);if(!i)return null;const K=KINDS[i.k],busy=inUse(S,i),acts=`<div class="acts">${btn('move:'+i.id,'Move',{no:busy})}${i.k==='bar'?'':btn('sell:'+i.id,`Sell for ${money(resale(i))}`,{no:busy})}</div>${busy?'<p class="mut">Someone is using it, so it can’t be moved just now.</p>':''}`;
+    if(!i.gear)return[i.k==='bar'?BAR[i.level].name:K.name,`<div class="card"><p>${i.k==='bar'?'You serve here. Upgrade it from the Club panel, and hire bar staff when queues build up.':K.about}</p>${K.amb?`<p class="mut">Adds to the atmosphere. More than one of the same thing adds less each time.</p>`:''}</div>${acts}`];
+    const q=quality(S,i),sh=Math.round(shared(S,i)*100);
+    return[`Table ${num(i)}`,`<div class="card"><b>${K.name}</b><div class="row"><span>Quality</span><b>${Math.round(q)} of 100</b></div>${meter(q)}<div class="row"><span>Cloth wear</span><b>${Math.round(i.wear*100)}%</b></div>${meter(i.wear*100,1)}${btn('recover:'+i.id,`New cloth, ${money(clothCost(i))}`,{no:i.wear<.02||S.cash<clothCost(i)})}<p>${sh>30?`${sh}% of the space round it is shared with another table, so players bump cues.`:sh?'A little of the space round it is shared. Barely noticed.':'Plenty of room to cue.'}</p></div>
+    <div class="card"><div class="row"><div><b>Price an hour</b><div>${word3(i)}</div></div>${stepper('price:'+i.id,'£'+i.price,{l:'Price',min:i.price<=2,max:i.price>=60})}</div><div class="row"><span>Taken today</span><b>${money(i.took)}</b></div></div>
+    ${Object.entries(GEAR).map(([g,G])=>{const l=i.gear[g],c=l<2?gearCost(i,g,l+1):0;return`<div class="card"><div class="row"><div><b>${G.name}</b><div class="mut">${G.levels[l]}${G.about?'. '+G.about:''}</div></div></div>${l<2?btn(`gear:${i.id}:${g}`,`${G.levels[l+1]}, ${money(c)} for +${G.q[l+1]-G.q[l]} quality`,{no:S.cash<c}):'<p class="good">The best there is</p>'}</div>`}).join('')}${acts}`]}
+};
+function draw(){
+  if(!panel||!S)return;const r=PANELS[panel]();if(!r)return open3(null);
+  const f=document.activeElement?.dataset?.act,y=$('body').scrollTop;
+  $('ptitle').textContent=r[0];$('body').innerHTML=r[1];$('tabs').classList.toggle('hidden',panel!=='build');
+  $('tabs').innerHTML=TABS.map(([k,t])=>`<button data-tab="${k}" aria-pressed="${k===tab}">${t}</button>`).join('');
+  $('body').scrollTop=y;if(f)[...$('body').querySelectorAll('[data-act]')].find(b=>b.dataset.act===f)?.focus({preventScroll:true});
+}
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(b){tab=b.dataset.tab;$('body').scrollTop=0;draw()}};
+const ACT={
+  place:k=>startPlacing(k),item:id=>open3('item',+id),move:id=>startPlacing(null,+id),
+  price:(id,d)=>{const t=S.items.find(i=>i.id===+id);t.price=clamp(t.price+ +d,2,60)},
+  fair:()=>{for(const t of tables(S))t.price=fairPrice(S,t);toast('Every table is at a fair price')},
+  disc:v=>{S.disc=+v},drink:v=>{S.drink=+v},
+  hire:(k,d)=>hire(S,k,+d),event:k=>bookEvent(S,k),promo:k=>promote(S,k),expand:()=>expand(S),bar:()=>upgradeBar(S),
+  carpet:n=>+n===S.carpet?null:decorate(S,'carpet',+n),wall:n=>+n===S.wall?null:decorate(S,'wall',+n),
+  loan:n=>borrow(S,+n),repay:n=>repay(S,+n),recover:id=>recover(S,+id),gear:(id,g)=>upgrade(S,+id,g),
+  sell:id=>{const no=sell(S,+id);if(!no)open3(null);return no}
+};
+$('body').onclick=e=>{const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const[a,...r]=b.dataset.act.split(':'),no=ACT[a](...r);if(no){toast(no);sfx.no()}else if(!['place','item','move','price'].includes(a))sfx.put();after();draw()};
+function after(){buildRoom();syncItems();save()}
+
+// ---- Placing
+function startPlacing(k,id){
+  let p;if(id){const i=S.items.find(i=>i.id===id);p={id,k:i.k,x:i.x,z:i.z,r:i.r}}
+  else{if(S.cash<costOf(S,k))return'You can’t afford that';p={k,...firstSpot(k)};if(p.full)toast('No room for that at the moment. Try moving things.')}
+  placing=p;p.back=panel==='build'?'build':null;open3(null);syncItems();showGhost();foot();return null;
+}
+function stopPlacing(){if(!placing)return;placing=null;showGhost();syncItems();foot()}
+function shift(x,z){const p=placing,{w,d}=ROOMS[S.room],[a,b]=size(p.k,p.r);x=clamp(Math.round(x),0,w-a);z=clamp(Math.round(z),0,d-b);if(x===p.x&&z===p.z)return;p.x=x;p.z=z;showGhost();foot()}
+function spin(){const p=placing,[a,b]=size(p.k,p.r);p.r=(p.r+1)%4;const[c,d]=size(p.k,p.r),R=ROOMS[S.room];p.x=clamp(Math.floor(p.x+(a-c)/2+.01),0,R.w-c);p.z=clamp(Math.floor(p.z+(b-d)/2+.01),0,R.d-d);showGhost();foot()}
+function putDown(){
+  const p=placing,no=p.id?move(S,p.id,p.x,p.z,p.r):buy(S,p.k,p.x,p.z,p.r);if(no){toast(no);sfx.no();return}
+  sfx.put();const k=p.k,back=p.back;placing=null;showGhost();after();foot();
+  if(back&&innerWidth>=820)open3(back);
+}
+function foot(){
+  const p=placing;let h='';
+  if(p){const K=KINDS[p.k];h=`<div id="placing"><p class="${p.why?'bad':''}">${p.why||(p.tight?'Fits. The yellow squares are shared with another table.':K.table?'Fits, with room to cue all round.':K.use?'Fits. The blue squares are where people stand.':'Fits.')}</p><div class="acts">${btn('cancel','Cancel')}${btn('spin','Turn')}${btn('ok',p.id?'Put here':`Buy, ${money(costOf(S,p.k))}`,{go:1,no:p.why})}</div></div>`}
+  else if(S.phase==='prep'&&!demo&&tables(S).length&&!panel)h=`<button class="go wide" data-act="open">Open the doors</button>`;
+  set('foot',h);
+}
+$('foot').onclick=e=>{const a=e.target.closest('[data-act]')?.dataset.act;if(a==='cancel'){const b=placing.back;stopPlacing();if(b)open3(b)}if(a==='spin')spin();if(a==='ok')putDown();
+  if(a==='open'){const no=openUp(S);if(no)toast(no);else{sfx.bell();if(!speed)setSpeed(1);foot();save()}}};
+
+// ---- Fingers and mouse
+const ptr=new Map();let drag=null;
+canvas.addEventListener('pointerdown',e=>{
+  if(demo)return;canvas.setPointerCapture(e.pointerId);ptr.set(e.pointerId,{x:e.clientX,y:e.clientY});cam.turn=null;
+  if(ptr.size===1){const f=floorAt(e);drag={x:e.clientX,y:e.clientY,moved:0,pan:e.button===2||e.shiftKey,ghost:null};
+    if(placing&&f&&e.pointerType!=='mouse'){const[a,b]=size(placing.k,placing.r),cx=placing.x+a/2,cz=placing.z+b/2;if(Math.abs(f[0]-cx)<a/2+.7&&Math.abs(f[1]-cz)<b/2+.7)drag.ghost=[f[0]-placing.x,f[1]-placing.z]}}
+  else drag&&(drag.moved=99);
+});
+canvas.addEventListener('pointermove',e=>{
+  if(demo)return;const q=ptr.get(e.pointerId);
+  if(!q){if(placing&&e.pointerType==='mouse'){const f=floorAt(e);if(f){const[a,b]=size(placing.k,placing.r);shift(f[0]-a/2,f[1]-b/2)}}return}
+  const dx=e.clientX-q.x,dy=e.clientY-q.y;
+  const pan=(x,y)=>{const k=cam.dist*Math.tan(camera.fov*PI/360)*2/view.h,c=Math.cos(cam.yaw),s=Math.sin(cam.yaw);cam.x-=(x*c+y/Math.sin(cam.pitch)*s)*k;cam.z-=(-x*s+y/Math.sin(cam.pitch)*c)*k};
+  if(ptr.size===2){const o=[...ptr].find(([i])=>i!==e.pointerId)[1],was=Math.hypot(q.x-o.x,q.y-o.y),now=Math.hypot(e.clientX-o.x,e.clientY-o.y),A=Math.atan2(q.y-o.y,q.x-o.x),B=Math.atan2(e.clientY-o.y,e.clientX-o.x);let t=B-A;if(t>PI)t-=2*PI;if(t<-PI)t+=2*PI;cam.dist*=clamp(was/Math.max(20,now),.8,1.25);cam.yaw+=t;pan(dx/2,dy/2)}
+  else if(drag){drag.moved+=Math.abs(dx)+Math.abs(dy);
+    if(drag.ghost){const f=floorAt(e);if(f)shift(f[0]-drag.ghost[0],f[1]-drag.ghost[1])}
+    else if(drag.moved>6){if(drag.pan)pan(dx,dy);else{cam.yaw-=dx*.006;cam.pitch+=dy*.005}}}
+  q.x=e.clientX;q.y=e.clientY;
+});
+const lift=e=>{
+  if(!ptr.delete(e.pointerId)||demo||e.type==='pointercancel')return;if(ptr.size)return;
+  if(drag&&drag.moved<=6&&!drag.pan){
+    if(placing){const f=floorAt(e);if(f&&!drag.ghost){const[a,b]=size(placing.k,placing.r);shift(f[0]-a/2,f[1]-b/2)}if(e.pointerType==='mouse')putDown()}
+    else{const id=itemAt(e);if(id)open3('item',id);else if(panel==='item')open3(null)}
+  }drag=null};
+canvas.addEventListener('pointerup',lift);canvas.addEventListener('pointercancel',lift);
+canvas.addEventListener('contextmenu',e=>e.preventDefault());
+canvas.addEventListener('wheel',e=>{e.preventDefault();if(!demo)cam.dist*=Math.exp(clamp(e.deltaY,-120,120)*.0014)},{passive:false});
+addEventListener('keydown',e=>{
+  if(!S||demo||cover||e.ctrlKey||e.metaKey||e.altKey||/INPUT/.test(e.target.tagName))return;const k=e.key.toLowerCase(),onb=e.target.closest('button,summary');
+  if(k===' '&&!onb){setSpeed(speed?0:setSpeed.last||1);e.preventDefault()}
+  else if('123'.includes(k))setSpeed([1,2,5][k-1]);
+  else if(k==='q')cam.turn=(cam.turn??cam.yaw)-PI/4;else if(k==='e')cam.turn=(cam.turn??cam.yaw)+PI/4;
+  else if(k==='+'||k==='=')cam.dist*=.85;else if(k==='-')cam.dist*=1.18;
+  else if(k==='escape'){if(placing)stopPlacing();else open3(null)}
+  else if(placing){if(k==='r')spin();else if(k==='enter'&&!onb)putDown();else if(k.startsWith('arrow')){e.preventDefault();shift(placing.x+(k==='arrowright')-(k==='arrowleft'),placing.z+(k==='arrowdown')-(k==='arrowup'))}}
+  else if(k.startsWith('arrow')&&!e.target.closest('#body')){const s=1.2,c=Math.cos(cam.yaw),n=Math.sin(cam.yaw),x=((k==='arrowright')-(k==='arrowleft'))*s,z=((k==='arrowdown')-(k==='arrowup'))*s;cam.x+=x*c+z*n;cam.z+=-x*n+z*c;e.preventDefault()}
+});
+
+// After a click or tap, let go of the button, so Space goes to the game
+document.addEventListener('click',e=>{if(e.detail)e.target.closest('#app button')?.blur()});
+
+// ---- Cards
+function show(html,title){cover=true;const c=$('cover');c.className=title?'title':'';c.innerHTML=`<div class="sheet">${html}</div>`;c.scrollTop=0;c.querySelector('button.go')?.focus({preventScroll:true})}
+function hide(){cover=null;$('cover').className='hidden';$('cover').innerHTML=''}
+const on=(id,f)=>{const b=$(id);if(b)b.onclick=f};
+const HELP=`<ul><li>In <b>Build</b>, pick something, move it into place, then buy it. Tables need one clear square all round for cueing.</li><li>Tables can share that space, but players then bump cues and enjoy it less.</li><li>In <b>Prices</b>, charge what each table is worth. Tap a table to give it better cloth, balls, lights and cues, so it is worth more.</li><li>Happy customers slowly raise your stars. Stars bring bigger crowds, fussier players and bigger rooms.</li><li>Rent is due every Sunday night. Five days running in the red and you are finished.</li></ul><p class="mut">Drag to turn the room, pinch or scroll to zoom, two fingers or right-drag to slide it. Keys: Space pauses, 1 to 3 set the speed, Q and E turn, R turns what you are placing.</p>`;
+function titleCard(){
+  const old=load();if(old){S=old;demo=true}else startDemo();
+  roomKey='';enter();setSpeed(1);
+  show(`<h1>Snooker Room <span>Tycoon</span></h1><p style="max-width:21em;font-size:18px">One damp back room, £6,000 and a tea urn. Build it into the best snooker club in the country before the rent finishes you off.</p>
+    ${old?`<button class="go wide" id="carry">Carry on at ${esc(old.name)}, day ${old.day}</button><button class="alt" id="fresh">Start a new club</button>`:`<label>Name your club<input id="cname" maxlength="22" value="The Black Ball" autocomplete="off"></label><button class="go wide" id="begin">Get the keys</button>`}`,1);
+  on('carry',()=>{S=load();begin()});on('fresh',freshCard);on('begin',()=>{S=newClub($('cname').value.trim());S.seed0=S.seed;begin(1)});
+  if($('cname'))$('cname').onkeydown=e=>{if(e.key==='Enter')$('begin').click()};
+}
+function freshCard(){show(`<h2>A new club</h2><p>This closes ${esc(S.name)} for good.</p><label>Name your club<input id="cname" maxlength="22" value="The Black Ball" autocomplete="off"></label><div class="acts">${`<button class="alt" id="no">Keep my club</button><button class="go" id="yes">Start again</button>`}</div>`);
+  on('no',()=>{hide();if(demo)titleCard()});on('yes',()=>{const n=$('cname').value.trim();S=newClub(n);S.seed0=S.seed;begin(1)})}
+function begin(fresh){
+  demo=false;hide();roomKey='';placing=null;frames.clear();wanderers.length=0;enter();setSpeed(1);
+  if(fresh){save();show(`<h2>The keys are yours</h2><p>The bar is in. The rest is up to you: two or three tables, somewhere to sit and some toilets will get you going.</p><p>Leave one clear square round every table, charge what each is worth, and keep enough back for the rent on Sunday night.</p><p class="mut">Nothing happens until you open the doors. There is more help under Menu.</p><button class="go" id="ok">Start building</button>`);on('ok',()=>{hide();open3('build')})}
+  else if(S.phase==='report')reportCard();else if(S.phase==='bust')bustCard();else if(S.offer)offerCard();
+}
+function enter(){for(const g of looks.values())itemsRoot.remove(g);looks.clear();S.seed0??=S.seed;$('app').classList.toggle('demo',demo);open3(null);buildRoom();syncItems();home();cam.yaw=.62;cam.pitch=.86;fit();cam.turn=null;foot();top3()}
+function reportCard(){
+  const D=S.today,rows=(o,m)=>Object.entries(o).filter(([,v])=>Math.round(v)).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<tr><td>${k}</td><td>${money(m*v)}</td></tr>`).join(''),d=(D.rep1-D.rep0)/20;
+  const t=Object.entries(D.talk).sort((a,b)=>b[1]-a[1]),bad=t.filter(([k])=>TALK[k][1]<0).slice(0,4),good=t.filter(([k])=>TALK[k][1]>0).slice(0,3),n=rentIn(S)-1;
+  show(`<div><h2>${dayName(S.day)}, day ${S.day}</h2><p>${D.served} group${D.served===1?'':'s'} played${D.lost?`, ${D.lost} left without a game`:''}.</p></div>
+    ${D.verdict?`<div class="card"><b>${EVENTS[D.verdict.k].name}: ${D.verdict.good?'a great night':'it fell flat'}</b><p>${D.verdict.good?'People are still talking about it.':'People were not happy enough to spread the word. Try more seats, bar staff and a cleaner room.'}</p></div>`:''}
+    <div class="two"><table>${rows(D.in,1)||'<tr><td>Nothing came in</td><td></td></tr>'}</table><table>${rows(D.out,-1)}</table></div>
+    <div class="row"><h3>${D.net<0?'Down':'Up'} ${money(Math.abs(D.net))}</h3><h3>${money(S.cash)} in the bank</h3></div>
+    <p class="mut">Running the club ${D.profit<0?'lost':'made'} ${money(Math.abs(D.profit))}, before rent, loans and anything you bought.</p>
+    <div class="row"><span>${starRow(S.rep)} ${(S.rep/20).toFixed(1)} stars</span><b class="${d<-.004?'bad':'good'}">${Math.abs(d)<.005?'No change':(d>0?'Up ':'Down ')+Math.abs(d).toFixed(2)}</b></div>
+    ${t.length?`<div><b>What people said</b><div class="talk" style="margin-top:6px">${good.map(([k,c])=>`<span class="y">${TALK[k][0]} ×${c}</span>`).join('')}${bad.map(([k,c])=>`<span>${TALK[k][0]} ×${c}</span>`).join('')}</div></div>`:''}
+    ${S.over?`<p class="bad"><b>You are in the red. ${mode(S).overdays-S.over} more day${mode(S).overdays-S.over===1?'':'s'} like this and the club closes. Sell something or see the bank.</b></p>`:n&&n<=2&&S.cash<weekly(S)?`<p class="bad"><b>${money(weekly(S))} is due on Sunday night.</b></p>`:''}
+    <button class="go" id="next">Open on ${dayName(S.day+1)}</button>`);
+  on('next',()=>{nextDay(S);hide();after();draw();foot();if(!speed)setSpeed(1);if(D.won)winCard();else if(S.offer)offerCard()});
+}
+function offerCard(){const o=offer(S);if(!o)return;show(`<h2>${o.title}</h2><p>${o.text}</p><button class="go" id="a">${o.a[0]}</button><button class="alt" id="b">${o.b[0]}</button>`);
+  const f=y=>()=>{const r=answer(S,y);hide();after();draw();toast(r)};on('a',f(true));on('b',f(false))}
+function winCard(){sfx.good();show(`<h2>You hosted the Masters</h2><p>${esc(S.name)} went from one damp back room to the biggest night in snooker, in ${S.day-1} days. The club has served ${S.total.served.toLocaleString('en-GB')} groups along the way.</p><p>Keep going as long as you like.</p><button class="go" id="ok">Back to work</button>`);on('ok',()=>{hide();if(S.offer)offerCard()})}
+function bustCard(){show(`<h2>The doors are locked</h2><p>The bailiffs came on ${dayName(S.day)}. ${esc(S.name)} lasted ${S.day} days, served ${S.total.served.toLocaleString('en-GB')} groups and ended ${money(Math.abs(S.cash))} in debt.</p><p>Next time, keep a week’s rent in the bank before you buy anything big.</p><label>Name your next club<input id="cname" maxlength="22" value="${esc(S.name)}" autocomplete="off"></label><button class="go" id="again">Try again</button>`);on('again',()=>{const n=$('cname').value.trim();S=newClub(n);S.seed0=S.seed;begin(1)})}
+$('more').onclick=()=>{if(demo||cover)return;stopPlacing();show(`<h2>${esc(S.name)}</h2>${HELP}<button class="go" id="ok">Back to the club</button><div class="acts"><button class="alt" id="snd">Sound is ${sound?'on':'off'}</button><button class="alt" id="fresh">New club</button></div><p class="mut">Your club saves itself in this browser.</p>`);
+  on('ok',hide);on('snd',()=>{sound=!sound;store.set(PREF,sound?'on':'off');$('snd').textContent=`Sound is ${sound?'on':'off'}`});on('fresh',freshCard)};
+
+// ---- Saving
+function save(){if(demo||!S)return;lastSave=performance.now();store.set(SAVE,JSON.stringify(S))}
+function load(){try{const o=JSON.parse(store.get(SAVE));return o&&o.v===1&&o.items?o:null}catch(e){return null}}
+addEventListener('pagehide',save);document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
+
+// The club behind the title: a tidy one that somebody else runs
+function startDemo(){
+  S=newClub('The Black Ball',7);demo=true;S.seed0=77;S.carpet=1;S.wall=1;S.cash=9999;bar(S).level=2;S.rep=58;
+  for(const[k,x,z,r]of[['club',1,4,0],['club',6,4,0],['pool2',2,7,0],['wc',10,7,2],['sofa',5,0,0],['plant',0,0,0],['rack',11,3,3],['fruit',11,5,3],['juke',4,8,2],['tv',0,8,1],['trophy',5,8,2]])if(!blocked(S,k,x,z,r)){const i=add(S,k,x,z,r);if(i.gear)i.gear={cloth:1,balls:1,light:1,cues:1,score:1}}
+  S.t=1120;S.phase='open';startDay(S);while(S.t<1165)tick(S,.25);
+}
+
+// ---- The clock
+let then=0,shown='';
+function frame(now){
+  requestAnimationFrame(frame);const dt=Math.min(.06,(now-then)/1000||0);then=now;if(!S)return;
+  const v=cover&&!demo?0:speed;
+  if(v){let left=dt*2*v;while(left>0){const h=Math.min(.15,left);tick(S,h);left-=h;if(S.phase!=='open'&&S.phase!=='closing')break}
+    if(demo&&S.t>1290){S.t=1120;}
+    const keep=speed;speed=v;playOn(dt);speed=keep}
+  if(v)setSpeed.last=v;
+  if(demo){cam.yaw+=calm?0:dt*.05}
+  if(cam.turn!=null){const d=cam.turn-cam.yaw;cam.yaw+=calm?d:d*Math.min(1,dt*9);if(Math.abs(d)<.002)cam.turn=null}
+  const key=S.items.map(i=>i.busy?1:0).join('')+Math.floor(S.t/15);if(key!==shown){shown=key;syncItems();if(panel&&panel!=='build'&&!$('body').matches(':active'))draw()}
+  resize();light();look();const kp=speed;speed=v;drawPeople(dt,v?now/1000:0);speed=kp;drawBalls();top3();foot();
+  if(demo&&view.w>900)camera.setViewOffset(view.w,view.h,-view.w*.2,0,view.w,view.h);else if(demo)camera.setViewOffset(view.w,view.h,0,view.h*.24,view.w,view.h);else camera.clearViewOffset();
+  gl.render(scene,camera);drawTags(now);
+  if(now-lastSave>8000)save();
+}
+try{
+  setup();
+  const go=()=>{titleCard();requestAnimationFrame(frame)};
+  Promise.race([document.fonts?.load?document.fonts.load('60px Yellowtail').catch(()=>{}):0,new Promise(r=>setTimeout(r,1200))]).then(go);
+}catch(e){$('cover').className='';$('cover').innerHTML='<div class="sheet"><h2>This game needs 3D graphics</h2><p>Your browser could not start WebGL. Try another browser, or turn on hardware acceleration in its settings.</p></div>'}
+</script></body></html>
