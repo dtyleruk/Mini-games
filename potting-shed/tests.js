@@ -223,3 +223,8 @@ test('billiards: the best player is steadier than at snooker, and makes breaks',
   const r=rng(3);let G=E.newBilliards(1000),v=0;const shot=E.choose(G,4,r);A.ok(E.play(G,shot).after);
   for(let i=0;i<14;i++){G=E.play(G,E.choose(G,4,r)).after;if(G.last.pts&&!G.last.foul)v++}A.ok(v>=9,'scored with '+v+' of 14');
 });
+test('playing styles show: hard and soft hitters, spin and safety',()=>{
+  const at=(z,mk,lv,n)=>{const r=rng(11);let v=0,sp=0;for(let i=0;i<n;i++){let G=mk();for(let k=0;k<3&&G.winner===null;k++){const s=E.choose(G,lv,r,z);v+=s.v;sp+=Math.abs(s.sy);G=E.play(G,s).after;if(G.take)G=E.takeRed(G,E.chooseRed(G,lv))}}return[v/n/3,sp/n/3]};
+  for(const mk of [()=>E.newFrame(6),()=>E.newBilliards(50)]){const n=5,hard=at({pace:1},mk,1,n),soft=at({pace:-1},mk,1,n),spin=at({spin:1},mk,2,n),none=at({spin:-1},mk,2,n);
+    A.ok(hard[0]>soft[0]*1.2,hard[0]+' '+soft[0]);A.ok(spin[1]>.4&&none[1]<.05,spin[1]+' '+none[1])}
+});

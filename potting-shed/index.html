@@ -405,17 +405,17 @@ function resetBil(G0){
   b[0].on=b[1].on=b[OTHER].on=false;spotAt(b,1,[21]);spotAt(b,OTHER,[19]);placeCue(G);G.hand=true;return G;
 }
 // One shot at random that at least hits a ball it may, for the computer to try out.
-function tryBil(G,spin,rnd){
+function tryBil(G,spin,rnd,z={}){
   const b=G.balls,c=[b[0].x,b[0].y],on=ballsOn(G);
   if(G.hand)for(let i=0;i<20;i++){const a=rnd()*Math.PI-Math.PI/2,d=Math.sqrt(rnd())*DR,x=BX-Math.cos(a)*d,y=50+Math.sin(a)*d;if(canPlace(G,x,y)){c[0]=x;c[1]=y;break}}
   const t=on[Math.floor(rnd()*on.length)],o=b[t],d=hyp(o.x-c[0],o.y-c[1]),a=Math.atan2(o.y-c[1],o.x-c[0])+Math.asin(Math.min(1,2*R/d))*(rnd()*1.94-.97);
-  return{a,v:55+Math.pow(rnd(),1.3)*210,sx:0,sy:spin&&rnd()<.6?spin*(rnd()*2-1):0,nom:null,c};
+  return{a,v:(55+Math.pow(rnd(),1.3)*210)*(1+(z.pace||0)*(z.pace>0?.22:.35)),sx:0,sy:z.spin>0?(rnd()<.5?-1:1)*(.3+rnd()*.6)*(.4+z.spin*.6):spin&&!(z.spin<0)&&rnd()<.6?spin*(rnd()*2-1):0,nom:null,c};
 }
-function* planBil(G,lv,rnd){
+function* planBil(G,lv,rnd,z={}){
   const L=levelOf(lv),N=Math.round(30+lv*28),sure=1-lv/4*(1-STEADY);let list=[],safe=null,n=0;
-  const test=(o,times)=>{for(let i=0;i<times;i++){const A=play(G,wobble(o.shot,lv,rnd)).after,l=A.last;o.sum+=l.foul?-2:l.pts?l.pts+2:0;o.k++;if(!l.foul&&l.pts)o.next.push(A)}n+=times},rate=o=>o.sum/o.k,add=(shot,into)=>into.push({shot,sum:0,k:0,next:[]});
+  const test=(o,times)=>{for(let i=0;i<times;i++){const A=play(G,wobble(o.shot,lv,rnd)).after,l=A.last;o.sum+=l.foul?-2:l.pts?l.pts+2:0;o.k++;if(!l.foul&&l.pts)o.next.push(A)}n+=times},like=o=>taste(z,o.shot)*.3+(z.big||0)*(o.next.filter(A=>A.last.how[0]==='Cannon').length/o.k-.3)*1.5,rate=o=>o.sum/o.k+like(o),add=(shot,into)=>into.push({shot,sum:0,k:0,next:[]});
   for(let i=0;i<N;i++){
-    const shot=tryBil(G,L.spin,rnd),l=play(G,shot).after.last;shot.sure=sure;if(++n%4===0)yield;
+    const shot=tryBil(G,L.spin,rnd,z),l=play(G,shot).after.last;shot.sure=sure;if(++n%4===0)yield;
     if(l.foul)continue;safe=safe||shot;if(l.pts)add(shot,list);
   }
   // Which of them still score when the aim is as shaky as this player's? Keep testing the better half.
@@ -427,14 +427,14 @@ function* planBil(G,lv,rnd){
   // Good players nudge the best few until they are surer, then think about where the balls will finish: of the shots they
   // expect to make, they take the one that leaves most ways to score next.
   yield* sift(5);
-  const more=[];for(const {shot:s} of list.slice(0,5))for(let i=0;i<4;i++)add(Object.assign({},s,{a:s.a+gauss(rnd)*.006,v:clamp(s.v*(1+gauss(rnd)*.12),50,280)}),more);
+  const more=[];for(const {shot:s} of list.slice(0,5))for(let i=0;i<4;i++)add(Object.assign({},s,{a:s.a+gauss(rnd)*.006,v:clamp(s.v*(1+gauss(rnd)*.12),40,300)}),more);
   for(const o of more){test(o,3);yield}
   list=[...list,...more].sort((a,b)=>rate(b)-rate(a)).slice(0,6);for(const o of list){test(o,4);yield}
   const M=Math.round(lv*5);let top=null,m=-1e9;
   for(const o of list){
     const p=o.next.length/o.k;let ways=0,w=0;
     for(const A of o.next.slice(-3)){if(A.winner!==null){ways+=M;w+=M;continue}for(let i=0;i<M;i++){const l=play(A,tryBil(A,L.spin,rnd)).after.last;if(!l.foul&&l.pts)ways++;w++;if(++n%4===0)yield}}
-    const q=p*(1+.08*rate(o)+AHEAD*(w?ways/w:0));if(q>m){m=q;top=o}
+    const q=p*(1+.08*rate(o)+AHEAD*(w?ways/w:0)+like(o));if(q>m){m=q;top=o}
   }
   return top.shot;
 }
@@ -538,9 +538,12 @@ const best=(G,sigma)=>{let m=0;const c=G.balls[0];
   for(const s of pots(G.balls,ballsOn(G),c.x,c.y,sigma))m=Math.max(m,s.p*(G.phase==='colour'||G.phase==='bat'?.6+val(s.t)*.06:1));return m};
 const gauss=r=>Math.sqrt(-2*Math.log(1-r()))*Math.cos(2*Math.PI*r());
 // A generator, so the page can spread the work over a few frames. It returns the shot, before any wobble is added.
-function* plan(G,lv,rnd){
-  if(G.game==='bil')return yield* planBil(G,lv,rnd);
-  const L=levelOf(lv),on=ballsOn(G),me=G.turn,b0=G.balls;let n=0;
+// style is what this player likes, each from -1 to 1 and 0 if left out: pace (hard or soft), risk (goes for it or plays safe),
+// spin, and big (the high colours, or cannons). It settles close calls, so it changes how they play more than how well.
+const taste=(z,s)=>(z.pace||0)*(s.v-140)/100+(z.spin||0)*(Math.abs(s.sy)-.3);
+function* plan(G,lv,rnd,z={}){
+  if(G.game==='bil')return yield* planBil(G,lv,rnd,z);
+  const L=levelOf(lv),pace=z.pace||0,spin=z.spin>0?Math.max(L.spin,.4+z.spin*.5):L.spin*(1+Math.min(0,z.spin||0)),firm=k=>pace>0?k*(1+pace*.45):1+(k-1)*(1+pace*.8),safeAt=clamp(L.safe-(z.risk||0)*.16,.02,.7),on=ballsOn(G),me=G.turn,b0=G.balls;let n=0;
   const spotsC=G.hand?[[BX-4,50+DR/2],[BX-4,50-DR/2],[BX-1,55],[BX-1,45],[BX-3,50+DR-4],[BX-3,50-DR+4],[BX-9,50]].filter(p=>canPlace(G,...p)):[[b0[0].x,b0[0].y]];
   if(!spotsC.length)spotsC.push([b0[0].x,b0[0].y]);
   if(G.opening){   // the break at cricket: hard into the pack, and whichever sends two balls to a cushion most often
@@ -559,15 +562,15 @@ function* plan(G,lv,rnd){
   let top=null,topS=-1e9;
   for(const s of list){
     const need=Math.sqrt(900+26*s.d2)/s.cut,v0=Math.sqrt(need*need+26*s.d1)*1.2;
-    for(const k of L.look?[1,1.5,2.2]:[1.25])for(const sy of L.spin?[0,L.spin,-L.spin]:[0]){
+    for(const k of (L.look?[1,1.5,2.2]:[1.25]).map(firm))for(const sy of !spin?[0]:z.spin>.7?[spin,-spin]:[0,spin,-spin]){
       const shot=mk(s.c,s.a,Math.min(300,v0*k),s.t,sy),{after:A}=play(G,shot);
       if(++n%3===0)yield;
       if(A.last.foul||!A.last.pts)continue;
-      const p=s.p*(1-.05*(k-1)),next=A.winner!==null?1:best(A,L.sigma),e=p*(1+worth(G,s.t)*.13+L.look*next*1.3)-(1-p)*.5;
+      const p=s.p*(1-.05*(k-1)),next=A.winner!==null?1:best(A,L.sigma),e=p*(1+worth(G,s.t)*.13+L.look*next*1.3)-(1-p)*.5+taste(z,shot)*.3+(z.big||0)*(val(s.t)-3)*.12;
       if(e>topS){topS=e;top=Object.assign(shot,{p})}
     }
   }
-  if(top&&top.p>=L.safe&&lv<1||top&&top.p>L.safe)return top;
+  if(top&&top.p>=safeAt)return top;
   // No pot worth taking on: play safe. Try lots of contacts and keep the one that leaves least.
   let safe=null,safeS=-1e9;
   const tryS=(shot,bonus=0)=>{
@@ -581,7 +584,7 @@ function* plan(G,lv,rnd){
     const c=spotsC[Math.floor(rnd()*spotsC.length)],t=on[Math.floor(rnd()*on.length)],o=b0[t],d=hyp(o.x-c[0],o.y-c[1]);
     const a=Math.atan2(o.y-c[1],o.x-c[0])+Math.asin(Math.min(1,2*R*.93/d))*(rnd()*2-1),h=trace(b0.map((q,j)=>j?q:{x:c[0],y:c[1],on:true}),a).hit;
     if(h===null||!on.includes(h))continue;
-    tryS(mk(c,a,60+rnd()*rnd()*190,h,0));if(++n%3===0)yield;
+    tryS(mk(c,a,(60+rnd()*rnd()*190)*(1+pace*(pace>0?.5:.3)),h,z.spin>0?spin*(rnd()<.5?-1:1):0));if(++n%3===0)yield;
   }
   if(safeS<-2.5){   // snookered: look for a way off the cushions
     for(let i=0;i<220&&(i<60||safeS<-2.5);i++){
@@ -594,7 +597,7 @@ function* plan(G,lv,rnd){
 // Would the computer rather you played again? Only good players think of it, and only when there is nothing on for them.
 const wantsBack=(G,lv,rnd=Math.random)=>G.game==='bil'?wantsReset(G,rnd):lv>=1.7&&!G.free&&!G.hand&&best(G,levelOf(lv).sigma)<.2&&best(G,.01)<.3;
 function wobble(shot,lv,rnd){const L=levelOf(lv),k=shot.sure||1;return Object.assign({},shot,{a:shot.a+gauss(rnd)*L.sigma*k,v:clamp(shot.v*(1+gauss(rnd)*L.pow*k),15,330)})}
-function choose(G,lv,rnd){const g=plan(G,lv,rnd);let r;do r=g.next();while(!r.done);return wobble(r.value,lv,rnd)}
+function choose(G,lv,rnd,z){const g=plan(G,lv,rnd,z);let r;do r=g.next();while(!r.done);return wobble(r.value,lv,rnd)}
 
 return {W,H,R,DT,BX,DR,CJ,CA,MJ,MB,SPOT,COLS,POCKETS,JAWS,LEVELS,val,isRed,name,Sim,trace,reach,newFrame,newBilliards,OTHER,newCricket,takeRed,chooseRed,redsLeft,lowest,ballsOn,needsNom,left,canPlace,inD,snookered,judge,play,putBack,wantsBack,plan,wobble,choose,clamp,copy,respot};
 })();
@@ -626,7 +629,26 @@ const CUES=[
 const CODES=['BISCUIT','WHIPPET','CONKER','PASTY','BINGO','FLATCAP','COBRA','TURBO','CHIMNEY','TIARA','VELVET','PANTHER','CYCLONE','ANVIL','MAXIMUM',
   'TEACUP','SLIPPERS','MARBLES','GRAVY','KNITTING','ALLOTMENT','MONGOOSE','NITRO','SOOT','CORGI','SATIN','JAGUAR','TORNADO','RIVET','CENTURY',   // billiards
   'WICKET','SCONE','BAILS','CRUMPET','MAIDEN','PAVILION','GOOGLY','YORKER','UMPIRE','PARASOL','HATTRICK','BOUNCER','ZEPHYR','IRONSIDE','ASHES'];   // cricket
-const RUNGS=HALLS.flatMap((h,i)=>h.who.map(name=>({name,hall:i}))),TOP=RUNGS.length,lvOf=i=>i*4/(TOP-1);
+const RUNGS=HALLS.flatMap((h,i)=>h.who.map(name=>({name,hall:i}))),TOP=RUNGS.length,lvOf=i=>clamp(i*4/(TOP-1)+(STYLES[i].edge||0),0,4);
+// Each opponent's way of playing (see taste in the engine), how quickly they get on with it, a line about them, and what they
+// say when you do well and when they foul. edge evens things out: it makes up in skill for a style that costs them, or gains.
+const STYLES=[
+  {pace:-1,tempo:1.2,edge:.5,about:'Never hits it hard',say:['Ooh, lovely shot','Oh, silly me']},
+  {risk:-.5,tempo:1.5,edge:.25,about:'Never in a hurry',say:['Can’t argue with that','Hmm. Bother']},
+  {pace:1,risk:1,tempo:.7,about:'Thinks every shot is on',say:['Whoa!','I meant that!']},
+  {pace:1,tempo:.9,about:'Hits everything hard',say:['Nice one, pal','Too much welly']},
+  {risk:-1,tempo:1.2,about:'Gives nothing away',say:['Very good, dear','Well, I never']},
+  {pace:-.7,spin:-1,tempo:1.1,edge:.2,about:'Plays it soft and simple',say:['Proper shot, that','Daft of me']},
+  {spin:.8,about:'Loves a bit of spin',say:['Ooh, nice!','Oh no!']},
+  {pace:.8,risk:1,tempo:.45,edge:-.15,about:'Quick, bold and always attacking',say:['Tidy!','Next!']},
+  {risk:-1,pace:-.3,tempo:1.4,about:'Patient, and waits for your mistake',say:['Well played','How careless']},
+  {spin:1,tempo:1.1,about:'Puts spin on everything',say:['Charming','How vulgar of me']},
+  {pace:-1,spin:.3,edge:.25,about:'Barely touches the ball',say:['Smooth','Not so silky']},
+  {big:1,risk:.4,edge:-.25,about:'Always after the big points',say:['Showtime!','Cut!']},
+  {risk:.8,pace:.5,tempo:.3,edge:-.15,about:'Blink and you’ll miss it',say:['Quick! Nice!','Whoops']},
+  {risk:-1,tempo:1.2,about:'Has an iron defence',say:['Hmph. Good','Unacceptable']},
+  {about:'Has no weaknesses',say:['Excellent shot','My mistake']},
+];
 const SAYS=['Good shot!','Unlucky','Well played','Oops','Nice break','Good luck'];
 // beaten holds the places in RUNGS of everyone beaten, plus TOP for those beaten at billiards and 2*TOP at cricket. Early versions had a ladder, and saved only how far up it you were.
 const beaten=new Set(load('beaten',Array.from({length:clamp(load('rung',0)|0,0,TOP)},(_,i)=>i)).filter(i=>i>=0&&i<3*TOP));
@@ -674,7 +696,7 @@ function newFrom(k,i){
   <button class="go" data-resume="${k}">Carry on with the saved one</button><div class="two"><button class="alt" data-new="${k}" data-i="${i??''}">Start new</button><button class="alt" data-do="menu">Back</button></div>`);
 }
 function start(m,g){gid++;M=m;G=g;Q=[];sim=pending=ai=null;drops=[];hide();theme();$('chat').hidden=M.kind!=='online';
-  toast(G.n?'Carrying on':M.kind==='solo'?'Practice':name(G.turn)+(isCri(G)?(name(G.turn)==='You'?' bowl first':' to bowl first'):name(G.turn)==='You'?' break':' to break'),M.hall!=null?HALLS[M.hall].name:'');orient=null;begin()}
+  toast(G.n?'Carrying on':M.kind==='solo'?'Practice':name(G.turn)+(isCri(G)?(name(G.turn)==='You'?' bowl first':' to bowl first'):name(G.turn)==='You'?' break':' to break'),M.kind==='hall'?name(1)+': '+STYLES[M.rung].about.replace(/^./,c=>c.toLowerCase()):'');orient=null;begin()}
 const name=i=>M.names[i];
 function begin(){
   view.pow=0;view.sx=view.sy=0;lock=null;goal=null;
@@ -685,7 +707,7 @@ function begin(){
     const d=G.score[0]-G.score[1];if(!G.game&&!G.decider&&d>E.left(G)+18&&E.redsLeft(G)<2){say(1,'I’ll leave it there');return later(()=>concede(1),1100)}
     if(G.putIn&&E.wantsBack(G,M.lv)){st='pause';hud();return later(sendBack,900)}
     if(G.take){st='pause';hud();return later(()=>takeOff(E.chooseRed(G,M.lv)),1100)}
-    st='ai';ai={g:E.plan(G,M.lv,Math.random),t:0,phase:'think'};
+    st='ai';ai={g:E.plan(G,M.lv,Math.random,STYLES[M.rung]),t:0,phase:'think'};
   }else st='wait';
   hud();pump();
 }
@@ -739,7 +761,7 @@ function settle(){
   if(!balls[0].on)orient=null;
   pending=null;st='pause';lock=null;view.pow=0;tell(L,was);hud();
   const opp=1-L.who;
-  if(M.kind==='hall'&&Math.random()<.35){if(L.who===0&&L.pts>4&&!L.foul)later(()=>say(1,'Good shot!'),500);else if(L.who===1&&L.foul)later(()=>say(1,'Oops'),500)}
+  if(M.kind==='hall'&&Math.random()<.35){if(L.who===0&&L.pts>4&&!L.foul)later(()=>say(1,STYLES[M.rung].say[0]),500);else if(L.who===1&&L.foul)later(()=>say(1,STYLES[M.rung].say[1]),500)}
   later(()=>begin(),L.over?2400:L.foul||G.free||L.tie?1500:450);
 }
 function tell(L,was){
@@ -787,7 +809,7 @@ function result(){
 
 // ---- cards
 const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-function card(h){$('card').innerHTML=h;$('cover').hidden=false;$('card').scrollTop=0;open=true;drag=null;if(mine()){view.pow=0;power()}}
+function card(h){$('card').innerHTML=h;$('cover').hidden=false;$('card').scrollTop=0;open=true;drag=null;grab++;if(mine()){view.pow=0;power()}}
 function hide(){$('cover').hidden=true;open=false}
 const RULES=`<li>Pot a <b>red</b> (1), then any <b>colour</b>, then a red, and so on. Colours come back until the reds are gone. Then clear them in order: yellow 2, green 3, brown 4, blue 5, pink 6, black 7.</li>
 <li>The colour you aim at is the one you are going for. To choose a different one, for a shot off a cushion, tap the panel at the top.</li>
@@ -863,7 +885,7 @@ function spinCard(){
 }
 function pauseCard(){
   if(!M)return;
-  card(`<h2>${M.hall!=null?HALLS[M.hall].name:M.kind==='solo'?'Practice':'Menu'}</h2><button class="go" data-do="close">Carry on</button>
+  card(`<h2>${M.hall!=null?HALLS[M.hall].name:M.kind==='solo'?'Practice':'Menu'}</h2>${M.kind==='hall'?`<p><b>${name(1)}:</b> ${STYLES[M.rung].about.replace(/^./,c=>c.toLowerCase())}.</p>`:''}<button class="go" data-do="close">Carry on</button>
   <button class="alt" data-do="snd">${muted?'Sound is off':'Sound is on'}</button>
   ${M.kind!=='online'&&G.winner===null?`<button class="alt" data-do="menu">${G.n||pending?'Save and leave':'Leave'}</button>`:''}
   ${M.kind==='solo'?'<button class="alt" data-do="again">Start again</button>':G.winner===null&&M.kind!=='two'?'<button class="alt" data-do="concede">Concede the frame</button>':''}
@@ -917,7 +939,7 @@ const P=e=>{const r=$('cv').getBoundingClientRect();return toTable(e.clientX-r.l
 const wrap=a=>((a+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;
 function moved(){$('toast').classList.remove('show');hud();tellAim()}
 $('cv').addEventListener('pointerdown',e=>{
-  if(!mine()||open||drag)return;const p=P(e),c=G.balls[0],near=Math.hypot(p.x-c.x,p.y-c.y)*T.s;
+  if(!mine()||open||drag||held)return;const p=P(e),c=G.balls[0],near=Math.hypot(p.x-c.x,p.y-c.y)*T.s;
   drag={id:e.pointerId,k:G.hand&&!G.take&&near<34?'hand':'aim',x:e.clientX,y:e.clientY,p,go:false};try{$('cv').setPointerCapture(e.pointerId)}catch(_){}
 });
 $('cv').addEventListener('pointermove',e=>{
@@ -939,15 +961,19 @@ $('cv').addEventListener('pointerup',e=>{
 });
 $('cv').addEventListener('pointercancel',()=>drag=null);
 $('cv').addEventListener('wheel',e=>{if(!mine()||open||G.take)return;e.preventDefault();view.a+=clamp(e.deltaY,-60,60)*.00008;moved()},{passive:false});
+// The power and the fine aim can be held at the same time, a thumb on each, so each keeps its own hold. Opening a card, or the
+// shot being over, lets go of both.
+let held=0,grab=0;
 function pad(el,down,move,up){
-  let id=null;el.addEventListener('pointerdown',e=>{if(id!==null||!mine()||G.take)return;id=e.pointerId;try{el.setPointerCapture(id)}catch(_){}drag={k:el.id,id:-1};down(e)});
-  el.addEventListener('pointermove',e=>{if(e.pointerId===id&&mine()&&drag)move(e)});
-  const end=ok=>e=>{if(e.pointerId!==id)return;id=null;const live=drag;drag=null;up(ok&&live&&mine())};
+  let id=null,from='';const now=()=>grab+'|'+(G&&G.n),live=()=>mine()&&from===now();
+  el.addEventListener('pointerdown',e=>{if(id!==null||!mine()||G.take)return;id=e.pointerId;from=now();held++;try{el.setPointerCapture(id)}catch(_){}down(e)});
+  el.addEventListener('pointermove',e=>{if(e.pointerId===id&&live())move(e)});
+  const end=ok=>e=>{if(e.pointerId!==id)return;id=null;held--;up(ok&&live())};
   el.addEventListener('pointerup',end(true));el.addEventListener('pointercancel',end(false));
 }
-let y0=0,wy=0;
+let y0=0,y1=0,wy=0;
 pad($('pow'),e=>{y0=e.clientY},e=>{$('toast').classList.remove('show');view.pow=clamp((e.clientY-y0)/($('pow').clientHeight*.72),0,1);power();tellAim()},ok=>{if(ok)shoot(view.pow);else{view.pow=0;power()}});
-pad($('wheel'),e=>{y0=e.clientY},e=>{const d=e.clientY-y0;y0=e.clientY;wy+=d;view.a+=d*.0007;$('wheel').style.setProperty('--w',wy+'px');moved()},()=>{});
+pad($('wheel'),e=>{y1=e.clientY},e=>{const d=e.clientY-y1;y1=e.clientY;wy+=d;view.a+=d*.0007;$('wheel').style.setProperty('--w',wy+'px');moved()},()=>{});
 function spinText(){
   const {sx,sy}=view,k=v=>Math.abs(v)<.4?'a little ':'',o=[];
   if(Math.abs(sy)>.08)o.push(sy>0?`<b>Top:</b> the cue ball runs on ${k(sy)}after it hits`:`<b>Bottom:</b> the cue ball stops short or comes back ${k(sy)}after it hits`);
@@ -1137,14 +1163,14 @@ function draw(now){
 }
 // ---- the computer lining up: think a little, swing round to the shot, draw the cue back, play
 function runAI(dt){
-  ai.t+=dt;
+  const slow=STYLES[M.rung].tempo||1;ai.t+=dt;
   if(ai.phase==='think'){
     const t0=performance.now();while(!ai.shot&&performance.now()-t0<10){const r=ai.g.next();if(r.done)ai.shot=r.value}
-    if(ai.shot&&ai.t>.6){const s=ai.shot;ai.shot=E.wobble(s,M.lv,Math.random);ai.from=view.a;ai.turn=wrap(s.a-view.a);ai.end=wrap(ai.shot.a-s.a);ai.c=[G.balls[0].x,G.balls[0].y];ai.phase='turn';ai.t=0;ai.dur=.7+Math.abs(ai.turn)*.35+Math.random()*.6;lock=s.nom;hud()}
+    if(ai.shot&&ai.t>.6*slow){const s=ai.shot;ai.shot=E.wobble(s,M.lv,Math.random);ai.from=view.a;ai.turn=wrap(s.a-view.a);ai.end=wrap(ai.shot.a-s.a);ai.c=[G.balls[0].x,G.balls[0].y];ai.phase='turn';ai.t=0;ai.dur=.7+Math.abs(ai.turn)*.35+Math.random()*.6;ai.dur*=slow;lock=s.nom;hud()}
   }else if(ai.phase==='turn'){
     const u=Math.min(1,ai.t/ai.dur),e=u*u*(3-2*u),c=G.balls[0];view.a=ai.from+ai.turn*e+Math.sin(u*Math.PI*3)*(1-u)*.05;
     if(G.hand&&ai.shot.c){c.x=ai.c[0]+(ai.shot.c[0]-ai.c[0])*Math.min(1,e*2);c.y=ai.c[1]+(ai.shot.c[1]-ai.c[1])*Math.min(1,e*2)}
-    if(ai.t>ai.dur+.25){ai.phase='pull';ai.t=0;ai.p=clamp(Math.pow(Math.max(0,ai.shot.v-14)/316,1/CURVE),.06,1)}
+    if(ai.t>ai.dur+.25*slow){ai.phase='pull';ai.t=0;ai.p=clamp(Math.pow(Math.max(0,ai.shot.v-14)/316,1/CURVE),.06,1)}
   }else{
     const u=Math.min(1,ai.t/.6);view.pow=ai.p*u*(2-u);view.a=ai.from+ai.turn+ai.end*u;
     if(ai.t>.75){const s=ai.shot,p=ai.p;ai=null;strike(s,E.play(G,s).after,p)}
