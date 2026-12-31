@@ -57,11 +57,21 @@ test('sensible play survives five weeks, doubling the prices does not',()=>{
   const go=(seed,k)=>{const S=start(seed);fair(S,k);E.openUp(S);for(let d=0;d<49;d++){day(S);if(S.phase==='bust')return S;E.nextDay(S);if(S.offer)E.answer(S,false);if(k===1&&d<35)upkeep(S);else fair(S,k)}return S};
   for(const s of[1,2,3]){assert.notEqual(go(s,1).phase,'bust','seed '+s);assert.equal(go(s,2.2).phase,'bust','seed '+s)}
 });
-test('rent, loans and going bust',()=>{
-  const S=start(5);E.openUp(S);S.day=7;S.t=1379.9;S.cash=1000;E.borrow(S,0);assert.equal(S.cash,3000);assert.equal(E.debt(S),2300);
-  E.tick(S,.25);E.tick(S,.25);assert.equal(S.phase,'report');assert.equal(S.today.out.Rent,E.ROOMS[0].rent);assert.equal(E.debt(S),2300-460);
-  for(let i=0;i<5;i++){assert.equal(S.phase,'report');E.nextDay(S);S.offer=null;S.t=1379.9;S.cash=-100;S.parties=[];E.tick(S,.25);E.tick(S,.25)}
+test('the bill shown is the bill paid, every night, and going bust',()=>{
+  const S=start(5);E.openUp(S);assert.equal(S.day,1);S.cash=3000;E.borrow(S,0);assert.equal(S.cash,5000);assert.equal(E.debt(S),2300);
+  const close=S=>{S.t=1379.9;S.parties=[];S.guests=[];S.goal=99;E.tick(S,.25);E.tick(S,.25)};
+  const due=E.bills(S),c=S.cash;close(S);assert.equal(S.phase,'report');assert.equal(S.cash,c-due);assert.equal(S.today.out.Rent,E.ROOMS[0].rent);assert.equal(E.debt(S),2300-66);
+  for(let i=0;i<40;i++){E.nextDay(S);S.offer=null;S.cash=5000;close(S);assert.equal(S.today.out.Rent,E.ROOMS[0].rent)}assert.equal(E.debt(S),0);
+  for(let i=0;i<5;i++){assert.equal(S.phase,'report');E.nextDay(S);S.offer=null;S.cash=-100;close(S)}
   assert.equal(S.phase,'bust');
+});
+test('staff who worked today are paid today, and hiring by mistake before opening costs nothing',()=>{
+  const S=start(5);E.hire(S,'clean',1);E.hire(S,'clean',-1);assert.equal(E.wages(S),0);E.openUp(S);
+  E.hire(S,'bar',1);E.hire(S,'bar',1);E.hire(S,'bar',-1);E.hire(S,'bar',-1);assert.equal(S.staff.bar,0);assert.equal(E.wages(S),130);
+  day(S);assert.equal(S.today.out.Wages,130);E.nextDay(S);assert.equal(E.wages(S),0);
+});
+test('a price change reaches the street straight away',()=>{
+  const S=start(5);fair(S);E.openUp(S);E.tick(S,.1);const a=S.crowdC.local;fair(S,.4);E.tick(S,.1);assert(S.crowdC.local>a);fair(S,2);E.tick(S,.1);assert(S.crowdC.local<a);
 });
 test('every event and every morning visitor works',()=>{
   for(const o of E.OFFERS)for(const yes of[true,false]){const S=start(6);E.openUp(S);S.offer=o.id;assert(E.answer(S,yes).length>5);assert.equal(S.offer,null);assert(Number.isFinite(S.cash))}

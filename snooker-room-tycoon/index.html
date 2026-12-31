@@ -22,7 +22,7 @@ h2{font-size:30px}h3{font-size:21px}
 #top{grid-area:top;background:var(--maroon);color:var(--cream);display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;padding:6px 12px}
 #top .big{font-size:28px}
 #cash{min-width:4.2em}#cash.neg{color:#ffb3a6}
-#when{line-height:1.15;font-weight:700;white-space:nowrap}#when small{display:block;font-size:14px;font-weight:500;color:#eccdb8}
+#when{line-height:1.15;font-weight:700;white-space:nowrap}.short{background:#ffd9d2;color:#8a1420;border-radius:5px;padding:0 5px;font-weight:700}#when small{display:block;font-size:14px;font-weight:500;color:#eccdb8}
 .stars{display:inline-flex;gap:1px;vertical-align:-2px}.stars svg{width:18px;height:18px}
 #speed{margin-left:auto;display:flex;gap:4px}
 #speed button,#more{min-width:42px;height:42px;border:0;border-radius:9px;background:var(--deep);color:var(--cream);font-weight:700;padding:0 8px;display:grid;place-items:center}
@@ -171,10 +171,10 @@ const MODES={
 const OPEN=600,SHUT=1380,LAST_IN=1330;
 const DAYS=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
 const ROOMS=[
-  {name:'The back room',w:12,d:9,rent:320,power:14,cost:0,rep:0},
-  {name:'Knocked through',w:16,d:11,rent:680,power:30,cost:4000,rep:35},
-  {name:'The whole floor',w:20,d:13,rent:1400,power:60,cost:11000,rep:48},
-  {name:'The grand hall',w:25,d:16,rent:2900,power:100,cost:27000,rep:64}];
+  {name:'The back room',w:12,d:9,rent:45,power:14,cost:0,rep:0},
+  {name:'Knocked through',w:16,d:11,rent:95,power:30,cost:4000,rep:35},
+  {name:'The whole floor',w:20,d:13,rent:200,power:60,cost:11000,rep:48},
+  {name:'The grand hall',w:25,d:16,rent:415,power:100,cost:27000,rep:64}];
 // w and d are the squares it covers facing the front. use: people need to get to its front. amb: how much nicer it makes the place.
 const KINDS={
   pool:{cat:'tables',name:'Pub pool table',w:2,d:1,cost:650,table:'pool',q:32,rate:10,cloth:140,about:'Cheap, small and what students want.'},
@@ -238,7 +238,7 @@ const EVENTS={
   exhibition:{name:'Exhibition night',cost:1800,rep:62,gain:5,about:'A retired champion does trick shots. £12 a ticket.',need:S=>S.items.some(i=>i.k==='champ')||'Needs a championship table'},
   masters:{name:'The Masters final',cost:6000,rep:84,gain:8,about:'The big one, live on television. £25 a ticket.',
     need:S=>S.room<3?'Needs the grand hall':S.items.filter(i=>i.k==='champ'&&quality(S,i)>=85).length>=2||'Needs two championship tables at 85 quality or better'}};
-const LOANS=[{sum:2000,rep:0},{sum:5000,rep:35},{sum:15000,rep:55}],LOAN_WEEKS=5,LOAN_COST=1.15;
+const LOANS=[{sum:2000,rep:0},{sum:5000,rep:35},{sum:15000,rep:55}],LOAN_DAYS=35,LOAN_COST=1.15;
 const GOALS=[
   {text:'Put in your first table',pay:0,done:S=>tables(S).length>=1},
   {text:'Have three tables',pay:150,done:S=>tables(S).length>=3},
@@ -411,17 +411,20 @@ const decorCost=(S,list,n)=>Math.round(list[n].cost*Math.sqrt(ROOMS[S.room].w*RO
 function decorate(S,what,n){const list=what==='carpet'?CARPETS:WALLS,c=decorCost(S,list,n),no=short(S,c);if(no)return no;spend(S,'Decorating',c);S[what]=n;return null}
 function expand(S){const R=ROOMS[S.room+1];if(!R)return'This is as big as it gets';if(S.rep<R.rep)return`Needs ${R.rep/20} stars`;const no=short(S,R.cost);if(no)return no;
   spend(S,'Building work',R.cost);S.room++;S.layout++;relayout(S);goals(S);return null}
-function hire(S,k,n){const v=S.staff[k]+n;if(v<0||v>STAFF[k].max)return'No more needed';S.staff[k]=v;goals(S);return null}
+function hire(S,k,n){const v=S.staff[k]+n;if(v<0||v>STAFF[k].max)return'No more needed';if(S.phase!=='prep')(S.today.crew??={})[k]=onShift(S,k);S.staff[k]=v;goals(S);return null}
 function promote(S,k){if(S.promos.some(p=>p.k===k))return'Already running';const no=short(S,PROMOS[k].cost);if(no)return no;spend(S,'Advertising',PROMOS[k].cost);S.promos.push({k,left:PROMOS[k].days});return null}
 function eventBlock(S,k){const E=EVENTS[k];if(S.event)return'One event at a time';if(S.cool[k]>S.day)return`Again in ${S.cool[k]-S.day} day${S.cool[k]-S.day>1?'s':''}`;if(S.rep<E.rep)return`Needs ${(E.rep/20).toFixed(1)} stars`;const n=E.need(S);return n===true?short(S,E.cost):n}
 function bookEvent(S,k){const no=eventBlock(S,k);if(no)return no;spend(S,'Events',EVENTS[k].cost);S.event={k,day:S.day+1};return null}
 const debt=S=>S.loans.reduce((s,l)=>s+l.left,0);
 function borrow(S,n){const L=LOANS[n];if(S.rep<L.rep)return`Needs ${(L.rep/20).toFixed(2).replace(/0$/,'')} stars`;if(S.loans.length>=2)return'The bank won’t lend you more yet';
-  const all=Math.round(L.sum*LOAN_COST);S.cash+=L.sum;S.loans.push({left:all,weekly:Math.ceil(all/LOAN_WEEKS)});return null}
+  const all=Math.round(L.sum*LOAN_COST);S.cash+=L.sum;S.loans.push({left:all,daily:Math.ceil(all/LOAN_DAYS)});return null}
 function repay(S,n){const l=S.loans[n],no=short(S,l.left);if(no)return no;S.cash-=l.left;S.loans.splice(n,1);return null}
-const weekly=S=>Math.round(ROOMS[S.room].rent*S.rentUp*mode(S).rent)+S.loans.reduce((s,l)=>s+Math.min(l.left,l.weekly),0);
-const daily=S=>Math.round(Object.keys(STAFF).reduce((s,k)=>s+S.staff[k]*STAFF[k].wage,0)*mode(S).wages)+ROOMS[S.room].power+tables(S).length*2;
-const rentIn=S=>7-(S.day-1)%7;        // days until the rent, counting today
+const rent=S=>Math.round(ROOMS[S.room].rent*S.rentUp*mode(S).rent);
+const onShift=(S,k)=>Math.max(S.staff[k],S.today.crew?.[k]||0);      // anyone who worked today is paid for today, even if you let them go
+const wages=S=>Math.round(Object.keys(STAFF).reduce((s,k)=>s+onShift(S,k)*STAFF[k].wage,0)*mode(S).wages);
+const power=S=>ROOMS[S.room].power+tables(S).length*2;
+const repayments=S=>S.loans.reduce((s,l)=>s+Math.min(l.left,l.daily),0);
+const bills=S=>rent(S)+wages(S)+power(S)+repayments(S);              // everything due when you close tonight
 function goals(S){while(S.goal<GOALS.length&&GOALS[S.goal].done(S)){const g=GOALS[S.goal++];if(g.pay)book(S,'in','Goals',g.pay);hook('goal',g)}}
 function openUp(S){if(!tables(S).length)return'Put in a table first';S.phase='open';startDay(S);return null}
 
@@ -618,7 +621,7 @@ function tick(S,dt){
   S.t+=dt;
   if(S.phase==='open'){
     if(S.t<LAST_IN){
-      const h=clamp(Math.floor((S.t-600)/60),0,12),c=S.crowdV===`${S.day}|${h}|${S.layout}|${S.disc}`?S.crowdC:(S.crowdV=`${S.day}|${h}|${S.layout}|${S.disc}`,S.crowdC=crowd(S));
+      const h=clamp(Math.floor((S.t-600)/60),0,12),now=[S.day,h,S.layout,S.disc,...S.items.map(i=>i.price)].join(),c=S.crowdV===now?S.crowdC:(S.crowdV=now,S.crowdC=crowd(S));
       for(const f in c){const H=FOLK[f].hours;if(rnd(S)<c[f]*H[h]/H.reduce((a,b)=>a+b)*dt/60&&S.parties.length<70)arrive(S,f)}
     }
     while(S.guests.length&&S.guests[0].t<=S.t){const g=S.guests.shift();arrive(S,g.folk,g.x)}
@@ -632,18 +635,15 @@ function tick(S,dt){
 }
 function endDay(S){
   const D=S.today;S.parties=[];for(const t of tables(S))t.busy=0;
-  const wages=daily(S)-ROOMS[S.room].power-tables(S).length*2;if(wages)book(S,'out','Wages',wages);
-  book(S,'out','Electricity',ROOMS[S.room].power+tables(S).length*2);
-  if(rentIn(S)===1){
-    book(S,'out','Rent',Math.round(ROOMS[S.room].rent*S.rentUp*mode(S).rent));
-    for(const l of S.loans){const p=Math.min(l.left,l.weekly);l.left-=p;book(S,'out','Loan repayments',p)}
-    S.loans=S.loans.filter(l=>l.left>0);
-  }
+  const w=wages(S);if(w)book(S,'out','Wages',w);
+  book(S,'out','Electricity',power(S));book(S,'out','Rent',rent(S));
+  for(const l of S.loans){const p=Math.min(l.left,l.daily);l.left-=p;book(S,'out','Loan repayments',p)}
+  S.loans=S.loans.filter(l=>l.left>0);
   if(D.event){const a=D.event.length?D.event.reduce((x,y)=>x+y,0)/D.event.length:0,E=EVENTS[S.event.k],good=a>=48;
     D.verdict={k:S.event.k,good,avg:a};S.rep=clamp(S.rep+(good?E.gain:0),0,100);S.held[S.event.k]=(S.held[S.event.k]||0)+1;S.cool[S.event.k]=S.day+7;S.event=null}
-  // running profit: what the club itself made, leaving out buying things, goals and loans
+  // running profit: what the club itself made after rent and wages, leaving out buying things, goals and loans
   const once=['Equipment','Upgrades','Decorating','Building work','Sold equipment','Goals'],sum=(o,f)=>Object.entries(o).reduce((s,[k,v])=>s+(f(k)?v:0),0);
-  D.profit=sum(D.in,k=>!once.includes(k))-sum(D.out,k=>!once.includes(k)&&k!=='Rent'&&k!=='Loan repayments');
+  D.profit=sum(D.in,k=>!once.includes(k))-sum(D.out,k=>!once.includes(k)&&k!=='Loan repayments');
   D.net=sum(D.in,()=>1)-sum(D.out,()=>1);
   S.best=Math.max(S.best,D.profit);S.total.profit+=D.profit;
   S.dirt=clamp(S.dirt-20-S.staff.clean*10,0,100);
@@ -674,7 +674,7 @@ const OFFERS=[
   {id:'office',title:'Office night out',text:'A firm down the road wants somewhere for tonight. They will hand over £160 up front and leave a mess.',when:()=>true,
     a:['Have them in',S=>{book(S,'in','Bookings',160);S.dirt=clamp(S.dirt+16,0,100);for(let i=0;i<4;i++)S.guests.push({t:1100+i*8,folk:'student',x:{}});S.guests.sort((a,b)=>a.t-b.t);return'£160 in the till. They arrive after six.'}],b:['Regulars first',S=>{S.rep=clamp(S.rep+.7,0,100);return'Your regulars heard, and liked it.'}]},
   {id:'landlord',title:'The landlord drops by',text:'Rents are going up round here. He will leave yours alone for £500 in cash.',when:S=>S.day>8,
-    a:['Pay him £500',S=>{pay(S,'Rent',500);return'He counted it twice.'}],b:['Take the rise',S=>{S.rentUp=Math.min(1.6,S.rentUp*1.1);return'Rent is up 10% from this week.'}]},
+    a:['Pay him £500',S=>{pay(S,'Landlord',500);return'He counted it twice.'}],b:['Take the rise',S=>{S.rentUp=Math.min(1.6,S.rentUp*1.1);return'Rent is up 10% from tonight.'}]},
   {id:'dealer',title:'A club is closing down',text:'The place across town has gone under. The dealer has one club snooker table going at half price, today only.',when:()=>true,
     a:['I’m interested',S=>{S.deal={k:'club',off:.5,day:S.day};return'Club snooker table, half price until you close tonight. It is in Build.'}],b:['No thanks',()=>'Someone will be glad of it.']},
   {id:'wiring',title:'The wiring is buzzing',text:'An electrician says it should be put right for £320. It might be fine.',when:S=>S.day>5,
@@ -682,7 +682,7 @@ const OFFERS=[
 const offer=S=>OFFERS.find(o=>o.id===S.offer);
 function answer(S,yes){const o=offer(S);S.offer=null;return(yes?o.a:o.b)[1](S)}
 
-if(typeof module!=='undefined')module.exports={MODES,ROOMS,KINDS,GEAR,BAR,FOLK,STAFF,EVENTS,PROMOS,GOALS,LOANS,OFFERS,TALK,CARPETS,WALLS,DOOR,OPEN,SHUT,setHook,newClub,blocked,buy,move,sell,upgrade,recover,upgradeBar,decorate,decorCost,expand,hire,promote,bookEvent,eventBlock,borrow,repay,openUp,tick,nextDay,answer,offer,tables,bar,quality,fairPrice,priceWord,shared,mood,crowd,walk,ring,cells,front,grid,daily,weekly,who,thoughts,score,budget,gearCost,clothCost,resale,debt,rentIn,endDay};
+if(typeof module!=='undefined')module.exports={MODES,ROOMS,KINDS,GEAR,BAR,FOLK,STAFF,EVENTS,PROMOS,GOALS,LOANS,OFFERS,TALK,CARPETS,WALLS,DOOR,OPEN,SHUT,setHook,newClub,blocked,buy,move,sell,upgrade,recover,upgradeBar,decorate,decorCost,expand,hire,promote,bookEvent,eventBlock,borrow,repay,openUp,tick,nextDay,answer,offer,tables,bar,quality,fairPrice,priceWord,shared,mood,crowd,walk,ring,cells,front,grid,bills,rent,wages,repayments,who,thoughts,score,budget,gearCost,clothCost,resale,debt,endDay};
 </script>
 <script>
 // The 3D room. It reads S and never decides anything, except where a player stands round the table while they play.
@@ -1112,7 +1112,7 @@ const was={};const set=(id,h)=>{if(was[id]!==h){was[id]=h;$(id).innerHTML=h}};
 function top3(){
   set('name',esc(S.name));set('cash',money(S.cash));$('cash').classList.toggle('neg',S.cash<0);
   set('stars',starRow(S.rep));$('stars').setAttribute('aria-label',`${(S.rep/20).toFixed(1)} stars out of five`);
-  const n=rentIn(S);set('when',`${dayName(S.day)} ${S.phase==='prep'?'morning':S.phase==='closing'?'closing':clock(S.t)}<small>Day ${S.day}, rent ${n===1?'due tonight':`in ${n-1} day${n>2?'s':''}`}</small>`);
+  set('when',`${dayName(S.day)} ${S.phase==='prep'?'morning':S.phase==='closing'?'closing':S.phase==='open'?clock(S.t):'closed'}<small>Day ${S.day}${S.phase==='open'||S.phase==='prep'||S.phase==='closing'?`, <span class="${S.cash<bills(S)?'short':''}">bills tonight ${money(bills(S))}</span>`:''}</small>`);
   const g=GOALS[S.goal];set('goal',S.deal&&S.deal.day===S.day?`${KINDS[S.deal.k].name} at half price<small>Today only, in Build</small>`:g?`${esc(g.text)}<small>${g.pay?`Goal, pays ${money(g.pay)}`:'Start here: open Build and pick a table'}</small>`:'Every goal done<small>The club is yours to enjoy</small>');
   $('goal').classList.toggle('hidden',demo||!!placing);
 }
@@ -1140,23 +1140,23 @@ const PANELS={
     tables(S).map(t=>`<div class="card"><div class="row"><div><b>${num(t)}. ${KINDS[t.k].name}</b><div>${word3(t)} <span class="mut">for quality ${Math.round(quality(S,t))}</span></div></div>${stepper('price:'+t.id,'£'+t.price,{l:'Price',min:t.price<=2,max:t.price>=60})}</div>${btn('item:'+t.id,'Look after this table')}</div>`).join('')+
     `<div class="card"><b>Money off before 5pm</b><p class="mut">Pensioners like it, and it fills quiet hours.</p><div class="pick">${[[0,'None'],[.2,'20%'],[.4,'40%']].map(([v,l])=>`<button data-act="disc:${v}" aria-pressed="${S.disc===v}">${l}</button>`).join('')}</div></div>
     <div class="card"><b>Bar prices</b><p class="mut">Dearer drinks earn more a round, but people buy fewer.</p><div class="pick">${[[.8,'Cheap'],[1,'Normal'],[1.3,'Dear']].map(([v,l])=>`<button data-act="drink:${v}" aria-pressed="${S.drink===v}">${l}</button>`).join('')}</div></div>`],
-  staff:()=>['Staff',`<p class="mut">You run the bar yourself. Everyone else is paid at the end of each day.</p>`+Object.entries(STAFF).map(([k,s])=>`<div class="card"><div class="row"><div><b>${s.name}</b><div class="mut">£${s.wage} a day each</div></div>${stepper('hire:'+k,S.staff[k],{l:s.name,min:!S.staff[k],max:S.staff[k]>=s.max})}</div><p>${s.about}</p></div>`).join('')],
+  staff:()=>['Staff',`<p class="mut">You run the bar yourself. Everyone else is paid each night. Let someone go and they still get today’s wage.</p>`+Object.entries(STAFF).map(([k,s])=>`<div class="card"><div class="row"><div><b>${s.name}</b><div class="mut">£${s.wage} a day each</div></div>${stepper('hire:'+k,S.staff[k],{l:s.name,min:!S.staff[k],max:S.staff[k]>=s.max})}</div><p>${s.about}</p></div>`).join('')],
   events:()=>['Events',(S.event?`<div class="card"><h3>${EVENTS[S.event.k].name} is ${S.event.day===S.day?'tonight':'tomorrow'}</h3><p>${EVENTS[S.event.k].about.replace('tomorrow evening','on the night')} Keep some tables and seats ready.</p></div>`:'')+
     `<h3>Nights</h3>`+Object.entries(EVENTS).map(([k,E])=>{const no=eventBlock(S,k);return`<div class="card"><div class="row"><b>${E.name}</b><b>${money(E.cost)}</b></div><p>${E.about} A good night earns the club a better name.</p>${btn('event:'+k,no||'Book it for tomorrow',{go:1,no})}</div>`}).join('')+
     `<h3>Advertising</h3>`+Object.entries(PROMOS).map(([k,P])=>{const on=S.promos.find(p=>p.k===k);return`<div class="card"><div class="row"><b>${P.name}</b><b>${money(P.cost)}</b></div><p>${P.about}</p>${btn('promo:'+k,on?`${on.left} day${on.left>1?'s':''} left`:S.cash<P.cost?'You can’t afford that':'Start today',{go:1,no:on||S.cash<P.cost})}</div>`}).join('')],
   club:()=>{const R=ROOMS[S.room+1],b=bar(S),B=BAR[b.level+1],md=mood(S),cl=100-S.dirt,dec=(what,list,cols)=>`<div class="card"><b>${what==='carpet'?'Carpet':'Walls'}</b><div class="pick">${list.map((c,i)=>`<button data-act="${what}:${i}" aria-pressed="${S[what]===i}" ${S[what]!==i&&S.cash<decorCost(S,list,i)?'disabled style="opacity:.55"':''}><i style="background:${cols[i]}"></i>${c.name}<small>${S[what]===i?'Now':money(decorCost(S,list,i))}</small></button>`).join('')}</div></div>`;
     return['Club',`<div class="card"><div class="row"><b>Atmosphere</b><span>${Math.round(md)} of 100</span></div>${meter(md,md<25)}<div class="row"><b>Cleanliness</b><span>${Math.round(cl)} of 100</span></div>${meter(cl,cl<55)}<p class="mut">You mop up a little each night. A bigger crowd needs a cleaner.</p></div>
-    <div class="card"><h3>${R?R.name:'The grand hall'}</h3>${R?`<p>${R.w} by ${R.d} squares, up from ${ROOMS[S.room].w} by ${ROOMS[S.room].d}. Everything stays where it is. Rent goes from ${money(ROOMS[S.room].rent*S.rentUp)} to ${money(R.rent*S.rentUp)} a week.</p>${btn('expand',S.rep<R.rep?`Needs ${(R.rep/20).toFixed(2).replace(/0$/,'')} stars`:S.cash<R.cost?`${money(R.cost)}, you can’t afford that yet`:`Move up for ${money(R.cost)}`,{go:1,no:S.rep<R.rep||S.cash<R.cost})}`:'<p>There is nowhere bigger in town.</p>'}</div>
+    <div class="card"><h3>${R?R.name:'The grand hall'}</h3>${R?`<p>${R.w} by ${R.d} squares, up from ${ROOMS[S.room].w} by ${ROOMS[S.room].d}. Everything stays where it is. Rent goes from ${money(ROOMS[S.room].rent*S.rentUp)} to ${money(R.rent*S.rentUp)} a day.</p>${btn('expand',S.rep<R.rep?`Needs ${(R.rep/20).toFixed(2).replace(/0$/,'')} stars`:S.cash<R.cost?`${money(R.cost)}, you can’t afford that yet`:`Move up for ${money(R.cost)}`,{go:1,no:S.rep<R.rep||S.cash<R.cost})}`:'<p>There is nowhere bigger in town.</p>'}</div>
     <div class="card"><h3>${BAR[b.level].name}</h3>${B?`<p>Next is the ${B.name.toLowerCase()}. People spend about £${B.spend.toFixed(2)} a head each round, up from £${BAR[b.level].spend.toFixed(2)}.</p>${btn('bar',S.cash<B.cost?`${money(B.cost)}, you can’t afford that yet`:`Upgrade for ${money(B.cost)}`,{go:1,no:S.cash<B.cost})}`:'<p>As good as it gets.</p>'}</div>`+
     dec('carpet',CARPETS,['#7d6a55','#74192c','linear-gradient(90deg,#7a1b26 40%,#1f3f37 40% 60%,#e8c357 60% 66%,#7a1b26 66%)','#17483a','#1d2f78'])+dec('wall',WALLS,['linear-gradient(#cdb98c 55%,#b39f75 55%)','linear-gradient(#ece3c6 55%,#2f6a4e 55%)','linear-gradient(#e0cfa6 55%,#6b371c 55%)','linear-gradient(#26345f 55%,#18223f 55%)','linear-gradient(#8c1c2c 55%,#d9a53f 55% 62%,#5a0f1c 62%)'])]},
   money:()=>{const D=S.today,rows=o=>Object.entries(o).filter(([,v])=>Math.round(v)).map(([k,v])=>`<tr><td>${k}</td><td>${money(v)}</td></tr>`).join('');
-    return['Money',`<div class="card"><h3>Bills to come</h3><table><tr><td>Tonight: wages and electricity</td><td>${money(daily(S))}</td></tr><tr><td>${rentIn(S)===1?'Tonight':'Sunday night'}: rent${S.loans.length?' and loans':''}</td><td>${money(weekly(S))}</td></tr></table><p class="mut">End ${mode(S).overdays} days running in the red, or fall ${money(mode(S).overdraft)} behind, and the club closes for good.</p></div>
+    return['Money',`<div class="card"><h3>Bills tonight</h3><table><tr><td>Rent</td><td>${money(rent(S))}</td></tr><tr><td>Electricity</td><td>${money(power(S))}</td></tr>${wages(S)?`<tr><td>Wages</td><td>${money(wages(S))}</td></tr>`:''}${repayments(S)?`<tr><td>Loan repayments</td><td>${money(repayments(S))}</td></tr>`:''}<tr class="sum"><td>Due when you close</td><td>${money(bills(S))}</td></tr></table><p class="mut">End ${mode(S).overdays} days running in the red, or fall ${money(mode(S).overdraft)} behind, and the club closes for good.</p></div>
     <div class="card"><h3>Today so far</h3>${rows(D.in)||rows(D.out)?`<table>${rows(D.in)}</table>${rows(D.out)?`<b>Spent</b><table>${rows(D.out)}</table>`:''}`:'<p class="mut">Nothing yet.</p>'}</div>
-    ${S.hist.length?`<div class="card"><h3>Last ${Math.min(7,S.hist.length)===1?'day':`${Math.min(7,S.hist.length)} days`}</h3><table><tr><th>Day</th><th>Served</th><th>Lost</th><th>Profit</th></tr>${S.hist.slice(-7).reverse().map(h=>`<tr><td>${dayName(h.day).slice(0,3)} ${h.day}</td><td>${h.served}</td><td>${h.lost}</td><td class="${h.profit<0?'bad':''}">${money(h.profit)}</td></tr>`).join('')}</table><p class="mut">Profit is before rent, loans and anything you bought.</p></div>`:''}
-    <div class="card"><h3>The bank</h3>${S.loans.map((l,i)=>`<div class="row"><span>${money(l.left)} owed, ${money(Math.min(l.left,l.weekly))} a week</span>${btn('repay:'+i,'Pay it off',{no:S.cash<l.left})}</div>`).join('')}<p>Paid back over ${LOAN_WEEKS} weeks with 15% on top. Two at most.</p><div class="pick">${LOANS.map((L,i)=>`<button data-act="loan:${i}" ${S.rep<L.rep||S.loans.length>1?'disabled style="opacity:.55"':''}>${money(L.sum)}<small>${S.rep<L.rep?`${(L.rep/20).toFixed(2).replace(/0$/,'')} stars`:`${money(Math.ceil(L.sum*LOAN_COST/LOAN_WEEKS))} a week`}</small></button>`).join('')}</div></div>`]},
+    ${S.hist.length?`<div class="card"><h3>Last ${Math.min(7,S.hist.length)===1?'day':`${Math.min(7,S.hist.length)} days`}</h3><table><tr><th>Day</th><th>Served</th><th>Lost</th><th>Profit</th></tr>${S.hist.slice(-7).reverse().map(h=>`<tr><td>${dayName(h.day).slice(0,3)} ${h.day}</td><td>${h.served}</td><td>${h.lost}</td><td class="${h.profit<0?'bad':''}">${money(h.profit)}</td></tr>`).join('')}</table><p class="mut">Profit is after rent and wages, but before loans and anything you bought.</p></div>`:''}
+    <div class="card"><h3>The bank</h3>${S.loans.map((l,i)=>`<div class="row"><span>${money(l.left)} owed, ${money(Math.min(l.left,l.daily))} a day</span>${btn('repay:'+i,'Pay it off',{no:S.cash<l.left})}</div>`).join('')}<p>Paid back over ${LOAN_DAYS} days with 15% on top. Two at most.</p><div class="pick">${LOANS.map((L,i)=>`<button data-act="loan:${i}" ${S.rep<L.rep||S.loans.length>1?'disabled style="opacity:.55"':''}>${money(L.sum)}<small>${S.rep<L.rep?`${(L.rep/20).toFixed(2).replace(/0$/,'')} stars`:`${money(Math.ceil(L.sum*LOAN_COST/LOAN_DAYS))} a day`}</small></button>`).join('')}</div></div>`]},
   person:()=>{
     const c=chosen,mind=l=>`<div class="card"><b>On their mind</b><div class="mind">${l.map(([t,g])=>`<p class="${g>0?'y':g<0?'n':''}">${t}</p>`).join('')}</div></div>`,track=btn('follow',follow?'Stop following':'Follow them');
-    if(c.job==='you')return['You',`<div class="card"><b>The owner</b><p>Runs the bar, mops the floor, signs the cheques. Took on a damp back room and called it ${esc(S.name)}.</p></div>`+mind([[S.cash<weekly(S)?`${money(weekly(S))} due on Sunday, and ${money(S.cash)} in the bank.`:'The rent is covered, at least.',S.cash<weekly(S)?-1:1],...(barQueue(S).length>S.staff.bar+2?[['I could do with a hand behind this bar.',-1]]:[])])];
+    if(c.job==='you')return['You',`<div class="card"><b>The owner</b><p>Runs the bar, mops the floor, signs the cheques. Took on a damp back room and called it ${esc(S.name)}.</p></div>`+mind([[S.cash<bills(S)?`${money(bills(S))} due tonight, and ${money(S.cash)} in the bank.`:'Tonight’s bills are covered, at least.',S.cash<bills(S)?-1:1],...(barQueue(S).length>S.staff.bar+2?[['I could do with a hand behind this bar.',-1]]:[])])];
     if(c.job){const w=who('staff',c.look),J=STAFF[c.job],n=S.staff[c.job],T=tables(S),worn=[...T].sort((a,b)=>b.wear-a.wear)[0],q=barQueue(S).length;if(!onShow.some(o=>o.job===c.job&&o.n===c.n))return null;
       const t=c.job==='bar'?[q>n+1?[`${q} at the bar. We’re rushed off our feet.`,-1]:q?['Keeping up nicely.',1]:['Nice and quiet. Might polish some glasses.',0]]:c.job==='clean'?[S.dirt>45?['I can’t keep up with this lot. It needs another pair of hands.',-1]:S.dirt>15?['Nearly on top of it.',0]:['You could eat off this floor.',1]]:c.job==='fit'?[worn&&worn.wear>.5?[`Table ${num(worn)} wants a new cloth. I can’t iron out ${Math.round(worn.wear*100)}% wear.`,-1]:['Every cloth is in decent shape.',1]]:[S.parties.some(p=>p.folk==='learner'&&p.st==='play')?['Good session today. They’re starting to listen.',1]:['Waiting on my next lesson.',0]];
       return[w.name,`<div class="card"><b>${J.name}, ${w.age}</b><p>${w.quirk}</p><p class="mut">Paid £${J.wage} a day.</p></div>${mind(t)}${track}`]}
@@ -1216,7 +1216,7 @@ function putDown(){
 function foot(){
   const p=placing;let h='';
   if(p){const K=KINDS[p.k];h=`<div id="placing"><p class="${p.why?'bad':''}">${p.why||(p.tight?'Fits. The yellow squares are shared with another table.':K.table?'Fits, with room to cue all round.':K.use?'Fits. The blue squares are where people stand.':'Fits.')}</p><div class="acts">${btn('cancel','Cancel')}${btn('spin','Turn')}${btn('ok',p.id?'Put here':`Buy, ${money(costOf(S,p.k))}`,{go:1,no:p.why})}</div></div>`}
-  else if(S.phase==='prep'&&!demo&&tables(S).length&&!panel)h=`<button class="go wide" data-act="open">Open the doors</button>`;
+  else if(S.phase==='prep'&&!demo&&tables(S).length)h=`<button class="go wide" data-act="open">Open the doors</button>`;
   set('foot',h);
 }
 $('foot').onclick=e=>{const a=e.target.closest('[data-act]')?.dataset.act;if(a==='cancel'){const b=placing.back;stopPlacing();if(b)open3(b)}if(a==='spin')spin();if(a==='ok')putDown();
@@ -1274,7 +1274,7 @@ document.addEventListener('click',e=>{if(e.detail)e.target.closest('#app button'
 function show(html,title){cover=true;const c=$('cover');c.className=title?'title':'';c.innerHTML=`<div class="sheet">${html}</div>`;c.scrollTop=0;c.querySelector('button.go')?.focus({preventScroll:true})}
 function hide(){cover=null;$('cover').className='hidden';$('cover').innerHTML=''}
 const on=(id,f)=>{const b=$(id);if(b)b.onclick=f};
-const HELP=`<ul><li>In <b>Build</b>, pick something, move it into place, then buy it. Tables need one clear square all round for cueing.</li><li>Tables can share that space, but players then bump cues and enjoy it less.</li><li>In <b>Prices</b>, charge what each table is worth. Tap a table to give it better cloth, balls, lights and cues, so it is worth more.</li><li>Tap anyone to see who they are and what they think of the place.</li><li>Happy customers slowly raise your stars. Stars bring bigger crowds, fussier players and bigger rooms.</li><li>Rent is due every Sunday night. Five days running in the red and you are finished.</li></ul><p class="mut">Drag to turn the room, pinch or scroll to zoom, two fingers or right-drag to slide it. Keys: Space pauses, 1 to 3 set the speed, Q and E turn, R turns what you are placing.</p>`;
+const HELP=`<ul><li>In <b>Build</b>, pick something, move it into place, then buy it. Tables need one clear square all round for cueing.</li><li>Tables can share that space, but players then bump cues and enjoy it less.</li><li>In <b>Prices</b>, charge what each table is worth. Tap a table to give it better cloth, balls, lights and cues, so it is worth more.</li><li>Tap anyone to see who they are and what they think of the place.</li><li>Happy customers slowly raise your stars. Stars bring bigger crowds, fussier players and bigger rooms.</li><li>Rent, wages and electricity are paid every night when you close. Five days running in the red and you are finished.</li></ul><p class="mut">Drag to turn the room, pinch or scroll to zoom, two fingers or right-drag to slide it. Keys: Space pauses, 1 to 3 set the speed, Q and E turn, R turns what you are placing.</p>`;
 function titleCard(){
   const old=load();if(old){S=old;demo=true}else startDemo();
   roomKey='';enter();setSpeed(1);
@@ -1287,34 +1287,34 @@ function freshCard(){show(`<h2>A new club</h2><p>This closes ${esc(S.name)} for 
   on('no',()=>{hide();if(demo)titleCard()});on('yes',()=>{const n=$('cname').value.trim();S=newClub(n);S.seed0=S.seed;begin(1)})}
 function begin(fresh){
   demo=false;hide();roomKey='';placing=null;frames.clear();wanderers.length=0;enter();setSpeed(1);
-  if(fresh){save();show(`<h2>The keys are yours</h2><p>The bar is in. The rest is up to you: two or three tables, somewhere to sit and some toilets will get you going.</p><p>Leave one clear square round every table, charge what each is worth, and keep enough back for the rent on Sunday night.</p><p class="mut">Nothing happens until you open the doors. There is more help under Menu.</p><button class="go" id="ok">Start building</button>`);on('ok',()=>{hide();open3('build')})}
+  if(fresh){save();show(`<h2>The keys are yours</h2><p>The bar is in. The rest is up to you: two or three tables, somewhere to sit and some toilets will get you going.</p><p>Leave one clear square round every table, charge what each is worth, and keep enough back for the bills each night.</p><p class="mut">Nothing happens until you open the doors. There is more help under Menu.</p><button class="go" id="ok">Start building</button>`);on('ok',()=>{hide();open3('build')})}
   else if(S.phase==='report')reportCard();else if(S.phase==='bust')bustCard();else if(S.offer)offerCard();
 }
 function enter(){for(const g of looks.values())itemsRoot.remove(g);looks.clear();S.seed0??=S.seed;$('app').classList.toggle('demo',demo);open3(null);buildRoom();syncItems();home();cam.yaw=.62;cam.pitch=.86;fit();cam.turn=null;foot();top3()}
 function reportCard(){
   const D=S.today,rows=(o,m)=>Object.entries(o).filter(([,v])=>Math.round(v)).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<tr><td>${k}</td><td>${money(m*v)}</td></tr>`).join(''),d=(D.rep1-D.rep0)/20;
-  const t=Object.entries(D.talk).sort((a,b)=>b[1]-a[1]),bad=t.filter(([k])=>TALK[k][1]<0).slice(0,4),good=t.filter(([k])=>TALK[k][1]>0).slice(0,3),n=rentIn(S)-1;
+  const t=Object.entries(D.talk).sort((a,b)=>b[1]-a[1]),bad=t.filter(([k])=>TALK[k][1]<0).slice(0,4),good=t.filter(([k])=>TALK[k][1]>0).slice(0,3);
   show(`<div><h2>${dayName(S.day)}, day ${S.day}</h2><p>${D.served} group${D.served===1?'':'s'} played${D.lost?`, ${D.lost} left without a game`:''}.</p></div>
     ${D.verdict?`<div class="card"><b>${EVENTS[D.verdict.k].name}: ${D.verdict.good?'a great night':'it fell flat'}</b><p>${D.verdict.good?'People are still talking about it.':'People were not happy enough to spread the word. Try more seats, bar staff and a cleaner room.'}</p></div>`:''}
     <div class="two"><table>${rows(D.in,1)||'<tr><td>Nothing came in</td><td></td></tr>'}</table><table>${rows(D.out,-1)}</table></div>
     <div class="row"><h3>${D.net<0?'Down':'Up'} ${money(Math.abs(D.net))}</h3><h3>${money(S.cash)} in the bank</h3></div>
-    <p class="mut">Running the club ${D.profit<0?'lost':'made'} ${money(Math.abs(D.profit))}, before rent, loans and anything you bought.</p>
+    <p class="mut">Running the club ${D.profit<0?'lost':'made'} ${money(Math.abs(D.profit))}, after rent and wages, but before loans and anything you bought.</p>
     <div class="row"><span>${starRow(S.rep)} ${(S.rep/20).toFixed(1)} stars</span><b class="${d<-.004?'bad':'good'}">${Math.abs(d)<.005?'No change':(d>0?'Up ':'Down ')+Math.abs(d).toFixed(2)}</b></div>
     ${t.length?`<div><b>What people said</b><div class="talk" style="margin-top:6px">${good.map(([k,c])=>`<span class="y">${TALK[k][0]} ×${c}</span>`).join('')}${bad.map(([k,c])=>`<span>${TALK[k][0]} ×${c}</span>`).join('')}</div></div>`:''}
-    ${S.over?`<p class="bad"><b>You are in the red. ${mode(S).overdays-S.over} more day${mode(S).overdays-S.over===1?'':'s'} like this and the club closes. Sell something or see the bank.</b></p>`:n&&n<=2&&S.cash<weekly(S)?`<p class="bad"><b>${money(weekly(S))} is due on Sunday night.</b></p>`:''}
+    ${S.over?`<p class="bad"><b>You are in the red. ${mode(S).overdays-S.over} more day${mode(S).overdays-S.over===1?'':'s'} like this and the club closes. Sell something or see the bank.</b></p>`:S.cash<bills(S)*2?`<p class="bad"><b>Money is tight. Tomorrow night’s bills are about ${money(bills(S))}.</b></p>`:''}
     <button class="go" id="next">Open on ${dayName(S.day+1)}</button>`);
   on('next',()=>{nextDay(S);hide();after();draw();foot();if(!speed)setSpeed(1);if(D.won)winCard();else if(S.offer)offerCard()});
 }
 function offerCard(){const o=offer(S);if(!o)return;show(`<h2>${o.title}</h2><p>${o.text}</p><button class="go" id="a">${o.a[0]}</button><button class="alt" id="b">${o.b[0]}</button>`);
   const f=y=>()=>{const r=answer(S,y);hide();after();draw();toast(r)};on('a',f(true));on('b',f(false))}
 function winCard(){sfx.good();show(`<h2>You hosted the Masters</h2><p>${esc(S.name)} went from one damp back room to the biggest night in snooker, in ${S.day-1} days. The club has served ${S.total.served.toLocaleString('en-GB')} groups along the way.</p><p>Keep going as long as you like.</p><button class="go" id="ok">Back to work</button>`);on('ok',()=>{hide();if(S.offer)offerCard()})}
-function bustCard(){show(`<h2>The doors are locked</h2><p>The bailiffs came on ${dayName(S.day)}. ${esc(S.name)} lasted ${S.day} days, served ${S.total.served.toLocaleString('en-GB')} groups and ended ${money(Math.abs(S.cash))} in debt.</p><p>Next time, keep a week’s rent in the bank before you buy anything big.</p><label>Name your next club<input id="cname" maxlength="22" value="${esc(S.name)}" autocomplete="off"></label><button class="go" id="again">Try again</button>`);on('again',()=>{const n=$('cname').value.trim();S=newClub(n);S.seed0=S.seed;begin(1)})}
+function bustCard(){show(`<h2>The doors are locked</h2><p>The bailiffs came on ${dayName(S.day)}. ${esc(S.name)} lasted ${S.day} days, served ${S.total.served.toLocaleString('en-GB')} groups and ended ${money(Math.abs(S.cash))} in debt.</p><p>Next time, keep a few days’ bills in the bank before you buy anything big.</p><label>Name your next club<input id="cname" maxlength="22" value="${esc(S.name)}" autocomplete="off"></label><button class="go" id="again">Try again</button>`);on('again',()=>{const n=$('cname').value.trim();S=newClub(n);S.seed0=S.seed;begin(1)})}
 $('more').onclick=()=>{if(demo||cover)return;stopPlacing();show(`<h2>${esc(S.name)}</h2>${HELP}<button class="go" id="ok">Back to the club</button><div class="acts"><button class="alt" id="snd">Sound is ${sound?'on':'off'}</button><button class="alt" id="fresh">New club</button></div><p class="mut">Your club saves itself in this browser.</p>`);
   on('ok',hide);on('snd',()=>{sound=!sound;store.set(PREF,sound?'on':'off');$('snd').textContent=`Sound is ${sound?'on':'off'}`});on('fresh',freshCard)};
 
 // ---- Saving
 function save(){if(demo||!S)return;lastSave=performance.now();store.set(SAVE,JSON.stringify(S))}
-function load(){try{const o=JSON.parse(store.get(SAVE));return o&&o.v===1&&o.items?o:null}catch(e){return null}}
+function load(){try{const o=JSON.parse(store.get(SAVE));if(!o||o.v!==1||!o.items)return null;for(const l of o.loans)l.daily??=Math.ceil(l.weekly/7);return o}catch(e){return null}}
 addEventListener('pagehide',save);document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
 
 // The club behind the title: a tidy one that somebody else runs
