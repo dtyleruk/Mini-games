@@ -812,34 +812,44 @@ class Frame{
     else tri(L*.42,5,k=>k===4?'black':k%2?'yellow':'red');
     for(const q of b)q.vx=q.vz=0;this.turn=0;this.red=true;this.first=true;this.st='think';this.wait=.6;this.side=Math.random()<.5?'red':'yellow';
   }
-  pockets(){const{L,W}=this.t,p=[];for(const a of[-1,0,1])for(const b of[-1,1])p.push([a*(L+.02),b*(W+(a?.02:.05))]);return p}
-  aim(skill){                      // pick a ball and a pocket, then hit it nearly right
+  pockets(){if(this.pk)return this.pk;const{L,W}=this.t,p=this.pk=[];for(const a of[-1,0,1])for(const b of[-1,1])p.push([a*(L+.02),b*(W+(a?.02:.05))]);return p}
+  aim(skill){                      // better players try more shots in their head, look at what each one leaves, then hit it nearly right
+    const first=this.first,o=this.shots();if(!o.length)return null;let best=o[0];
+    if(!first&&skill>.3){const tries=[];for(const q of o.slice(0,1+Math.round(skill*2.4)))for(const k of[1,1.3])tries.push({...q,v:Math.min(4.4,q.v*k)});
+      let top=-1e9;for(const q of tries){const f=this.after(q),white=f.down.some(b=>b.c==='white'),made=!white&&f.down.length>0;f.settle();const n=f.shots()[0],next=n&&n.pot?n.s:-2,score=white?-20:made?10+next*2*skill:-next;if(score>top){top=score;best=q}}}
+    best.a+=(Math.random()+Math.random()-1)*.034*(1.06-skill);return best}
+  after(q){                        // the same table once a shot has been played, worked out quietly
+    const f=Object.create(Frame.prototype);Object.assign(f,this,{b:this.b.map(b=>({...b})),down:[],quiet:true,st:'roll'});f.b[0].vx=Math.cos(q.a)*q.v;f.b[0].vz=Math.sin(q.a)*q.v;for(let i=0;i<120&&f.st==='roll';i++)f.roll(.056);for(const b of f.b)b.vx=b.vz=0;return f}
+  shots(){                         // what could be played from here, likeliest pot first
     const{L,W,r}=this.t,cue=this.b[0],on=this.b.slice(1);let want;
     if(this.kind==='snooker'){const reds=on.some(b=>b.c==='red');want=reds?on.filter(b=>this.red?b.c==='red':b.c!=='red'):[['yellow','green','brown','blue','pink','black'].map(c=>on.find(b=>b.c===c)).find(Boolean)].filter(Boolean)}
     else{want=on.filter(b=>b.c===this.side);if(!want.length)want=on.filter(b=>b.c==='black')}
-    if(!want.length)return null;
-    let best=null;const free=(x,z,X,Z,skip)=>{const dx=X-x,dz=Z-z,l=Math.hypot(dx,dz);return on.every(b=>{if(b===skip)return true;const t=((b.x-x)*dx+(b.z-z)*dz)/l/l;return t<0||t>1||Math.hypot(b.x-x-dx*t,b.z-z-dz*t)>r*1.95})};
+    if(!want.length)return[];
+    const list=[],free=(x,z,X,Z,skip)=>{const dx=X-x,dz=Z-z,l=Math.hypot(dx,dz);return on.every(b=>{if(b===skip)return true;const t=((b.x-x)*dx+(b.z-z)*dz)/l/l;return t<0||t>1||Math.hypot(b.x-x-dx*t,b.z-z-dz*t)>r*1.95})};
     for(const b of want)for(const[px,pz]of this.pockets()){
       const d=Math.hypot(px-b.x,pz-b.z),gx=b.x-(px-b.x)/d*r*2,gz=b.z-(pz-b.z)/d*r*2,D=Math.hypot(gx-cue.x,gz-cue.z)||.01,cut=((gx-cue.x)*(px-b.x)+(gz-cue.z)*(pz-b.z))/D/d;
-      if(cut<.25||!free(cue.x,cue.z,gx,gz,b)||!free(b.x,b.z,px,pz,b))continue;const s=cut*2-d*.5-D*.2;if(!best||s>best.s)best={s,a:Math.atan2(gz-cue.z,gx-cue.x),v:clamp(1.5+(d/cut+D)*.75,1.4,4.2)}}
-    if(this.first){this.first=false;const b=on[this.kind==='pool'?0:on.length-1];return{a:Math.atan2(b.z-cue.z+(this.kind==='pool'?.01:.03),b.x-cue.x),v:this.kind==='pool'?6:2.6}}
-    if(!best){const b=want[Math.random()*want.length|0];best={a:Math.atan2(b.z-cue.z,b.x-cue.x),v:1.9}}
-    best.a+=(Math.random()+Math.random()-1)*.055*(1.12-skill);return best}
+      if(cut<.3||!px&&d>.2&&Math.abs(pz-b.z)/d<.6||!free(cue.x,cue.z,gx,gz,b)||!free(b.x,b.z,px,pz,b))continue;const s=cut*2-d*.6-D*.35+(b.c==='black'?.15:0);list.push({s,pot:1,a:Math.atan2(gz-cue.z,gx-cue.x),v:clamp(Math.sqrt(1.7*(d+.45)/cut/cut+1.7*D)*1.08,1.3,4.4)})}
+    if(this.first){this.first=false;const b=on[this.kind==='pool'?0:on.length-1];return[{a:Math.atan2(b.z-cue.z+(this.kind==='pool'?.01:.03),b.x-cue.x),v:this.kind==='pool'?7:3.1}]}
+    if(!list.length)for(let i=0;i<5;i++){const b=want[Math.random()*want.length|0],D=Math.hypot(b.x-cue.x,b.z-cue.z)||.1;list.push({s:0,a:Math.atan2(b.z-cue.z,b.x-cue.x)+(Math.random()-.5)*r*2.4/D,v:Math.sqrt(1.7*D)+.4+Math.random()*.9})}
+    return list.sort((a,b)=>b.s-a.s)}
   roll(dt){
-    const{L,W,r}=this.t,b=this.b,n=Math.min(14,Math.ceil(dt/.007)),h=dt/n;let hit=0;
+    const{L,W,r}=this.t,b=this.b,n=Math.min(14,Math.ceil(dt/(this.quiet?.014:.007))),h=dt/n;let hit=0;
     for(let s=0;s<n;s++){let any=false;
-      for(const q of b){const v=Math.hypot(q.vx,q.vz);if(!v)continue;any=true;const k=Math.max(0,v-.62*h)/v;q.vx*=k;q.vz*=k;q.x+=q.vx*h;q.z+=q.vz*h}
+      for(const q of b){const v=Math.hypot(q.vx,q.vz);if(!v)continue;any=true;const k=v<.05?0:Math.max(0,v-.85*h)/v;q.vx*=k;q.vz*=k;q.x+=q.vx*h;q.z+=q.vz*h}
       if(!any){this.st='done';break}
       for(let i=0;i<b.length;i++)for(let j=i+1;j<b.length;j++){const A=b[i],B=b[j];if(!A.vx&&!A.vz&&!B.vx&&!B.vz)continue;const dx=B.x-A.x,dz=B.z-A.z,d=dx*dx+dz*dz;if(d>=4*r*r||!d)continue;const l=Math.sqrt(d),nx=dx/l,nz=dz/l,o=(2*r-l)/2;A.x-=nx*o;A.z-=nz*o;B.x+=nx*o;B.z+=nz*o;const p=((A.vx-B.vx)*nx+(A.vz-B.vz)*nz)*.97;if(p>0){A.vx-=p*nx;A.vz-=p*nz;B.vx+=p*nx;B.vz+=p*nz;hit=Math.max(hit,p)}}
       for(let i=b.length-1;i>=0;i--){const q=b[i];if(!q.vx&&!q.vz)continue;
-        if(this.pockets().some(([x,z])=>Math.hypot(q.x-x,q.z-z)<r*1.75)){this.down.push(q);b.splice(i,1);hook('pot');continue}
+        // the cushions stop short of each pocket, so a ball in the mouth runs on and drops
+        let near=9;for(const[x,z]of this.pockets())near=Math.min(near,Math.hypot(q.x-x,q.z-z));
+        if(near<.075||near<.16&&(Math.abs(q.x)>L+.03||Math.abs(q.z)>W+.05)){this.down.push(q);b.splice(i,1);if(!this.quiet)hook('pot');continue}
+        if(near<.135)continue;
         if(Math.abs(q.x)>L-r){q.x=Math.sign(q.x)*(L-r);q.vx*=-.8}if(Math.abs(q.z)>W-r){q.z=Math.sign(q.z)*(W-r);q.vz*=-.8}}
     }
-    if(hit>.3)hook('click',hit);
+    if(hit>.3&&!this.quiet)hook('click',hit);
   }
   settle(){                        // after a shot: put back what should go back, and say whether the same player goes on
     let made=false;const{L,W}=this.t;
-    for(const q of this.down){if(q.c==='white'){q.x=-L*.62;q.z=(Math.random()-.5)*W*.5;q.vx=q.vz=0;this.b.unshift(q);made=null;continue}
+    for(const q of this.down){if(q.c==='white'){for(let i=0;i<30;i++){q.x=-L*(.62+Math.random()*.15);q.z=(Math.random()-.5)*W*.9;if(this.b.every(b=>Math.hypot(b.x-q.x,b.z-q.z)>this.t.r*2.1))break}q.vx=q.vz=0;this.b.unshift(q);made=null;continue}
       if(made!==null)made=true;
       if(this.kind==='snooker'&&q.c!=='red'&&(this.b.some(b=>b.c==='red')||!this.red)){[q.x,q.z]=this.spots[q.c];q.vx=q.vz=0;this.b.push(q)}}
     if(this.b[0].c!=='white'){const i=this.b.findIndex(b=>b.c==='white');this.b.unshift(...this.b.splice(i,1))}
@@ -864,15 +874,15 @@ function playOn(dt){              // move every frame on
     here.forEach((m,n)=>{const b=bod(m);if(b.u===null||b.t!==t.id){const[x,z]=turnBack(t,m.x-cx,m.z-cz);b.u=edgeAt(T,x,z);b.t=t.id}
       let to=m===up&&f.shot?f.shot.u:(b.idle??=(n*.5+.2+(m.look%20)/100)*P);
       if(m!==up&&f.shot){const g=((to-f.shot.u)%P+P*1.5)%P-P/2;if(Math.abs(g)<.8)to+=g<0?-.9:.9}
-      let d=((to-b.u)%P+P*1.5)%P-P/2,s=clamp(d,-1.9*D,1.9*D);b.u+=s;b.at=Math.abs(d)<.03;
+      let d=((to-b.u)%P+P*1.5)%P-P/2,s=clamp(d,-2.8*D,2.8*D);b.u+=s;b.at=Math.abs(d)<.03;
       const[x,z]=turnTo(t,...edge(T,b.u));m.x=cx+x;m.z=cz+z;b.lean=0;
       if(b.at){const q=m===up&&f.shot?f.shot.a:Math.atan2(-z,-x)+(m===up&&f.shot?0:0);if(m===up&&f.shot){const[ax,az]=turnTo(t,Math.cos(q),Math.sin(q));m.face=Math.atan2(ax,az)}else m.face=Math.atan2(-x,-z)}
       else if(s)m.face=Math.atan2(...(([X,Z])=>[X-x,Z-z])(turnTo(t,...edge(T,b.u+Math.sign(d)*.2))))});
     if(f.st==='think'&&(f.wait-=D)<0){f.down=[];const s=f.aim(FOLK[p.folk].skill);if(!s){f.rack();continue}
-      const c=f.b[0];s.u=edgeAtRay(T,c.x,c.z,-Math.cos(s.a),-Math.sin(s.a));f.shot=s;f.st='walk';f.wait=.75}
+      const c=f.b[0];s.u=edgeAtRay(T,c.x,c.z,-Math.cos(s.a),-Math.sin(s.a));f.shot=s;f.st='walk';f.wait=.45}
     else if(f.st==='walk'){const b=bod(up);if(b.at&&b.u!==null){b.lean=1;if((f.wait-=D)<0){f.b[0].vx=Math.cos(f.shot.a)*f.shot.v;f.b[0].vz=Math.sin(f.shot.a)*f.shot.v;f.st='roll';f.wait=.35;hook('click',1.5)}}}
     else if(f.st==='roll'){if((f.wait-=D)>0)bod(up).lean=1;f.roll(D)}
-    else if(f.st==='done'){f.settle();f.shot=null;if(f.st!=='think'){f.st='think';f.wait=.3+Math.random()*.5}}
+    else if(f.st==='done'){f.settle();f.shot=null;if(f.st!=='think'){f.st='think';f.wait=.1+Math.random()*.25}}
   }
 }
 function edgeAtRay(t,x,z,dx,dz){const a=t.hw+.36,b=t.hd+.36,k=Math.min(dx?((dx>0?a:-a)-x)/dx:1e9,dz?((dz>0?b:-b)-z)/dz:1e9);return edgeAt(t,x+dx*k,z+dz*k)}

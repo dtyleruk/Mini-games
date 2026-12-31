@@ -72,3 +72,12 @@ test('every event and every morning visitor works',()=>{
   for(const k in E.EVENTS){S.rep=95;S.cash=1e6;for(const t of E.tables(S))t.wear=0;assert.equal(E.bookEvent(S,k),null,k);day(S);E.nextDay(S);S.offer=null;day(S);assert.equal(S.held[k],1,k);assert(S.today.verdict);E.nextDay(S);S.offer=null}
   assert(S.won);
 });
+test('the frames on show: balls drop, better players pot more, and no ball gets lost',()=>{
+  const Frame=new Function('hook','clamp',html.match(/const TOP=.*\n/)[0]+html.match(/class Frame\{[\s\S]*?\n\}\n/)[0]+'return Frame')(()=>{},(v,a=0,b=1)=>Math.max(a,Math.min(b,v)));
+  const rate=(kind,skill)=>{const f=new Frame(kind);let made=0;for(let i=0;i<500;i++){
+    f.down=[];const s=f.aim(skill);if(!s){f.rack();continue}f.b[0].vx=Math.cos(s.a)*s.v;f.b[0].vz=Math.sin(s.a)*s.v;f.st='roll';for(let n=0;f.st==='roll';n++){assert(n<900,'balls stop');f.roll(.03)}
+    if(f.down.length&&!f.down.some(b=>b.c==='white'))made++;f.settle();
+    assert.equal(f.b[0].c,'white');for(const b of f.b)assert(Math.abs(b.x)<=f.t.L+.1&&Math.abs(b.z)<=f.t.W+.15,'on the table')}return made/500};
+  const low=rate('snooker',.2),high=rate('snooker',.95);
+  assert(low>.12&&high>low+.04&&high<.8,`${low} ${high}`);assert(rate('pool',.35)>.3);
+});
