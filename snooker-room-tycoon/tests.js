@@ -136,3 +136,15 @@ test('goal bars: always a sensible number, and full once the goal is done',()=>{
   S.rep=95;S.best=6000;S.total.served=50;S.cash=1e6;for(let i=0;i<4;i++)E.addRegular(S,'club',1000+i*777,95);
   for(const text of['Have three tables','Reach four stars','Win over three regulars','Make £5,000 profit in a day']){const g=E.GOALS.find(g=>g.text===text),[a,b]=g.at(S);assert(g.done(S)&&a>=b,text)}
 });
+test('members pay a fee, get money off, and are harder to lose',()=>{
+  const S=start(17);fair(S);S.dues=4;const r=E.addRegular(S,'senior',4242,70),o=E.addRegular(S,'senior',5353,30);E.openUp(S);
+  assert(E.isMember(S,r)&&!E.isMember(S,o));r.member=true;r.love=35;assert(E.isMember(S,r));r.love=20;assert(!E.isMember(S,r));r.love=90;
+  let seen=0,n=0;for(let d=0;d<12;d++){day(S,S=>{const p=S.parties.find(p=>p.reg===r.id&&p.st==='play'&&p.match==null);if(p&&p!==n){n=p;seen++;const t=S.items.find(i=>i.id===p.table);assert(Math.abs(p.rate-t.price*.65)<.01);assert(Math.abs(p.saved-t.price*.35)<.01)}});E.nextDay(S);S.offer=null;r.love=90;upkeep(S);assert.equal(S.today.in.Memberships,E.members(S).length*4)}
+  assert(seen>2);
+  const a=r.love,b=o.love=40;S.offer='war';E.answer(S,false);assert.equal(r.love,a);assert(o.love<b);
+});
+test('a member gets the next free table',()=>{
+  const S=start(18);fair(S);S.dues=2;const r=E.addRegular(S,'senior',4242,90);E.openUp(S);let n=0,late=0;
+  for(let d=0;d<14;d++){day(S,S=>{const q=S.parties.find(p=>p.reg===r.id&&p.st==='wait'&&p.wait>1.5);if(q){n++;if(E.tables(S,'snooker').some(t=>!t.busy))late++}});E.nextDay(S);S.offer=null;r.love=90;upkeep(S)}
+  assert(n>0&&late/n<.1,late+' of '+n);
+});

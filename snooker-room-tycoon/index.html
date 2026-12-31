@@ -539,15 +539,17 @@ function arrive(S,folk,extra){
   return p;
 }
 const will=(S,p,t)=>rated(S,t,FOLK[p.folk].ref)*p.purse;
+const suits=(S,p,t)=>(p.wants==='any'||KINDS[t.k].table===p.wants)&&quality(S,t)>=FOLK[p.folk].fussy-14&&rateFor(S,p,t)<=will(S,p,t);
+const ahead=(S,p)=>isMember(S,regular(S,p.reg))?[]:S.parties.filter(q=>q.st==='wait'&&q!==p&&isMember(S,regular(S,q.reg)));      // members get the next free table
 function choose(S,p){            // find a table, wait for one, or give up
   const all=tables(S).filter(t=>p.wants==='any'||KINDS[t.k].table===p.wants);
   if(p.match!=null){const t=all.filter(t=>!t.busy).sort((a,b)=>quality(S,b)-quality(S,a))[0];if(t)return sit(S,p,t);if(p.st!=='wait')settle(S,p);return}
   if(!all.length)return quit(S,p,p.wants==='pool'?'nopool':'nosnooker');
   const fussy=FOLK[p.folk].fussy,good=all.filter(t=>quality(S,t)>=fussy-14);
   if(!good.length)return quit(S,p,'poor');
-  const ok=p.entry?good:good.filter(t=>priceNow(S,t)*(p.folk==='learner'?2:1)<=will(S,p,t));
+  const ok=p.entry?good:good.filter(t=>rateFor(S,p,t)<=will(S,p,t));
   if(!ok.length)return quit(S,p,'dear');
-  const fav=regular(S,p.reg)?.fav,held=S.t>1000&&toStart(S)>0&&toStart(S)>=tables(S,'snooker').filter(t=>!t.busy).length,free=ok.filter(t=>!t.busy&&!(held&&KINDS[t.k].table==='snooker')).map(t=>[quality(S,t)*.12+will(S,p,t)-priceNow(S,t)+(t.id===fav?9:0),t]).sort((a,b)=>b[0]-a[0]);
+  const fav=regular(S,p.reg)?.fav,held=S.t>1000&&toStart(S)>0&&toStart(S)>=tables(S,'snooker').filter(t=>!t.busy).length,first=ahead(S,p),free=ok.filter(t=>!t.busy&&!first.some(q=>suits(S,q,t))&&!(held&&KINDS[t.k].table==='snooker')).map(t=>[quality(S,t)*.12+will(S,p,t)-priceNow(S,t)+(t.id===fav?9:0),t]).sort((a,b)=>b[0]-a[0]);
   if(free.length&&SHUT-S.t>25){sit(S,p,free[0][1]);return}
   if(p.st==='wait')return;
   settle(S,p);
@@ -614,7 +616,7 @@ function mark(S,p){              // their verdict on the way out, with anything 
 function finish(S,p){
   const t=S.items.find(i=>i.id===p.table),mins=S.t-p.from;
   const sum=(p.entry||0)+(p.entry?0:p.rate*mins/60);
-  if(sum)book(S,'in',p.entry?'Entry fees':p.folk==='learner'?'Lessons':'Tables',sum);p.spent=(p.spent||0)+sum;t.took+=sum;t.all+=sum;if(sum)hook('pay',{sum,x:centre(t)[0],z:centre(t)[1],big:1});
+  if(sum)book(S,'in',p.entry?'Entry fees':p.folk==='learner'?'Lessons':'Tables',sum);p.spent=(p.spent||0)+sum;if(p.saved>0)S.today.perks=(S.today.perks||0)+p.saved*mins/60;t.took+=sum;t.all+=sum;if(sum)hook('pay',{sum,x:centre(t)[0],z:centre(t)[1],big:1});
   const w0=t.wear;t.wear=clamp(t.wear+mins/60*.0125*[1,.75,.6][t.gear.cloth]*Math.pow(.45,S.staff.fit)*(KINDS[t.k].table==='pool'?.8:1));
   S.today.rub=(S.today.rub||0)+(t.wear-w0)*clothCost(t);t.busy=0;t.f=null;p.table=0;footfall(S,p.m.length);S.dirt=clamp(S.dirt+p.m.length*.42,0,100);if(p.match==null){S.today.served++;S.total.served++}
   const s=p.sat=mark(S,p),said=s-Math.max(0,-gap(S))*.4;S.rep=clamp(S.rep+(said-S.rep)*(said>S.rep?.032:.02),0,100);visited(S,p,s);if(p.ev)S.today.event.push(s);
@@ -640,7 +642,7 @@ function stepParty(S,p,dt){
     case'go':{let all=true;for(const m of p.m)if(!m.do)all=stroll(m,dt)&&all;errands(S,p,dt);
       if(!all||p.m.every(m=>m.do))return;
       const t=S.items.find(i=>i.id===p.table),pool=KINDS[t.k].table==='pool';
-      p.st='play';p.fun=0;p.from=S.t;p.rate=p.match!=null?0:priceNow(S,t)*(p.folk==='learner'?2:1);p.q=quality(S,t);p.val=rated(S,t,FOLK[p.folk].ref);p.sh=shared(S,t);p.wear=t.wear;
+      p.st='play';p.fun=0;p.from=S.t;p.rate=p.match!=null?0:rateFor(S,p,t);p.saved=p.match!=null||p.entry?0:priceNow(S,t)*(p.folk==='learner'?2:1)-p.rate;p.q=quality(S,t);p.val=rated(S,t,FOLK[p.folk].ref);p.sh=shared(S,t);p.wear=t.wear;
       p.until=S.t+(pool?between(S,32,75):between(S,48,110));breakOff(S,p,t);p.wcAt=p.until-S.t>40&&rnd(S)<.45?S.t+between(S,18,38):0;return}
     case'play':errands(S,p,dt);if(S.t>=(p.match!=null?SHUT+30:SHUT-3)&&p.match==null)finish(S,p);else playStep(S,p,S.items.find(i=>i.id===p.table));return;
     case'watch':for(const m of p.m)if(!m.do)stroll(m,dt);errands(S,p,dt);
@@ -684,24 +686,27 @@ const regular=(S,id)=>id?S.regs.find(r=>r.id===id):null;
 const ours=S=>S.regs.filter(r=>!r.gone);
 const regName=r=>r.fake||who(r.folk,r.look).name;
 const maxRegs=S=>Math.round(6+S.rep*.22);
-const MEMBER=60;                 // how fond someone has to be to pay for membership
-const members=S=>S.dues?ours(S).filter(r=>r.love>=MEMBER):[];
+const MEMBER=48;                 // how fond someone has to be to pay for membership
+const isMember=(S,r)=>!!(S.dues&&r&&!r.gone&&(r.love>=MEMBER||r.member&&r.love>=MEMBER-20));      // once in, it takes a lot to leave
+const members=S=>ours(S).filter(r=>isMember(S,r));
+const PLANS=[{fee:0,off:0},{fee:2,off:.2},{fee:4,off:.35}],perk=S=>PLANS.find(p=>p.fee===S.dues)?.off||0;      // a daily fee, for money off tables
+const rateFor=(S,p,t)=>priceNow(S,t)*(p.folk==='learner'?2:1)*(isMember(S,regular(S,p.reg))?1-perk(S):1);
 function addRegular(S,folk,look,love=42,x={}){const r={id:S.nextR++,folk,look,love,visits:1,won:0,lost:0,top:0,skill:clamp(FOLK[folk].skill+((look>>4)%21-10)*.01,.1,.97),fav:0,...x};S.regs.push(r);return r}
 const fond=(S,r,n,gripe)=>{r.love=clamp(r.love+n,0,100);if(n<0&&gripe)r.gripe=gripe;else if(n>3)r.gripe=null};
 const GRIPE={wait:'I waited all night for a table last time.',full:'I couldn’t even get a seat last time.',dear:'The prices here have got silly.',nopool:'They got rid of the pool table.',nosnooker:'They got rid of the snooker table.',poor:'The tables have gone downhill.',visit:'My last visit wasn’t up to much.',table:'They sold my favourite table.'};
 function visited(S,p,s,why){       // a regular, or someone who might become one, goes home
   const r=regular(S,p.reg);
-  if(r){r.visits++;r.last=S.day;if(why)fond(S,r,-(why==='wait'||why==='full'?4:8)*(S.dues&&r.love>=MEMBER?1.6:1),why);
-    else{fond(S,r,clamp((s-36)*.2,-6,6),'visit');if(p.sat>=60&&!r.fav)r.fav=p.at}
+  if(r){r.visits++;r.last=S.day;if(why)fond(S,r,-(why==='wait'||why==='full'?4:8)*(isMember(S,r)?.6:1),why);
+    else{const k=clamp((s-36)*.2,-6,6);fond(S,r,k<0&&isMember(S,r)?k/2:k,'visit');if(p.sat>=60&&!r.fav)r.fav=p.at}
     return}
   if(!why&&!p.watch&&p.match==null&&p.folk!=='learner'&&s>40&&ours(S).length<maxRegs(S)&&rnd(S)<.035+(s-40)*.0035){
     const n=addRegular(S,p.folk,p.m[0].look,36+s*.12,{fav:p.at});news(S,`${regName(n)} is becoming a regular.`);goals(S)}
 }
 function defect(S,r){r.gone=S.day;r.love=0;S.league&&(S.league.team=S.league.team.filter(i=>i!==r.id));news(S,`${regName(r)} has gone over to ${RIVAL.name}.${r.gripe?` “${GRIPE[r.gripe]}”`:''}`)}
 function regularsDay(S){           // each morning: who is coming in, who has had enough
-  for(const r of ours(S)){if(S.dues>2)r.love=clamp(r.love-.5,0,100);if(S.day-(r.last||S.day)>5)r.love=clamp(r.love-.4,0,100);if(r.love<15&&rnd(S)<.25)defect(S,r)}
+  for(const r of ours(S)){r.member=isMember(S,r);if(!r.member&&S.day-(r.last||S.day)>5)r.love=clamp(r.love-.4,0,100);if(r.love<15&&rnd(S)<.25)defect(S,r)}
   const M=S.today.match,busy=M?S.league.team:[];
-  for(const r of ours(S)){if(busy.includes(r.id)||rnd(S)>.16+r.love*.0045)continue;
+  for(const r of ours(S)){if(busy.includes(r.id)||rnd(S)>.16+r.love*.0045+(r.member?.08:0))continue;
     const H=FOLK[r.folk].hours;let k=rnd(S)*H.reduce((a,b)=>a+b),h=0;while((k-=H[h])>0&&h<12)h++;
     S.guests.push({t:Math.min(LAST_IN-10,OPEN+h*60+rnd(S)*60),folk:r.folk,x:{reg:r.id}})}
   const m=members(S);if(m.length)book(S,'in','Memberships',m.length*S.dues);
@@ -805,7 +810,7 @@ function thoughts(S,p,m){
     const left=p.patience*(p.seat?1.6:.8)-p.wait;add(left<6?'If nothing comes up soon, we’re off.':`Waiting for ${p.wants==='pool'?'a pool table':p.wants==='snooker'?'a snooker table':'any table'}.`,left<6?-1:0);
     p.seat?add('At least there’s somewhere to sit.',1):add('I wish there was somewhere to sit.',-1)}
   const reg=p.m[0]===m&&regular(S,p.reg);
-  if(reg&&p.st!=='leave'){if(reg.gripe)add(GRIPE[reg.gripe],-1);else if(reg.love>=75)add('This is my club. I wouldn’t go anywhere else.',1);if(p.table&&p.table===reg.fav)add('My usual table. Lovely.',1)}
+  if(reg&&p.st!=='leave'){if(reg.gripe)add(GRIPE[reg.gripe],-1);else if(reg.love>=75)add('This is my club. I wouldn’t go anywhere else.',1);if(isMember(S,reg)&&p.saved>0)add('Members’ rate. That’s why I joined.',1);if(p.table&&p.table===reg.fav)add('My usual table. Lovely.',1)}
   if(p.away)add('I’m only here to see your lot get beaten.');
   if(playing){const g=S.items.find(i=>i.id===p.table)?.f;
     if(g?.who){const i=g.who.indexOf(p.m.indexOf(m)),d=i<0?0:g.sc[i]-g.sc[1-i];i<0?add('Winner stays on, so I’m next.'):g.n>3&&d&&add(g.kind==='pool'?d>0?'I’m winning this one.':'I’m behind here.':d>0?`I’m ${d} in front.`:`I’m ${-d} behind.`,d>0?1:0)}
@@ -885,7 +890,7 @@ function nextDay(S){
 }
 // ---- Things that turn up in the morning. Each has two answers. do() returns what happened, in words.
 const pay=(S,what,c)=>book(S,'out',what,c);
-const target=S=>{const o=ours(S).filter(r=>r.love<80);return o.sort((a,b)=>b.skill-a.skill)[0]};      // who the Golden Cue would most like
+const target=S=>{const o=ours(S).filter(r=>r.love<80&&!isMember(S,r));return o.sort((a,b)=>b.skill-a.skill)[0]};      // who the Golden Cue would most like
 const OFFERS=[
   {id:'pipe',title:'Burst pipe',text:'There is an inch of water behind the bar. A plumber can be here in ten minutes.',when:()=>true,
     a:['Pay £220',S=>{pay(S,'Repairs',220);return'Dry by opening time.'}],b:['Mop it up myself',S=>{S.dirt=clamp(S.dirt+38,0,100);return'It smells of wet dog and the floor is filthy.'}]},
@@ -898,7 +903,7 @@ const OFFERS=[
   {id:'office',title:'Office night out',text:'A firm down the road wants somewhere for tonight. They will hand over £160 up front and leave a mess.',when:()=>true,
     a:['Have them in',S=>{book(S,'in','Bookings',160);S.dirt=clamp(S.dirt+16,0,100);for(let i=0;i<4;i++)S.guests.push({t:1100+i*8,folk:'student',x:{}});S.guests.sort((a,b)=>a.t-b.t);return'£160 in the till. They arrive after six.'}],b:['Regulars first',S=>{S.rep=clamp(S.rep+.7,0,100);return'Your regulars heard, and liked it.'}]},
   {id:'war',title:'Trouble across town',text:`${RIVAL.owner} at ${RIVAL.name} has cut every table to half price, and is telling everyone about it.`,when:S=>S.day>10&&!S.rival.war,
-    a:['Free drinks for regulars, £120',S=>{pay(S,'Free drinks',120);for(const r of ours(S))fond(S,r,7);S.rival.war=2;return'Your regulars are staying put. It will be quiet for a day or two.'}],b:['Let them get on with it',S=>{S.rival.war=5;for(const r of ours(S))fond(S,r,-3);return'Fewer people for five days, and your regulars are wondering.'}]},
+    a:['Free drinks for regulars, £120',S=>{pay(S,'Free drinks',120);for(const r of ours(S))fond(S,r,7);S.rival.war=2;return'Your regulars are staying put. It will be quiet for a day or two.'}],b:['Let them get on with it',S=>{S.rival.war=5;for(const r of ours(S))if(!isMember(S,r))fond(S,r,-3);return'Fewer people for five days, and regulars who aren’t members are wondering.'}]},
   {id:'poach',title:'A tempting offer',text:S=>`${RIVAL.owner} has offered ${target(S)?regName(target(S)):'one of your regulars'} free games to play over there instead.`,when:S=>S.day>6&&!!target(S),
     a:['Match it, £80',S=>{pay(S,'Looking after regulars',80);const r=target(S);if(r)fond(S,r,16);return'They were touched. They’re staying.'}],b:['It’s their choice',S=>{const r=target(S);if(!r)return'Nothing came of it.';if(rnd(S)<.75-r.love*.007){defect(S,r);return'They took the offer.'}return'They turned it down flat.'}]},
   {id:'dealer',title:'A club is closing down',text:'A club two towns over has gone under. The dealer has one club snooker table going at half price, today only.',when:()=>true,
@@ -908,7 +913,7 @@ const OFFERS=[
 const offer=S=>OFFERS.find(o=>o.id===S.offer);
 function answer(S,yes){const o=offer(S);S.offer=null;return(yes?o.a:o.b)[1](S)}
 
-if(typeof module!=='undefined')module.exports={MODES,ROOMS,KINDS,GEAR,BAR,FOLK,STAFF,EVENTS,PROMOS,GOALS,LOANS,OFFERS,TALK,CARPETS,WALLS,DOOR,OPEN,SHUT,setHook,newClub,blocked,buy,move,sell,upgrade,recover,upgradeBar,decorate,decorCost,expand,hire,promote,bookEvent,eventBlock,borrow,repay,openUp,tick,nextDay,answer,offer,tables,bar,quality,fairPrice,priceWord,shared,mood,crowd,walk,ring,cells,front,grid,bills,rent,wages,repayments,who,thoughts,score,budget,gearCost,clothCost,resale,debt,endDay,TOP,rack,takeShot,afterShot,playOut,update,ours,regular,regName,members,addRegular,joinLeague,leagueBlock,pickPlayer,fixture,standing,squad,RIVAL,FIX,CLUBS,pull,shabby,freshen,freshCost,worthIt,seats,defect};
+if(typeof module!=='undefined')module.exports={MODES,ROOMS,KINDS,GEAR,BAR,FOLK,STAFF,EVENTS,PROMOS,GOALS,LOANS,OFFERS,TALK,CARPETS,WALLS,DOOR,OPEN,SHUT,setHook,newClub,blocked,buy,move,sell,upgrade,recover,upgradeBar,decorate,decorCost,expand,hire,promote,bookEvent,eventBlock,borrow,repay,openUp,tick,nextDay,answer,offer,tables,bar,quality,fairPrice,priceWord,shared,mood,crowd,walk,ring,cells,front,grid,bills,rent,wages,repayments,who,thoughts,score,budget,gearCost,clothCost,resale,debt,endDay,TOP,rack,takeShot,afterShot,playOut,update,ours,PLANS,isMember,regular,regName,members,addRegular,joinLeague,leagueBlock,pickPlayer,fixture,standing,squad,RIVAL,FIX,CLUBS,pull,shabby,freshen,freshCost,worthIt,seats,defect};
 </script>
 <script>
 // The 3D room. It reads S and never decides anything, except where a player stands round the table while they play.
@@ -1374,8 +1379,8 @@ function teamPanel(){
     :`<div class="card"><h3>The Thursday league</h3><p>Three of your regulars take on three other clubs, home and away. Home matches bring a paying crowd, and the season ends with a derby against ${RIVAL.name}.</p>${btn('league',leagueBlock(S)||'Enter a team, £150',{go:1,no:leagueBlock(S)})}</div>`}
     <div class="card"><h3>${RIVAL.name}</h3><div class="row"><span>${RIVAL.owner}’s place across town</span><span>${starRow(R.rep)}</span></div><p>${rivalSays(S)}</p><p class="${p<0?'bad':'good'}">${R.war>0?'They have cut their prices for now. ':''}${p<-1?`They are pulling away ${-p}% of your crowd.`:p>1?`Being the better club brings you ${p}% more people.`:'People see little between you.'}</p>${gap(S)<-6?'<p class="mut">People compare you with them, which drags your stars down until you catch up.</p>':''}</div>
     <h3>Regulars, ${o.length} of ${maxRegs(S)}</h3>${o.length?'':'<p>Nobody yet. People who enjoy themselves may start coming back.</p>'}
-    ${o.length?`<div class="card"><b>Membership</b><p class="mut">Regulars who are fond of the club pay this every day. They get crosser if they can’t get a table, and £4 a day slowly puts all your regulars off.</p><div class="pick">${[[0,'None'],[2,'£2 a day'],[4,'£4 a day']].map(([v,l])=>`<button data-act="dues:${v}" aria-pressed="${S.dues===v}">${l}</button>`).join('')}</div>${S.dues?`<p>${M} member${M===1?'':'s'}, paying ${money(M*S.dues)} a day.</p>`:''}</div>`:''}
-    ${o.map(r=>{const w=who(r.folk,r.look),t=L&&L.team.includes(r.id);return`<div class="card"><div class="row"><div><b>${w.name}</b><div class="mut">${FOLK[r.folk].name.replace('ies','y').replace(/s$/,'')}, ${w.age}</div></div>${L&&canPlay(r)?`<button class="${t?'go':'alt'}" data-act="pick:${r.id}" aria-pressed="${t}">${t?'In the team':'Pick'}</button>`:''}</div><div class="row"><span>Fondness</span><b>${Math.round(r.love)}</b></div>${meter(r.love,r.love<30)}${canPlay(r)?`<div class="row"><span>Skill</span><b>${Math.round(r.skill*100)}</b></div>`:''}<p class="mut">${frameLine(r)}</p>${r.gripe?`<p class="bad">“${GRIPE[r.gripe]}”</p>`:''}</div>`}).join('')}
+    ${o.length?`<div class="card"><b>Membership</b><p class="mut">Regulars who are fond of the club pay a small fee every day for money off their tables. Members get the next free table, come more often and won’t listen to ${RIVAL.owner}. Everyone else waits a little longer.</p><div class="pick">${PLANS.map(P=>`<button data-act="dues:${P.fee}" aria-pressed="${S.dues===P.fee}">${P.fee?`${P.off*100}% off<small>£${P.fee} a day</small>`:'None'}</button>`).join('')}</div>${S.dues?`<p>${M} member${M===1?'':'s'}, paying ${money(M*S.dues)} a day.${S.last?.perks?` Yesterday their discount saved them ${money(S.last.perks)}.`:''}</p>`:''}</div>`:''}
+    ${o.map(r=>{const w=who(r.folk,r.look),t=L&&L.team.includes(r.id);return`<div class="card"><div class="row"><div><b>${w.name}</b><div class="mut">${FOLK[r.folk].name.replace('ies','y').replace(/s$/,'')}, ${w.age}${isMember(S,r)?'. Member':''}</div></div>${L&&canPlay(r)?`<button class="${t?'go':'alt'}" data-act="pick:${r.id}" aria-pressed="${t}">${t?'In the team':'Pick'}</button>`:''}</div><div class="row"><span>Fondness</span><b>${Math.round(r.love)}</b></div>${meter(r.love,r.love<30)}${canPlay(r)?`<div class="row"><span>Skill</span><b>${Math.round(r.skill*100)}</b></div>`:''}<p class="mut">${frameLine(r)}</p>${r.gripe?`<p class="bad">“${GRIPE[r.gripe]}”</p>`:''}</div>`}).join('')}
     ${lost.length?`<div class="card"><b>Gone to ${RIVAL.name}</b><p>${lost.slice(-8).map(regName).join(', ')}</p></div>`:''}
     ${S.record?`<div class="card"><b>Club record break</b><p>${S.record.n}, by ${S.record.name}</p></div>`:''}`]}
 function draw(){
