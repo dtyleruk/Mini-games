@@ -44,6 +44,27 @@ const SLIP_CFG={
     tau:3,                // ...fading away over this many s
     minCharge:.25         // below this the pull-out gives nothing
   },
+  // Contact. Nose to tail: a gentle bump pushes both cars on; a harder one makes the car ahead loose and may
+  // spin it. Side to side: changing lane into a car bounces you back and costs you both speed, and the more
+  // you overlap it the likelier you spin. A spinning car slows hard in its lane, then recovers.
+  contact:{
+    bumpMin:.4,           // m/s of closing speed below which a touch is just leaning
+    bumpSafe:2.7,         // m/s: up to here a bump is clean...
+    bumpWreck:6,          // ...from here the car you hit spins for sure (in between: it goes loose, and may spin)
+    bumpGain:.025,        // extra target speed for both cars after a clean bump...
+    bumpTau:1.4,          // ...fading over this many s
+    bumpCool:.8,          // s before the same car can earn another bump
+    looseLoss:1.5,        // m/s a loose car loses while it gathers itself
+    sideLoss:2,           // m/s lost in a side rub (the car you hit loses half that)
+    sideGlance:.2,        // overlap below this is just clipping a bumper (handled as nose-to-tail)
+    sideSafe:.45,         // overlap up to this never spins you...
+    sideSpinMax:.75,      // ...chance of spinning when you drive into a car right alongside
+    spinTime:2.4,         // s a spin lasts
+    spinDecel:22,         // m/s each second while spinning
+    spinFloor:30,         // m/s a spinning car slows to at most
+    hazardRange:80,       // m: AI react to a spinning or crawling car this far ahead in their lane
+    playerLiftTau:1.4     // s: your automatic throttle lifts behind a spinning car, but slower than you can steer
+  },
   // Squeezing in: steer into a lane where the only cars in the way are level with you or behind,
   // and they ease off to make room. Your move happens once there's space.
   squeeze:{
@@ -60,7 +81,8 @@ const SLIP_CFG={
   // AI temperaments. gap: m they like to keep to the car ahead. switchBias: how much better a lane must look
   // before they move. patience: s stuck in a line before they look for a way past. block: how keen they are
   // to move across on a car closing from behind. noise: randomness in judgement. rest: s they wait after a
-  // lane change before making another, so every move has a reason behind it. yield: chance they let you squeeze in. think: s between decisions.
+  // lane change before making another, so every move has a reason behind it. yield: chance they let you squeeze in. risk: how
+  // hard they force their way across on the last lap. think: s between decisions.
   ai:{
     think:[.25,.55],
     passWeight:.025,
@@ -77,11 +99,12 @@ const SLIP_CFG={
     commit:10,            // s an AI waits after a move before the next (each temperament's rest overrides this)
     blockRange:28,
     safeGap:1.6,          // m of clear space they want, front and back, before changing lanes
+    riskGap:3,            // m: on the last lap a driver with risk 1 cuts in this much closer than safeGap (overlapping)
     temperaments:{
-      steady: {gap:1.4,switchBias:.02, patience:9,  block:.2,noise:.001, rest:14,yield:.9},
-      charger:{gap:.3, switchBias:.01, patience:3.5,block:.1,noise:.0015,rest:7,yield:.4},
-      blocker:{gap:1,  switchBias:.016,patience:7,  block:1, noise:.001, rest:10,yield:.1},
-      rookie: {gap:1.2,switchBias:.012,patience:5,  block:.3,noise:.002, rest:9,yield:.9}
+      steady: {gap:1.4,switchBias:.02, patience:9,  block:.2,noise:.001, rest:14,yield:.9,risk:0},
+      charger:{gap:.3, switchBias:.01, patience:3.5,block:.1,noise:.0015,rest:7,yield:.4,risk:.8},
+      blocker:{gap:1,  switchBias:.016,patience:7,  block:1, noise:.001, rest:10,yield:.1,risk:.3},
+      rookie: {gap:1.2,switchBias:.012,patience:5,  block:.3,noise:.002, rest:9,yield:.9,risk:.6}
     },
     // the 11 rivals, front of the grid first
     field:['steady','blocker','charger','steady','rookie','charger','blocker','steady','rookie','charger','steady']

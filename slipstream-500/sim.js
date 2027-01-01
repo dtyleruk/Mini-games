@@ -18,7 +18,7 @@ const SlipSim=(()=>{
         v:G.speed,vTop:cfg.car.topSpeed*(player?1:1+(rng()*2-1)*cfg.car.topSpeedSpread),
         draft:0,push:0,charge:0,sling:0,kick:0,kickRate:0,exitCharge:0,slingChecked:true,
         ahead:-1,gapA:Infinity,behind:-1,gapB:Infinity,nA:0,nB:0,
-        stuck:0,hold:0,yieldT:0,yieldFor:-1,pending:null,think:rng()*cfg.ai.think[1],blocked:0,finished:false,finishT:0,place:0});
+        stuck:0,hold:0,yieldT:0,yieldFor:-1,pending:null,spin:0,spinDir:1,spins:0,bump:0,bumpT:0,loose:0,rubT:0,think:rng()*cfg.ai.think[1],blocked:0,finished:false,finishT:0,place:0});
     }
     const S={cfg,rs:S0.rs,t:0,cars,player:n-1,finishDist:R.laps*R.lapLength,
       lastLap:false,done:false,finishers:[],events:[]};
@@ -76,7 +76,7 @@ const SlipSim=(()=>{
   // Your lane change: dir -1 (towards the inside) or +1. Queued if you are already moving across.
   function steer(S,idx,dir){
     const c=S.cars[idx];
-    if(c.finished&&S.done)return false;
+    if(c.finished&&S.done||c.spin>0)return false;
     if(c.lt<1){c.queued=dir;return true}
     c.pending=null;
     const L=c.lane+dir;
@@ -92,9 +92,18 @@ const SlipSim=(()=>{
       for(const o of bl){o.yieldFor=idx;o.yieldT=Q.wait}
       c.pending={L,t:Q.wait};S.events.push({type:'squeeze',car:idx});return true;
     }
-    const by=refused.reduce((a,b)=>Math.abs(a.s-c.s)<Math.abs(b.s-c.s)?a:b);
-    c.blocked=.4;S.events.push({type:'blocked',car:idx,by:by.i});return false;
+    // Nobody is letting you in: you go anyway, and side contact decides what happens.
+    startChange(S,c,L);return true;
   }
+
+  function spinOut(S,c,why){
+    if(c.spin>0||c.finished)return;
+    c.spin=S.cfg.contact.spinTime;c.spinDir=S.rng()<.5?-1:1;c.spins++;
+    c.kick=0;c.sling=0;c.bump=0;c.charge=0;c.pending=null;c.queued=0;c.yieldT=0;
+    S.events.push({type:'spin',car:c.i,why});
+  }
+  // A car that's spinning or crawling is a hazard to the cars behind it.
+  const hazard=(S,o)=>o.spin>0||o.v<S.cfg.car.topSpeed*.8
 
   // Expected speed gain (fraction of top speed) for car c over the next few seconds if it ran in lane L.
   function laneValue(S,c,L){
@@ -106,6 +115,7 @@ const SlipSim=(()=>{
       else{const g=c.s-o.s-len;if(g<gB){gB=g;behind=o}}
     }
     let val;
+    if(ahead&&gA<S.cfg.contact.hazardRange&&hazard(S,ahead))return -.2;   // a wreck up ahead in that lane
     if(ahead&&gA<D.range){
       const size=2+ahead.nA+(c.lane===L?c.nB:0);
       const drafted=draftAt(S,gA)*(lineGain(S,size)+D.closeGain);
@@ -146,12 +156,13 @@ const SlipSim=(()=>{
   // AI judgement for car c (also used to drive your car in headless runs).
   function decide(S,c){
     const A=S.cfg.ai,T=A.temperaments[c.temper]||A.temperaments.steady,rng=S.rng;
-    if(c.lt<1||c.finished||c.hold>0)return;
+    if(c.lt<1||c.finished||c.hold>0||c.spin>0)return;
     const aggro=aggroOf(S);
     let best=c.lane,bestV=-Infinity;
     for(const L of [c.lane-1,c.lane,c.lane+1]){
       if(L<0||L>=S.cfg.track.lanes)continue;
-      if(L!==c.lane&&!laneClear(S,c,L,A.safeGap))continue;
+      // On the last lap the bolder drivers squeeze into gaps that aren't quite there, and sometimes rub.
+      if(L!==c.lane&&!laneClear(S,c,L,A.safeGap-(S.lastLap?(T.risk||0)*A.riskGap:0)))continue;
       let v=laneValue(S,c,L);
       if(L===c.lane)v+=T.switchBias/aggro;
       else{
@@ -183,11 +194,12 @@ const SlipSim=(()=>{
     // sideways movement
     for(const c of C){
       if(c.blocked>0)c.blocked-=dt;
+      if(c.rubT>0)c.rubT-=dt;if(c.bumpT>0)c.bumpT-=dt;if(c.loose>0)c.loose-=dt;
       if(c.hold>0)c.hold-=dt;
       if(c.yieldT>0)c.yieldT-=dt;
       if(c.pending&&c.lt>=1){
         if(laneClear(S,c,c.pending.L,.3)){const L=c.pending.L;c.pending=null;startChange(S,c,L)}
-        else if((c.pending.t-=dt)<=0){c.pending=null;S.events.push({type:'blocked',car:c.i})}
+        else if((c.pending.t-=dt)<=0){const L=c.pending.L;c.pending=null;startChange(S,c,L)} // nobody made room: go anyway
       }
       if(c.lt<1){
         c.lt=Math.min(1,c.lt+dt/K.laneChangeTime);
@@ -223,7 +235,8 @@ const SlipSim=(()=>{
       c.line=Math.max(c.draft>0?dSize:1,c.push>0?pSize:1);
       // the extra closing speed fades as you reach the bumper: plain contact gives no free push
       const close=c.draft*D.closeGain*clamp(c.gapA/D.closeFade,0,1);
-      let target=c.vTop*(1+Math.max(c.draft*lineGain(S,dSize),c.push*lineGain(S,pSize))+close+c.sling);
+      c.bump*=Math.exp(-dt/cfg.contact.bumpTau);
+      let target=c.vTop*(1+Math.max(c.draft*lineGain(S,dSize),c.push*lineGain(S,pSize))+close+c.sling+c.bump);
       // Stranded: nobody within draft range ahead in your lane, but the pack is up the road. A gentle pull
       // aims you just above the speed of the nearest car ahead (any lane), so you slowly get back on.
       if(c.draft<.05&&!c.finished){
@@ -242,14 +255,35 @@ const SlipSim=(()=>{
       if(c.yieldT>0&&c.temper&&!c.finished){                 // letting a car squeeze in
         const y=C[c.yieldFor];target=Math.min(target,y.v-cfg.squeeze.lift);tau=cfg.ai.liftTau;
       }
+      if(c.player&&!c.temper&&a&&a.spin>0&&c.gapA<cfg.contact.hazardRange){   // your throttle lifts, a little late
+        const h=a.v+c.gapA*.3;if(h<target){target=h;tau=cfg.contact.playerLiftTau}
+      }
       if(c.finished)target=Math.min(target,vT*.75);
-      c.v+=(target-c.v)*dt/(tau||(target>c.v?K.tauUp:K.tauDown));
+      if(c.spin>0){c.spin-=dt;if(c.v>cfg.contact.spinFloor)c.v=Math.max(cfg.contact.spinFloor,c.v-cfg.contact.spinDecel*dt)}
+      else c.v+=(target-c.v)*dt/(tau||(target>c.v?K.tauUp:K.tauDown));
       if(c.kick>0){const dv=Math.min(c.kick,c.kickRate*dt);c.v+=dv;c.kick-=dv}
       // stuck in a line?
       if(a&&c.gapA<D.chainGap&&c.lt>=1)c.stuck+=dt;else c.stuck=Math.max(0,c.stuck-2*dt);
     }
     for(const c of C)c.s+=c.v*dt;
-    // nose-to-tail contact: the two cars share speed (a soft bump; spins come in step 3)
+    const X=cfg.contact;
+    // Side contact: a car moving across into one that overlaps it. The mover bounces back to its lane,
+    // both lose speed, and the more they overlap the likelier the mover spins.
+    for(const c of C){
+      if(c.lt>=1||c.finished||c.rubT>0||c.spin>0)continue;
+      for(const o of C){
+        if(o===c||o.finished||Math.abs(c.x-o.x)>=cfg.track.carWidth)continue;
+        const overlap=1-Math.abs(c.s-o.s)/len;
+        if(overlap<=X.sideGlance)continue;                    // just a bumper: nose-to-tail rules below
+        const back=c.from;c.from=c.lane;c.lane=back;c.lt=1-c.lt;c.slingChecked=true;
+        const hit=X.sideLoss*(.5+overlap);c.v-=hit;o.v-=hit/2;c.rubT=o.rubT=.6;
+        const p=clamp((overlap-X.sideSafe)/(1-X.sideSafe),0,1)*X.sideSpinMax,spun=S.rng()<p;
+        S.events.push({type:'rub',car:c.i,other:o.i,overlap,spun});
+        if(spun)spinOut(S,c,'side');
+        break;
+      }
+    }
+    // Nose to tail: the two cars share speed. A clean bump pushes both on; a hard one upsets the car ahead.
     const byS=[...C].sort((p,q)=>q.s-p.s);
     for(let k=1;k<byS.length;k++){
       const r=byS[k];
@@ -258,7 +292,16 @@ const SlipSim=(()=>{
         if(f.s-r.s>=len)break;
         if(r.finished||f.finished||!touching(S,r,f))continue;
         r.s=f.s-len;
-        if(r.v>f.v){const m=(r.v+f.v)/2;S.events.push({type:'bump',car:r.i,other:f.i,dv:r.v-f.v});r.v=f.v=m}
+        if(r.v>f.v){
+          const dv=r.v-f.v,m=(r.v+f.v)/2;r.v=f.v=m;
+          if(dv<X.bumpMin)continue;
+          const p=clamp((dv-X.bumpSafe)/(X.bumpWreck-X.bumpSafe),0,1);
+          if(f.spin>0){if(S.rng()<Math.max(p,.5))spinOut(S,r,'wreck');S.events.push({type:'hit',car:r.i,other:f.i,dv});continue}
+          if(dv<X.bumpSafe){
+            if(r.bumpT<=0){r.bump=f.bump=X.bumpGain;r.bumpT=X.bumpCool;S.events.push({type:'bump',car:r.i,other:f.i,dv})}
+          }else if(S.rng()<p){spinOut(S,f,'bumped');if(S.rng()<p*.5)spinOut(S,r,'wreck');S.events.push({type:'hit',car:r.i,other:f.i,dv})}
+          else{f.loose=1;f.v-=X.looseLoss;S.events.push({type:'loose',car:f.i,by:r.i,dv})}
+        }
       }
     }
     // laps and finish
@@ -272,6 +315,7 @@ const SlipSim=(()=>{
     // AI thinking
     for(const c of C){
       if(!c.temper||c.finished)continue;
+      if(c.ahead>=0&&c.gapA<cfg.contact.hazardRange&&hazard(S,C[c.ahead])&&c.lt>=1){c.hold=0;c.think=Math.min(c.think,.15)}
       c.think-=dt;
       if(c.think<=0){c.think=cfg.ai.think[0]+S.rng()*(cfg.ai.think[1]-cfg.ai.think[0]);if(S.lastLap)c.think*=.7;decide(S,c)}
     }
@@ -294,6 +338,6 @@ const SlipSim=(()=>{
     return S;
   }
 
-  return {create,clone,step,steer,blockers,decide,laneValue,laneClear,standings,position,lapOf,run};
+  return {create,clone,step,steer,blockers,spinOut,decide,laneValue,laneClear,standings,position,lapOf,run};
 })();
 if(typeof module!=='undefined')module.exports=SlipSim;

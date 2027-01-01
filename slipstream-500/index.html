@@ -75,6 +75,7 @@ tr.me td{font-weight:700;color:light-dark(#9a6b00,var(--acc))}
   <h2>Slipstream 500</h2>
   <p>Every car has the same top speed, and you start at the back of twelve. You can't win on pace alone.</p>
   <p class="sub">Tuck in behind a car to fill your slingshot meter: longer lines run faster. Pull out into a lane with clear road ahead and the meter fires you forward. Then cut back in ahead.</p>
+  <p class="sub">Nudge the car in front to push you both along, but hit it too hard and it gets loose or spins. Don't swing across into a car alongside: get ahead of it first.</p>
   <div class="row"><button id="go">Start the race</button></div>
   <p class="keys"><kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd> to change lane (<kbd>↑</kbd> <kbd>↓</kbd> work too). On a phone, tap either side or swipe. Throttle is automatic. <kbd>P</kbd> pauses.</p>
 </div></div>
@@ -86,7 +87,7 @@ tr.me td{font-weight:700;color:light-dark(#9a6b00,var(--acc))}
 </div></div>
 <div class="ov" id="paused" hidden><div class="box"><h2>Paused</h2><div class="row"><button id="resume">Carry on</button><button class="ghost" id="restart">Restart</button></div></div></div>
 </div>
-<p class="how">Drafting test build (steps 1 and 2): lanes, the pack, the draft and the slingshot. Bump drafting, contact and wrecks come next.</p>
+<p class="how">Test build (steps 1 to 3): the pack, the draft, the slingshot, bump drafting, contact and wrecks. Sound and polish come next.</p>
 </main>
 <script src="config.js"></script>
 <script src="sim.js"></script>
@@ -125,9 +126,11 @@ function resize(){
 addEventListener('resize',resize);
 // Track frame: x metres along the track relative to the camera (forward = +), y metres across from the outside edge of the screen.
 let BACK=.3;                                   // share of the screen behind the camera point (more on a phone, above the meter)
+let shake=0;                                   // screen shake (px) after contact involving you
 function frame(){
-  if(portrait)ctx.setTransform(0,-ppm*dpr,ppm*dpr,0,0,H*(1-BACK)*dpr);   // forward is up, the wall on the left
-  else ctx.setTransform(ppm*dpr,0,0,ppm*dpr,W*BACK*dpr,0);             // forward is right, the wall at the top
+  const j=calm?0:shake,ox=(Math.random()-.5)*j*dpr,oy=(Math.random()-.5)*j*dpr;
+  if(portrait)ctx.setTransform(0,-ppm*dpr,ppm*dpr,0,ox,H*(1-BACK)*dpr+oy);   // forward is up, the wall on the left
+  else ctx.setTransform(ppm*dpr,0,0,ppm*dpr,W*BACK*dpr+ox,oy);             // forward is right, the wall at the top
 }
 const laneY=x=>top0+WALL+(LANES-1-x+.5)*LW;  // centre of lane x (may be fractional)
 const viewLen=()=>along/ppm;
@@ -177,6 +180,8 @@ const flash={};                                // car index -> seconds left of t
 function drawCar(c,k,x,y,me){
   const [,,col,trim]=ROSTER[k];
   ctx.save();ctx.translate(x,y);
+  if(c.spin>0){const f=1-c.spin/CFG.contact.spinTime;ctx.rotate(-c.spinDir*(1-(1-f)*(1-f))*Math.PI*3)}   // eases out of a 540° spin
+  else if(c.loose>0)ctx.rotate(Math.sin(performance.now()/40)*.14*c.loose);                          // fishtailing
   // shadow
   ctx.fillStyle='rgba(0,0,0,.35)';ctx.beginPath();ctx.roundRect(-CL/2+.25,-CW/2+.3,CL,CW,.7);ctx.fill();
   if(flash[k]>0){ctx.strokeStyle=`rgba(255,60,40,${Math.min(1,flash[k]*2)})`;ctx.lineWidth=.4;ctx.beginPath();ctx.roundRect(-CL/2-.4,-CW/2-.4,CL+.8,CW+.8,1);ctx.stroke()}
@@ -210,8 +215,10 @@ function updateParts(dt,alpha){
     const hot=c.player&&boost&&mode==='race'?boostFrac()*1.6:c.sling/CFG.sling.gain;
     if(hot>.05){const n=hot*dt*(calm?20:45);
       for(let i=0;i<n||Math.random()<n-i;i++)parts.push({s:c.s-CL*.5+Math.random()*CL,y:c.x+(Math.random()<.5?-.44:.44),v:c.v*.78,len:2+Math.random()*4*Math.min(1,hot),life:.4,t:0,w:1,hot:true})}
+    if(c.spin>0){const n=dt*(calm?12:30);                             // tyre smoke
+      for(let i=0;i<n||Math.random()<n-i;i++)parts.push({s:c.s+(Math.random()-.5)*CL,y:c.x+(Math.random()-.5)*.6,v:c.v*.6,len:0,r:.6+Math.random()*.8,life:1.1+Math.random()*.6,t:0,smoke:true})}
   }
-  for(const p of parts){p.t+=dt;p.s+=p.v*dt}
+  for(const p of parts){p.t+=dt;p.s+=p.v*dt;if(p.dy)p.y+=p.dy*dt}
   parts=parts.filter(p=>p.t<p.life);
   if(parts.length>900)parts.splice(0,parts.length-900);
 }
@@ -219,6 +226,8 @@ function drawParts(){
   ctx.lineCap='round';
   for(const p of parts){
     const f=1-p.t/p.life,a=Math.min(1,p.t*8)*f;
+    if(p.smoke){ctx.fillStyle=`rgba(215,215,215,${.38*f})`;ctx.beginPath();ctx.arc(p.s-camS,laneY(p.y),p.r*(1+p.t*1.6),0,7);ctx.fill();continue}
+    if(p.spark){ctx.strokeStyle=`rgba(255,${180+Math.random()*60|0},80,${a})`;ctx.lineWidth=.12;const x=p.s-camS,y=laneY(p.y);ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-p.len,y+p.dy*.04);ctx.stroke();continue}
     ctx.strokeStyle=p.hot?`rgba(255,210,90,${.8*a})`:`rgba(235,245,255,${.55*a*p.w+.08})`;
     ctx.lineWidth=p.hot?.14:.09;
     const x=p.s-camS,y=laneY(p.y);ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-p.len,y);ctx.stroke();
@@ -271,7 +280,7 @@ function hud(){
   $('spdBox').classList.toggle('boost',on);bar.classList.toggle('boost',on);$('mLbl').textContent=on?'Boost':'Slingshot';
   bar.querySelector('i').style.width=((on?boostFrac():me.charge)*100).toFixed(0)+'%';
   bar.querySelector('em').style.left=(CFG.sling.minCharge*100)+'%';bar.classList.toggle('full',!on&&me.charge>.8);
-  $('line').textContent=on?`+${Math.max(0,Math.round(boostGain()))} mph`:me.draft>.1?`${me.charge>.8?'Ready':'In the draft'} · line of ${me.line}`:me.push>.2?`Leading a line of ${me.line}`:'Clean air';
+  $('line').textContent=me.spin>0?'Spinning':on?`+${Math.max(0,Math.round(boostGain()))} mph`:me.bump>.008?'Bump draft':me.draft>.1?`${me.charge>.8?'Ready':'In the draft'} · line of ${me.line}`:me.push>.2?`Leading a line of ${me.line}`:'Clean air';
 }
 // Mini map of the tri-oval: start/finish in the middle of the front straight at the bottom, cars run anticlockwise.
 // The bright arc is how far round this lap you are.
@@ -294,6 +303,24 @@ function drawOval(lastLap){
   o.fillStyle='#fff';o.fillRect(cx-1,cy+r-4,2,8);              // start/finish line
   for(const c of S.cars)if(!c.player&&!c.finished){const [x,y]=at(Math.max(0,c.s)%L/L);o.fillStyle='#d5dbe3';o.beginPath();o.arc(x,y,1.6,0,7);o.fill()}
   const [x,y]=at(frac);o.fillStyle='#ffc21a';o.strokeStyle='#111';o.lineWidth=1.5;o.beginPath();o.arc(x,y,3.6,0,7);o.fill();o.stroke();
+}
+// Sparks where two cars touched; a shake if one of them is you.
+function contactFx(e){
+  const a=S.cars[e.car],b=S.cars[e.other??e.by];if(!a||!b)return;
+  const side=e.type==='rub',n=e.type==='bump'?4:e.type==='loose'?10:side?16:22;
+  const s=side?(a.s+b.s)/2:(a.s+b.s)/2,y=(a.x+b.x)/2;
+  for(let i=0;i<n;i++)parts.push({s:s+(Math.random()-.5)*(side?CL*.6:1),y,dy:(Math.random()-.5)*(side?2:6),v:(a.v+b.v)/2*(.8+Math.random()*.1),len:.6+Math.random()*1.4,life:.25+Math.random()*.3,t:0,spark:true});
+  if(a.player||b.player)shake=Math.max(shake,e.type==='bump'?2:e.type==='loose'?5:side?7:10);
+}
+const num=i=>'#'+ROSTER[i][1];
+// What happened to you, in words.
+function contactPop(e){
+  const me=S.player;
+  if(e.type==='bump'&&e.car===me)pop('Bump draft',.7);
+  else if(e.type==='loose')pop(e.by===me?`Too hard: ${num(e.car)} is loose`:`${num(e.by)} got you loose`,1.3);
+  else if(e.type==='hit'&&e.car===me&&S.cars[e.other].spin>0&&!S.cars[me].spin)pop(`Too hard: ${num(e.other)} spins`,1.5);
+  else if(e.type==='rub'&&!e.spun)pop(e.car===me?`Side contact with ${num(e.other)}`:`${num(e.car)} came across on you`,1.2);
+  else if(e.type==='spin'&&e.car===me)pop(e.why==='side'?'Spun out: you turned into a car alongside':e.why==='bumped'?'Spun: hit from behind':'Caught up in the wreck',2);
 }
 function pop(t,secs=1.1){const p=$('pop');p.textContent=t;p.classList.add('on');popT=secs}
 // Your slingshot as you see it: the speed you've gained over where you were when it fired.
@@ -329,7 +356,11 @@ function tick(t){
     acc+=dt;const step=1/60;let n=0;
     while(acc>=step&&n<8){for(const c of S.cars){c.ps=c.s;c.px=c.x}Sim.step(S,step);acc-=step;n++;
       for(const e of S.events){
-        if(mode!=='race'||e.car!==S.player)continue;
+        if(e.type==='rub'||e.type==='hit'||e.type==='bump'||e.type==='loose')contactFx(e);
+        if(mode!=='race')continue;
+        if(e.car!==S.player&&e.other!==S.player&&e.by!==S.player)continue;
+        contactPop(e);
+        if(e.car!==S.player)continue;
         if(e.type==='sling')boost={v0:e.v,peak:0,power:e.power,t:0};
         if(e.type==='slingLow')pop('Meter too low for a slingshot');
         if(e.type==='blocked'){pop('Blocked',1.4);if(e.by!=null)flash[e.by]=.9}
@@ -341,6 +372,7 @@ function tick(t){
     if(mode==='demo'&&S.done)newRace(true);
     if(mode==='race')boostTick(dt);
     for(const k in flash)if((flash[k]-=dt)<=0)delete flash[k];
+    shake*=Math.exp(-dt*6);if(shake<.2)shake=0;
     updateParts(dt);
     if(popT>0&&(popT-=dt)<=0)$('pop').classList.remove('on');
   }

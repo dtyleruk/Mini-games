@@ -45,9 +45,8 @@ test('no slingshot with an empty meter',()=>{
   A.ok(!fired);
 });
 
-test('you cannot move into a car alongside; a press during a move waits for it to finish',()=>{
-  const S=Sim.create(base,{seed:6}),me=S.cars[S.player],L=me.lane;  // back row, outside: a car alongside on the inside
-  A.equal(Sim.steer(S,S.player,-1),false);A.ok(S.events.some(e=>e.type==='blocked'));
+test('a press during a lane change waits for it to finish',()=>{
+  const S=Sim.create(base,{seed:6}),me=S.cars[S.player],L=me.lane;   // back row, outside lane of the two
   A.ok(Sim.steer(S,S.player,1));A.equal(me.lane,L+1);
   Sim.steer(S,S.player,-1);A.equal(me.queued,-1,'queued');
   run(S,1);A.equal(me.lane,L,'and then carried out');
@@ -81,7 +80,7 @@ test('balance: staying in your starting lane rarely wins',()=>{
 });
 
 // Two cars side by side: an AI on the inside (lane 1) and you on the outside (lane 2).
-const sideBySide=ahead=>{const c=cfgWith(c=>{c.race.cars=2;c.ai.temperaments.steady.yield=1;c.start.lanes=[1,2];c.start.stagger=0;c.ai.think=[1e9,1e9];c.car.topSpeedSpread=0});
+const sideBySide=(ahead,f)=>{const c=cfgWith(c=>{c.race.cars=2;c.ai.temperaments.steady.yield=1;c.start.lanes=[1,2];c.start.stagger=0;c.ai.think=[1e9,1e9];c.car.topSpeedSpread=0;f&&f(c)});
   const S=Sim.create(c,{seed:11});S.cars[0].s=S.cars[1].s+ahead;return S};
 
 test('squeezing in: a car level with you or behind eases off and lets you in',()=>{
@@ -90,10 +89,54 @@ test('squeezing in: a car level with you or behind eases off and lets you in',()
   run(S,3);A.equal(me.lane,1,'moved in');A.ok(me.s-ai.s>=base.track.carLength-.01,'in front of it, not on top of it');
 });
 
-test('a car ahead of you alongside still blocks you, and says which one',()=>{
-  const S=sideBySide(2);
-  A.equal(Sim.steer(S,S.player,-1),false);
-  const e=S.events.find(e=>e.type==='blocked');A.ok(e&&e.by===0,'blocked by the AI car');
+// Runs S for secs and returns every event it produced.
+const events=(S,secs)=>{const out=[];for(let t=0;t<secs;t+=1/60){Sim.step(S,1/60);out.push(...S.events);S.events.length=0}return out};
+
+test('driving into a car alongside bounces you back and costs you both speed',()=>{
+  const S=sideBySide(1,c=>{c.contact.sideSpinMax=0;c.ai.temperaments.steady.yield=0}),me=S.cars[S.player],ai=S.cars[0],v=me.v;
+  A.ok(Sim.steer(S,S.player,-1),'you go for it');
+  const ev=events(S,1.5),rub=ev.find(e=>e.type==='rub');
+  A.ok(rub&&rub.other===0,'rubbed the AI car');A.equal(me.lane,2,'back in your lane');
+  A.ok(me.v<v-1&&ai.v<v,'both lost speed');
+});
+
+test('leaning on a car right alongside can spin you; a spinning car slows hard and cannot steer',()=>{
+  const S=sideBySide(0,c=>{c.contact.sideSpinMax=1;c.ai.temperaments.steady.yield=0}),me=S.cars[S.player];
+  Sim.steer(S,S.player,-1);const ev=events(S,1);
+  A.ok(ev.some(e=>e.type==='spin'&&e.car===S.player&&e.why==='side'),'spun');
+  A.equal(Sim.steer(S,S.player,1),false,'no steering mid-spin');
+  run(S,1.5);A.ok(me.v<=base.contact.spinFloor+.01,'slowed right down');
+  run(S,6);A.equal(me.spin<=0,true,'and recovers');A.ok(me.v>me.vTop*.6,'back up to speed');
+});
+
+// You, a few metres behind one AI car in the same lane and closing at dv m/s.
+const closing=(dv,f,seed=13)=>{const c=oneLine(2,f),S=Sim.create(c,{seed});run(S,3);
+  const me=S.cars[S.player],a=S.cars[0];me.s=a.s-base.track.carLength-1;me.v=a.v+dv;return S};
+
+test('a gentle bump drafts both cars along faster than clean air',()=>{
+  const S=closing(1.5),me=S.cars[S.player],a=S.cars[0];
+  const ev=events(S,1.2);A.ok(ev.some(e=>e.type==='bump'),'bumped');
+  A.ok(me.bump>0&&a.bump>0,'both get the push');A.ok(!ev.some(e=>e.type==='spin'),'nobody spins');
+  run(S,1);A.ok(a.v>a.vTop*1.01,'the car ahead is carried along above its clean-air speed');
+});
+
+test('ramming the car ahead spins it, and the car behind has to get out of the way',()=>{
+  const S=closing(8),a=S.cars[0];
+  const ev=events(S,.5);A.ok(ev.some(e=>e.type==='spin'&&e.car===0),'the car ahead spins');
+  run(S,1.5);A.ok(a.v<a.vTop*.6,'and slows hard');
+});
+
+test('a medium bump makes the car ahead loose, without spinning it every time',()=>{
+  let loose=0,spun=0;
+  for(let k=0;k<30;k++){const S=closing(3.6,null,100+k),ev=events(S,.5);
+    if(ev.some(e=>e.type==='spin'))spun++;else if(ev.some(e=>e.type==='loose'))loose++}
+  A.ok(loose>0,'sometimes just loose');A.ok(spun<30,'not always a spin');
+});
+
+test('AI cars steer round a spinning car in their lane',()=>{
+  const c=oneLine(5,c=>{c.ai.think=[.25,.55]}),S=Sim.create(c,{seed:14,playerBrain:'steady'});run(S,4);
+  Sim.spinOut(S,S.cars[0],'test');const ev=events(S,6);
+  A.equal(ev.filter(e=>e.type==='spin'&&e.why!=='test').length,0,'no pile-up');
 });
 
 test('a car stranded well behind the pack is slowly pulled back into the draft',()=>{
