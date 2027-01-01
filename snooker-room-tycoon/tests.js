@@ -76,7 +76,7 @@ test('a price change reaches the street straight away',()=>{
 test('every event and every morning visitor works',()=>{
   for(const o of E.OFFERS)for(const yes of[true,false]){const S=start(6);E.openUp(S);S.offer=o.id;assert(E.answer(S,yes).length>5);assert.equal(S.offer,null);assert(Number.isFinite(S.cash))}
   const S=start(7);S.cash=1e6;S.rep=95;S.room=S.shape=3;S.layout++;
-  for(const a of[['champ',13,3,0],['champ',13,7,0],['pool',18,3,0]])assert.equal(E.buy(S,...a),null);
+  for(const a of[['champ',13,3,0],['champ',13,7,0],['pool',18,3,0],['darts',0,12,1]])assert.equal(E.buy(S,...a),null);
   for(const t of E.tables(S))for(const g in t.gear)for(let i=0;i<2;i++)E.upgrade(S,t.id,g);
   E.openUp(S);
   for(const k in E.EVENTS){S.rep=95;S.cash=1e6;for(const t of E.tables(S))t.wear=0;assert.equal(E.bookEvent(S,k),null,k);day(S);E.nextDay(S);S.offer=null;day(S);assert.equal(S.held[k],1,k);assert(S.today.verdict);E.nextDay(S);S.offer=null}
@@ -248,4 +248,26 @@ test('home league frames start in order, even with one snooker table',()=>{
 test('the report only mentions thirsty plants if they are still thirsty, and new tables arrive at a fair price',()=>{
   const S=start(45);S.cash=9000;E.buy(S,'plant',0,8,0);const P=S.items.find(i=>i.k==='plant');for(const t of E.tables(S))assert(Math.abs(t.price-E.fairPrice(S,t))<=1);
   E.openUp(S);const dry=()=>(S.today.news||[]).some(n=>/drooping/.test(n));P.need=.7;day(S);assert(dry());E.nextDay(S);S.offer=null;E.tendTo(S,0);day(S);assert(!dry());
+});
+test('staff are people: you choose from two, they have habits that work, and letting one go lets that one go',()=>{
+  const S=start(50);S.cash=9000;const a=E.applicants(S,'bar');assert.equal(a.length,2);assert.notEqual(a[0].q,a[1].q);E.hire(S,'bar',1,a[0]);E.hire(S,'bar',1,E.applicants(S,'bar')[1]);
+  const l=E.crew(S,'bar');assert.equal(l.length,2);assert.equal(S.staff.bar,2);const keep=l[1].look;E.hire(S,'bar',-1,l[0].look);assert.deepEqual(E.crew(S,'bar').map(c=>c.look),[keep]);
+  const Q=k=>{const S=start(51);fair(S);S.cash=9000;S.staff.fit=1;E.crew(S,'fit')[0].q=k;return S},t=S=>E.tables(S)[0];assert.equal(Math.round(E.quality(Q('fuss'),t(Q('fuss')))-E.quality(Q('care'),t(Q('care')))),3);assert(E.mood(Q('whistle'))>E.mood(Q('care'))+2);
+  E.openUp(S);S.staff.bar=3;day(S);assert(E.crew(S,'bar').reduce((n,c)=>n+c.n,0)>5,'they serve');
+  const o=JSON.parse(JSON.stringify(S));delete o.people;E.update(o);assert.equal(E.crew(o,'bar').length,3);
+});
+test('darts night: seven games, one winner, and nobody left behind',()=>{
+  for(let seed=60;seed<64;seed++){const S=start(seed);fair(S);S.cash=9000;S.staff.bar=1;let put=null;for(let z=0;z<9&&!put;z++)for(let x=0;x<12&&!put;x++)for(let r=0;r<4&&!put;r++)if(!E.blocked(S,'darts',x,z,r))put=E.buy(S,'darts',x,z,r)||1;
+    for(let i=0;i<4;i++)E.addRegular(S,'local',seed*7+i,60);E.openUp(S);assert.equal(E.bookEvent(S,'dartsnight'),null);day(S);E.nextDay(S);S.offer=null;let most=0;
+    day(S,S=>{most=Math.max(most,S.parties.filter(p=>p.st==='ko').length);const d=S.parties.filter(p=>p.dn!=null).flatMap(p=>p.st==='ko'?[p.dn,p.mate.dn]:[p.dn]);assert.equal(new Set(d).size,d.length)});
+    const K=S.today.ko;assert.equal(most,1);assert(K.over&&K.champ);assert.equal(K.games.filter(g=>g.w!=null).length,7,'games finished');assert.equal(S.held.dartsnight,1);assert.equal(S.trophies.filter(t=>t.k==='darts').length,1)}
+});
+test('regulars ask for things, and are grateful',()=>{
+  const S=start(70);fair(S);S.cash=5000;const r=E.addRegular(S,'local',777,40);E.openUp(S);S.day=6;S.askNext=0;E.askDay(S);assert(E.asking(S));assert(E.askLine(S,S.ask).length>20);
+  S.ask={r:r.id,k:'item',x:'plant',day:6,until:13};const rep=S.rep;E.buy(S,'plant',0,8,0);assert.equal(S.ask,null);assert(r.love>=60);assert.equal(r.got,'a pot plant');assert(S.rep>rep);
+  S.ask={r:r.id,k:'item',x:'fish',day:1,until:3};E.askDay(S);assert.equal(S.ask,null);assert(r.love>=60,'no harm in leaving it');
+});
+test('jobs on the report: paid for once, and counted in the day',()=>{
+  const S=start(71);fair(S);S.cash=3000;E.openUp(S);day(S);for(const t of E.tables(S))t.wear=.8;const c=S.cash,n=S.today.net,f=E.fixes(S).find(f=>f.k==='cloths');assert(f.cost>0);assert.equal(E.fix(S,'cloths'),null);assert.equal(S.cash,c-f.cost);assert.equal(Math.round(S.today.net),Math.round(n-f.cost));assert(!E.fixes(S).some(f=>f.k==='cloths'));
+  S.cash=100;E.tables(S)[0].wear=.9;assert.equal(E.fixes(S).find(f=>f.k==='cloths').ids.length,1);assert(E.fix(S,'cloths'));
 });
