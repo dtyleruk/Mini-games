@@ -450,3 +450,10 @@ test('in the village everyone who drops in lives there',()=>{
 test('a worn dartboard is called a worn dartboard, and a new one puts it right',()=>{
   const S=club(340,3),r=S.regs[0];S.cash=9e3;r.gripe='board';assert(!E.righted(S,r));assert.match(E.cure(S,r),/dartboard/);for(const k in E.GRIPE){r.gripe=k;assert(E.cure(S,r)||k==='table',k)}
 });
+test('the last snooker club: the elders tell it in turn, and the frame from 1979 gets finished',()=>{
+  const S=E.newClub('x',5,'tough','village');S.cash=2e4;assert.match(S.tales[0].lines[0][1],/1979/);const q=S.oldq;assert(q.a!==q.b);E.openUp(S);let asked=0;
+  for(let d=0;d<60&&!q.done;d++){day(S);for(const v of S.regs){v.love=90;if(v.gone)v.gone=0}S.cash=2e4;E.nextDay(S);if(S.offer==='old'){asked++;const t=E.answer(S,true);assert.match(t,/What time/)}S.offer=null;
+    for(const g of S.guests)if(g.x.reg&&g.x.pal&&!g.x.duel&&!q.done){const a=S.regs.find(r=>r.id===g.x.reg),b=S.regs.find(r=>r.id===g.x.pal);assert(!E.feud(S,a,b),'not together')}}
+  assert(asked>=1&&q.done,'finished');assert(S.trophies.some(t=>t.k==='old'));const t=S.oldTales.find(t=>t.k==='old');assert.equal(t.lines.length,5);assert.match(t.lines[4][1],/did touch my sleeve/);assert(!S.tales.some(t=>t.quarrel));
+  for(const w of['back','pub'])assert(!E.newClub('x',5,'tough',w).oldq);
+});
