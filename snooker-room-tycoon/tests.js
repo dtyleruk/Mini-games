@@ -325,6 +325,14 @@ test('a perfect leg is six darts, and starts with a 180',()=>{
   const o=JSON.parse(JSON.stringify(S));delete o.honours;E.update(o);assert.deepEqual(o.honours,[]);day(o);
   const q=JSON.parse(JSON.stringify(S));delete q.maxes;q.honours=[{k:'max',n:180,name:'A',day:2},{k:'leg',n:4,name:'B',day:3},{k:'max',n:180,name:'A',day:5}];E.update(q);assert.deepEqual(q.maxes,[{name:'A',n:2,day:5}]);assert.equal(q.honours.length,1);
 });
+test('every table and lane keeps its last frames, and who won them',()=>{
+  const S=start(41);fair(S);S.cash=9000;for(let r=0,p=0;r<4&&!p;r++)for(let z=0;z<9&&!p;z++)for(let x=0;x<12&&!p;x++)if(!E.blocked(S,'darts',x,z,r)){p=1;E.buy(S,'darts',x,z,r)}
+  E.openUp(S);S.rep=60;let n=0;E.setHook(t=>{if(t==='frame')n++});for(let d=0;d<6;d++){day(S);E.nextDay(S);S.offer=null;S.rep=60;S.cash=9000;upkeep(S)}E.setHook(()=>{});
+  const T=E.tables(S),B=S.items.find(i=>i.k==='darts');assert.equal(T.reduce((a,t)=>a+(t.done||0),0),n);assert(n>20);assert(B.done>3);
+  for(const t of T)for(const q of t.log||[]){assert(q.w&&q.l&&q.d<=S.day);assert(E.KINDS[t.k].table==='pool'||q.s[0]>=q.s[1],q.s.join())}for(const t of T)assert((t.log||[]).length<=20);
+  for(const q of B.log){assert(q.w&&q.l&&q.out>=2&&q.out<=170&&q.left.every(l=>l>1))}
+  const o=JSON.parse(JSON.stringify(S));assert.deepEqual(o.items,S.items);assert(JSON.stringify(T.map(t=>t.log)).length<9000);
+});
 test('pool: five each, you play the colour you pot off the break, and a break and run goes in the club book',()=>{
   const f=E.rack('pool'),rand=()=>.5,n=c=>f.b.filter(b=>b.c===c).length,pot=c=>{const b=f.b.map(q=>({...q}));const[d]=b.splice(b.findIndex(q=>q.c===c),1);E.afterShot(f,{b,down:[d]},rand)};
   assert.deepEqual([n('red'),n('yellow'),n('black')],[5,5,1]);f.turn=0;pot('yellow');assert.equal(f.turn,0);assert.equal(E.sideCol(f,0),'yellow');assert.deepEqual(f.sc,[1,0]);
