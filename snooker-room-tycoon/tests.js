@@ -431,7 +431,22 @@ test('a friend who is missed comes back once the reason is put right, and not be
 });
 test('losing runs end, and stolen records can be won back',()=>{
   const S=club(311,5),[a,b]=S.regs;a.skid=9;a.visits=9;S.day=8;S.offer='pipe';E.talesDay(S);assert.equal(S.tales[0].a,a.id);S.day=S.tales[0].next;E.talesDay(S);const l=a.love;E.skidOver(S,a);assert.equal(a.skid,0);assert(a.love>l);assert(!S.tales.length);
-  E.recordTale(S,b,a,30);assert.equal(S.tales[0].k,'record');S.day+=3;E.recordTale(S,a,b,41);assert.match(S.oldTales.at(-1).lines.at(-1)[1],/record back/);
+  E.recordTale(S,b,a,40);assert.equal(S.tales[0].k,'record');S.day+=3;E.recordTale(S,a,b,41);assert.match(S.oldTales.at(-1).lines.at(-1)[1],/record back/);
   for(let d=0;d<12;d++){S.phase='open';day(S);E.nextDay(S);S.offer=null;S.cash=9e3}assert(!/undefined|NaN|null/.test(JSON.stringify(S.oldTales.map(t=>t.lines))+JSON.stringify(S.tales.map(t=>t.lines))));
   const o=JSON.parse(JSON.stringify(S));delete o.tales;delete o.oldTales;E.update(o);assert(Array.isArray(o.tales));
+});
+test('the crowd stays for the last ball of a challenge, and only comes if it can be played',()=>{
+  let seen=0,stay=0;for(let s=1;s<4;s++){const S=club(330+s,10);S.cash=9e4;S.rep=70;E.expand(S);const[a,b]=S.regs;E.startTale(S,'duel',a.id,b.id,'x',{on:S.day,off:0,cup:1});E.openUp(S);let was=0;
+    day(S,S=>{if(E.duelOn(S)){const n=S.parties.filter(p=>p.crowd&&p.st==='watch').length;seen=Math.max(seen,n);was=n}});if(was>=seen-1)stay++}
+  assert(seen>0&&stay>=2,seen+' '+stay);
+});
+test('no frame of snooker ends level',()=>{
+  const f=E.rack('snooker',3);f.sc=[20,20];assert.equal(E.settle7(f,1),1);assert.deepEqual(f.sc,[20,27]);
+  let k=7;const rand=()=>(k=(k*16807)%2147483647)/2147483647;for(let i=0;i<60;i++){const g=E.playOut(E.rack('snooker',3),.4,.4,rand);assert.notEqual(g.sc[0],g.sc[1]);assert.equal(g.over,g.sc[0]>g.sc[1]?0:1)}
+});
+test('in the village everyone who drops in lives there',()=>{
+  const S=E.newClub('x',12,'tough','village');S.cash=9e3;E.openUp(S);let n=0;for(let d=0;d<14;d++){day(S,S=>{for(const p of S.parties)if(!p.watch&&p.match==null&&!p.ev&&p.folk!=='learner'){n++;assert(p.reg,'a stranger')}});E.nextDay(S);S.offer=null;S.cash=9e3}assert(n>100);
+});
+test('a worn dartboard is called a worn dartboard, and a new one puts it right',()=>{
+  const S=club(340,3),r=S.regs[0];S.cash=9e3;r.gripe='board';assert(!E.righted(S,r));assert.match(E.cure(S,r),/dartboard/);for(const k in E.GRIPE){r.gripe=k;assert(E.cure(S,r)||k==='table',k)}
 });
