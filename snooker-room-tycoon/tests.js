@@ -275,7 +275,7 @@ test('jobs on the report: paid for once, and counted in the day',()=>{
 const club=(seed,n,x={})=>{const S=start(seed);fair(S);S.cash=9000;S.dues=3;for(let i=0;i<n;i++)E.addRegular(S,i%2?'senior':'local',seed*31+i*77,80,x);return S};
 test('members settle in over time: a usual, a cue, a seat, a name in gold',()=>{
   const S=club(80,1),r=S.regs[0];E.openUp(S);assert.equal(S.board.length,1);assert.equal(S.board[0].gold,0);const at=k=>E.been(S,r,k);
-  assert(!at('usual'));E.settleIn(S,r,2);assert(at('usual')&&!at('cue'));E.settleIn(S,r,3);assert(at('cue')&&!at('seat'));E.settleIn(S,r,5);assert(at('seat'));assert(S.items.some(i=>i.id===r.seat));E.settleIn(S,r,15);assert.equal(S.board[0].gold,1);
+  assert(!at('usual'));E.settleIn(S,r,2);assert(at('usual')&&!at('cue'));E.settleIn(S,r,3);assert(at('cue')&&!at('seat'));E.settleIn(S,r,5);assert(at('seat'));assert(S.items.some(i=>i.id===r.seat));E.settleIn(S,r,30);assert.equal(S.board[0].gold,1);
   E.defect(S,r);assert(S.board[0].gone);assert(!E.been(S,r,'usual'));
   const T=club(81,3);T.regs[0].mv=12;E.openUp(T);let sat=0;for(let d=0;d<10;d++){day(T,T=>{for(const p of T.parties)if(p.st==='telly'&&p.seat)sat++});E.nextDay(T);T.offer=null;T.cash=9000;for(const r of T.regs)r.love=80;upkeep(T)}assert(T.regs.slice(0,3).every(r=>r.mv>2),'visits count');assert(sat>0,'a drink in the favourite seat');
   const o=JSON.parse(JSON.stringify(T));delete o.board;delete o.weekly;o.dues=4;const k=o.regs.filter(r=>r.member&&!r.gone).length;E.update(o);assert.equal(o.dues,3);assert.equal(o.board.length,k);
@@ -373,4 +373,34 @@ test('three goals at a time, and a hard one never holds up the rest',()=>{
   const S=E.newClub('Test',75);assert.deepEqual(E.todo(S).map(g=>g.id),['table','three','ten']);S.did=E.GOALS.map(g=>g.id).filter(i=>!['star4','grand','masters','title'].includes(i));
   assert.deepEqual(E.todo(S).map(g=>g.id),['star4','grand','masters']);S.room=3;const cash=S.cash=9999;E.buy(S,'plant',0,0,0);assert(S.did.includes('grand')&&S.cash>cash);assert.deepEqual(E.todo(S).map(g=>g.id),['star4','masters','title']);
   const O=start(76);delete O.did;O.goal=16;assert.deepEqual(E.update(O).did.length,16);assert(!O.did.includes('star4')&&O.did.includes('p1500')&&O.goal===undefined);assert.equal(new Set(E.GOALS.map(g=>g.id)).size,E.GOALS.length);
+});
+test('four places to start, each with an aim of its own',()=>{
+  for(const k in E.SITES){const S=E.newClub('Test',5,'tough',k);assert.equal(E.site(S),E.SITES[k]);
+    for(const i of S.items)if(i.k!=='bar'){S.items=S.items.filter(o=>o!==i);assert.equal(E.blocked(S,i.k,i.x,i.z,i.r),null,k+' '+i.k);S.items.push(i)}
+    assert.equal(E.todo(S).length,3);if(!E.tables(S).length)E.buy(S,'pool',2,5,0);assert.equal(E.openUp(S),null);assert(E.bills(S)<S.cash,k);day(S);assert.notEqual(S.phase,'bust',k)}
+  const P=E.newClub('Test',5,'tough','pub');P.cash=1e6;P.rep=100;assert(E.decorate(P,'wall',4),'the oak stays');assert(E.takeSide(P));E.expand(P);assert.equal(P.room,2);assert(E.expand(P));assert.equal(P.room,2);
+  const O=E.newClub('Test',5,'tough','old');assert.equal(E.oldCrowd(O).length,5);O.rep=75;assert(E.aimGoal(O).done(O)===false);O.cash=9e4;assert.equal(E.repay(O,0),null);assert(E.aimGoal(O).done(O));O.regs[0].gone=1;assert(!E.aimGoal(O).done(O));
+  const T=E.newClub('Test',5,'tough','town');assert(!E.studentsAway(T,21)&&E.studentsAway(T,22)&&E.studentsAway(T,28)&&!E.studentsAway(T,29));const n=E.crowd(T).student;T.day=22;assert(E.crowd(T).student<n/4);
+});
+test('the club remembers: a book, a life for each regular, every season and every record',()=>{
+  const S=club(60,6);E.joinLeague(S);S.league.round=0;E.openUp(S);
+  for(let d=0;d<48&&S.seasons.length<1;d++){day(S);E.nextDay(S);S.offer=null;S.cash=9000;for(const r of S.regs)r.love=80;S.league.team=E.ours(S).slice(0,3).map(r=>r.id);upkeep(S)}
+  const q=S.seasons[0];assert(q,'a season was played');assert.equal(q.games.length,6);assert(q.team.length>=3);assert(q.games.every(g=>g.f.length===3));assert.equal(S.derbies.length,2);assert.equal(E.derbyRecord(S)[0]+E.derbyRecord(S)[1],2);assert(E.photos(S).length>=2&&E.photos(S).some(p=>p.pos));
+  assert(S.book.some(b=>b.k==='league'));const P=E.paperFor(S,1);assert(P.head&&P.lines.length>2);assert.equal(E.paperFor(S,9),null);
+  const r=S.regs.find(r=>S.league.team.includes(r.id));assert(r.log.length>1);assert(E.remember(S,r).every(t=>typeof t==='string'&&!/undefined|NaN/.test(t)));assert(!/undefined|NaN/.test(JSON.stringify(S.book)+JSON.stringify(P.lines)+JSON.stringify(S.regs.map(r=>r.log))));
+  for(let i=0;i<400;i++)E.told(S,'match','x');assert(S.book.length<=180);assert(S.book.some(b=>b.k==='league'),'the big days stay');for(let i=0;i<40;i++)E.lived(S,r,'y');assert(r.log.length<=14);
+});
+test('regulars who keep meeting become friends or rivals',()=>{
+  const S=club(61,4),[a,b,c]=S.regs;for(let i=0;i<6;i++)E.tally(S,{reg:a.id,pal:b.id,m:[{},{}]},i%2);assert.equal(E.pairOf(S,b.id,a.id).k,'rivals');
+  for(let i=0;i<6;i++)E.tally(S,{reg:a.id,pal:c.id,m:[{},{}]},0);const P=E.pairOf(S,a.id,c.id);assert.equal(P.k,'friends');assert.equal(P.w[0]+P.w[1],6);assert(S.book.some(k=>k.k==='pair'));
+});
+test('a crowd gathers round a home match, clear of the players, and goes home after',()=>{
+  let most=0;for(let s=1;s<5;s++){const S=club(70+s,6);S.cash=9e4;S.rep=70;E.expand(S);S.cash=9e3;E.joinLeague(S);S.league.round=5;S.league.next=S.day;S.league.team=S.regs.slice(0,3).map(r=>r.id);E.openUp(S);assert(S.today.match?.home);
+    let vic=0;day(S,S=>{const r=S.parties.filter(p=>p.round);vic+=S.parties.some(p=>p.vic);most=Math.max(most,r.length);for(const p of r){const t=S.items.find(i=>i.id===p.round);for(const m of p.m)if(m.spot)assert(!E.ring(t.k,t.x,t.z,t.r).some(c=>c[0]===Math.floor(m.spot[0])&&c[1]===Math.floor(m.spot[1])))}});
+    assert(vic,'Vic comes to the derby');assert.equal(S.parties.length,0)}
+  assert(most>2,'people gather');
+});
+test('each sort of customer tells their own sort',()=>{
+  const S=club(62,0);S.word={...S.word};const n=E.crowd(S);S.word.student=5;S.word.local=95;const m=E.crowd(S);assert(m.student<n.student);assert(m.local>n.local);
+  const o=JSON.parse(JSON.stringify(S));for(const k of['word','book','records','seasons','pals','derbies','site'])delete o[k];for(const r of o.regs){delete r.log}E.update(o);assert(o.book&&o.seasons&&o.pals&&o.records);E.openUp(o);day(o);assert(Number.isFinite(o.cash));
 });
