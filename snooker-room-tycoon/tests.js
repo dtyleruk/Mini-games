@@ -409,3 +409,11 @@ test('memories are true: only what someone was here for, and only the record as 
   const A=E.remember(S,a).join(),B=E.remember(S,b).join();assert(/little room/.test(A));assert(!/little room/.test(B));for(const t of[A,B]){assert(/New Hand/.test(t));assert(!/Old Hand/.test(t))}
   let n=0;for(let s=1;s<30;s++){const S=club(200+s,4);E.joinLeague(S);S.league.round=5;S.league.next=S.day;S.league.team=S.regs.slice(0,3).map(r=>r.id);E.openUp(S);day(S);const l=S.today.match.frames[2],t=S.book.find(k=>k.k==='derby')?.t;if(t&&/last frame/.test(t)){n++;assert(t.includes('with '+(l.win?l.a:l.b)+' winning'),t)}}assert(n>3);
 });
+test('the village: everyone is somebody, and upsetting them empties the club for good',()=>{
+  const go=(k,seed)=>{const S=E.newClub('Test',seed,'tough','village');assert.equal(S.folk.length,44);assert.equal(new Set(S.folk.map(v=>E.who(v.folk,v.look).name)).size,44);S.cash=2e4;E.buy(S,'pool',7,4,0);E.buy(S,'pool',7,7,0);E.buy(S,'sofa',3,0,0);E.buy(S,'plant',0,8,0);S.carpet=S.wall=3;E.bar(S).level=3;E.hire(S,'bar',1);for(const t of E.tables(S))t.gear={cloth:1,balls:1,light:1,cues:1,score:1};fair(S,k);E.openUp(S);
+    for(let d=0;d<32&&S.phase!=='bust';d++){for(const r of S.regs)assert(!S.folk.some(v=>v.look===r.look));day(S);E.nextDay(S);S.offer=null;S.cash=2e4;for(const t of E.tables(S))if(t.wear>.5)E.recover(S,t.id);fair(S,k)}return S};
+  const a=go(1,5),b=go(2.2,5),out=S=>S.regs.filter(r=>r.gone).length;
+  assert(out(b)>out(a)+8,`${out(b)} v ${out(a)}`);assert(E.content(a).length>E.content(b).length+5);assert(b.regs.length+b.folk.length<=44+8,'few new faces');assert(b.book.some(k=>k.k==='gone'));
+  const S=E.newClub('Test',6,'tough','village');assert(!E.caters(S,'darter')&&E.caters(S,'senior'));
+  const o=JSON.parse(JSON.stringify(a));E.update(o);E.openUp(o);day(o);assert(Number.isFinite(o.cash));
+});
