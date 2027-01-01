@@ -242,7 +242,7 @@ const KINDS={
   heater:{cat:'comfort',name:'Stove',w:1,d:1,cost:420,amb:8,about:'Warm hands play better.'},
   fruit:{cat:'fun',name:'Fruit machine',w:1,d:1,cost:600,use:1,amb:2,fun:7,about:'Takes about £7 a go from people waiting or leaving.'},
   arcade:{cat:'fun',name:'Arcade cabinet',w:1,d:1,cost:850,use:1,amb:5,fun:6,about:'A bit less money than a fruit machine, a bit more charm.'},
-  darts:{cat:'fun',name:'Darts lane',w:1,d:3,lane:1,cost:280,use:1,amb:6,fun:8,about:'Brings in darts players of its own, for a few games of 201 each. People waiting for a table play too. You set the price of a game.'},
+  darts:{cat:'fun',name:'Darts lane',w:1,d:3,lane:1,cost:280,use:1,amb:6,fun:8,about:'Brings in darts players of its own, for a few games of 301 each. People waiting for a table play too. You set the price of a game.'},
   juke:{cat:'fun',name:'Jukebox',w:1,d:1,cost:520,use:1,amb:9,fun:1,about:'People get up and put a song on for £1. The place livens up while it plays, though not everyone likes the choice.'},
   tv:{cat:'fun',name:'Television',w:1,d:1,cost:450,use:1,amb:9,about:'Snooker on all day. Every third evening there is a big match, when people gather round and buy drinks. Leave some floor in front of it.'},
   plant:{cat:'decor',name:'Pot plant',w:1,d:1,cost:45,amb:4,about:'Droops if nobody waters it, and perks up when somebody does. A cleaner will see to it, or you can. Hard to kill.'},
@@ -792,7 +792,7 @@ const koOn=S=>S.today.ko&&!S.today.ko.over&&S.t>1020;
 function chooseLane(S,p){         // the same, for a dartboard
   const L=boards(S);if(!L.length)return quit(S,p,'wait');const good=L.filter(i=>laneQ(i)>24),ok=good.filter(i=>p.treat||i.price<=(p.folk==='darter'?laneFair(i)*1.3:10)*p.purse);if(!good.length)return quit(S,p,'poor');if(!ok.length)return quit(S,p,'dear');
   const first=ahead(S,p).some(q=>q.wants==='darts'),f=!koOn(S)&&!first&&S.t<SHUT-35&&ok.filter(i=>!S.parties.some(o=>o.fun===i.id)).sort((a,b)=>laneQ(b)-laneQ(a))[0];
-  if(f){p.st='darts';p.fun=p.at=f.id;p.seat=0;p.tv=p.gaze=0;p.oche=null;p.funT=75;p.legs=0;p.sets=p.mem?2:pick(S,[1,2,2,3]);p.q=laneQ(f);p.feel=feel(S,p.folk,f);p.rate=f.price;p.val=laneFair(f)*1.25;p.sh=0;p.wear=0;p.nextDrink??=S.t+between(S,3,12);const c=front('darts',f.x,f.z,f.r)[0];p.m.forEach((m,n)=>{m.sit=-1;if(!m.do)m.path=walk(S,[m.x,m.z],[c[0]+.5+n*.2,c[1]+.5])});return}
+  if(f){p.st='darts';p.fun=p.at=f.id;p.seat=0;p.tv=p.gaze=0;p.oche=null;p.funT=95;p.legs=0;p.sets=p.mem?2:pick(S,[1,2,2,3]);p.q=laneQ(f);p.feel=feel(S,p.folk,f);p.rate=f.price;p.val=laneFair(f)*1.25;p.sh=0;p.wear=0;p.nextDrink??=S.t+between(S,3,12);const c=front('darts',f.x,f.z,f.r)[0];p.m.forEach((m,n)=>{m.sit=-1;if(!m.do)m.path=walk(S,[m.x,m.z],[c[0]+.5+n*.2,c[1]+.5])});return}
   if(p.st!=='wait')settle(S,p)}
 function choose(S,p){            // find a table, wait for one, or give up
   if(p.wants==='darts')return chooseLane(S,p);
@@ -906,15 +906,15 @@ function gazing(S,p,dt){           // true once they have seen enough
   if(p.m.some(m=>!m.do&&m.path.length))return false;if((p.gazeT-=dt)>0)return false;
   const i=S.items.find(i=>i.id===p.gaze),q=regular(S,p.reg);if(i?.k==='fish'&&q&&need(i)>.3){i.need=0;news(S,`${regName(q)} fed the fish.`)}p.gaze=0;return true}
 // ---- The great moments. A perfect one stops the whole room, and everybody who saw it goes home happier.
-const PERFECTS=['break','leg'],HONOURS={break:h=>`A perfect ${h.n}`,leg:()=>'A four-dart leg',high:h=>`A break of ${h.n}`,max:()=>'A 180',out:h=>`A ${h.n} finish`,rec:h=>`Club record, ${h.n}`};
+const NUMS={4:'four',6:'six'},PERFECTS=['break','leg'],HONOURS={break:h=>`A perfect ${h.n}`,leg:h=>`A ${NUMS[h.n]}-dart leg`,high:h=>`A break of ${h.n}`,max:()=>'A 180',out:h=>`A ${h.n} finish`,rec:h=>`Club record, ${h.n}`};
 function honour(S,k,n,name,at,r){
-  const top=PERFECTS.includes(k);(S.honours??=[]).push({k,n,name,day:S.day,...(r?{r:r.id}:{})});const h3={k,n,name};witness(S,h3);if(r)lived(S,r,{break:`Made a perfect break of ${n}.`,leg:'Won a leg in four darts. Perfect.',high:`Made a break of ${n}.`,max:'Hit a 180.',out:`Finished from ${n} on the darts.`}[k]);
-  if(top)told(S,'perfect',k==='break'?`${name} made a perfect break of ${n}.`:`${name} won a leg of ${LEG} in four darts.`,`Were you here when ${name} ${SAW[k](h3)}?`);else if(k==='max'&&!S.honours.some(h=>h.k==='max'&&h.day<S.day))told(S,'darts',`${name} hit the first 180 on your dartboard.`);
+  const top=PERFECTS.includes(k);(S.honours??=[]).push({k,n,name,day:S.day,...(r?{r:r.id}:{})});const h3={k,n,name};witness(S,h3);if(r)lived(S,r,{break:`Made a perfect break of ${n}.`,leg:`Won a leg in ${NUMS[n]} darts. Perfect.`,high:`Made a break of ${n}.`,max:'Hit a 180.',out:`Finished from ${n} on the darts.`}[k]);
+  if(top)told(S,'perfect',k==='break'?`${name} made a perfect break of ${n}.`:`${name} won a leg of ${LEG} in ${NUMS[n]} darts.`,`Were you here when ${name} ${SAW[k](h3)}?`);else if(k==='max'&&!S.honours.some(h=>h.k==='max'&&h.day<S.day))told(S,'darts',`${name} hit the first 180 on your dartboard.`);
   while(S.honours.length>40){const i=S.honours.findIndex(h=>!PERFECTS.includes(h.k));S.honours.splice(i<0?0:i,1)}
   if(r)fond(S,r,top?15:3);if(top)S.rep=clamp(S.rep+1.5,0,100);
   for(const p of S.parties)if(p.st!=='arrive'&&p.st!=='leave'&&(top||p.fun||p.ring||p.st==='wait'))p.buzz=Math.max(p.buzz||0,top?12:3);
   if(top||k==='max')S.wow={k,n,name,day:S.day,t:S.t};
-  const text={break:`${name} made a perfect break of ${n}! Every red with a black, then all the colours.`,leg:`${name} finished ${LEG} in four darts! It can’t be done in fewer.`,high:`${name} made a break of ${n}.`,max:`${name} hit a 180!`,out:`${name} finished from ${n} in one visit.`}[k];(S.today.news??=[])[top?'unshift':'push'](text);
+  const text={break:`${name} made a perfect break of ${n}! Every red with a black, then all the colours.`,leg:`${name} finished ${LEG} in ${NUMS[n]} darts! It can’t be done in fewer.`,high:`${name} made a break of ${n}.`,max:`${name} hit a 180!`,out:`${name} finished from ${n} in one visit.`}[k];(S.today.news??=[])[top?'unshift':'push'](text);
   hook('honour',{k,n,name,text,top,x:at.x,z:at.z})}
 // Perfect ones first, then the club record, which always has its place. After that a few of each sort, your own regulars before strangers.
 const onHonours=S=>{const l=[...(S.honours||[])].reverse(),o=l.filter(h=>PERFECTS.includes(h.k)).slice(0,5),R=S.records?.length?S.records[S.records.length-1]:null,same=(a,b)=>a.n===b.n&&a.name===b.name&&a.day===b.day;if(R&&R.n>=20&&!o.some(h=>same(h,R)))o.push({...R,k:'rec'});
@@ -922,32 +922,33 @@ const onHonours=S=>{const l=[...(S.honours||[])].reverse(),o=l.filter(h=>PERFECT
 // What everyone should be looking at: a frame or a leg that could still be perfect, and is nearly there
 function onCourse(S){
   for(const p of S.parties){if(p.st==='play'){const t=S.items.find(i=>i.id===p.table),f=t?.f;if(f?.reds&&f.over===null&&f.run>=perfectSum(f)*.5&&flawless(f))return t}
-    const o=p.fun&&p.oche;if(o?.n&&o.over===null&&o.n.some((n,i)=>n===PERFECT-1&&(o.left[i]===50||o.left[i]<=40&&o.left[i]%2===0)))return S.items.find(i=>i.id===p.fun)}
+    const o=p.fun&&p.oche;if(o?.n&&o.over===null&&o.n.some((n,i)=>stillPerfect(o,i)))return S.items.find(i=>i.id===p.fun)}
   return null}
-// ---- Darts. A real board, in millimetres from the bull: who can hit what depends on a steady hand, and it is 201 down to a double. The fewest darts that can do it is four.
-const LEG=201,PERFECT=4;
+// ---- Darts. A real board, in millimetres from the bull: who can hit what depends on a steady hand, and it is 301 down to a double. The fewest darts that can do it is six: a 180, then 121 out.
+const LEG=301,PERFECT=6,PATH=[121,61,4];
+const stillPerfect=(o,i)=>o?.of===LEG&&o.left[i]>0&&o.left[i]===PATH[o.n[i]-3];      // started with a 180, and nothing has gone wrong since
 const BOARD=[20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5],ROUNDS={bull:6.35,ring:15.9,t0:99,t1:107,d0:162,d1:170};
 function dartScore(x,y){const q=Math.hypot(x,y),R=ROUNDS;if(q<=R.bull)return{n:50,dbl:1};if(q<=R.ring)return{n:25};if(q>R.d1)return{n:0};
   const v=BOARD[Math.round((Math.atan2(x,y)+Math.PI*2)/(Math.PI/10))%20];return q>=R.d0?{n:v*2,dbl:1}:q>=R.t0&&q<=R.t1?{n:v*3}:{n:v}}
-function dartAim(left,sly){        // what a pub player goes for with this many left. After two treble twenties, a sly one leaves double 12 for a perfect leg. The rest want their 180
+function dartAim(left){        // what a pub player goes for with this many left
   const at=(v,q)=>{const a=BOARD.indexOf(v)*Math.PI/10;return[Math.sin(a)*q,Math.cos(a)*q]};
-  if(left===50)return[0,0];if(left<=40&&left%2===0)return at(left/2,166);if(left<=60)return at(left>40?left-40:[32,16,8,4,2].map(d=>left-d).find(v=>v>0),130);return at(left===61||left===LEG-120&&sly?19:20,103)}
+  if(left===50)return[0,0];if(left<=40&&left%2===0)return at(left/2,166);if(left<=60)return at(left>40?left-40:[32,16,8,4,2].map(d=>left-d).find(v=>v>0),130);return at(left===61?19:20,103)}
 const dartHand=m=>Math.min(.85,.25+((m.look>>6)%60)/100+(m.hand||0));      // nothing to do with how well they play snooker
-function throwDart(S,m,left,n=9,groove=false){      // groove: every dart this visit has been a treble twenty
-  const a=dartAim(left,n===2&&m.look&1),spread=(37-27*dartHand(m))*(groove?.42:n===3&&left<=50?.8:1)*Math.sqrt(-2*Math.log(1-rnd(S)*.9999)),w=rnd(S)*Math.PI*2,x=a[0]+Math.cos(w)*spread,y=a[1]+Math.sin(w)*spread;return{x:+x.toFixed(1),y:+y.toFixed(1),...dartScore(x,y)}}
+function throwDart(S,m,left,groove=0){      // groove: every dart this visit has been a treble twenty (1), or the whole leg has been perfect (2)
+  const a=dartAim(left),spread=(37-27*dartHand(m))*[1,.55,.42][groove]*Math.sqrt(-2*Math.log(1-rnd(S)*.9999)),w=rnd(S)*Math.PI*2,x=a[0]+Math.cos(w)*spread,y=a[1]+Math.sin(w)*spread;return{x:+x.toFixed(1),y:+y.toFixed(1),...dartScore(x,y)}}
 const lanePoint=(f,x,z)=>{const[cx,cz]=centre(f),[a,b]=DIRS[f.r];return[cx+x*b+z*a,cz-x*a+z*b]};      // x across the lane, z from the board end (-1.5) to the other (1.5)
 const DART=.38;                    // minutes between darts
 function playDarts(S,p,f,dt){
-  const o=p.oche??={left:p.m.map(()=>LEG),n:p.m.map(()=>0),from:LEG,turn:0,in:[],next:0,fetch:0,over:null};if(o.over!==null)return;
+  const o=p.oche??={of:LEG,left:p.m.map(()=>LEG),n:p.m.map(()=>0),from:LEG,turn:0,in:[],next:0,fetch:0,over:null};if(o.over!==null)return;
   const pace=p.st==='ko'?DART*.64:DART,up=p.m[o.turn],near=(m,c)=>Math.hypot(m.x-c[0],m.z-c[1])<.08;let set=true,k=0;
   p.m.forEach((m,i)=>{const c=lanePoint(f,...(m===up?o.fetch?[0,-.85]:[0,.68]:[k++%2?.3:-.3,1.25]));if(m.do)return;if(!m.path.length&&!near(m,c))m.path=[c];if(o.on)stroll(m,p.st==='ko'?dt*1.9:dt);if(m===up||!o.on)set=set&&near(m,c)});
   if(S.t>SHUT-4){o.over=o.left.indexOf(Math.min(...o.left));p.funT=0;return}
   if(!set||up.do)return;o.on=1;
   if(o.fetch){o.fetch=0;o.in=[];o.turn=(o.turn+1)%p.m.length;o.from=o.left[o.turn];o.next=0;return}
   if(!o.next){o.next=S.t+pace;return}if(S.t<o.next)return;
-  const d=throwDart(S,up,o.left[o.turn],o.n?.[o.turn],o.in.length>0&&o.from-o.left[o.turn]===o.in.length*60),l=o.left[o.turn]-d.n;o.in.push({x:d.x,y:d.y,at:S.t});o.next=Math.max(S.t,o.next+pace);hook('dart');if(o.n)o.n[o.turn]++;
+  const d=throwDart(S,up,o.left[o.turn],stillPerfect(o,o.turn)?2:+(o.in.length>0&&o.from-o.left[o.turn]===o.in.length*60)),l=o.left[o.turn]-d.n;o.in.push({x:d.x,y:d.y,at:S.t});o.next=Math.max(S.t,o.next+pace);hook('dart');if(o.n)o.n[o.turn]++;
   if(l===0&&d.dbl){o.left[o.turn]=0;o.over=o.turn;p.funT=1.6;const w=nameOf(p,o.turn);hook('say',{text:`${w.first} checks out on ${d.n===50?'the bull':'double '+d.n/2}`,good:1,x:up.x,z:up.z});
-    const r=regAt(S,p,o.turn);if(p.pal)tally(S,p,o.turn);if(o.n?.[o.turn]===PERFECT){p.funT=9;honour(S,'leg',PERFECT,w.name,up,r)}else if(o.from>(S.checkout?.n||0)){S.checkout={n:o.from,name:w.name};if(o.from>=60&&o.from<100)news(S,`${w.name} checked out ${o.from}, the best on your dartboard so far.`)}
+    const r=regAt(S,p,o.turn);if(p.pal)tally(S,p,o.turn);if(o.of===LEG&&o.n[o.turn]===PERFECT){p.funT=9;honour(S,'leg',PERFECT,w.name,up,r)}else if(o.from>(S.checkout?.n||0)){S.checkout={n:o.from,name:w.name};if(o.from>=60&&o.from<100)news(S,`${w.name} checked out ${o.from}, the best on your dartboard so far.`)}
     if(o.from>=100&&o.n?.[o.turn]!==PERFECT)honour(S,'out',o.from,w.name,up,r);return}
   if(l<2){o.left[o.turn]=o.from;o.fetch=1}else{o.left[o.turn]=l;if(o.in.length>2){o.fetch=1;if(o.from-l===180){o.next+=.6;honour(S,'max',180,nameOf(p,o.turn).name,up,regAt(S,p,o.turn))}}}      // bust, or three darts gone
 }
@@ -975,7 +976,7 @@ function koLate(S){const K=S.today.ko;if(!K||K.over)return;const l=S.parties.fil
 function payFun(S,p,f){if(p.treat&&KINDS[f.k].lane)return;const lane=KINDS[f.k].lane,c=lane?f.price:KINDS[f.k].fun;if(lane){f.took+=c;f.wear=clamp(f.wear+.008)}book(S,'in',lane?'Darts':'Machines',c);p.spent=(p.spent||0)+c;hook('pay',{sum:c,x:p.m[0].x,z:p.m[0].z});if(lane)p.darts=1}
 function amuse(S,p,only){             // a go on something on the way out, or while waiting
   const i=S.items.filter(i=>KINDS[i.k].fun&&i.k!=='juke'&&(!only||KINDS[i.k].lane)&&!(KINDS[i.k].lane&&(koOn(S)||i.price>laneFair(i)*1.3||laneQ(i)<24||S.parties.some(o=>o!==p&&o.st==='wait'&&o.wants==='darts')))&&(!KINDS[i.k].lane||p.m.length>1&&S.t<SHUT-45)&&!S.parties.some(o=>o.fun===i.id));if(!i.length)return false;
-  const f=pick(S,i);p.fun=f.id;p.oche=null;p.funT=KINDS[f.k].lane?70:between(S,6,14);if(KINDS[f.k].lane){p.seat=0;for(const m of p.m)m.sit=-1}const c=front(f.k,f.x,f.z,f.r)[0];p.m.forEach((m,n)=>{if(!m.do)m.path=viaRack(S,p,m,[c[0]+.5+n*.25,c[1]+.5])});return true;
+  const f=pick(S,i);p.fun=f.id;p.oche=null;p.funT=KINDS[f.k].lane?90:between(S,6,14);if(KINDS[f.k].lane){p.seat=0;for(const m of p.m)m.sit=-1}const c=front(f.k,f.x,f.z,f.r)[0];p.m.forEach((m,n)=>{if(!m.do)m.path=viaRack(S,p,m,[c[0]+.5+n*.25,c[1]+.5])});return true;
 }
 const waited=p=>p.svc.length?p.svc.reduce((a,b)=>a+b,0)/p.svc.length:6;      // minutes at the bar, on average
 function score(S,p){             // how happy they are, 0 to 100
@@ -1044,7 +1045,7 @@ function stepParty(S,p,dt){
     case'watch':for(const m of p.m)if(!m.do)stroll(m,dt);errands(S,p,dt);
       if(S.t>=p.until){const s=mark(S,p);S.rep=clamp(S.rep+(s-S.rep)*.003,0,100);S.today.event?.push(s);S.dirt=clamp(S.dirt+p.m.length*.3,0,100);footfall(S,p.m.length,whichRoom(S,p));leave(S,p)}return;
     case'darts':{const f=S.items.find(i=>i.id===p.fun);for(const m of p.m)if(!m.do&&(!p.oche?.on||m.path.length>1))stroll(m,dt);if(p.oche||p.m.every(m=>m.do||!m.path.length))playDarts(S,p,f,dt);errands(S,p,dt);
-      if((p.funT-=dt)<0){payFun(S,p,f);if(++p.legs<p.sets&&S.t<SHUT-35&&!koOn(S)&&!(S.event?.k==='dartsnight'&&S.event.day===S.day&&S.t>990)){p.oche=null;p.funT=75}else finishDarts(S,p)}return}
+      if((p.funT-=dt)<0){payFun(S,p,f);if(++p.legs<p.sets&&S.t<SHUT-35&&!koOn(S)&&!(S.event?.k==='dartsnight'&&S.event.day===S.day&&S.t>990)){p.oche=null;p.funT=95}else finishDarts(S,p)}return}
     case'ko':{const f=S.items.find(i=>i.id===p.fun);if(!p.oche?.on)for(const m of p.m)if(m.path.length)stroll(m,dt);playDarts(S,p,f,dt);if((p.funT-=dt)<0)koEnd(S,p);return}
     case'fun':for(const m of p.m){stroll(m,dt);putBack(m)}
       {const f=S.items.find(i=>i.id===p.fun);if(f&&KINDS[f.k].lane)playDarts(S,p,f,dt);if((p.funT-=dt)<0){if(f)payFun(S,p,f);leave(S,p)}}return;
@@ -1109,7 +1110,7 @@ const KEEP=['start','tale','move','aim','league','derby','perfect','record','gon
 function told(S,k,t,q){const b={d:S.day,k,t};if(q)b.q=q;(S.book??=[]).push(b);while(S.book.length>180){const i=S.book.findIndex(b=>!KEEP.includes(b.k));S.book.splice(i<0?1:i,1)}}
 function lived(S,r,t){if(!r)return;(r.log??=[]).push([S.day,t]);if(r.log.length>14)r.log.splice(1,1)}      // the first line always stays
 const first3=r=>regName(r).split(' ')[0],regAt=(S,p,i)=>regular(S,i===0?p.reg:i===1?p.pal:0);
-const SAW={break:h=>`made that perfect ${h.n}`,leg:()=>'won a leg in four darts',high:h=>`made that ${h.n}`,rec:h=>`set the record with a ${h.n}`,duel:h=>`beat ${h.l} in the challenge match`,max:()=>'hit that 180',out:h=>`finished from ${h.n}`};
+const SAW={break:h=>`made that perfect ${h.n}`,leg:h=>`won a leg in ${NUMS[h.n]} darts`,high:h=>`made that ${h.n}`,rec:h=>`set the record with a ${h.n}`,duel:h=>`beat ${h.l} in the challenge match`,max:()=>'hit that 180',out:h=>`finished from ${h.n}`};
 function witness(S,h){for(const p of S.parties)if(p.st!=='arrive'&&p.st!=='leave')for(const i of[0,1]){const r=regAt(S,p,i);if(r&&regName(r)!==h.name&&(!r.saw||['break','leg','rec'].includes(h.k)||S.day-r.saw.day>12))r.saw={...h,day:S.day}}}
 const vary=(n,...l)=>l[Math.abs(n|0)%l.length];      // one of several ways to say it, always the same way for the same thing
 function remember(S,r){           // things a regular might bring up. All of it is from the book, from their own story, or something they saw with their own eyes
@@ -1633,7 +1634,7 @@ const offer=S=>{const o=OFFERS.find(o=>o.id===S.offer);return o?.tale&&!taleAske
 function answer(S,yes){const o=offer(S);S.offer=null;if(!o)return'Too late for that.';return(yes===2&&o.c&&said(S,o.c[0])?o.c:yes?o.a:o.b)[1](S)}      // 2 is the middle answer, where there is one
 const said=(S,x)=>typeof x==='function'?x(S):x;
 
-if(typeof module!=='undefined')module.exports={taleAsked,talesGuests,said,soloStep,openPack,treated,newBest,oldStory,oldDay,lookFor,elder,feud,neighbours,settle7,cure,GRIPE,TALES,startTale,talesDay,missing,skidOver,recordTale,righted,duelDay,duelOn,defect,village,content,caters,settlers,SITES,site,studentsAway,oldCrowd,aimGoal,told,lived,remember,tally,pairOf,palIn,chase,gather,paperFor,endSeason,derbyRecord,photos,photoWord,VIC,regAt,wordWord,wordOf,dragWords,lateWords,NEXT,BREWS,LOUD,TASTE,leftOf,inside,archway,sideBlock,takeSide,setBrew,brew,hum,noiseAt,noiseWord,feel,loudest,draws,todo,hall,roomOf,honour,onHonours,onCourse,flawless,perfectSum,LEG,takeShot,afterShot,playOut,throwDart,boards,laneFair,laneQ,newBoard,matchBoard,MODES,ROOMS,KINDS,GEAR,BAR,FOLK,STAFF,EVENTS,PROMOS,GOALS,LOANS,OFFERS,TALK,CARPETS,WALLS,DOOR,OPEN,SHUT,setHook,newClub,blocked,buy,move,sell,upgrade,recover,upgradeBar,decorate,decorCost,expand,hire,promote,bookEvent,eventBlock,borrow,repay,openUp,tick,nextDay,answer,offer,tables,bar,quality,fairPrice,priceWord,shared,mood,crowd,walk,ring,cells,front,grid,bills,rent,wages,repayments,who,thoughts,score,budget,gearCost,clothCost,resale,debt,endDay,TOP,rack,update,charm,DUES,STAGE,been,settleIn,keepers,onBoard,election,captainSays,setWeekly,weeklyDay,dueOn,HABITS,crew,applicants,diary,fixes,fix,asking,askDay,askLine,ASKS,koStep,queueLine,tendTo,award,onShelf,gaze,telly,bigMatch,song,coatsOn,roomAt,moveMany,cuesOut,dartScore,dartAim,throwDart,oche,ours,lineUp,canChange,nerve,nightSkill,wordHelps,WORDS,setAuto,keepPrices,forecast,isMember,regular,regName,members,addRegular,joinLeague,leagueBlock,pickPlayer,fixture,standing,squad,RIVAL,FIX,CLUBS,pull,shabby,freshen,freshCost,worthIt,seats,defect};
+if(typeof module!=='undefined')module.exports={stillPerfect,LEG,taleAsked,talesGuests,said,soloStep,openPack,treated,newBest,oldStory,oldDay,lookFor,elder,feud,neighbours,settle7,cure,GRIPE,TALES,startTale,talesDay,missing,skidOver,recordTale,righted,duelDay,duelOn,defect,village,content,caters,settlers,SITES,site,studentsAway,oldCrowd,aimGoal,told,lived,remember,tally,pairOf,palIn,chase,gather,paperFor,endSeason,derbyRecord,photos,photoWord,VIC,regAt,wordWord,wordOf,dragWords,lateWords,NEXT,BREWS,LOUD,TASTE,leftOf,inside,archway,sideBlock,takeSide,setBrew,brew,hum,noiseAt,noiseWord,feel,loudest,draws,todo,hall,roomOf,honour,onHonours,onCourse,flawless,perfectSum,LEG,takeShot,afterShot,playOut,throwDart,boards,laneFair,laneQ,newBoard,matchBoard,MODES,ROOMS,KINDS,GEAR,BAR,FOLK,STAFF,EVENTS,PROMOS,GOALS,LOANS,OFFERS,TALK,CARPETS,WALLS,DOOR,OPEN,SHUT,setHook,newClub,blocked,buy,move,sell,upgrade,recover,upgradeBar,decorate,decorCost,expand,hire,promote,bookEvent,eventBlock,borrow,repay,openUp,tick,nextDay,answer,offer,tables,bar,quality,fairPrice,priceWord,shared,mood,crowd,walk,ring,cells,front,grid,bills,rent,wages,repayments,who,thoughts,score,budget,gearCost,clothCost,resale,debt,endDay,TOP,rack,update,charm,DUES,STAGE,been,settleIn,keepers,onBoard,election,captainSays,setWeekly,weeklyDay,dueOn,HABITS,crew,applicants,diary,fixes,fix,asking,askDay,askLine,ASKS,koStep,queueLine,tendTo,award,onShelf,gaze,telly,bigMatch,song,coatsOn,roomAt,moveMany,cuesOut,dartScore,dartAim,throwDart,oche,ours,lineUp,canChange,nerve,nightSkill,wordHelps,WORDS,setAuto,keepPrices,forecast,isMember,regular,regName,members,addRegular,joinLeague,leagueBlock,pickPlayer,fixture,standing,squad,RIVAL,FIX,CLUBS,pull,shabby,freshen,freshCost,worthIt,seats,defect};
 </script>
 <script>
 // The 3D room. It reads S and never decides anything, except where a player stands round the table while they play.
@@ -2109,7 +2110,7 @@ function drawTags(now){
   const live=t=>{const f=t.f,p=f&&S.parties.find(p=>p.id===t.busy);if(p?.solo&&p.st==='play')return`${nameOf(p,0).first}, go ${p.goes}. ${f.run?`On ${f.run}`:`Best so far ${p.best||0}`}`;return p&&(p.match!=null||p.duel||t.id===picked)&&p.st==='play'&&f.who?`${tellApart(p,f.who[0])} ${f.sc[0]}–${f.sc[1]} ${tellApart(p,f.who[1])}`:null};
   const dart=i=>{const p=S.parties.find(p=>p.fun===i.id),o=p?.oche;return o?.on?o.left.map((l,n)=>`${short1(p,n)} ${l}`).join(' · '):null};
   const hot=demo?null:onCourse(S)||chase(S);if(hot?.f&&!want.includes(hot))want.push(hot);for(const i of demo?[]:S.items)if(KINDS[i.k].lane&&dart(i))want.push(i);
-  for(const t of(S.today.match||duelDay(S))&&!demo?tables(S):[])if(live(t)&&!want.includes(t))want.push(t);const word=t=>t===hot&&!t.f?(()=>{const q=S.parties.find(p=>p.fun===t.id),n=q.oche.n.findIndex((n,j)=>n===PERFECT-1&&q.oche.left[j]<=50&&q.oche.left[j]!==0);return`${short1(q,n)} needs ${q.oche.left[n]}. Perfect so far!`})():KINDS[t.k].lane?dart(t):t===hot?flawless(t.f)&&t.f.run>=perfectSum(t.f)*.5?`${t.f.run}, and perfect so far`:`Break of ${t.f.run}. The record is ${S.record?.n||0}`:panel!=='prices'&&live(t)||`${num(t)}: £${t.price}`,key=want.map(t=>t.id+word(t)).join();if(key!==plates.key){plates.forEach(p=>p.e.remove());plates=want.map(t=>{const e=document.createElement('div');e.className='plate';e.innerHTML=`<span>${esc(word(t))}</span>`;$('tags').append(e);return{e,t}});plates.key=key}
+  for(const t of(S.today.match||duelDay(S))&&!demo?tables(S):[])if(live(t)&&!want.includes(t))want.push(t);const word=t=>t===hot&&!t.f?(()=>{const q=S.parties.find(p=>p.fun===t.id),n=q.oche.n.findIndex((n,j)=>stillPerfect(q.oche,j));return`${short1(q,n)} needs ${q.oche.left[n]}. Perfect so far!`})():KINDS[t.k].lane?dart(t):t===hot?flawless(t.f)&&t.f.run>=perfectSum(t.f)*.5?`${t.f.run}, and perfect so far`:`Break of ${t.f.run}. The record is ${S.record?.n||0}`:panel!=='prices'&&live(t)||`${num(t)}: £${t.price}`,key=want.map(t=>t.id+word(t)).join();if(key!==plates.key){plates.forEach(p=>p.e.remove());plates=want.map(t=>{const e=document.createElement('div');e.className='plate';e.innerHTML=`<span>${esc(word(t))}</span>`;$('tags').append(e);return{e,t}});plates.key=key}
   for(const p of plates){const lane=KINDS[p.t.k].lane,[x,z]=lane?lanePoint(p.t,0,-1.3):centre(p.t);put(p.e,x,lane?2.55:1.3,z)}
 }
 // What the staff can be heard saying. What their habits do is in the rules: this is only how you notice.
@@ -2141,7 +2142,7 @@ let wow=null,paper=null;
 function hoopla(d){
   const top=d.top;if(!top&&d.k!=='max'){if(S.phase!=='report')toast(d.text);return}
   wow={...d,t0:performance.now(),end:performance.now()+(top?7500:2600)};
-  tag('hoop'+(top?' gold':''),d.k==='break'?`Perfect ${d.n}!`:d.k==='leg'?'Four darts! Perfect!':'One hundred and eighty!',d.x,2.5,d.z,top?6000:2600);{const e=tags[tags.length-1].e.firstChild,n=document.createElement('small');n.textContent=d.name;e.append(n)}
+  tag('hoop'+(top?' gold':''),d.k==='break'?`Perfect ${d.n}!`:d.k==='leg'?'Six darts! Perfect!':'One hundred and eighty!',d.x,2.5,d.z,top?6000:2600);{const e=tags[tags.length-1].e.firstChild,n=document.createElement('small');n.textContent=d.name;e.append(n)}
   sfx.crowd(top?1:.5);if(top){sfx.good();setTimeout(sfx.good,650)}
   if(top&&!calm)wow.bits=[...Array(130)].map(()=>({x:d.x+(Math.random()-.5)*5,z:d.z+(Math.random()-.5)*5,y:3.1+Math.random()*3.2,v:.75+Math.random()*.6,s:Math.random()*6,w:2+Math.random()*5,c:['#ffd23f','#ffd23f','#fff3c4','#c8142b','#1b8a50'][Math.random()*5|0]}))}
 function drawPaper(now){

@@ -178,14 +178,14 @@ test('match day: the order and a word change the frames, until the players arriv
   while(S.t<1026)E.tick(S,.25);assert(!E.canChange(S));day(S);
   assert(M.frames.every(f=>f.win===0||f.win===1));assert.equal(r.nights,1);assert(S.regs.every(r=>Math.abs(r.form||0)<=1));
 });
-test('darts: the board scores properly and a game of 201 ends on a double',()=>{
+test('darts: the board scores properly and a game of 301 ends on a double',()=>{
   const at=(v,q)=>{const B=[20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5],a=B.indexOf(v)*Math.PI/10;return E.dartScore(Math.sin(a)*q,Math.cos(a)*q)};
   assert.equal(at(20,103).n,60);assert.equal(at(20,166).n,40);assert(at(20,166).dbl);assert.equal(at(3,130).n,3);assert.equal(at(5,103).n,15);assert.equal(at(11,166).n,22);assert.equal(E.dartScore(0,0).n,50);assert.equal(E.dartScore(0,10).n,25);assert.equal(E.dartScore(0,171).n,0);
-  for(let l=2;l<=201;l++){const s=E.dartScore(...E.dartAim(l));assert(l-s.n>=2||l===s.n&&s.dbl,'aim at '+l)}
+  for(let l=2;l<=301;l++){const s=E.dartScore(...E.dartAim(l));assert(l-s.n>=2||l===s.n&&s.dbl,'aim at '+l)}
   const S=start(22);fair(S);S.cash=9000;S.rep=50;let put=null;for(let r=0;r<4&&!put;r++)for(let z=0;z<9&&!put;z++)for(let x=0;x<12&&!put;x++)if(!E.blocked(S,'darts',x,z,r)){put=[x,z,r];E.buy(S,'darts',x,z,r)}
   assert(put);const b=S.items.find(i=>i.k==='darts'),o=E.oche(...put);assert(E.grid(S).free(...o));assert(!E.grid(S).empty(...o));assert(E.blocked(S,'plant',...o,0));
   E.openUp(S);let games=0,wins=0,paid=0;const seen=new Set();
-  for(let d=0;d<8;d++){day(S,S=>{for(const p of S.parties)if(p.oche){assert(p.oche.left.every(l=>l===0||l>=2&&l<=201));assert(p.oche.in.length<=3);const k=S.day+'.'+p.id;if(p.oche.on&&!seen.has(k)){seen.add(k);games++}if(p.oche.over!==null&&!seen.has(k+'w')){seen.add(k+'w');wins+=p.oche.left[p.oche.over]===0}}});paid+=S.today.in.Darts||0;E.nextDay(S);S.offer=null;S.rep=50;upkeep(S);S.cash=9000}
+  for(let d=0;d<8;d++){day(S,S=>{for(const p of S.parties)if(p.oche){assert(p.oche.left.every(l=>l===0||l>=2&&l<=301));assert(p.oche.in.length<=3);const k=S.day+'.'+p.id;if(p.oche.on&&!seen.has(k)){seen.add(k);games++}if(p.oche.over!==null&&!seen.has(k+'w')){seen.add(k+'w');wins+=p.oche.left[p.oche.over]===0}}});paid+=S.today.in.Darts||0;E.nextDay(S);S.offer=null;S.rep=50;upkeep(S);S.cash=9000}
   assert(games>5&&wins>=games*.3,`${wins} of ${games} finished`);assert(paid>0);assert(S.checkout.n>=2);
 });
 test('a dartboard from before lanes finds room, or is paid back',()=>{
@@ -315,11 +315,11 @@ test('settled members always have something to say, whatever they are doing',()=
   for(let d=0;d<5;d++){day(S,S=>{for(const p of S.parties)for(const m of p.m)for(const[x]of E.thoughts(S,p,m)){assert(!/undefined|NaN/.test(x),x);said.add(x);if(/^My own cue/.test(x))own++}});E.nextDay(S);S.offer=null;S.cash=9000;upkeep(S)}
   assert(own>0,'own cues');
 });
-test('a perfect leg is four darts, and a 180 is never part of one',()=>{
+test('a perfect leg is six darts, and starts with a 180',()=>{
   const at=(v,q)=>{const B=[20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5],a=B.indexOf(v)*Math.PI/10;return[Math.sin(a)*q,Math.cos(a)*q]},hit=l=>E.dartScore(...l);
-  assert.equal(201-60-60-hit(E.dartAim(81,1)).n,24);assert.equal(hit(E.dartAim(81,0)).n,60);const d=hit(E.dartAim(24));assert(d.n===24&&d.dbl);assert(!hit(E.dartAim(21)).dbl);
+  let left=E.LEG,last;for(let i=0;i<6;i++){assert.equal(E.stillPerfect({of:E.LEG,left:[left],n:[i]},0),i>=3);last=hit(E.dartAim(left));left-=last.n}assert(left===0&&last.dbl);assert(!E.stillPerfect({of:E.LEG,left:[141],n:[3]},0));assert(!E.stillPerfect({left:[121],n:[3]},0));const d=hit(E.dartAim(24));assert(d.n===24&&d.dbl);assert(!hit(E.dartAim(21)).dbl);
   const S=start(31);fair(S);E.addRegular(S,'local',5,50);E.openUp(S);for(let i=0;i<500;i++)E.tick(S,.25);const was=S.rep,r=S.regs[0],love=r.love;
-  E.honour(S,'max',180,'A',{x:1,z:1});E.honour(S,'leg',4,'B B',{x:1,z:1},r);assert(S.rep>was&&r.love>love);assert(S.parties.filter(p=>p.st==='play').every(p=>p.buzz===12));
+  E.honour(S,'max',180,'A',{x:1,z:1});E.honour(S,'leg',6,'B B',{x:1,z:1},r);assert(S.rep>was&&r.love>love);assert(S.parties.filter(p=>p.st==='play').every(p=>p.buzz===12));
   for(let i=0;i<60;i++)E.honour(S,'max',180,'C',{x:1,z:1});assert(S.honours.length<=40);assert.equal(E.onHonours(S)[0].k,'leg');assert(E.onHonours(S).length<=9);
   for(const p of S.parties)for(const m of p.m)for(const[x]of E.thoughts(S,p,m))assert(!/undefined|NaN/.test(x),x);
   const o=JSON.parse(JSON.stringify(S));delete o.honours;E.update(o);assert.deepEqual(o.honours,[]);day(o);
