@@ -211,3 +211,12 @@ test('cue racks: cues go out, come back, and members keep their own',()=>{
   for(let d=0;d<6;d++){day(S,S=>{const n=E.cuesOut(S,k.id);assert(n<=8);out=Math.max(out,n);for(const p of S.parties){if(p.own&&p.st==='play')own++;for(const m of p.m){if(m.cue)had.add(m);else if(p.st==='leave'&&had.has(m)){had.delete(m);back++}}}});E.nextDay(S);S.offer=null;r.love=90;S.cash=9000;S.rep=50;upkeep(S)}
   assert(out>=4,'out '+out);assert(own>0);assert(back>10,'back '+back);assert.equal(E.cuesOut(S,k.id),0);
 });
+test('coats get hung up and collected, songs get put on, and people watch the big match',()=>{
+  const S=start(28);fair(S);S.cash=9000;S.rep=52;S.room=S.shape=1;S.layout++;
+  for(const k of['coats','juke','tv']){let ok=0;for(let z=0;z<11&&!ok;z++)for(let x=0;x<16&&!ok;x++)if(x+z>3&&!E.blocked(S,k,x,z,0)&&!E.blocked(S,'plant',x,Math.min(10,z+3),0))ok=!E.buy(S,k,x,z,0);assert(ok,k)}
+  const id=k=>S.items.find(i=>i.k===k).id,had=new Set();E.openUp(S);let coats=0,songs=new Set(),fans=0,on=0,got=0;
+  for(let d=0;d<9;d++){day(S,S=>{const n=E.coatsOn(S,id('coats'));assert(n<=10);coats=Math.max(coats,n);if(E.song(S))songs.add(S.day+'.'+S.song.end);if(E.telly(S))on++;
+      for(const p of S.parties){if(p.tv){assert(E.telly(S)||p.st==='telly'||p.st==='wait');fans=Math.max(fans,p.m.length)}for(const m of p.m){if(m.coat)had.add(m);else if(had.has(m)){had.delete(m);assert(m.on);got++}}}});
+    assert.equal(S.parties.length,0);E.nextDay(S);S.offer=null;S.cash=9000;S.rep=52;upkeep(S)}
+  assert(coats>=4,'coats '+coats);assert(got>20,'got '+got);assert(songs.size>20&&songs.size<400,'songs '+songs.size);assert(on>0);assert(fans>0,'nobody watched');
+});
