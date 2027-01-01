@@ -417,3 +417,21 @@ test('the village: everyone is somebody, and upsetting them empties the club for
   const S=E.newClub('Test',6,'tough','village');assert(!E.caters(S,'darter')&&E.caters(S,'senior'));
   const o=JSON.parse(JSON.stringify(a));E.update(o);E.openUp(o);day(o);assert(Number.isFinite(o.cash));
 });
+test('a challenge match: announced, watched, settled, and written down',()=>{
+  let crowd=0,done=0;for(let s=1;s<5;s++){const S=club(300+s,10);S.cash=9e4;S.rep=70;E.expand(S);S.cash=9e3;const[a,b]=S.regs;E.startTale(S,'duel',a.id,b.id,'x',{on:S.day,off:0,cup:1});S.pals.push({a:a.id,b:b.id,w:[5,5],k:'rivals',d:1});
+    E.openUp(S);assert(E.diary(S).some(t=>/against/.test(t)));day(S,S=>{if(E.duelOn(S))crowd=Math.max(crowd,S.parties.filter(p=>p.round).length)});
+    const t=S.oldTales?.[0];if(t){done++;assert.match(t.lines.at(-1)[1],/ beat .* \d+–\d+ for the cup/);assert(S.trophies.some(t=>t.k==='cup'));assert(a.log.some(l=>/challenge match/.test(l[1]))&&b.log.some(l=>/challenge match/.test(l[1])))}
+    else{E.nextDay(S);assert(S.tales[0].on>=S.day)}}
+  assert(done>=3,'settled '+done);assert(crowd>1,'people watch');
+});
+test('a friend who is missed comes back once the reason is put right, and not before',()=>{
+  const S=club(310,5),[a,b]=S.regs;S.pals.push({a:a.id,b:b.id,w:[5,1],k:'friends',d:1});for(const t of E.tables(S))t.price*=3;b.gripe='dear';E.defect(S,b);assert.equal(S.tales[0].k,'miss');a.love=90;
+  S.day=S.tales[0].next;assert(!E.righted(S,b));E.talesDay(S);assert(b.gone);assert.equal(S.tales[0].tries,1);
+  for(const t of E.tables(S))t.price=E.fairPrice(S,t);S.day=S.tales[0].next;assert(E.righted(S,b));E.talesDay(S);assert(!b.gone&&b.love>40);assert(!S.tales.some(t=>t.k==='miss'));assert.match(S.oldTales[0].lines.at(-1)[1],/now the prices are fair/);
+});
+test('losing runs end, and stolen records can be won back',()=>{
+  const S=club(311,5),[a,b]=S.regs;a.skid=9;a.visits=9;S.day=8;S.offer='pipe';E.talesDay(S);assert.equal(S.tales[0].a,a.id);S.day=S.tales[0].next;E.talesDay(S);const l=a.love;E.skidOver(S,a);assert.equal(a.skid,0);assert(a.love>l);assert(!S.tales.length);
+  E.recordTale(S,b,a,30);assert.equal(S.tales[0].k,'record');S.day+=3;E.recordTale(S,a,b,41);assert.match(S.oldTales.at(-1).lines.at(-1)[1],/record back/);
+  for(let d=0;d<12;d++){S.phase='open';day(S);E.nextDay(S);S.offer=null;S.cash=9e3}assert(!/undefined|NaN|null/.test(JSON.stringify(S.oldTales.map(t=>t.lines))+JSON.stringify(S.tales.map(t=>t.lines))));
+  const o=JSON.parse(JSON.stringify(S));delete o.tales;delete o.oldTales;E.update(o);assert(Array.isArray(o.tales));
+});
