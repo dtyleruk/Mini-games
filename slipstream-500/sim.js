@@ -209,6 +209,17 @@ const SlipSim=(()=>{
       }
     }
     neighbours(S);
+    // Who is adrift? Going from the front, a car is adrift when the nearest car ahead that is still with the
+    // pack is out of reach, or when it's spinning. Other adrift cars don't count, so two cars that spin
+    // together both head for the pack instead of the second chasing the first.
+    {const order=[...C].filter(c=>!c.finished).sort((p,q)=>q.s-p.s),withPack=[];
+      for(const c of order){
+        c.anchor=-1;let near=null;
+        for(let k=withPack.length-1;k>=0;k--){const o=withPack[k];if(o.s>c.s){near=o;break}}
+        const g=near?near.s-c.s:Infinity;
+        if(near&&(c.spin>0||g>D.range*.5)){if(g<D.packRange)c.anchor=near.i}
+        else if(c.spin<=0)withPack.push(c);
+      }}
     // aero, slingshot and speed
     for(const c of C){
       const a=c.ahead>=0?C[c.ahead]:null,b=c.behind>=0?C[c.behind]:null;
@@ -237,13 +248,9 @@ const SlipSim=(()=>{
       const close=c.draft*D.closeGain*clamp(c.gapA/D.closeFade,0,1);
       c.bump*=Math.exp(-dt/cfg.contact.bumpTau);
       let target=c.vTop*(1+Math.max(c.draft*lineGain(S,dSize),c.push*lineGain(S,pSize))+close+c.sling+c.bump);
-      // Stranded: nobody within draft range ahead in your lane, but the pack is up the road. A gentle pull
-      // aims you just above the speed of the nearest car ahead (any lane), so you slowly get back on.
-      if(c.draft<.05&&!c.finished){
-        let near=null,g=Infinity;
-        for(const o of C)if(o!==c&&!o.finished&&o.s>c.s&&o.s-c.s<g){g=o.s-c.s;near=o}
-        if(near&&g>D.range*.5&&g<D.packRange)target=Math.max(target,near.v+c.vTop*D.packPull);
-      }
+      // Adrift (worked out below, before this loop): cut off from the pack. A gentle pull aims you just above
+      // the speed of the nearest car ahead that's still with the pack, so you slowly get back on.
+      if(c.anchor>=0&&!c.finished)target=Math.max(target,C[c.anchor].v+c.vTop*D.packPull);
       // AI lift off to hold their chosen gap rather than ram the car ahead
       let tau=null;
       if(c.temper&&a&&!c.finished){

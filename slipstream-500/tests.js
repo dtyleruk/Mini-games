@@ -151,3 +151,16 @@ test('after a spin at the back of the pack you get back on within about a lap',(
   const last=Math.min(...S.cars.filter(o=>o!==me).map(o=>o.s));
   A.ok(me.s>=last-base.track.carLength-15,'back with the last car');
 });
+
+test('two cars that spin together both get back to the pack, not just the first one',()=>{
+  for(const seed of [301,302,303]){
+    const c=cfgWith(c=>{c.race.laps=6}),S=Sim.create(c,{seed,playerBrain:'steady'}),me=S.cars[S.player];
+    run(S,40);
+    const other=S.cars.filter(o=>o!==me).sort((a,b)=>a.s-b.s)[0];   // the car just ahead of you at the back
+    other.s=me.s+8;other.lane=other.from=other.x=me.lane;other.v=me.v;
+    Sim.spinOut(S,other,'test');Sim.spinOut(S,me,'test');run(S,60);
+    const pack=Math.min(...S.cars.filter(o=>o!==me&&o!==other).map(o=>o.s));
+    A.ok(other.s>=pack-base.track.carLength-15,`seed ${seed}: the first car is back`);
+    A.ok(me.s>=pack-base.track.carLength-15,`seed ${seed}: and so are you (${(pack-me.s).toFixed(0)} m back)`);
+  }
+});
