@@ -59,7 +59,7 @@ test('sensible play survives seven weeks, silly prices do not',()=>{
 });
 test('the bill shown is the bill paid, every night, and going bust',()=>{
   const S=start(5);E.openUp(S);assert.equal(S.day,1);S.cash=3000;E.borrow(S,0);assert.equal(S.cash,5000);assert.equal(E.debt(S),2300);
-  const close=S=>{S.t=1379.9;S.parties=[];S.guests=[];S.goal=99;E.tick(S,.25);E.tick(S,.25)};
+  const close=S=>{S.t=1379.9;S.parties=[];S.guests=[];S.did=E.GOALS.map(g=>g.id);E.tick(S,.25);E.tick(S,.25)};
   const due=E.bills(S),c=S.cash;close(S);assert.equal(S.phase,'report');assert.equal(S.cash,c-due);assert.equal(S.today.out.Rent,E.ROOMS[0].rent);assert.equal(E.debt(S),2300-66);
   for(let i=0;i<40;i++){E.nextDay(S);S.offer=null;S.cash=5000;close(S);assert.equal(S.today.out.Rent,E.ROOMS[0].rent)}assert.equal(E.debt(S),0);
   for(let i=0;i<5;i++){assert.equal(S.phase,'report');E.nextDay(S);S.offer=null;S.cash=-100;close(S)}
@@ -124,8 +124,8 @@ test('carpets, walls and seats wear, spoil the mood, and can be put right',()=>{
   for(const k in E.STAFF){const[t,g]=E.worthIt(S,k);assert(t.length>20&&!/NaN|undefined/.test(t),t);assert(Math.abs(g)<=1)}
 });
 test('a club saved before the league existed still opens and plays',()=>{
-  const S=start(14);fair(S);E.openUp(S);for(let i=0;i<900;i++)E.tick(S,.25);for(const k of['regs','nextR','dues','rival','league','tired','record'])delete S[k];for(const t of E.tables(S))delete t.f;for(const p of S.parties)delete p.won;S.goal=12;
-  const T=E.update(JSON.parse(JSON.stringify(S)));assert.equal(T.goal,13);day(T);assert.equal(T.phase,'report');E.nextDay(T);
+  const S=start(14);fair(S);E.openUp(S);for(let i=0;i<900;i++)E.tick(S,.25);for(const k of['regs','nextR','dues','rival','league','tired','record'])delete S[k];for(const t of E.tables(S))delete t.f;for(const p of S.parties)delete p.won;S.goal=12;for(const k of['did','side','brew'])delete S[k];
+  const T=E.update(JSON.parse(JSON.stringify(S)));assert(T.did.length>=13&&T.did.includes('star3')&&!T.did.includes('derby'));day(T);assert.equal(T.phase,'report');E.nextDay(T);
 });
 test('a home match does not queue behind people who wandered in',()=>{
   const S=start(15);fair(S);for(let i=0;i<4;i++)E.addRegular(S,'club',1000+i*777,95);E.joinLeague(S);S.league.round=5;S.league.next=1;E.openUp(S);
@@ -338,4 +338,39 @@ test('a new club has everything an old save is given',()=>{
 test('a one-off event on a weekly night says what it replaced',()=>{
   const S=start(33);fair(S);S.cash=9000;S.rep=60;let put=null;for(let z=8;z>1&&!put;z--)for(let x=0;x<12&&!put;x++)for(let r=0;r<4&&!put;r++)if(!E.blocked(S,'darts',x,z,r)&&!E.buy(S,'darts',x,z,r))put=1;
   E.setWeekly(S,'dartsnight',S.day%7);S.event={k:'membersnight',day:S.day+1};E.openUp(S);day(S);S.cash=9000;S.event={k:'membersnight',day:S.day+1};E.nextDay(S);assert.equal(S.event.k,'membersnight');assert(S.today.news.some(n=>/^No darts night this week/.test(n)),JSON.stringify(S.today.news));
+});
+const nextDoor=seed=>{const S=start(seed);S.room=1;S.rep=60;S.cash=60000;S.layout++;assert.equal(E.takeSide(S),null);return S};
+test('the shop next door: its own floor, reached only through the archway',()=>{
+  const S=E.newClub('Test',70);S.rep=60;S.cash=60000;E.buy(S,'wc',10,6,3);assert.match(E.takeSide(S),/bigger room/);S.room=1;S.layout++;
+  const rent=E.rent(S);for(let z=2;z<9;z++)E.buy(S,'plant',0,z,0);assert.match(E.takeSide(S),/left wall/);for(const i of S.items.filter(i=>i.k==='plant'))E.sell(S,i.id);
+  assert.equal(E.takeSide(S),null);assert(E.rent(S)>rent&&S.did!==undefined);const z=S.side.z;
+  assert.match(E.blocked(S,'plant',-1,0,0),/outside/);assert.match(E.blocked(S,'plant',-2,z,0),/doorway/);assert.match(E.blocked(S,'plant',0,z+1,0),/doorway/);assert.match(E.blocked(S,'plant',-5,10,0),/outside/);
+  assert.equal(E.buy(S,'club',-8,2,0),null);const t=E.tables(S).find(t=>t.x<0),w=E.walk(S,[2,1],[t.x+.5,t.z-.5]);
+  let at=[2,1],crossed=0;for(const q of w){for(let i=0;i<=40;i++){const x=at[0]+(q[0]-at[0])*i/40,y=at[1]+(q[1]-at[1])*i/40;if(x<0&&x>-1){crossed=1;assert(y>z&&y<z+2,'only through the arch')}}at=q}assert(crossed);
+  const other=S.items.find(i=>i.k==='wc');assert.equal(E.move(S,other.id,-13,7,1),null);
+});
+test('each room has its own feel, and its own carpet to wear out',()=>{
+  const S=nextDoor(71),a=E.mood(S),b=E.mood(S,1);assert(b<a+1);S.side.tired={carpet:0,wall:0};const b0=E.mood(S,1);assert.equal(E.decorate(S,'carpet',3,1),null);assert(E.mood(S,1)>b0+10);assert.equal(E.mood(S),a);assert.equal(S.carpet,0);
+  S.side.tired.carpet=.8;assert(E.fixes(S).some(f=>f.k==='carpet2'));assert.equal(E.fix(S,'carpet2'),null);assert.equal(S.side.tired.carpet,0);
+});
+test('people use both rooms, nobody gets stuck, and the main room can still grow',()=>{
+  const S=nextDoor(72);for(const a of[['club',-8,1,0],['club',-8,6,0],['bench',-13,0,0],['rack',-13,4,1]])assert.equal(E.buy(S,...a),null,a.join());fair(S);E.openUp(S);let there=0;
+  for(let d=0;d<3;d++){day(S,S=>{there+=S.parties.some(p=>p.st==='play'&&p.m[0].x<-1)?1:0;const g=p=>p.m.every(m=>m.x>-14&&m.x<20);for(const p of S.parties)if(p.st==='play')assert(g(p))});assert.equal(S.phase,'report');assert(S.t<1380+121,'everyone got home');E.nextDay(S);S.offer=null}
+  assert(there>200);assert(S.side.tired.carpet>.2);const old=S.items.filter(i=>i.x<0).map(i=>[i.x,i.z].join());S.cash=90000;S.rep=80;assert.equal(E.expand(S),null);assert.equal(E.expand(S),null);assert.deepEqual(S.items.filter(i=>i.x<0).map(i=>[i.x,i.z].join()),old);
+  const T=E.update(JSON.parse(JSON.stringify(S)));assert.deepEqual(T.side,S.side);day(T);assert.equal(T.phase,'report');
+});
+test('noise: who minds, and the wall that keeps it out',()=>{
+  const S=nextDoor(73),t=E.tables(S,'snooker')[0],was=E.hum(S,t);assert.equal(E.buy(S,'juke',0,1,1),null);assert(E.hum(S,t)>was+2);
+  const loud=E.hum(S,t);assert(E.feel(S,'pro',t)<E.feel(S,'student',t)||loud<6);const j=S.items.find(i=>i.k==='juke');assert.equal(E.move(S,j.id,-4,0,0),null);assert(E.hum(S,t)<was+1.5,'through the wall');
+  for(const[x,z]of[[-4,8],[-6,8],[-8,8]])assert.equal(E.buy(S,'arcade',x,z,2),null);assert.equal(E.buy(S,'club',-8,3,0),null);const u=E.tables(S).find(t=>t.x<0);assert(E.feel(S,'pro',u)<-3&&E.feel(S,'student',u)>1);assert.equal(E.noiseWord(E.hum(S,u)).length>0,true);
+});
+test('what the bar is known for changes who comes and what they drink',()=>{
+  const S=start(74);S.rep=60;S.cash=20000;assert.match(E.setBrew(S,'ale'),/draught/);E.upgradeBar(S);assert.match(E.setBrew(S,'food'),/kitchen/);const c=E.crowd(S);
+  assert.equal(E.setBrew(S,'ale'),null);const a=E.crowd(S);assert(a.senior>c.senior&&a.student<c.student);assert.equal(E.setBrew(S,'lager'),null);const l=E.crowd(S);assert(l.student>c.student&&l.senior<c.senior);
+  E.upgradeBar(S);assert.equal(E.setBrew(S,'food'),null);fair(S);E.openUp(S);let pies=0;day(S,S=>{pies+=S.parties.some(p=>p.m.some(m=>m.pint===4))});assert(pies>50);assert.equal(E.setBrew(S,'plain'),null);assert.deepEqual(E.crowd(S).senior>0,true);
+});
+test('three goals at a time, and a hard one never holds up the rest',()=>{
+  const S=E.newClub('Test',75);assert.deepEqual(E.todo(S).map(g=>g.id),['table','three','ten']);S.did=E.GOALS.map(g=>g.id).filter(i=>!['star4','grand','masters','title'].includes(i));
+  assert.deepEqual(E.todo(S).map(g=>g.id),['star4','grand','masters']);S.room=3;const cash=S.cash=9999;E.buy(S,'plant',0,0,0);assert(S.did.includes('grand')&&S.cash>cash);assert.deepEqual(E.todo(S).map(g=>g.id),['star4','masters','title']);
+  const O=start(76);delete O.did;O.goal=16;assert.deepEqual(E.update(O).did.length,16);assert(!O.did.includes('star4')&&O.did.includes('p1500')&&O.goal===undefined);assert.equal(new Set(E.GOALS.map(g=>g.id)).size,E.GOALS.length);
 });
