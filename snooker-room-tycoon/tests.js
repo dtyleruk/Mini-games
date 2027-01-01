@@ -332,3 +332,10 @@ test('a perfect break: 75 with six reds, 51 with three, and nobody stops it earl
     for(const c of['yellow','green','brown','blue','pink','black'])pot(c);assert.equal(f.over,0);assert.equal(f.tops[0],n);assert.equal(f.sc[0],n)}
   const f=E.rack('snooker'),rand=()=>.5;for(const c of['red','blue']){const b=f.b.map(q=>({...q})),[d]=b.splice(b.findIndex(q=>q.c===c),1);E.afterShot(f,{b,down:[d]},rand)}assert(!E.flawless(f));
 });
+test('a new club has everything an old save is given',()=>{
+  const a=E.newClub('A',1),b=E.update(JSON.parse(JSON.stringify(a)));for(const k in b)assert(k in a,'newClub forgets S.'+k);assert.deepEqual(a,b);
+});
+test('a one-off event on a weekly night says what it replaced',()=>{
+  const S=start(33);fair(S);S.cash=9000;S.rep=60;let put=null;for(let z=8;z>1&&!put;z--)for(let x=0;x<12&&!put;x++)for(let r=0;r<4&&!put;r++)if(!E.blocked(S,'darts',x,z,r)&&!E.buy(S,'darts',x,z,r))put=1;
+  E.setWeekly(S,'dartsnight',S.day%7);S.event={k:'membersnight',day:S.day+1};E.openUp(S);day(S);S.cash=9000;S.event={k:'membersnight',day:S.day+1};E.nextDay(S);assert.equal(S.event.k,'membersnight');assert(S.today.news.some(n=>/^No darts night this week/.test(n)),JSON.stringify(S.today.news));
+});
