@@ -30,8 +30,10 @@ const SLIP_CFG={
     closeFade:3,          // ...fading to nothing over the last this many m, so leaning on a bumper gives nothing extra
     pushRange:12,         // m: a car this close behind takes the turbulence off your tail
     pushCurve:.6,         // <1 keeps the push strong until the gap is nearly at pushRange
+    packRange:220,        // m: out of the draft but within this of a car ahead, a stranded car is pulled back...
+    packPull:.04,         // ...aiming this much above that car's speed, so it slowly rejoins the pack
     chargeTau:1.6,        // s for the draft meter to fill while you stay tucked in
-    chargeHold:1,         // s it holds its charge after you lose the draft...
+    chargeHold:2,         // s it holds its charge after you lose the draft...
     chargeDrain:4         // ...then s to empty steadily from full
   },
   sling:{

@@ -95,3 +95,9 @@ test('a car ahead of you alongside still blocks you, and says which one',()=>{
   A.equal(Sim.steer(S,S.player,-1),false);
   const e=S.events.find(e=>e.type==='blocked');A.ok(e&&e.by===0,'blocked by the AI car');
 });
+
+test('a car stranded well behind the pack is slowly pulled back into the draft',()=>{
+  const S=Sim.create(oneLine(7),{seed:12}),me=S.cars[S.player];run(S,15);
+  const tail=S.cars[5];me.s=tail.s-base.track.carLength-100;me.v=base.car.topSpeed;me.x=me.lane=me.from=3;
+  run(S,40);A.ok(tail.s-me.s-base.track.carLength<base.draft.range,'back within draft range');
+});

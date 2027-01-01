@@ -224,6 +224,13 @@ const SlipSim=(()=>{
       // the extra closing speed fades as you reach the bumper: plain contact gives no free push
       const close=c.draft*D.closeGain*clamp(c.gapA/D.closeFade,0,1);
       let target=c.vTop*(1+Math.max(c.draft*lineGain(S,dSize),c.push*lineGain(S,pSize))+close+c.sling);
+      // Stranded: nobody within draft range ahead in your lane, but the pack is up the road. A gentle pull
+      // aims you just above the speed of the nearest car ahead (any lane), so you slowly get back on.
+      if(c.draft<.05&&!c.finished){
+        let near=null,g=Infinity;
+        for(const o of C)if(o!==c&&!o.finished&&o.s>c.s&&o.s-c.s<g){g=o.s-c.s;near=o}
+        if(near&&g>D.range*.5&&g<D.packRange)target=Math.max(target,near.v+c.vTop*D.packPull);
+      }
       // AI lift off to hold their chosen gap rather than ram the car ahead
       let tau=null;
       if(c.temper&&a&&!c.finished){
