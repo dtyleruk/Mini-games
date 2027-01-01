@@ -241,3 +241,12 @@ test('match stats: a safety works if the next shot does not score',()=>{
   const r=rng(4);let F=E.newFrame(6);while(F.winner===null&&F.n<300)F=E.play(F,E.choose(F,3,r)).after;
   for(const t of F.tally){const z=k=>t[k]||0;A.equal(z('made'),t.good);A.ok(z('tries')>=z('made')&&z('longs')<=z('tries')&&z('longOk')<=z('longs')&&z('safeOk')<=z('safes'));A.ok(t.shots-z('tries')-z('safes')<=1)}
 });
+test('matches over several frames: first past half wins, breaks alternate, stats add up',()=>{
+  const one=E.newFrame(6);one.winner=0;A.ok(E.matchOver(one));A.deepEqual(E.totals(one).score,one.score);
+  let G=Object.assign(E.newFrame(6,1),{match:E.newMatch(5,1)}),pts=[0,0],breaks=[];
+  for(const w of [0,1,0]){breaks.push(G.turn);G.score=w?[10,40]:[50,20];G.hi=w?[5,33]:[21,8];G.tally[0].balls=4;G.tally[0].tries=5;pts=pts.map((p,i)=>p+G.score[i]);G.winner=w;A.ok(!E.matchOver(G));const N=E.nextFrame(G);A.equal(N.winner,null);A.equal(E.redsLeft(N),6);G=N}
+  A.deepEqual(breaks,[1,0,1]);A.deepEqual([G.match.frame,G.turn,E.framesWon(G),G.match.best],[4,0,[2,1],5]);
+  let t=E.totals(G);A.deepEqual([t.score,t.hi,t.tally[0].balls,t.tally[0].tries],[pts,[21,33],12,15]);
+  const s=E.play(G,{a:Math.PI,v:60,sx:0,sy:0,nom:null}).after;A.deepEqual(s.match,G.match,'kept through a shot');
+  G.winner=0;A.ok(E.matchOver(G));A.deepEqual(E.framesWon(G),[3,1]);
+});

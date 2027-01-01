@@ -21,7 +21,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .pl{flex:1 1 0;max-width:300px;min-width:0;display:flex;align-items:center;gap:8px;background:var(--panel);border-radius:12px;padding:5px 10px 5px 5px;height:56px;position:relative}
 .pl.r{flex-direction:row-reverse;padding:5px 5px 5px 10px;text-align:right}
 .pl.on{background:var(--panel2)}
-.av{flex:none;width:46px;height:46px;border-radius:50%;padding:4px;background:#0006}.on .av{background:var(--go)}
+.av{flex:none;width:46px;height:46px;border-radius:50%;padding:4px;background:#0006}.on .av{background:var(--go)}.av{position:relative}.av i{position:absolute;right:-5px;bottom:-5px;min-width:21px;height:21px;border-radius:11px;background:var(--gold);color:#1a1300;font-style:normal;font-weight:700;font-size:14px;line-height:21px;text-align:center}.av i[hidden]{display:none}
 .av span{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background:var(--c);font-weight:700;font-size:20px;color:#fff}
 .nm{min-width:0;flex:1}.nm div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:16px;line-height:1.1;color:var(--muted)}
 .on .nm div{color:var(--text)}
@@ -69,7 +69,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .code{text-transform:uppercase;letter-spacing:.2em}.err{color:#ff9d92!important}.rw{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td{padding:5px 0;border-bottom:1px solid var(--panel2)}td+td{text-align:right;font-weight:700}
 .stats{border-collapse:separate;border-spacing:0 3px;text-transform:uppercase;letter-spacing:.02em}.stats :is(td,th){background:#0b0f1c;padding:6px 8px;border:0;font-weight:700;text-align:center}.stats td{font-size:20px}
-.stats th[scope]{font-weight:600}.stats tr:first-child :is(td,th){background:none;padding:2px 0;font-size:min(17px,4.5vw);line-height:1.15}.stats b{display:block;background:var(--gold);color:#1a1300;padding:5px 2px}.vs{table-layout:fixed}.vs td{width:26%;padding:6px 2px}.vs th[scope]{padding:6px 0;white-space:nowrap;font-size:min(17px,4.6vw)}.stats:not(.vs) th[scope]{text-align:left}
+.stats th[scope]{font-weight:600}.stats tr:first-child :is(td,th){background:none;padding:2px 0;font-size:min(17px,4.5vw);line-height:1.15}.stats strong{display:block;font-size:26px;line-height:1.1}.stats .bar :is(td,th){background:none;padding:0}.stats b{display:block;background:var(--gold);color:#1a1300;padding:5px 2px}.vs{table-layout:fixed}.vs td{width:26%;padding:6px 2px}.vs th[scope]{padding:6px 0;white-space:nowrap;font-size:min(17px,4.6vw)}.stats:not(.vs) th[scope]{text-align:left}
 ul.how{margin:0 0 8px;padding-left:20px;color:var(--muted);display:grid;gap:5px}
 @media(orientation:landscape) and (max-height:520px){
   #app{display:grid;grid-template:"a t b" 58px "m t s" 58px "p t s" 1fr/112px 1fr 112px;padding:5px 8px;gap:5px}
@@ -85,9 +85,9 @@ ul.how{margin:0 0 8px;padding-left:20px;color:var(--muted);display:grid;gap:5px}
 </head><body><div id="app" class="off">
 <canvas id="cv" aria-label="Snooker table. Drag to aim."></canvas>
 <div id="top">
-  <div class="pl" id="p1"><div class="av"><span></span></div><div class="nm"><div></div><b>0</b></div></div>
+  <div class="pl" id="p1"><div class="av"><span></span><i hidden></i></div><div class="nm"><div></div><b>0</b></div></div>
   <button id="mid" aria-label="Ball on"><span id="on"></span><span id="sub"></span></button>
-  <div class="pl r" id="p2"><div class="av"><span></span></div><div class="nm"><div></div><b>0</b></div></div>
+  <div class="pl r" id="p2"><div class="av"><span></span><i hidden></i></div><div class="nm"><div></div><b>0</b></div></div>
 </div>
 <div id="row">
   <div id="pow" role="slider" aria-label="Shot power: pull down and let go" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i><u></u><em>Pull</em></div>
@@ -342,6 +342,18 @@ function judge(G0,shot,S){
     if(phase==='clear'&&low===21&&cleared)finish(G,G.n);
   }else{pass(G);G.phase=redsLeft(G)?'red':'clear';if(!G.solo&&snookered(G))me.snooks++}
   return G;
+}
+// A match over several frames: G.match holds how many it is the best of, the frames won, who broke first and what was done in the
+// frames before this one. Without it, the frame is the whole match.
+const newMatch=(best,turn)=>({best,won:[0,0],first:turn,frame:1,past:null});
+const framesWon=G=>[0,1].map(i=>(G.match?G.match.won[i]:0)+(G.winner===i?1:0));
+const matchOver=G=>G.winner!==null&&(!G.match||framesWon(G).some(n=>n>G.match.best/2));
+function totals(G){   // points, best break and tallies for the match so far
+  const p=G.match&&G.match.past,t=G.tally||[{},{}];if(!p)return{score:G.score,hi:G.hi,tally:t};
+  return{score:G.score.map((s,i)=>s+p.score[i]),hi:G.hi.map((h,i)=>Math.max(h,p.hi[i])),tally:t.map((o,i)=>{const r=Object.assign({},p.tally[i]);for(const k in o)r[k]=(r[k]||0)+o[k];return r})};
+}
+function nextFrame(G){   // the players take turns to break
+  const m=G.match,turn=(m.first+m.frame)%2,N=newFrame(G.reds,turn);N.match={best:m.best,won:framesWon(G),first:m.first,frame:m.frame+1,past:copy(totals(G))};return N;
 }
 function play(G,shot){
   const b=G.balls.map(o=>Object.assign({},o));if(shot.c&&G.hand){b[0].x=shot.c[0];b[0].y=shot.c[1]}
@@ -623,7 +635,7 @@ const wantsBack=(G,lv,rnd=Math.random)=>G.game==='bil'?wantsReset(G,rnd):lv>=1.7
 function wobble(shot,lv,rnd){const L=levelOf(lv),k=shot.sure||1;return Object.assign({},shot,{a:shot.a+gauss(rnd)*L.sigma*k,v:clamp(shot.v*(1+gauss(rnd)*L.pow*k),15,330)})}
 function choose(G,lv,rnd,z){const g=plan(G,lv,rnd,z);let r;do r=g.next();while(!r.done);return wobble(r.value,lv,rnd)}
 
-return {W,H,R,DT,BX,DR,CJ,CA,MJ,MB,SPOT,COLS,POCKETS,JAWS,LEVELS,val,isRed,name,Sim,trace,reach,newFrame,newBilliards,OTHER,newCricket,takeRed,chooseRed,redsLeft,lowest,ballsOn,needsNom,left,canPlace,inD,snookered,judge,play,putBack,wantsBack,tried,plan,wobble,choose,clamp,copy,respot};
+return {W,H,R,DT,BX,DR,CJ,CA,MJ,MB,SPOT,COLS,POCKETS,JAWS,LEVELS,val,isRed,name,Sim,trace,reach,newFrame,newMatch,framesWon,matchOver,totals,nextFrame,newBilliards,OTHER,newCricket,takeRed,chooseRed,redsLeft,lowest,ballsOn,needsNom,left,canPlace,inD,snookered,judge,play,putBack,wantsBack,tried,plan,wobble,choose,clamp,copy,respot};
 })();
 if(typeof module!=='undefined')module.exports=Engine;
 </script>
@@ -677,7 +689,7 @@ const SAYS=['Good shot!','Unlucky','Well played','Oops','Nice break','Good luck'
 // beaten holds the places in RUNGS of everyone beaten, plus TOP for those beaten at billiards and 2*TOP at cricket. Early versions had a ladder, and saved only how far up it you were.
 const beaten=new Set(load('beaten',Array.from({length:clamp(load('rung',0)|0,0,TOP)},(_,i)=>i)).filter(i=>i>=0&&i<3*TOP));
 const GAMES={snk:'Snooker',bil:'Billiards',cri:'Cricket'},GK=Object.keys(GAMES);
-let game=load('game','snk'),target=load('target',50),creds=load('creds',9);if(!GAMES[game])game='snk';   // what the menu is set to; a frame in play has its own G.game
+let game=load('game','snk'),target=load('target',50),creds=load('creds',9),frames=load('frames',1);if(!GAMES[game])game='snk';   // what the menu is set to; a frame in play has its own G.game
 const isBil=g=>g.game==='bil',isCri=g=>g.game==='cri',gOf=g=>g.game||'snk',base=k=>GK.indexOf(k)*TOP,kOf=i=>GK[Math.floor(i/TOP)],cups=k=>[...beaten].filter(i=>kOf(i)===k).length,
   who=i=>RUNGS[i%TOP].name+(i<TOP?'':` (${GAMES[kOf(i)].toLowerCase()})`),tail=k=>k==='snk'?'':'-'+k;
 let cue=load('cue',0),reds=load('reds',6),muted=load('mute',0),stats={};for(const k of GK)stats[k]=load('stats'+tail(k),{won:0,played:0,best:0});
@@ -705,22 +717,22 @@ const CURVE=1.1,speed=p=>14+(myCue().v-14)*Math.pow(p,CURVE);   // a pull of the
 const KINDS=['hall','two','solo'];
 function keep(g){if(M&&KINDS.includes(M.kind))store(slot(M.kind,gOf(g)),{rung:M.rung,g})}
 const slot=(k,g)=>'save-'+k+tail(g),drop=(k,g)=>{try{localStorage.removeItem('ps-'+slot(k,g))}catch(e){}};
-const newG=(turn,solo)=>game==='cri'?E.newCricket(creds,turn):game==='bil'?E.newBilliards(target,turn,solo):E.newFrame(reds,turn,solo);
-function saved(k){const s=load(slot(k,game),null),g=s&&s.g;return g&&Array.isArray(g.balls)&&g.balls.length===22&&g.n>0&&(k!=='hall'||RUNGS[s.rung])?s:null}
+const newG=(turn,solo)=>game==='cri'?E.newCricket(creds,turn):game==='bil'?E.newBilliards(target,turn,solo):Object.assign(E.newFrame(reds,turn,solo),solo||frames<2?{}:{match:E.newMatch(frames,turn)});
+function saved(k){const s=load(slot(k,game),null),g=s&&s.g;return g&&Array.isArray(g.balls)&&g.balls.length===22&&(g.n>0||g.match&&g.match.frame>1)&&(k!=='hall'||RUNGS[s.rung])?s:null}
 const PLAY={
   hall:(i,g)=>{const {name,hall}=RUNGS[i];again=()=>PLAY.hall(i);start({kind:'hall',rung:i,hall,lv:lvOf(i),names:['You',name],cues:[cue,hall]},g||newG(starter++%2))},
   two:(i,g)=>{again=()=>PLAY.two();start({kind:'two',names:['Player 1','Player 2'],cues:[cue,cue]},g||newG(starter++%2))},
   solo:(i,g)=>{again=()=>PLAY.solo();start({kind:'solo',names:['You',''],cues:[cue,cue]},g||newG(0,true))},
 };
-const about=(k,s)=>k==='hall'?`${RUNGS[s.rung].name}, ${s.g.score[0]}–${s.g.score[1]}`:k==='two'?`Two players, ${s.g.score[0]}–${s.g.score[1]}`:`Practice, ${s.g.score[0]} points`;
+const about=(k,s)=>{const g=s.g,sc=g.score.join('–'),f=g.match?`, frames ${E.framesWon(g).join('–')}, ${g.n?sc:'next to start'}`:', '+sc;return k==='hall'?RUNGS[s.rung].name+f:k==='two'?'Two players'+f:`Practice, ${g.score[0]} points`};
 // Start a new frame from the menu, checking first if that would lose a saved one.
 function newFrom(k,i){
   const s=saved(k);if(!s)return PLAY[k](i);
   card(`<h2>Start a new frame?</h2><p>You have one saved: <b>${about(k,s)}</b>. Starting a new one replaces it.</p>
   <button class="go" data-resume="${k}">Carry on with the saved one</button><div class="two"><button class="alt" data-new="${k}" data-i="${i??''}">Start new</button><button class="alt" data-do="menu">Back</button></div>`);
 }
-function start(m,g){gid++;M=m;G=g;Q=[];sim=pending=ai=null;drops=[];hide();theme();$('chat').hidden=M.kind!=='online';
-  toast(G.n?'Carrying on':M.kind==='solo'?'Practice':name(G.turn)+(isCri(G)?(name(G.turn)==='You'?' bowl first':' to bowl first'):name(G.turn)==='You'?' break':' to break'),M.kind==='hall'?name(1)+': '+STYLES[M.rung].about.replace(/^./,c=>c.toLowerCase()):'');orient=null;begin()}
+function start(m,g,more){gid++;M=m;G=g;if(!more)Q=[];sim=pending=ai=null;drops=[];hide();theme();$('chat').hidden=M.kind!=='online';
+  toast(G.n?'Carrying on':M.kind==='solo'?'Practice':name(G.turn)+(isCri(G)?(name(G.turn)==='You'?' bowl first':' to bowl first'):name(G.turn)==='You'?' break':' to break'),G.match?`Frame ${G.match.frame}, best of ${G.match.best}`+(G.match.frame>1?`. Frames ${side(0)?[...G.match.won].reverse().join('–'):G.match.won.join('–')}`:M.kind==='hall'?'. '+STYLES[M.rung].about:''):M.kind==='hall'?name(1)+': '+STYLES[M.rung].about.replace(/^./,c=>c.toLowerCase()):'');orient=null;begin()}
 const name=i=>M.names[i];
 function begin(){
   view.pow=0;view.sx=view.sy=0;lock=null;goal=null;
@@ -805,26 +817,30 @@ function over(){
   const s=stats[gOf(G)];if(M.kind!=='two')s.best=Math.max(s.best,best);
   if(M.kind==='hall'||M.kind==='online'){s.played++;if(won)s.won++}
   store('stats'+tail(gOf(G)),s);
-  M.news='';
-  if(M.kind==='hall'&&won){
+  M.news='';M.next=null;
+  if(!E.matchOver(G)){M.next=E.nextFrame(G);keep(M.next)}   // saved already, so leaving between frames is safe
+  else if(M.kind==='hall'&&won){
     const i=M.rung+base(gOf(G));if(!beaten.has(i))M.news=`<p class="won">${CUP} You have won ${name(1)}’s trophy${M.rung===TOP-1?', and you are <b>champion of the world</b>':''}!</p>`+award([i]);
     M.news+=`<p>${name(1)}’s code: <b class="word">${CODES[i]}</b></p>`;
   }
   later(result,900);
+  if(M.next&&M.kind==='online')later(goOn,9000);   // online, both sides move on by themselves
 }
+function goOn(){if(M&&M.next&&st==='over')start(M,M.next,true)}
 function result(){
   // after a win, offer the next person up who has not been beaten
   const nx=M.kind==='hall'?RUNGS.findIndex((_,i)=>i>M.rung&&!beaten.has(i+base(gOf(G)))):-1;
   const w=G.winner,you=name(w)==='You';
   // laid out like the stats on television. A dash where there is nothing to work a percentage out from.
-  const L=side(0),Z=side(1),solo=M.kind==='solo',Y=G.tally||[{},{}],pc=(a,b)=>b?Math.round(100*(a||0)/b)+'%':'–';
+  const L=side(0),Z=side(1),solo=M.kind==='solo',A=E.totals(G),Y=A.tally,F=E.framesWon(G),pc=(a,b)=>b?Math.round(100*(a||0)/b)+'%':'–';
   const row=(l,f)=>solo?`<tr><th scope="row">${l}</th><td>${f(L)}</td></tr>`:`<tr><td>${f(L)}</td><th scope="row">${l}</th><td>${f(Z)}</td></tr>`;
-  const rows=row('Total points',i=>G.score[i])+(isBil(G)?row('Cannons',i=>Y[i].cannons)+row('Balls potted',i=>Y[i].pots)+row('In-offs',i=>Y[i].inoffs)+row('Scoring shots',i=>pc(Y[i].good,Y[i].shots)):
-    row('Balls potted',i=>(Y[i].balls||0)+(Y[i].reds||0))+row('Pot success',i=>pc(Y[i].made,Y[i].tries))+row('Long pot success',i=>pc(Y[i].longOk,Y[i].longs))+(solo?'':row('Safety success',i=>pc(Y[i].safeOk,Y[i].safes))))+row('Highest break',i=>G.hi[i]);
-  card(`<div class="hd"><h2>${M.kind==='solo'?(isBil(G)?'Target reached':'Table cleared'):w<0?'It’s a tie':you?'You win!':esc(name(w))+' wins'}</h2></div>
+  const rows=row('Total points',i=>A.score[i])+(isBil(G)?row('Cannons',i=>Y[i].cannons)+row('Balls potted',i=>Y[i].pots)+row('In-offs',i=>Y[i].inoffs)+row('Scoring shots',i=>pc(Y[i].good,Y[i].shots)):
+    row('Balls potted',i=>(Y[i].balls||0)+(Y[i].reds||0))+row('Pot success',i=>pc(Y[i].made,Y[i].tries))+row('Long pot success',i=>pc(Y[i].longOk,Y[i].longs))+(solo?'':row('Safety success',i=>pc(Y[i].safeOk,Y[i].safes))))+row('Highest break',i=>A.hi[i]);
+  card(`<div class="hd"><h2>${M.kind==='solo'?(isBil(G)?'Target reached':'Table cleared'):w<0?'It’s a tie':you?'You win'+(M.next?' the frame':G.match?' the match!':'!'):esc(name(w))+' wins'+(M.next?' the frame':G.match?' the match':'')}</h2></div>
   ${G.quit!=null?`<p>${esc(name(G.quit))} conceded.</p>`:''}${M.news}
-  <table class="stats ${solo?'':'vs'}">${solo?'<tr><th colspan="2"><b>Match stats</b></th></tr>':`<tr><td>${esc(name(L))}</td><th><b>Match stats</b></th><td>${esc(name(Z))}</td></tr>`}${rows}</table>
-  ${M.kind==='online'?(O?lob.readyHtml('Play again')+'<button class="alt" data-lob="leave">Leave</button>':'<button class="alt" data-do="menu">Menu</button>'):
+  <table class="stats ${solo?'':'vs'}">${solo?'<tr><th colspan="2"><b>Match stats</b></th></tr>':G.match?`<tr><td>${esc(name(L))}</td><th><strong>${F[L]}–${F[Z]}</strong>Best of ${G.match.best} frames</th><td>${esc(name(Z))}</td></tr><tr class="bar"><td></td><th><b>Match stats</b></th><td></td></tr>`:`<tr><td>${esc(name(L))}</td><th><b>Match stats</b></th><td>${esc(name(Z))}</td></tr>`}${rows}</table>
+  ${M.next?(M.kind==='online'?'<p>The next frame starts in a few seconds.</p><button class="alt" data-lob="leave">Leave</button>':'<div class="two"><button class="go" data-do="next">Next frame</button><button class="alt" data-do="menu">Save and leave</button></div>'):
+  M.kind==='online'?(O?lob.readyHtml('Play again')+'<button class="alt" data-lob="leave">Leave</button>':'<button class="alt" data-do="menu">Menu</button>'):
   `<div class="two">${you&&nx>0?`<button class="go" data-rung="${nx}">Next: ${RUNGS[nx].name}</button>`:`<button class="go" data-do="again">${M.kind==='hall'&&!you?'Try again':'Play again'}</button>`}<button class="alt" data-do="menu">Menu</button></div>`}`);
 }
 
@@ -859,7 +875,7 @@ const HOW=k=>`<ul class="how"><li><b>Aim:</b> drag round the cue ball, or tap wh
 ${{snk:RULES,bil:RULES_BIL,cri:RULES_CRI}[k]}
 <li><b>Keyboard:</b> left and right to aim (with Shift for tiny changes), up and down for power, Space to shoot.</li></ul>`;
 const seg=(label,key,list,on)=>`<div class="seg" role="group" aria-label="${label}">${list.map(([v,l])=>`<button data-${key}="${v}" aria-pressed="${v===on}">${l}</button>`).join('')}</div>`;
-const optSeg=()=>seg('Game','game',Object.entries(GAMES),game)+(game==='cri'?'<p>One innings each. The batter pots colours for points, and the bowler pots the reds to end the innings.</p>'+seg('Number of reds','creds',[5,9,15].map(n=>[n,n+' reds']),creds):game==='bil'?seg('Points to win','target',[30,50,100].map(n=>[n,'First to '+n]),target):seg('Number of reds','reds',[6,10,15].map(n=>[n,n+' reds']),reds));
+const optSeg=()=>seg('Game','game',Object.entries(GAMES),game)+(game==='cri'?'<p>One innings each. The batter pots colours for points, and the bowler pots the reds to end the innings.</p>'+seg('Number of reds','creds',[5,9,15].map(n=>[n,n+' reds']),creds):game==='bil'?seg('Points to win','target',[30,50,100].map(n=>[n,'First to '+n]),target):seg('Number of reds','reds',[6,10,15].map(n=>[n,n+' reds']),reds)+seg('Frames in a match','frames',[[1,'1 frame'],[3,'Best of 3'],[5,'Best of 5'],[7,'Best of 7']],frames));
 let again=null;
 function menu(){
   gid++;st='menu';M=null;G=null;sim=pending=ai=null;drops=[];
@@ -867,7 +883,7 @@ function menu(){
   card(`<div class="hd"><h2>Potting Shed</h2><span class="won">${CUP} ${cups(game)} of ${TOP}</span></div>
   ${KINDS.map(k=>[k,saved(k)]).filter(q=>q[1]).map(([k,s])=>`<button class="go keep" data-resume="${k}">Carry on<small>${about(k,s)}</small></button>`).join('')}
   ${optSeg()}
-  <p>Play anyone you like. Beat them to win their trophy.</p>
+  <p>Play anyone you like. Beat them${game==='snk'&&frames>1?' over the match':''} to win their trophy.</p>
   <div class="list">${HALLS.map((h,i)=>`<div class="rung" style="--b:${h.baize}"><div>${h.name}<small>${h.note}</small></div><div class="who">${h.who.map((w,k)=>{const n=i*3+k;
     const b=beaten.has(n+base(game));return `<button data-rung="${n}" class="${b?'done':''}" aria-label="${w}${b?', beaten':''}">${b?CUP:''}<span>${w}</span></button>`}).join('')}</div></div>`).join('')}</div>
   <div class="two"><button class="alt wide" data-do="online">Play a friend online</button><button class="alt" data-do="two">Two players, one screen</button>${game==='cri'?'':'<button class="alt" data-do="solo">Practise alone</button>'}<button class="alt" data-do="cues">Cues</button><button class="alt" data-do="code">Codes</button></div>
@@ -914,7 +930,7 @@ function pauseCard(){
 }
 $('card').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
-  if(d.reds||d.game||d.target||d.creds){if(d.creds)store('creds',creds=+d.creds);if(d.reds)store('reds',reds=+d.reds);if(d.game)store('game',game=d.game);if(d.target)store('target',target=+d.target);if(!M)demo();const inLob=!!b.closest('[data-lobby]');return inLob?lob.menu():menu()}
+  if(d.reds||d.game||d.target||d.creds||d.frames){if(d.frames)store('frames',frames=+d.frames);if(d.creds)store('creds',creds=+d.creds);if(d.reds)store('reds',reds=+d.reds);if(d.game)store('game',game=d.game);if(d.target)store('target',target=+d.target);if(!M)demo();const inLob=!!b.closest('[data-lobby]');return inLob?lob.menu():menu()}
   if(d.rung)return newFrom('hall',+d.rung);
   if(d.resume){const s=saved(d.resume);return s?PLAY[d.resume](s.rung,s.g):menu()}
   if(d.new)return PLAY[d.new](+d.i);
@@ -922,7 +938,7 @@ $('card').addEventListener('click',e=>{
   if('nom' in d){lock=d.nom?+d.nom:null;hide();return hud()}
   if(d.say){hide();say(M.me,SAYS[d.say]);return lob.send({t:'say',k:+d.say})}
   const f={online:()=>lob.menu(),two:()=>newFrom('two'),solo:()=>newFrom('solo'),cues,code:()=>codeCard(),useCode,menu,close:hide,
-    centre:()=>{view.sx=view.sy=0;spinUI()},again:()=>again(),snd:()=>{muted=muted?0:1;store('mute',muted);pauseCard()},
+    centre:()=>{view.sx=view.sy=0;spinUI()},again:()=>again(),next:goOn,snd:()=>{muted=muted?0:1;store('mute',muted);pauseCard()},
     concede:()=>{hide();if(M.kind==='online'){lob.send({t:'quit'});concede(M.me)}else concede(0)}}[d.do];
   if(f)f();
 });
@@ -940,6 +956,7 @@ function hud(){
   for(let i=0;i<2;i++){
     const p=$(side(i)?'p2':'p1');p.style.visibility=M.kind==='solo'&&i?'hidden':'';p.classList.toggle('on',G.turn===i&&G.winner===null);
     p.querySelector('.nm div').innerHTML=(isBil(G)?dot(i?E.OTHER:0)+' ':'')+esc(name(i));p.querySelector('b').textContent=G.score[i];
+    const fr=p.querySelector('.av i');fr.hidden=!G.match;if(G.match){fr.textContent=E.framesWon(G)[i];fr.title='Frames won'}
     const s=p.querySelector('.av span');s.textContent=(name(i)||' ')[0];s.style.setProperty('--c',side(i)?'#b4513f':'#3d73c9');
   }
   // the button sits on the edge of the table, clear of the pockets
