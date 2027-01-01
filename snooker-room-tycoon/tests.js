@@ -404,3 +404,8 @@ test('each sort of customer tells their own sort',()=>{
   const S=club(62,0);S.word={...S.word};const n=E.crowd(S);S.word.student=5;S.word.local=95;const m=E.crowd(S);assert(m.student<n.student);assert(m.local>n.local);
   const o=JSON.parse(JSON.stringify(S));for(const k of['word','book','records','seasons','pals','derbies','site'])delete o[k];for(const r of o.regs){delete r.log}E.update(o);assert(o.book&&o.seasons&&o.pals&&o.records);E.openUp(o);day(o);assert(Number.isFinite(o.cash));
 });
+test('memories are true: only what someone was here for, and only the record as it stands',()=>{
+  const S=club(63,2),[a,b]=S.regs;S.cash=9e4;S.rep=70;a.log=[[1,'First came in.']];S.day=6;E.expand(S);S.record={name:'Old Hand',n:30};E.told(S,'record','x','Old Hand holds the record now. 30.');S.day=12;b.log=[[10,'First came in.']];S.record={name:'New Hand',n:44};
+  const A=E.remember(S,a).join(),B=E.remember(S,b).join();assert(/little room/.test(A));assert(!/little room/.test(B));for(const t of[A,B]){assert(/New Hand/.test(t));assert(!/Old Hand/.test(t))}
+  let n=0;for(let s=1;s<30;s++){const S=club(200+s,4);E.joinLeague(S);S.league.round=5;S.league.next=S.day;S.league.team=S.regs.slice(0,3).map(r=>r.id);E.openUp(S);day(S);const l=S.today.match.frames[2],t=S.book.find(k=>k.k==='derby')?.t;if(t&&/last frame/.test(t)){n++;assert(t.includes('with '+(l.win?l.a:l.b)+' winning'),t)}}assert(n>3);
+});
