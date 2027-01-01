@@ -250,7 +250,7 @@ const KINDS={
   rack:{cat:'decor',name:'Cue rack',w:1,d:1,cost:180,use:1,amb:6,about:'People pick up a straight cue on the way to a table, and put it back after. Members who have been around a while keep their own in it, which they love. Holds eight.'},
   fish:{cat:'decor',name:'Fish tank',w:2,d:1,cost:750,use:1,amb:13,about:'People stop to look, which calms them down. Keep the fish fed and more will come along. Cleaners feed them, and sometimes a regular does.'},
   board:{cat:'decor',name:'Members’ board',w:1,d:1,cost:160,use:1,amb:3,about:'Everyone who joins gets their name painted on it, in gold if they stay long enough. Starts bare.'},
-  honours:{cat:'decor',name:'Honours board',w:1,d:1,cost:220,use:1,amb:3,about:'For the great moments: perfect breaks and perfect legs in gold, then big breaks, 180s and big finishes. People stop to read it.'},
+  honours:{cat:'decor',name:'Honours board',w:1,d:1,cost:220,use:1,amb:3,about:'For the great moments: perfect breaks and perfect legs in gold, then big breaks and big finishes. People stop to read it.'},
   photos:{cat:'decor',name:'Team photos',w:2,d:1,cost:180,use:1,amb:3,about:'A framed photo of the team after every derby and every league season. People stop to look at them, and remember.'},
   trophy:{cat:'decor',name:'Trophy cabinet',w:2,d:1,cost:450,use:1,amb:3,about:'Starts empty. Everything your club wins goes in it, and the more there is to admire, the better the place feels.'}
 };
@@ -441,7 +441,7 @@ const SPOT=(()=>{const{L,W}=TOP.snooker;return{yellow:[-L*.586,W*.33],green:[-L*
 function rack(kind,reds=REDS){
   const{L,W,r}=TOP[kind],b=[{x:-L*.62,z:W*.2,c:'white'}],tri=(x0,n,f)=>{let k=0;for(let i=0;i<n;i++)for(let j=0;j<=i;j++)b.push({x:x0+i*r*1.78,z:(j-i/2)*r*2.04,c:f(k++)})};
   if(kind==='snooker'){for(const c of COLOURS)b.push({x:SPOT[c][0],z:SPOT[c][1],c});tri(L*.5+r*2.1,reds===3?2:3,()=>'red')}
-  else tri(L*.42,4,k=>k===4?'black':k%2?'yellow':'red');
+  else{const col=k=>k===4?'black':k%2?'yellow':'red';tri(L*.42,4,col);b.push({x:L*.42+4*r*1.78,z:0,c:col(10)})}      // one more behind, so it is five each
   return{kind,b,reds:kind==='snooker'?reds:0,turn:0,visit:0,sc:[0,0],red:true,first:true,n:0,run:0,tops:[0,0],over:null,shot:null};
 }
 // Move every ball one step. Balls that drop go into down. Returns how hard the hardest knock was, or -1 once all is still.
@@ -461,7 +461,7 @@ function roll(b,T,down){
 }
 const strike=(b,a,v)=>{const o=b.map(q=>({x:q.x,z:q.z,c:q.c,vx:0,vz:0}));o[0].vx=Math.cos(a)*v;o[0].vz=Math.sin(a)*v;return o};
 function runOut(f,a,v){const b=strike(f.b,a,v),down=[],T=TOP[f.kind];let n=0;while(n<700&&roll(b,T,down)>=0)n++;return{b,down,n}}
-const mine=f=>f.turn?'yellow':'red';
+const sideCol=(f,i)=>!!i!==!!f.swap?'yellow':'red',mine=f=>sideCol(f,f.turn);      // swap: whoever breaks plays the colour they pot
 function wanted(f){
   const on=f.b.slice(1);
   if(f.kind==='pool'){const w=on.filter(b=>b.c===mine(f));return w.length?w:on.filter(b=>b.c==='black')}
@@ -470,7 +470,7 @@ function wanted(f){
 }
 function choices(f,rand,style){         // what could be played from here, likeliest pot first
   const{r,pk}=TOP[f.kind],cue=f.b[0],on=f.b.slice(1),want=wanted(f),list=[],hot=f.run>0&&flawless(f);      // nobody takes an easy pink with a perfect break on
-  if(f.first){const b=on[f.kind==='pool'?0:on.length-1];return[{s:0,a:Math.atan2(b.z-cue.z+(f.kind==='pool'?.01:.03),b.x-cue.x),v:f.kind==='pool'?6.5:3.4}]}
+  if(f.first){const pool=f.kind==='pool',b=on[pool?0:on.length-1];return[{s:0,a:Math.atan2(b.z-cue.z+(pool?(rand()-.5)*.05:.03),b.x-cue.x),v:pool?6.5:3.4}]}      // no two pool breaks are quite the same
   const free=(x,z,X,Z,skip)=>{const dx=X-x,dz=Z-z,l=Math.hypot(dx,dz);return on.every(b=>{if(b===skip)return true;const t=((b.x-x)*dx+(b.z-z)*dz)/l/l;return t<0||t>1||Math.hypot(b.x-x-dx*t,b.z-z-dz*t)>r*1.95})};
   for(const b of want)for(const[px,pz]of pk){
     const d=Math.hypot(px-b.x,pz-b.z)||.01,gx=b.x-(px-b.x)/d*r*2,gz=b.z-(pz-b.z)/d*r*2,D=Math.hypot(gx-cue.x,gz-cue.z)||.01,cut=((gx-cue.x)*(px-b.x)+(gz-cue.z)*(pz-b.z))/D/d;
@@ -487,12 +487,13 @@ function flawless(f){
 const dup=f=>({...f,b:f.b.map(q=>({...q})),sc:[...f.sc],tops:[...f.tops]});
 const settle7=(f,w)=>{if(f.sc[0]===f.sc[1]){if(f.kind==='snooker')f.sc[w]+=7;return w}return f.sc[0]>f.sc[1]?0:1};      // level at the end: the black goes back on its spot, and w pots it
 function afterShot(f,o,rand){        // after a shot: score it, put back what goes back, and see whose turn it is and whether it is over
-  f.b=o.b.map(q=>({x:q.x,z:q.z,c:q.c}));f.first=false;const me=f.turn,you=1-me,down=o.down.map(q=>q.c),foul=down.includes('white'),{L,W,r}=TOP[f.kind],clear=(x,z)=>f.b.every(b=>Math.hypot(b.x-x,b.z-z)>r*2.05);
+  f.b=o.b.map(q=>({x:q.x,z:q.z,c:q.c}));const broke=f.first;f.first=false;const me=f.turn,you=1-me,down=o.down.map(q=>q.c),foul=down.includes('white'),{L,W,r}=TOP[f.kind],clear=(x,z)=>f.b.every(b=>Math.hypot(b.x-x,b.z-z)>r*2.05);
   let made=false;
   if(foul){let x,z;for(let i=0;i<30;i++){x=-L*(.62+rand()*.15);z=(rand()-.5)*W*.9;if(clear(x,z))break}f.b=f.b.filter(q=>q.c!=='white');f.b.unshift({x,z,c:'white'})}
   if(f.kind==='pool'){
+    const got=broke&&!foul&&!down.includes('black')&&down[0];if(got&&!down.includes(mine(f)))f.swap=!f.swap;
     if(down.includes('black')){f.over=!foul&&!f.b.some(b=>b.c===mine(f))?me:you}
-    f.sc[0]=5-f.b.filter(b=>b.c==='red').length;f.sc[1]=5-f.b.filter(b=>b.c==='yellow').length;made=!foul&&down.includes(mine(f));
+    if(f.over===me&&!f.visit)f.clean=1;for(const i of[0,1])f.sc[i]=5-f.b.filter(b=>b.c===sideCol(f,i)).length;made=!foul&&down.includes(mine(f));
   }else{
     const reds=f.b.some(b=>b.c==='red'),was=f.red;let gain=0;
     for(const c of down)if(c!=='white'){if(!foul)gain+=VALUE[c];
@@ -509,8 +510,8 @@ function afterShot(f,o,rand){        // after a shot: score it, put back what go
 const ZONE=.2,PACES=[1,.75,.87,1.2,1.45,1.8];
 // Better players try shots in their head and look at what each one leaves. Everyone then hits it nearly right.
 function takeShot(f,skill,rand,think=true,style){
-  const o=choices(f,rand,style),hot=f.run>0&&flawless(f);let best=o[0];      // with a perfect break on, good players take all the time in the world
-  if(think&&!f.first&&skill>.55&&o[0].pot){let top=-1e9;for(const q of hot?o.slice(0,5).flatMap(q=>PACES.map(k=>({...q,v:clamp(q.v*k,1.2,6.5)}))):o.slice(0,skill>.8?3:2)){const n=dup(f),r=runOut(f,q.a,q.v),white=r.down.some(b=>b.c==='white');afterShot(n,r,()=>.5);const next=n.over===null?choices(n,()=>.5,style)[0]:{s:3,pot:1},s=(white?-20:n.turn===f.turn?10:0)+(next.pot?next.s:-2)*(n.turn===f.turn?1:-1)-(hot&&n.turn===f.turn&&!flawless(n)?6:0);if(s>top){top=s;best=q}}}
+  const o=choices(f,rand,style),hot=f.run>0&&flawless(f),run=f.kind==='pool'&&!f.visit&&!f.first;let best=o[0];      // with a perfect break on, good players take all the time in the world
+  if(think&&!f.first&&skill>(run?.42:.55)&&o[0].pot){let top=-1e9;for(const q of hot||run?o.slice(0,5).flatMap(q=>PACES.map(k=>({...q,v:clamp(q.v*k,1.2,6.5)}))):o.slice(0,skill>.8?3:2)){const n=dup(f),r=runOut(f,q.a,q.v),white=r.down.some(b=>b.c==='white');afterShot(n,r,()=>.5);const next=n.over===null?choices(n,()=>.5,style)[0]:{s:3,pot:1},s=f.kind==='pool'&&n.over!==null?n.over===f.turn?60:-60:(white?-20:n.turn===f.turn?10:0)+(next.pot?next.s:-2)*(n.turn===f.turn?1:-1)-(hot&&n.turn===f.turn&&!flawless(n)?6:0);if(s>top){top=s;best=q}}}
   const a=best.a+(rand()+rand()-1)*.036*(1.045-skill)*(hot?ZONE:1),r=runOut(f,a,best.v);
   return{a,v:best.v,n:r.n,o:r};
 }
@@ -600,7 +601,7 @@ function newClub(name,seed,m='tough',where='back'){
   const A=SITES[where];
   const S={v:1,mode:m,name:name||'The Black Ball',seed:seed??(Math.random()*2**31|0),cash:MODES[m].cash,rep:22,day:1,t:OPEN,phase:'prep',room:0,items:[],next:1,layout:1,
     parties:[],nextP:1,staff:{bar:0,clean:0,fit:0,coach:0},loans:[],disc:0,drink:1,carpet:0,wall:0,dirt:25,promos:[],event:null,guests:[],held:{},cool:{},offer:null,deal:null,rentUp:1,risk:0,
-    over:0,best:0,total:{served:0,profit:0},today:null,hist:[],won:false,lastOffer:0,regs:[],nextR:1,dues:0,rival:{rep:27,war:0},league:null,tired:{carpet:0,wall:0},record:null,auto:{...AUTO},lanes:1,shape:0,trophies:[],weekly:{},board:[],honours:[],did:[],side:null,brew:null,site:where,book:[],seasons:[],records:[],derbies:[],pals:[],tales:[],word:{}};
+    over:0,best:0,total:{served:0,profit:0},today:null,hist:[],won:false,lastOffer:0,regs:[],nextR:1,dues:0,rival:{rep:27,war:0},league:null,tired:{carpet:0,wall:0},record:null,auto:{...AUTO},lanes:1,shape:0,trophies:[],weekly:{},board:[],honours:[],maxes:[],runs:[],did:[],side:null,brew:null,site:where,book:[],seasons:[],records:[],derbies:[],pals:[],tales:[],word:{}};
   S.seed0=S.seed;S.today=blankDay(S);
   add(S,'bar',8,0,0).level=A.bar||1;
   if(A.cash){Object.assign(S,{cash:A.cash,rep:A.rep,room:A.room||0,carpet:A.carpet||0,wall:A.wall||0,brew:A.brew||null,did:[...A.skip]});S.today=blankDay(S);if(A.rival)S.rival.rep=A.rival;if(A.tired)S.tired={carpet:A.tired,wall:A.tired};
@@ -618,7 +619,7 @@ function lanes(S){               // a dartboard used to take one square. Make ro
     for(let r=0;r<4&&!at;r++)for(let z=0;z<d&&!at;z++)for(let x=0;x<w&&!at;x++)if(!blocked(S,'darts',x,z,r,i.id))at=[x,z,r];
     if(at)[i.x,i.z,i.r]=at;else{S.items.splice(S.items.indexOf(i),1);S.cash+=220}S.layout++}
 }
-function update(S){S.shape??=S.room;S.weekly??={};if(S.dues)S.dues=DUES.fee;if(!S.board){S.board=[];for(const r of S.regs||[])if(!r.gone&&r.member&&S.dues){r.mv=Math.min(12,Math.round(r.visits*.5));S.board.push({r:r.id,name:regName(r),day:S.day,gold:0,gone:0})}}if(!S.trophies){S.trophies=[];const put=(k,text)=>S.trophies.push({k,text,day:S.day});for(let n=0;n<(S.league?.titles||0);n++)put('league','An earlier season');if(S.held?.masters)put('masters','Held here');if(S.record?.n>=15)put('record',`${S.record.n}, by ${S.record.name}`)}lanes(S);boards(S).forEach(fitLane);S.honours??=[];S.auto??={...AUTO};S.side??=null;S.brew??=null;S.site??='back';S.word??={};S.pals??=[];S.tales??=[];S.seasons??=[];S.derbies??=[];S.records??=S.record?[{...S.record}]:[];if(!S.book){S.book=[];told(S,'start','Somebody started writing things down in the club book.')}if(!S.did){let g=S.goal||0;if(!S.rival)g+=g>12?2:g>10?1:0;S.did=FIRST23.slice(0,g);delete S.goal}if(S.rival)return S;Object.assign(S,{regs:[],nextR:1,dues:0,rival:{rep:clamp(26+S.day*.55,26,Math.max(30,S.rep)),war:0},league:null,tired:{carpet:.3,wall:.2},record:null});return S}
+function update(S){S.shape??=S.room;S.weekly??={};if(S.dues)S.dues=DUES.fee;if(!S.board){S.board=[];for(const r of S.regs||[])if(!r.gone&&r.member&&S.dues){r.mv=Math.min(12,Math.round(r.visits*.5));S.board.push({r:r.id,name:regName(r),day:S.day,gold:0,gone:0})}}if(!S.trophies){S.trophies=[];const put=(k,text)=>S.trophies.push({k,text,day:S.day});for(let n=0;n<(S.league?.titles||0);n++)put('league','An earlier season');if(S.held?.masters)put('masters','Held here');if(S.record?.n>=15)put('record',`${S.record.n}, by ${S.record.name}`)}lanes(S);boards(S).forEach(fitLane);S.honours??=[];S.runs??=[];if(!S.maxes){S.maxes=[];for(const h of S.honours)if(h.k==='max'){const q=S.maxes.find(q=>h.r?q.r===h.r:!q.r&&q.name===h.name);if(q){q.n++;q.day=h.day}else S.maxes.push({name:h.name,n:1,day:h.day,...(h.r?{r:h.r}:{})})}S.total.max=S.maxes.reduce((n,h)=>n+h.n,0);S.honours=S.honours.filter(h=>h.k!=='max')}S.auto??={...AUTO};S.side??=null;S.brew??=null;S.site??='back';S.word??={};S.pals??=[];S.tales??=[];S.seasons??=[];S.derbies??=[];S.records??=S.record?[{...S.record}]:[];if(!S.book){S.book=[];told(S,'start','Somebody started writing things down in the club book.')}if(!S.did){let g=S.goal||0;if(!S.rival)g+=g>12?2:g>10?1:0;S.did=FIRST23.slice(0,g);delete S.goal}if(S.rival)return S;Object.assign(S,{regs:[],nextR:1,dues:0,rival:{rep:clamp(26+S.day*.55,26,Math.max(30,S.rep)),war:0},league:null,tired:{carpet:.3,wall:.2},record:null});return S}
 const blankDay=S=>({groups:0,served:0,lost:0,rep0:S.rep,in:{},out:{},talk:{},event:null});
 const book=(S,side,what,sum)=>{S.today[side][what]=(S.today[side][what]||0)+sum;S.cash+=side==='in'?sum:-sum};
 const say=(S,key,at)=>{S.today.talk[key]=(S.today.talk[key]||0)+1;if(at)hook('say',{text:TALK[key][0],good:TALK[key][1]>0,x:at.x,z:at.z})};
@@ -906,19 +907,27 @@ function gazing(S,p,dt){           // true once they have seen enough
   if(p.m.some(m=>!m.do&&m.path.length))return false;if((p.gazeT-=dt)>0)return false;
   const i=S.items.find(i=>i.id===p.gaze),q=regular(S,p.reg);if(i?.k==='fish'&&q&&need(i)>.3){i.need=0;news(S,`${regName(q)} fed the fish.`)}p.gaze=0;return true}
 // ---- The great moments. A perfect one stops the whole room, and everybody who saw it goes home happier.
-const NUMS={4:'four',6:'six'},PERFECTS=['break','leg'],HONOURS={break:h=>`A perfect ${h.n}`,leg:h=>`A ${NUMS[h.n]}-dart leg`,high:h=>`A break of ${h.n}`,max:()=>'A 180',out:h=>`A ${h.n} finish`,rec:h=>`Club record, ${h.n}`};
+// 180s and break and runs are for the club book, not the honours board: who has done them, and how many
+const FEATS={max:{l:'maxes',did:'hit a 180',own:'hit their first 180',first:'hit the first 180 on your dartboard'},run:{l:'runs',did:'broke and ran the table at pool',own:'broke and ran the table for the first time',first:'broke and ran the table at pool, the first time anyone has here'}};
+function tallyFeat(S,k,name,r){
+  const F=FEATS[k],l=S[F.l]??=[],first=!l.length,h=l.find(h=>r?h.r===r.id:!h.r&&h.name===name);
+  if(h){h.n++;h.day=S.day}else l.push({name,n:1,day:S.day,...(r?{r:r.id}:{})});const n=h?h.n:1;S.total[k]=(S.total[k]||0)+1;
+  while(l.length>40){const i=l.findIndex(h=>!h.r);l.splice(i<0?0:i,1)}
+  told(S,k,`${name} ${first?F.first:n>1||!r?F.did:F.own}.${n>1?` That’s ${n} now.`:''}`);
+}
+const NUMS={4:'four',6:'six'},PERFECTS=['break','leg'],HONOURS={break:h=>`A perfect ${h.n}`,leg:h=>`A ${NUMS[h.n]}-dart leg`,high:h=>`A break of ${h.n}`,out:h=>`A ${h.n} finish`,rec:h=>`Club record, ${h.n}`};
 function honour(S,k,n,name,at,r){
-  const top=PERFECTS.includes(k);(S.honours??=[]).push({k,n,name,day:S.day,...(r?{r:r.id}:{})});const h3={k,n,name};witness(S,h3);if(r)lived(S,r,{break:`Made a perfect break of ${n}.`,leg:`Won a leg in ${NUMS[n]} darts. Perfect.`,high:`Made a break of ${n}.`,max:'Hit a 180.',out:`Finished from ${n} on the darts.`}[k]);
-  if(top)told(S,'perfect',k==='break'?`${name} made a perfect break of ${n}.`:`${name} won a leg of ${LEG} in ${NUMS[n]} darts.`,`Were you here when ${name} ${SAW[k](h3)}?`);else if(k==='max'&&!S.honours.some(h=>h.k==='max'&&h.day<S.day))told(S,'darts',`${name} hit the first 180 on your dartboard.`);
+  const top=PERFECTS.includes(k);if(FEATS[k])tallyFeat(S,k,name,r);else(S.honours??=[]).push({k,n,name,day:S.day,...(r?{r:r.id}:{})});const h3={k,n,name};witness(S,h3);if(r)lived(S,r,{break:`Made a perfect break of ${n}.`,leg:`Won a leg in ${NUMS[n]} darts. Perfect.`,high:`Made a break of ${n}.`,max:'Hit a 180.',run:'Broke and ran the table at pool.',out:`Finished from ${n} on the darts.`}[k]);
+  if(top)told(S,'perfect',k==='break'?`${name} made a perfect break of ${n}.`:`${name} won a leg of ${LEG} in ${NUMS[n]} darts.`,`Were you here when ${name} ${SAW[k](h3)}?`);
   while(S.honours.length>40){const i=S.honours.findIndex(h=>!PERFECTS.includes(h.k));S.honours.splice(i<0?0:i,1)}
   if(r)fond(S,r,top?15:3);if(top)S.rep=clamp(S.rep+1.5,0,100);
   for(const p of S.parties)if(p.st!=='arrive'&&p.st!=='leave'&&(top||p.fun||p.ring||p.st==='wait'))p.buzz=Math.max(p.buzz||0,top?12:3);
-  if(top||k==='max')S.wow={k,n,name,day:S.day,t:S.t};
-  const text={break:`${name} made a perfect break of ${n}! Every red with a black, then all the colours.`,leg:`${name} finished ${LEG} in ${NUMS[n]} darts! It can’t be done in fewer.`,high:`${name} made a break of ${n}.`,max:`${name} hit a 180!`,out:`${name} finished from ${n} in one visit.`}[k];(S.today.news??=[])[top?'unshift':'push'](text);
+  if(top||FEATS[k])S.wow={k,n,name,day:S.day,t:S.t};
+  const text={break:`${name} made a perfect break of ${n}! Every red with a black, then all the colours.`,leg:`${name} finished ${LEG} in ${NUMS[n]} darts! It can’t be done in fewer.`,high:`${name} made a break of ${n}.`,max:`${name} hit a 180!`,run:`${name} broke and ran the table at pool!`,out:`${name} finished from ${n} in one visit.`}[k];(S.today.news??=[])[top?'unshift':'push'](text);
   hook('honour',{k,n,name,text,top,x:at.x,z:at.z})}
 // Perfect ones first, then the club record, which always has its place. After that a few of each sort, your own regulars before strangers.
 const onHonours=S=>{const l=[...(S.honours||[])].reverse(),o=l.filter(h=>PERFECTS.includes(h.k)).slice(0,5),R=S.records?.length?S.records[S.records.length-1]:null,same=(a,b)=>a.n===b.n&&a.name===b.name&&a.day===b.day;if(R&&R.n>=20&&!o.some(h=>same(h,R)))o.push({...R,k:'rec'});
-  const more=(k,n,by)=>{for(const h of l.filter(h=>h.k===k&&!o.some(q=>same(q,h))).sort(by||((a,b)=>!!b.r-!!a.r)).slice(0,n))if(o.length<9)o.push(h)};more('high',3);more('out',1,(a,b)=>b.n-a.n);more('max',2);more('high',9);more('max',9);more('out',2);return o};
+  const more=(k,n,by)=>{for(const h of l.filter(h=>h.k===k&&!o.some(q=>same(q,h))).sort(by||((a,b)=>!!b.r-!!a.r)).slice(0,n))if(o.length<9)o.push(h)};more('high',3);more('out',1,(a,b)=>b.n-a.n);more('high',9);more('out',9);return o};
 // What everyone should be looking at: a frame or a leg that could still be perfect, and is nearly there
 function onCourse(S){
   for(const p of S.parties){if(p.st==='play'){const t=S.items.find(i=>i.id===p.table),f=t?.f;if(f?.reds&&f.over===null&&f.run>=perfectSum(f)*.5&&flawless(f))return t}
@@ -1098,6 +1107,7 @@ const plaque=(S,p,n,name)=>{const t=S.items.find(i=>i.id===p.table);if(t&&!(t.pl
 function newBest(S,p,i,n,r=regAt(S,p,i)){       // a new club record
   const was=S.record,R=S.record={name:nameOf(p,i).name,n:n};if(R.n>=15){const own=was&&regular(S,S.records?.at(-1)?.r);(S.records??=[]).push({...R,day:S.day,r:r?.id});lived(S,r,`Set the club record with a break of ${R.n}.`);if(R.n>=20){plaque(S,p,R.n,R.name);witness(S,{k:'rec',...R});recordTale(S,r,own&&was.name===regName(own)?own:null,R.n);told(S,'record',was&&was.n>=15?was.name===R.name?`${R.name} beat their own club record with a break of ${R.n}.`:vary(R.n,`${R.name} made ${R.n} and took the club record from ${was.name}.`,`${was.name}’s club record fell to ${R.name}, with a break of ${R.n}.`,`A break of ${R.n} gave ${R.name} the club record. ${was.name} bought the drinks.`):`${R.name} set the club record with a break of ${R.n}.`)}}if(S.record.n>=15)award(S,'record',`${S.record.n}, by ${S.record.name}`);if(n>=20)news(S,`${S.record.name} set a new club record break of ${S.record.n}.`)}
 function credit(S,p,f){            // records, for the club and for a regular
+  if(f.clean){const i=f.who[f.over];honour(S,'run',1,nameOf(p,i).name,p.m[i],regAt(S,p,i))}
   if(f.kind==='snooker')f.who.forEach((i,side)=>{const n=f.tops[side],k=f.reds&&n===perfectSum(f)?'break':n>=50?'high':0;if(k)honour(S,k,n,nameOf(p,i).name,p.m[i],regAt(S,p,i));if(k==='break')plaque(S,p,n,nameOf(p,i).name)});
   if(p.pal&&p.match==null)tally(S,p,f.who[f.over]);
   f.who.forEach((i,side)=>{const r=regAt(S,p,i);if(r){if(f.over===side){r.won++;if(r.skid)skidOver(S,r,p);r.skid=0}else{r.lost++;if(f.who.length===2)r.skid=(r.skid||0)+1}if(r.won===1&&f.over===side&&!r.old&&p.match==null)lived(S,r,'Won a frame here for the first time.');shift3(r,f.over===side);r.skill=clamp(r.skill+(!S.staff.coach?.0025:has(S,'coach','shout')?.01:has(S,'coach','calm')===S.staff.coach?.005:.006),0,.97);if(f.kind==='snooker')r.top=Math.max(r.top,f.tops[side])}
@@ -1110,7 +1120,7 @@ const KEEP=['start','tale','move','aim','league','derby','perfect','record','gon
 function told(S,k,t,q){const b={d:S.day,k,t};if(q)b.q=q;(S.book??=[]).push(b);while(S.book.length>180){const i=S.book.findIndex(b=>!KEEP.includes(b.k));S.book.splice(i<0?1:i,1)}}
 function lived(S,r,t){if(!r)return;(r.log??=[]).push([S.day,t]);if(r.log.length>14)r.log.splice(1,1)}      // the first line always stays
 const first3=r=>regName(r).split(' ')[0],regAt=(S,p,i)=>regular(S,i===0?p.reg:i===1?p.pal:0);
-const SAW={break:h=>`made that perfect ${h.n}`,leg:h=>`won a leg in ${NUMS[h.n]} darts`,high:h=>`made that ${h.n}`,rec:h=>`set the record with a ${h.n}`,duel:h=>`beat ${h.l} in the challenge match`,max:()=>'hit that 180',out:h=>`finished from ${h.n}`};
+const SAW={break:h=>`made that perfect ${h.n}`,leg:h=>`won a leg in ${NUMS[h.n]} darts`,high:h=>`made that ${h.n}`,rec:h=>`set the record with a ${h.n}`,duel:h=>`beat ${h.l} in the challenge match`,max:()=>'hit that 180',run:()=>'cleared the pool table from the break',out:h=>`finished from ${h.n}`};
 function witness(S,h){for(const p of S.parties)if(p.st!=='arrive'&&p.st!=='leave')for(const i of[0,1]){const r=regAt(S,p,i);if(r&&regName(r)!==h.name&&(!r.saw||['break','leg','rec'].includes(h.k)||S.day-r.saw.day>12))r.saw={...h,day:S.day}}}
 const vary=(n,...l)=>l[Math.abs(n|0)%l.length];      // one of several ways to say it, always the same way for the same thing
 function remember(S,r){           // things a regular might bring up. All of it is from the book, from their own story, or something they saw with their own eyes
@@ -1484,7 +1494,7 @@ function thoughts(S,p,m){
     else if(r?.got&&m.look%2)add(`${r.got[0].toUpperCase()+r.got.slice(1).replace(/^(an?) /,'')} was my idea, you know.`.replace(/^(.)/,c=>c.toUpperCase()),1);
     const K=S.today.ko;if(K&&p.dn!=null)add(K.champ===nameOf(p,p.m.indexOf(m)).name?'I won! I actually won!':p.st==='ko'?'Steady hand. Nice and slow.':K.games.some(g=>g.w!=null&&g.p.includes(p.dn)&&g.w!==p.dn)?'Out. My dad would have hit that double.':'I could win this, you know.',1);else if(p.ring)add('Better than anything on the telly.',1)}
   {const g=song(S);if(g&&p.st!=='leave'&&p.st!=='arrive'){const l=likes(m,g.n);if(l===0)add(`Oh, I love “${SONGS[g.n]}”.`,1);else if(l===3)add(`Who put “${SONGS[g.n]}” on again?`,0)}}
-  if(S.wow?.day===S.day&&p.buzz&&S.t-S.wow.t<60)add(S.wow.name===nameOf(p,p.m.indexOf(m)).name?'Did everyone see that? Please say everyone saw that.':PERFECTS.includes(S.wow.k)?'I was here. I’ll be telling people that for years.':'A 180! Right in front of me.',1);
+  if(S.wow?.day===S.day&&p.buzz&&S.t-S.wow.t<60)add(S.wow.name===nameOf(p,p.m.indexOf(m)).name?'Did everyone see that? Please say everyone saw that.':PERFECTS.includes(S.wow.k)?'I was here. I’ll be telling people that for years.':S.wow.k==='run'?'Broke, and never sat down. I’ve just watched it.':'A 180! Right in front of me.',1);
   else if(onCourse(S))add('Nobody breathe.');
   if(!p.coat&&p.st==='wait'&&m.look%5===0)add('Nowhere to hang my coat.',0);
   if(p.st==='arrive')add(p.watch?'Can’t wait to see this.':'Let’s see if there’s a table free.');
@@ -1634,7 +1644,7 @@ const offer=S=>{const o=OFFERS.find(o=>o.id===S.offer);return o?.tale&&!taleAske
 function answer(S,yes){const o=offer(S);S.offer=null;if(!o)return'Too late for that.';return(yes===2&&o.c&&said(S,o.c[0])?o.c:yes?o.a:o.b)[1](S)}      // 2 is the middle answer, where there is one
 const said=(S,x)=>typeof x==='function'?x(S):x;
 
-if(typeof module!=='undefined')module.exports={stillPerfect,LEG,taleAsked,talesGuests,said,soloStep,openPack,treated,newBest,oldStory,oldDay,lookFor,elder,feud,neighbours,settle7,cure,GRIPE,TALES,startTale,talesDay,missing,skidOver,recordTale,righted,duelDay,duelOn,defect,village,content,caters,settlers,SITES,site,studentsAway,oldCrowd,aimGoal,told,lived,remember,tally,pairOf,palIn,chase,gather,paperFor,endSeason,derbyRecord,photos,photoWord,VIC,regAt,wordWord,wordOf,dragWords,lateWords,NEXT,BREWS,LOUD,TASTE,leftOf,inside,archway,sideBlock,takeSide,setBrew,brew,hum,noiseAt,noiseWord,feel,loudest,draws,todo,hall,roomOf,honour,onHonours,onCourse,flawless,perfectSum,LEG,takeShot,afterShot,playOut,throwDart,boards,laneFair,laneQ,newBoard,matchBoard,MODES,ROOMS,KINDS,GEAR,BAR,FOLK,STAFF,EVENTS,PROMOS,GOALS,LOANS,OFFERS,TALK,CARPETS,WALLS,DOOR,OPEN,SHUT,setHook,newClub,blocked,buy,move,sell,upgrade,recover,upgradeBar,decorate,decorCost,expand,hire,promote,bookEvent,eventBlock,borrow,repay,openUp,tick,nextDay,answer,offer,tables,bar,quality,fairPrice,priceWord,shared,mood,crowd,walk,ring,cells,front,grid,bills,rent,wages,repayments,who,thoughts,score,budget,gearCost,clothCost,resale,debt,endDay,TOP,rack,update,charm,DUES,STAGE,been,settleIn,keepers,onBoard,election,captainSays,setWeekly,weeklyDay,dueOn,HABITS,crew,applicants,diary,fixes,fix,asking,askDay,askLine,ASKS,koStep,queueLine,tendTo,award,onShelf,gaze,telly,bigMatch,song,coatsOn,roomAt,moveMany,cuesOut,dartScore,dartAim,throwDart,oche,ours,lineUp,canChange,nerve,nightSkill,wordHelps,WORDS,setAuto,keepPrices,forecast,isMember,regular,regName,members,addRegular,joinLeague,leagueBlock,pickPlayer,fixture,standing,squad,RIVAL,FIX,CLUBS,pull,shabby,freshen,freshCost,worthIt,seats,defect};
+if(typeof module!=='undefined')module.exports={sideCol,tallyFeat,stillPerfect,LEG,taleAsked,talesGuests,said,soloStep,openPack,treated,newBest,oldStory,oldDay,lookFor,elder,feud,neighbours,settle7,cure,GRIPE,TALES,startTale,talesDay,missing,skidOver,recordTale,righted,duelDay,duelOn,defect,village,content,caters,settlers,SITES,site,studentsAway,oldCrowd,aimGoal,told,lived,remember,tally,pairOf,palIn,chase,gather,paperFor,endSeason,derbyRecord,photos,photoWord,VIC,regAt,wordWord,wordOf,dragWords,lateWords,NEXT,BREWS,LOUD,TASTE,leftOf,inside,archway,sideBlock,takeSide,setBrew,brew,hum,noiseAt,noiseWord,feel,loudest,draws,todo,hall,roomOf,honour,onHonours,onCourse,flawless,perfectSum,LEG,takeShot,afterShot,playOut,throwDart,boards,laneFair,laneQ,newBoard,matchBoard,MODES,ROOMS,KINDS,GEAR,BAR,FOLK,STAFF,EVENTS,PROMOS,GOALS,LOANS,OFFERS,TALK,CARPETS,WALLS,DOOR,OPEN,SHUT,setHook,newClub,blocked,buy,move,sell,upgrade,recover,upgradeBar,decorate,decorCost,expand,hire,promote,bookEvent,eventBlock,borrow,repay,openUp,tick,nextDay,answer,offer,tables,bar,quality,fairPrice,priceWord,shared,mood,crowd,walk,ring,cells,front,grid,bills,rent,wages,repayments,who,thoughts,score,budget,gearCost,clothCost,resale,debt,endDay,TOP,rack,update,charm,DUES,STAGE,been,settleIn,keepers,onBoard,election,captainSays,setWeekly,weeklyDay,dueOn,HABITS,crew,applicants,diary,fixes,fix,asking,askDay,askLine,ASKS,koStep,queueLine,tendTo,award,onShelf,gaze,telly,bigMatch,song,coatsOn,roomAt,moveMany,cuesOut,dartScore,dartAim,throwDart,oche,ours,lineUp,canChange,nerve,nightSkill,wordHelps,WORDS,setAuto,keepPrices,forecast,isMember,regular,regName,members,addRegular,joinLeague,leagueBlock,pickPlayer,fixture,standing,squad,RIVAL,FIX,CLUBS,pull,shabby,freshen,freshCost,worthIt,seats,defect};
 </script>
 <script>
 // The 3D room. It reads S and never decides anything, except where a player stands round the table while they play.
@@ -1824,7 +1834,7 @@ function boardFace(i){             // names, painted by hand. The shop shows a m
   if(!l.length){g.fillStyle='#8d7a6c';g.font='500 34px Barlow,sans-serif';g.fillText('Nobody yet',215,150)}B.t.needsUpdate=true;return B.m}
 function honourFace(i){            // the great moments, perfect ones in gold
   const shop=!i.id,B=boardArtFor(shop?'honshop':'honours'),key=honourKey(i);if(B.key===key)return B.m;B.key=key;
-  const g=B.c.getContext('2d'),l=shop?[{k:'break',n:75,name:'Vera Cole'},{k:'max',n:180,name:'Reg Pickles'},{k:'high',n:58,name:'Dawn Khan'}]:onHonours(S);g.fillStyle='#0c3526';g.fillRect(0,0,430,770);g.strokeStyle='#e0b04a';g.lineWidth=5;g.strokeRect(14,14,402,742);g.textAlign='center';g.fillStyle='#e0b04a';g.font='700 48px "Barlow Condensed",Barlow,sans-serif';g.fillText('HONOURS',215,72);g.fillRect(95,90,240,3);
+  const g=B.c.getContext('2d'),l=shop?[{k:'break',n:75,name:'Vera Cole'},{k:'out',n:121,name:'Reg Pickles'},{k:'high',n:58,name:'Dawn Khan'}]:onHonours(S);g.fillStyle='#0c3526';g.fillRect(0,0,430,770);g.strokeStyle='#e0b04a';g.lineWidth=5;g.strokeRect(14,14,402,742);g.textAlign='center';g.fillStyle='#e0b04a';g.font='700 48px "Barlow Condensed",Barlow,sans-serif';g.fillText('HONOURS',215,72);g.fillRect(95,90,240,3);
   let y=138;for(const h of l){const top=PERFECTS.includes(h.k);g.fillStyle=top?'#ffc93c':'#f4ead6';g.font=`700 ${top?40:33}px "Barlow Condensed",Barlow,sans-serif`;g.fillText(h.name,215,y,370);g.font=`500 ${top?32:27}px "Barlow Condensed",Barlow,sans-serif`;g.fillText(HONOURS[h.k](h)+(h.day?`, day ${h.day}`:''),215,y+(top?34:28),370);y+=top?84:66;if(y>715)break}
   if(!l.length){g.fillStyle='#7fa593';g.font='500 34px Barlow,sans-serif';g.fillText('Waiting for greatness',215,160)}B.t.needsUpdate=true;return B.m}
 // A team photo, drawn from what the players really look like
@@ -2140,9 +2150,9 @@ let skipping=false;
 // ---- The hoopla: arms up, gold paper from the ceiling, and a noise
 let wow=null,paper=null;
 function hoopla(d){
-  const top=d.top;if(!top&&d.k!=='max'){if(S.phase!=='report')toast(d.text);return}
+  const top=d.top;if(!top&&!FEATS[d.k]){if(S.phase!=='report')toast(d.text);return}
   wow={...d,t0:performance.now(),end:performance.now()+(top?7500:2600)};
-  tag('hoop'+(top?' gold':''),d.k==='break'?`Perfect ${d.n}!`:d.k==='leg'?'Six darts! Perfect!':'One hundred and eighty!',d.x,2.5,d.z,top?6000:2600);{const e=tags[tags.length-1].e.firstChild,n=document.createElement('small');n.textContent=d.name;e.append(n)}
+  tag('hoop'+(top?' gold':''),d.k==='break'?`Perfect ${d.n}!`:d.k==='leg'?'Six darts! Perfect!':d.k==='run'?'Break and run!':'One hundred and eighty!',d.x,2.5,d.z,top?6000:2600);{const e=tags[tags.length-1].e.firstChild,n=document.createElement('small');n.textContent=d.name;e.append(n)}
   sfx.crowd(top?1:.5);if(top){sfx.good();setTimeout(sfx.good,650)}
   if(top&&!calm)wow.bits=[...Array(130)].map(()=>({x:d.x+(Math.random()-.5)*5,z:d.z+(Math.random()-.5)*5,y:3.1+Math.random()*3.2,v:.75+Math.random()*.6,s:Math.random()*6,w:2+Math.random()*5,c:['#ffd23f','#ffd23f','#fff3c4','#c8142b','#1b8a50'][Math.random()*5|0]}))}
 function drawPaper(now){
@@ -2278,13 +2288,13 @@ const tellApart=(p,i)=>{const w=nameOf(p,i);return p.m.some((m,j)=>j!==i&&nameOf
 function scoreCard(t){
   const p=S.parties.find(p=>p.id===t.busy);if(!p||p.st!=='play'&&p.st!=='go')return'';const f=t.f,name=i=>esc(tellApart(p,i)),btn3=(i,n,c='')=>`<button class="alt${c}" data-act="person:${p.id}:${i}">${n}</button>`;
   if(p.st==='go'||!f?.who)return`<div class="card"><b>On their way to the table</b><div class="pick" style="grid-template-columns:repeat(${p.m.length},minmax(0,1fr))">${p.m.map((m,i)=>btn3(i,name(i))).join('')}</div></div>`;
-  const pool=f.kind==='pool',reds=f.b.filter(b=>b.c==='red').length,up=f.over===null?f.who[f.turn]:-1,
+  const pool=f.kind==='pool',dot=i=>pool&&!f.first?`<i style="background:${sideCol(f,i)==='red'?'#c9302c':'#e8b21f'}"></i>`:'',reds=f.b.filter(b=>b.c==='red').length,up=f.over===null?f.who[f.turn]:-1,
     what=p.solo?`Record night, go ${p.goes}`:p.match!=null?'League match':p.duel?'The challenge match':`${f.reds===3?'Short frame':'Frame'} ${p.frame||1}`,
-    now=p.solo?f.open?`${name(1)} is breaking the pack open`:`Best so far ${p.best||0}. The record is ${S.record?.n||0}`:up<0?'Frame over':`${name(up)} ${f.first?'to break':pool?'at the table':f.run?`on a break of ${f.run}`:'at the table'}`,
+    now=p.solo?f.open?`${name(1)} is breaking the pack open`:`Best so far ${p.best||0}. The record is ${S.record?.n||0}`:up<0?'Frame over':`${name(up)} ${f.first?'to break':pool?!f.visit?'hasn’t missed since the break':'at the table':f.run?`on a break of ${f.run}`:'at the table'}`,
     left=pool?`${f.b.some(b=>b.c==='black')?'First to clear five and the black':''}`:reds?`${reds} red${reds>1?'s':''} left`:`${Math.max(0,f.b.length-1)} colour${f.b.length===2?'':'s'} left`,
     won=p.won&&!p.solo&&p.won.some(Boolean)?`<p class="mut">Frames won today: ${p.won.map((n,i)=>`${name(i)} ${n}`).join(', ')}</p>`:'',third=p.m.length>2?p.m.findIndex((m,i)=>!f.who.includes(i)):-1;
   return`<div class="card score3"><div class="row"><b>${what}</b><span class="mut">${left}</span></div>
-    <div class="sides">${p.solo?`${btn3(0,name(0),' up')}<b class="nums">${f.run||0}</b>${btn3(1,name(1))}`:`${btn3(f.who[0],`${pool?'<i style="background:#c9302c"></i>':''}${name(f.who[0])}`,up===f.who[0]?' up':'')}<b class="nums">${f.sc[0]}–${f.sc[1]}</b>${btn3(f.who[1],`${pool?'<i style="background:#e8b21f"></i>':''}${name(f.who[1])}`,up===f.who[1]?' up':'')}`}</div>
+    <div class="sides">${p.solo?`${btn3(0,name(0),' up')}<b class="nums">${f.run||0}</b>${btn3(1,name(1))}`:`${btn3(f.who[0],`${dot(0)}${name(f.who[0])}`,up===f.who[0]?' up':'')}<b class="nums">${f.sc[0]}–${f.sc[1]}</b>${btn3(f.who[1],`${dot(1)}${name(f.who[1])}`,up===f.who[1]?' up':'')}`}</div>
     <p>${now}</p>${third>=0?`<p class="mut">${name(third)} plays the winner</p>`:''}${won}</div>`}
 let page3='tales';
 const taleCard=t=>`<div class="card"><h3>${TALES[t.k]}</h3><ul class="log">${t.lines.map(l=>dayLine(...l)).join('')}</ul>${t.end?'':`<p class="mut">${taleHint(t)}</p>`}</div>`;
@@ -2301,8 +2311,10 @@ function bookPanel(){
   if(page3==='diary')h=`<div class="card"><ul class="log">${B.map(b=>dayLine(b.d,b.t,big(b))).join('')}</ul></div>`;
   if(page3==='seasons'){const[w,l]=derbyRecord(S),P=photos(S);h=`<div class="card"><h3>Against ${RIVAL.name}</h3>${w+l?`<p>Derbies won ${w}, lost ${l}.</p><ul class="log">${[...S.derbies].reverse().map(d=>`<li><span>Day ${d.d}</span><span>${d.won?'Won':'Lost'} ${d.us}–${3-d.us} ${d.home?'at home':'away'}</span></li>`).join('')}</ul>`:'<p class="mut">No derbies yet.</p>'}</div>${P.length?`<div class="shots">${P.slice(-4).reverse().map(p=>`<div><img src="${shot(p)}" alt="The team"><small>${photoWord(p)}</small></div>`).join('')}</div>`:''}`+
     ([...S.seasons].reverse().map(q=>`<div class="card"><h3>Season ${q.n}: ${['Champions','Second','Third','Last'][q.pos-1]}</h3>${leagueRows(q.rows)}<b>The team</b>${q.team.map(t=>`<div class="row"><span>${t.name}</span><span>won ${t.w}, lost ${t.l}</span></div>`).join('')}<details><summary><b>Every match</b></summary>${q.games.map(g=>`<p><b>${CLUBS[g.opp].name} ${g.home?'at home':'away'}: ${g.us>1?'won':'lost'} ${g.us}–${3-g.us}</b></p><table>${(g.f||[]).map(f=>`<tr class="${f.win?'us':''}"><td>${f.a||'No player'}</td><td>${f.sc?f.sc.join(' – '):''}</td><td>${f.b}</td></tr>`).join('')}</table>`).join('')}</details>${btn('paper:'+q.n,'Read the paper from that week')}</div>`).join('')||`<div class="card"><p class="mut">${S.league?'The first season is still being played. Every match, table and team goes in here when it ends.':'Enter a team in the league, and every season will be kept here.'}</p></div>`)}
+  const feat3=(k,name,none)=>{const l=S[FEATS[k].l];return`<div class="card"><div class="row"><h3>${name}</h3><b>${S.total[k]||0}</b></div>${l.length?`<ul class="log">${[...l].reverse().sort((a,b)=>b.n-a.n||!!b.r-!!a.r||b.day-a.day).slice(0,8).map(q=>`<li><span>Day ${q.day}</span><span>${q.name}${q.n>1?`, ${q.n} of them`:''}</span></li>`).join('')}</ul>${l.length>8?'<p class="mut">And others who were passing through.</p>':''}`:`<p class="mut">${none}</p>`}</div>`};
   if(page3==='records'){const R=[...S.records].reverse(),H=S.honours,most=f=>[...S.regs].filter(f).sort((a,b)=>f(b)-f(a))[0],W=most(r=>r.won),V=most(r=>r.visits);
     h=`<div class="card"><h3>Club record break</h3>${R.length?`<ul class="log">${R.map((q,n)=>`<li><span>${q.day?'Day '+q.day:'Earlier'}</span><span class="${n?'':'big'}">${q.n}, by ${q.name}</span></li>`).join('')}</ul>`:'<p class="mut">Nobody has made 15 yet.</p>'}</div>
+    ${feat3('max','180s',boards(S).length?'Nobody has hit one yet.':'You’ll need a darts lane first.')}${feat3('run','Break and runs',tables(S,'pool').length?'Nobody has cleared a pool table from the break yet.':'You’ll need a pool table first.')}
     <div class="card"><h3>Everything else</h3><table><tr><td>Best checkout</td><td>${S.checkout?`${S.checkout.n}, ${S.checkout.name}`:'None yet'}</td></tr><tr><td>Perfect breaks and legs</td><td>${H.filter(h=>PERFECTS.includes(h.k)).length}</td></tr>${W?`<tr><td>Most frames won here</td><td>${W.won}, ${regName(W)}</td></tr>`:''}${V?`<tr><td>Most visits</td><td>${V.visits}, ${regName(V)}</td></tr>`:''}<tr><td>Best day’s profit</td><td>${money(S.best)}</td></tr><tr><td>Groups looked after</td><td>${S.total.served.toLocaleString('en-GB')}</td></tr></table></div>`}
   if(page3==='people')h=S.regs.length?[...S.regs].sort((a,b)=>!!a.gone-!!b.gone||a.love-b.love).map(r=>`<div class="card"><div class="row"><div><b>${regName(r)}</b><div class="mut">${r.gone?`Now at ${RIVAL.name}`:S.captain===r.id?'Club captain':isMember(S,r)?'Member':'Regular'}${r.gone?'':`, <span class="${r.love<28?'bad':r.love>=45?'good':''}">${r.love<28?village(S)?'looking up bus times':'losing interest':r.love>=75?'loves it here':r.love>=45?'happy':'could go either way'}</span>`}</div>${!r.gone&&r.gripe&&r.love<45?`<p class="mut">${cure(S,r)}</p>`:''}</div>${btn('reg:'+r.id,'Their story')}</div></div>`).join('')+(S.folk?.length&&village(S)?`<div class="card"><b>Not been in yet</b><p>${S.folk.map(v=>who(v.folk,v.look).name).join(', ')}</p></div>`:''):'<div class="card"><p class="mut">Nobody keeps coming back yet. When they do, their stories go in here.</p></div>';
   return['The club book',tabs3+h]}

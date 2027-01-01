@@ -320,9 +320,19 @@ test('a perfect leg is six darts, and starts with a 180',()=>{
   let left=E.LEG,last;for(let i=0;i<6;i++){assert.equal(E.stillPerfect({of:E.LEG,left:[left],n:[i]},0),i>=3);last=hit(E.dartAim(left));left-=last.n}assert(left===0&&last.dbl);assert(!E.stillPerfect({of:E.LEG,left:[141],n:[3]},0));assert(!E.stillPerfect({left:[121],n:[3]},0));const d=hit(E.dartAim(24));assert(d.n===24&&d.dbl);assert(!hit(E.dartAim(21)).dbl);
   const S=start(31);fair(S);E.addRegular(S,'local',5,50);E.openUp(S);for(let i=0;i<500;i++)E.tick(S,.25);const was=S.rep,r=S.regs[0],love=r.love;
   E.honour(S,'max',180,'A',{x:1,z:1});E.honour(S,'leg',6,'B B',{x:1,z:1},r);assert(S.rep>was&&r.love>love);assert(S.parties.filter(p=>p.st==='play').every(p=>p.buzz===12));
-  for(let i=0;i<60;i++)E.honour(S,'max',180,'C',{x:1,z:1});assert(S.honours.length<=40);assert.equal(E.onHonours(S)[0].k,'leg');assert(E.onHonours(S).length<=9);
+  for(let i=0;i<60;i++)E.honour(S,'max',180,'C',{x:1,z:1});assert(!S.honours.some(h=>h.k==='max'));assert.equal(S.total.max,61);assert.equal(S.maxes.find(h=>h.name==='C').n,60);assert(S.book.some(b=>/first 180 on your/.test(b.t))&&S.book.some(b=>/C hit a 180/.test(b.t)));for(let i=0;i<60;i++)E.honour(S,'out',101,'C',{x:1,z:1});assert(S.honours.length<=40);assert.equal(E.onHonours(S)[0].k,'leg');assert(E.onHonours(S).length<=9);
   for(const p of S.parties)for(const m of p.m)for(const[x]of E.thoughts(S,p,m))assert(!/undefined|NaN/.test(x),x);
   const o=JSON.parse(JSON.stringify(S));delete o.honours;E.update(o);assert.deepEqual(o.honours,[]);day(o);
+  const q=JSON.parse(JSON.stringify(S));delete q.maxes;q.honours=[{k:'max',n:180,name:'A',day:2},{k:'leg',n:4,name:'B',day:3},{k:'max',n:180,name:'A',day:5}];E.update(q);assert.deepEqual(q.maxes,[{name:'A',n:2,day:5}]);assert.equal(q.honours.length,1);
+});
+test('pool: five each, you play the colour you pot off the break, and a break and run goes in the club book',()=>{
+  const f=E.rack('pool'),rand=()=>.5,n=c=>f.b.filter(b=>b.c===c).length,pot=c=>{const b=f.b.map(q=>({...q}));const[d]=b.splice(b.findIndex(q=>q.c===c),1);E.afterShot(f,{b,down:[d]},rand)};
+  assert.deepEqual([n('red'),n('yellow'),n('black')],[5,5,1]);f.turn=0;pot('yellow');assert.equal(f.turn,0);assert.equal(E.sideCol(f,0),'yellow');assert.deepEqual(f.sc,[1,0]);
+  const g=JSON.parse(JSON.stringify(f));for(let i=0;i<4;i++)pot('yellow');pot('black');assert.equal(f.over,0);assert.equal(f.clean,1);
+  Object.assign(f,g);f.over=null;delete f.clean;pot('red');assert.equal(f.turn,1);assert.deepEqual(f.sc,[1,1]);for(let i=0;i<4;i++)pot('red');pot('black');assert.equal(f.over,1);assert(!f.clean,'not from the break');
+  let s=5;const R=()=>(s=s*16807%2147483647)/2147483647;let runs=0,weak=0;for(let i=0;i<400;i++){const a=E.playOut(E.rack('pool'),.9,.9,R),b=E.playOut(E.rack('pool'),.3,.3,R);runs+=!!a.clean;weak+=!!b.clean}assert(runs>3&&runs<45,runs+' break and runs');assert(weak<runs);
+  const S=start(33),r=E.addRegular(S,'local',5,50);E.openUp(S);E.honour(S,'run',1,E.regName(r),{x:1,z:1},r);E.honour(S,'run',1,E.regName(r),{x:1,z:1},r);assert.equal(S.runs[0].n,2);assert.equal(S.total.run,2);assert.equal(S.honours.length,0);assert(r.log.some(l=>/Broke and ran/.test(l[1])));assert(S.book.some(b=>/the first time anyone has here/.test(b.t)));
+  const o=JSON.parse(JSON.stringify(S));delete o.runs;E.update(o);assert.deepEqual(o.runs,[]);
 });
 test('a perfect break: 75 with six reds, 51 with three, and nobody stops it early',()=>{
   const V={red:1,yellow:2,green:3,brown:4,blue:5,pink:6,black:7};
@@ -412,8 +422,8 @@ test('memories are true: only what someone was here for, and only the record as 
 test('the village: everyone is somebody, and upsetting them empties the club for good',()=>{
   const go=(k,seed)=>{const S=E.newClub('Test',seed,'tough','village');assert.equal(S.folk.length,44);assert.equal(new Set(S.folk.map(v=>E.who(v.folk,v.look).name)).size,44);S.cash=2e4;E.buy(S,'pool',7,4,0);E.buy(S,'pool',7,7,0);E.buy(S,'sofa',3,0,0);E.buy(S,'plant',0,8,0);S.carpet=S.wall=3;E.bar(S).level=3;E.hire(S,'bar',1);for(const t of E.tables(S))t.gear={cloth:1,balls:1,light:1,cues:1,score:1};fair(S,k);E.openUp(S);
     for(let d=0;d<32&&S.phase!=='bust';d++){for(const r of S.regs)assert(!S.folk.some(v=>v.look===r.look));day(S);E.nextDay(S);S.offer=null;S.cash=2e4;for(const t of E.tables(S))if(t.wear>.5)E.recover(S,t.id);fair(S,k)}return S};
-  const a=go(1,5),b=go(2.2,5),out=S=>S.regs.filter(r=>r.gone).length;
-  assert(out(b)>out(a)+8,`${out(b)} v ${out(a)}`);assert(E.content(a).length>E.content(b).length+5);assert(b.regs.length+b.folk.length<=44+8,'few new faces');assert(b.book.some(k=>k.k==='gone'));
+  const A=[5,6,7].map(n=>go(1,n)),B=[5,6,7].map(n=>go(2.2,n)),a=A[0],b=B[0],mean=(l,f)=>l.reduce((n,S)=>n+f(S),0)/l.length,out=S=>S.regs.filter(r=>r.gone).length,hap=S=>E.content(S).length;      // one village alone is down to luck
+  assert(mean(B,out)>mean(A,out)+8,`${mean(B,out)} v ${mean(A,out)}`);assert(mean(A,hap)>mean(B,hap)+5,`${mean(A,hap)} v ${mean(B,hap)}`);assert(b.regs.length+b.folk.length<=44+8,'few new faces');assert(b.book.some(k=>k.k==='gone'));
   const S=E.newClub('Test',6,'tough','village');assert(!E.caters(S,'darter')&&E.caters(S,'senior'));
   const o=JSON.parse(JSON.stringify(a));E.update(o);E.openUp(o);day(o);assert(Number.isFinite(o.cash));
 });
