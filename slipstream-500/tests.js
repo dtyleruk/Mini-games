@@ -144,3 +144,10 @@ test('a car stranded well behind the pack is slowly pulled back into the draft',
   const tail=S.cars[5];me.s=tail.s-base.track.carLength-100;me.v=base.car.topSpeed;me.x=me.lane=me.from=3;
   run(S,40);A.ok(tail.s-me.s-base.track.carLength<base.draft.range,'back within draft range');
 });
+
+test('after a spin at the back of the pack you get back on within about a lap',()=>{
+  const c=cfgWith(c=>{c.race.laps=6}),S=Sim.create(c,{seed:301,playerBrain:'steady'}),me=S.cars[S.player];
+  run(S,40);Sim.spinOut(S,me,'test');run(S,50);
+  const last=Math.min(...S.cars.filter(o=>o!==me).map(o=>o.s));
+  A.ok(me.s>=last-base.track.carLength-15,'back with the last car');
+});
