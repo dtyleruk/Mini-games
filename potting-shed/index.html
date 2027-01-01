@@ -68,7 +68,8 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .fld{width:100%;min-height:48px;border-radius:12px;border:2px solid var(--panel2);background:var(--bg);color:var(--text);font:inherit;font-weight:600;padding:4px 12px;-webkit-user-select:text;user-select:text}
 .code{text-transform:uppercase;letter-spacing:.2em}.err{color:#ff9d92!important}.rw{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td{padding:5px 0;border-bottom:1px solid var(--panel2)}td+td{text-align:right;font-weight:700}
-.vs{table-layout:fixed}.vs td{font-weight:700;width:29%}.vs th{font-weight:500;color:var(--muted);border-bottom:1px solid var(--panel2);padding:5px 0}.vs td:last-child{text-align:right}.vs .top{color:var(--gold)}.vs tr:first-child :is(td,th){color:var(--muted);font-weight:600}
+.stats{border-collapse:separate;border-spacing:0 3px;text-transform:uppercase;letter-spacing:.02em}.stats :is(td,th){background:#0b0f1c;padding:6px 8px;border:0;font-weight:700;text-align:center}.stats td{font-size:20px}
+.stats th[scope]{font-weight:600}.stats tr:first-child :is(td,th){background:none;padding:2px 0;font-size:min(17px,4.5vw);line-height:1.15}.stats b{display:block;background:var(--gold);color:#1a1300;padding:5px 2px}.vs{table-layout:fixed}.vs td{width:26%;padding:6px 2px}.vs th[scope]{padding:6px 0;white-space:nowrap;font-size:min(17px,4.6vw)}.stats:not(.vs) th[scope]{text-align:left}
 ul.how{margin:0 0 8px;padding-left:20px;color:var(--muted);display:grid;gap:5px}
 @media(orientation:landscape) and (max-height:520px){
   #app{display:grid;grid-template:"a t b" 58px "m t s" 58px "p t s" 1fr/112px 1fr 112px;padding:5px 8px;gap:5px}
@@ -344,7 +345,30 @@ function judge(G0,shot,S){
 }
 function play(G,shot){
   const b=G.balls.map(o=>Object.assign({},o));if(shot.c&&G.hand){b[0].x=shot.c[0];b[0].y=shot.c[1]}
-  const S=Sim(b,shot).run();return{after:judge(G,shot,S),S};
+  const from=b.map(o=>({x:o.x,y:o.y,on:o.on})),S=Sim(b,shot).run(),after=judge(G,shot,S);record(G,from,shot,S,after);return{after,S};
+}
+// For the match stats, every shot is a try at a pot or a safety. The computer says which it meant (shot.pot). For a person, it
+// was a try if it went in, or if it sent a ball they were on roughly at an open pocket, hard enough to get there.
+function tried(G,b,shot){
+  const g=trace(b,shot.a),i=g.hit;if(i===null||g.full<.15||(shot.nom?i!==shot.nom:!ballsOn(G).includes(i)))return false;
+  return POCKETS.some(p=>{
+    const dx=p.ax-b[i].x,dy=p.ay-b[i].y,d=hyp(dx,dy);if(p.mid&&Math.abs(dy)<d*.4)return false;
+    return dx*g.ox+dy*g.oy>0&&Math.abs(dx*g.oy-dy*g.ox)<2+d*.045&&shot.v>.85*Math.sqrt(26*d/g.full/g.full+26*g.t)&&openPath(b,b[i].x,b[i].y,p.ax,p.ay,[i]);
+  });
+}
+// A long pot has more than half the table between the cue ball and the ball it hits. A safety has worked if the other player
+// doesn't score with their next shot, so it is only counted then: G.safe is whoever is waiting to find out.
+const LONG=W/2;
+function record(G,from,shot,S,A){
+  if(G.game==='bil'||!A.tally)return;
+  const who=G.turn,l=A.last,made=!l.foul&&l.pts>0,add=(i,k)=>{A.tally[i][k]=(A.tally[i][k]||0)+1};
+  if(G.safe===1-who){add(1-who,'safes');if(!made)add(1-who,'safeOk')}
+  A.safe=null;
+  if(made||(shot.pot??tried(G,from,shot))){
+    add(who,'tries');if(made)add(who,'made');
+    if(S.first&&hyp(from[S.first].x-from[0].x,from[S.first].y-from[0].y)>LONG){add(who,'longs');if(made)add(who,'longOk')}
+  }else if(l.foul)add(who,'safes');
+  else if(!G.solo)A.safe=who;
 }
 
 // ---- English billiards: a white (player 0), a yellow (player 1) and a red. Whoever is playing has their ball in slot 0, and
@@ -549,13 +573,13 @@ function* plan(G,lv,rnd,z={}){
   if(G.opening){   // the break at cricket: hard into the pack, and whichever sends two balls to a cushion most often
     let top=null,m=-1;
     for(let i=0;i<14;i++){
-      const c=spotsC[i%spotsC.length],o=b0[1],d=hyp(o.x-c[0],o.y-c[1]),shot={a:Math.atan2(o.y-c[1],o.x-c[0])+Math.asin(2*R/d)*(rnd()*.6-.3),v:270+rnd()*50,sx:0,sy:0,nom:null,c};let s=0;
+      const c=spotsC[i%spotsC.length],o=b0[1],d=hyp(o.x-c[0],o.y-c[1]),shot={a:Math.atan2(o.y-c[1],o.x-c[0])+Math.asin(2*R/d)*(rnd()*.6-.3),v:270+rnd()*50,sx:0,sy:0,nom:null,c,pot:false};let s=0;
       for(let k=0;k<4;k++){const l=play(G,wobble(shot,lv,rnd)).after.last;s+=l.foul?0:1+l.pts*.3;if(++n%2===0)yield}
       if(s>m){m=s;top=shot}
     }
     return top;
   }
-  const mk=(c,a,v,t,sy=0,sx=0)=>({a,v,sx,sy,nom:t!==null&&needsNom(G,t)?t:null,c});
+  const mk=(c,a,v,t,sy=0,sx=0)=>({a,v,sx,sy,nom:t!==null&&needsNom(G,t)?t:null,c,pot:false});
   let list=[];
   for(const c of spotsC)for(const s of pots(b0,on,c[0],c[1],L.sigma))list.push(Object.assign(s,{c,rate:s.p*(1+worth(G,s.t)*.12)}));
   list.sort((a,b)=>b.rate-a.rate);list=list.slice(0,7);
@@ -570,7 +594,7 @@ function* plan(G,lv,rnd,z={}){
       if(e>topS){topS=e;top=Object.assign(shot,{p})}
     }
   }
-  if(top&&top.p>=safeAt)return top;
+  if(top)top.pot=true;if(top&&top.p>=safeAt)return top;
   // No pot worth taking on: play safe. Try lots of contacts and keep the one that leaves least.
   let safe=null,safeS=-1e9;
   const tryS=(shot,bonus=0)=>{
@@ -599,7 +623,7 @@ const wantsBack=(G,lv,rnd=Math.random)=>G.game==='bil'?wantsReset(G,rnd):lv>=1.7
 function wobble(shot,lv,rnd){const L=levelOf(lv),k=shot.sure||1;return Object.assign({},shot,{a:shot.a+gauss(rnd)*L.sigma*k,v:clamp(shot.v*(1+gauss(rnd)*L.pow*k),15,330)})}
 function choose(G,lv,rnd,z){const g=plan(G,lv,rnd,z);let r;do r=g.next();while(!r.done);return wobble(r.value,lv,rnd)}
 
-return {W,H,R,DT,BX,DR,CJ,CA,MJ,MB,SPOT,COLS,POCKETS,JAWS,LEVELS,val,isRed,name,Sim,trace,reach,newFrame,newBilliards,OTHER,newCricket,takeRed,chooseRed,redsLeft,lowest,ballsOn,needsNom,left,canPlace,inD,snookered,judge,play,putBack,wantsBack,plan,wobble,choose,clamp,copy,respot};
+return {W,H,R,DT,BX,DR,CJ,CA,MJ,MB,SPOT,COLS,POCKETS,JAWS,LEVELS,val,isRed,name,Sim,trace,reach,newFrame,newBilliards,OTHER,newCricket,takeRed,chooseRed,redsLeft,lowest,ballsOn,needsNom,left,canPlace,inD,snookered,judge,play,putBack,wantsBack,tried,plan,wobble,choose,clamp,copy,respot};
 })();
 if(typeof module!=='undefined')module.exports=Engine;
 </script>
@@ -792,17 +816,14 @@ function result(){
   // after a win, offer the next person up who has not been beaten
   const nx=M.kind==='hall'?RUNGS.findIndex((_,i)=>i>M.rung&&!beaten.has(i+base(gOf(G)))):-1;
   const w=G.winner,you=name(w)==='You';
-  // one line for each figure, the better one in gold. low: fewer is better.
-  const L=side(0),Z=side(1),solo=M.kind==='solo',Y=G.tally,rate=i=>Y[i].shots?Math.round(100*Y[i].good/Y[i].shots):0;
-  const row=(l,f,unit='',low)=>{const a=f(L),b=f(Z),up=low?a<b:a>b;
-    return solo?`<tr><td>${l}</td><td>${a}${unit}</td></tr>`:`<tr><td class="${a!==b&&up?'top':''}">${a}${unit}</td><th scope="row">${l}</th><td class="${a!==b&&!up?'top':''}">${b}${unit}</td></tr>`};
-  const rows=row('Points',i=>G.score[i])+row('Highest break',i=>G.hi[i])+(isCri(G)?row('Colours potted',i=>Y[i].balls)+row('Reds potted',i=>Y[i].reds)+row('Reds taken off',i=>Y[i].taken)+row('Shots that potted',rate,'%')+row('Fouls',i=>Y[i].fouls,'',1)+row('Points given away',i=>Y[i].given,'',1):
-    isBil(G)?row('Cannons',i=>Y[i].cannons)+row('Pots',i=>Y[i].pots)+row('In-offs',i=>Y[i].inoffs)+row('Shots that scored',rate,'%')+(solo?row('Shots played',i=>Y[i].shots):'')+row('Fouls',i=>Y[i].fouls,'',1):
-    Y?row('Balls potted',i=>Y[i].balls)+row('Shots that potted',rate,'%')+
-    (solo?row('Shots played',i=>Y[i].shots):row('Snookers laid',i=>Y[i].snooks))+row('Fouls',i=>Y[i].fouls,'',1)+(solo?'':row('Points given away',i=>Y[i].given,'',1)):'');
+  // laid out like the stats on television. A dash where there is nothing to work a percentage out from.
+  const L=side(0),Z=side(1),solo=M.kind==='solo',Y=G.tally||[{},{}],pc=(a,b)=>b?Math.round(100*(a||0)/b)+'%':'–';
+  const row=(l,f)=>solo?`<tr><th scope="row">${l}</th><td>${f(L)}</td></tr>`:`<tr><td>${f(L)}</td><th scope="row">${l}</th><td>${f(Z)}</td></tr>`;
+  const rows=row('Total points',i=>G.score[i])+(isBil(G)?row('Cannons',i=>Y[i].cannons)+row('Balls potted',i=>Y[i].pots)+row('In-offs',i=>Y[i].inoffs)+row('Scoring shots',i=>pc(Y[i].good,Y[i].shots)):
+    row('Balls potted',i=>(Y[i].balls||0)+(Y[i].reds||0))+row('Pot success',i=>pc(Y[i].made,Y[i].tries))+row('Long pot success',i=>pc(Y[i].longOk,Y[i].longs))+(solo?'':row('Safety success',i=>pc(Y[i].safeOk,Y[i].safes))))+row('Highest break',i=>G.hi[i]);
   card(`<div class="hd"><h2>${M.kind==='solo'?(isBil(G)?'Target reached':'Table cleared'):w<0?'It’s a tie':you?'You win!':esc(name(w))+' wins'}</h2></div>
   ${G.quit!=null?`<p>${esc(name(G.quit))} conceded.</p>`:''}${M.news}
-  <table class="${solo?'':'vs'}">${solo?'':`<tr><td>${esc(name(L))}</td><th></th><td>${esc(name(Z))}</td></tr>`}${rows}</table>
+  <table class="stats ${solo?'':'vs'}">${solo?'<tr><th colspan="2"><b>Match stats</b></th></tr>':`<tr><td>${esc(name(L))}</td><th><b>Match stats</b></th><td>${esc(name(Z))}</td></tr>`}${rows}</table>
   ${M.kind==='online'?(O?lob.readyHtml('Play again')+'<button class="alt" data-lob="leave">Leave</button>':'<button class="alt" data-do="menu">Menu</button>'):
   `<div class="two">${you&&nx>0?`<button class="go" data-rung="${nx}">Next: ${RUNGS[nx].name}</button>`:`<button class="go" data-do="again">${M.kind==='hall'&&!you?'Try again':'Play again'}</button>`}<button class="alt" data-do="menu">Menu</button></div>`}`);
 }

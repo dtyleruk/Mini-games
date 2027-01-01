@@ -228,3 +228,16 @@ test('playing styles show: hard and soft hitters, spin and safety',()=>{
   for(const mk of [()=>E.newFrame(6),()=>E.newBilliards(50)]){const n=5,hard=at({pace:1},mk,1,n),soft=at({pace:-1},mk,1,n),spin=at({spin:1},mk,2,n),none=at({spin:-1},mk,2,n);
     A.ok(hard[0]>soft[0]*1.2,hard[0]+' '+soft[0]);A.ok(spin[1]>.4&&none[1]<.05,spin[1]+' '+none[1])}
 });
+test('match stats: pots, long pots and safeties are told apart',()=>{
+  const line=(x,y,px,py,cx)=>{const a=Math.atan2(py-y,px-x),gx=x-Math.cos(a)*2*E.R,gy=y-Math.sin(a)*2*E.R;return{gx,gy,a,cy:gy-(gx-cx)*Math.tan(a)}};
+  const P=E.POCKETS.find(p=>p.ax>150&&p.ay<20),shot=(cx,off,v,o={})=>{const q=line(170,25,P.ax,P.ay,cx),G=set({0:[cx,q.cy],1:[170,25],2:[60,90]},o);[BLUE,PINK,BLACK,18,17,16].forEach((c,i)=>{G.balls[c]={x:20+i*6,y:95,on:true}});return{G,A:E.play(G,{a:q.a+off,v,sx:0,sy:0,nom:null}).after}};
+  let r=shot(140,0,120).A;A.equal(r.last.pts,1);A.deepEqual([r.tally[0].tries,r.tally[0].made,r.tally[0].longs,r.tally[0].safes],[1,1,undefined,undefined]);
+  r=shot(140,.0095,120).A;A.equal(r.last.pts,0);A.deepEqual([r.tally[0].tries,r.tally[0].made],[1,undefined],'a near miss is a try');
+  r=shot(140,0,35).A;A.equal(r.tally[0].tries,undefined,'too soft to get there');A.equal(r.safe,0);
+  const far=set({0:[50,25],1:[160,25],2:[60,90]});A.equal(E.play(far,{a:0,v:150,sx:0,sy:0,nom:null,pot:true}).after.tally[0].longs,1);A.equal(E.play(far,{a:0,v:150,sx:0,sy:0,nom:null,pot:false}).after.safe,0);
+});
+test('match stats: a safety works if the next shot does not score',()=>{
+  const G=E.newFrame(6);G.hand=false;G.safe=1;const miss=E.play(G,{a:Math.PI,v:60,sx:0,sy:0,nom:null,pot:false}).after;A.deepEqual([miss.tally[1].safes,miss.tally[1].safeOk],[1,1]);A.equal(miss.tally[0].safes,1,'a foul is a failed safety');A.equal(miss.tally[0].safeOk,undefined);A.equal(miss.safe,null);
+  const r=rng(4);let F=E.newFrame(6);while(F.winner===null&&F.n<300)F=E.play(F,E.choose(F,3,r)).after;
+  for(const t of F.tally){const z=k=>t[k]||0;A.equal(z('made'),t.good);A.ok(z('tries')>=z('made')&&z('longs')<=z('tries')&&z('longOk')<=z('longs')&&z('safeOk')<=z('safes'));A.ok(t.shots-z('tries')-z('safes')<=1)}
+});
