@@ -30,7 +30,8 @@ const SLIP_CFG={
     closeFade:3,          // ...fading to nothing over the last this many m, so leaning on a bumper gives nothing extra
     pushRange:12,         // m: a car this close behind takes the turbulence off your tail
     pushCurve:.6,         // <1 keeps the push strong until the gap is nearly at pushRange
-    packRange:220,        // m: out of the draft but within this of a car ahead, a stranded car is pulled back...
+    packRange:900,        // m: cut off from the pack but within this of it, a car is pulled back...
+    packJoin:12,          // m: ...until it's this close to the car ahead (then the draft takes over)
     packPull:.065,        // ...aiming this much above that car's speed, so it slowly rejoins the pack
     chargeTau:1.6,        // s for the draft meter to fill while you stay tucked in
     chargeHold:2,         // s it holds its charge after you lose the draft...
@@ -51,7 +52,7 @@ const SLIP_CFG={
     bumpMin:.4,           // m/s of closing speed below which a touch is just leaning
     bumpSafe:2.7,         // m/s: up to here a bump is clean...
     bumpWreck:6,          // ...from here the car you hit spins for sure (in between: it goes loose, and may spin)
-    bumpGain:.025,        // extra target speed for both cars after a clean bump...
+    bumpGain:.05,         // extra target speed for both cars after a clean bump...
     bumpTau:1.4,          // ...fading over this many s
     bumpCool:.8,          // s before the same car can earn another bump
     looseLoss:1.5,        // m/s a loose car loses while it gathers itself
@@ -60,10 +61,13 @@ const SLIP_CFG={
     sideSafe:.45,         // overlap up to this never spins you...
     sideSpinMax:.75,      // ...chance of spinning when you drive into a car right alongside
     spinTime:2.4,         // s a spin lasts
-    spinDecel:22,         // m/s each second while spinning
-    spinFloor:30,         // m/s a spinning car slows to at most
+    spinDecel:16,         // m/s each second while spinning
+    spinFloor:45,         // m/s a spinning car slows to at most
     hazardRange:80,       // m: AI react to a spinning or crawling car this far ahead in their lane
-    playerLiftTau:1.4     // s: your automatic throttle lifts behind a spinning car, but slower than you can steer
+    playerLiftTau:1.4,    // s: your automatic throttle lifts behind a spinning car, but slower than you can steer
+    liftRange:15,         // m: closing on the car ahead within this, your throttle holds you to...
+    liftClosing:2,        // ...this many m/s faster than it (a clean bump)...
+    liftTau:.5            // ...reacting over this many s
   },
   // Squeezing in: steer into a lane where the only cars in the way are level with you or behind,
   // and they ease off to make room. Your move happens once there's space.

@@ -217,8 +217,10 @@ const SlipSim=(()=>{
         c.anchor=-1;let near=null;
         for(let k=withPack.length-1;k>=0;k--){const o=withPack[k];if(o.s>c.s){near=o;break}}
         const g=near?near.s-c.s:Infinity;
-        if(near&&(c.spin>0||g>D.range*.5)){if(g<D.packRange)c.anchor=near.i}
-        else if(c.spin<=0)withPack.push(c);
+        // Once adrift you stay adrift (and pulled) until you're right back on the pack, so the pull can't
+        // switch off in the gap where the draft alone only just matches the car ahead.
+        if(near&&(c.spin>0||g>(c.adrift?D.packJoin:D.range*.5))){c.adrift=true;if(g<D.packRange)c.anchor=near.i}
+        else{c.adrift=false;if(c.spin<=0)withPack.push(c)}
       }}
     // aero, slingshot and speed
     for(const c of C){
@@ -264,6 +266,10 @@ const SlipSim=(()=>{
       }
       if(c.player&&!c.temper&&a&&a.spin>0&&c.gapA<cfg.contact.hazardRange){   // your throttle lifts, a little late
         const h=a.v+c.gapA*.3;if(h<target){target=h;tau=cfg.contact.playerLiftTau}
+      }else if(c.player&&!c.temper&&a&&c.gapA<cfg.contact.liftRange&&!c.finished){
+        // Your automatic throttle also eases off when you close fast on the car ahead, so a run up to its
+        // bumper ends in a bump draft, not a wreck. Cutting across in front of a slower car is still on you.
+        const h=a.v+cfg.contact.liftClosing;if(h<target){target=h;tau=cfg.contact.liftTau}
       }
       if(c.finished)target=Math.min(target,vT*.75);
       if(c.spin>0){c.spin-=dt;if(c.v>cfg.contact.spinFloor)c.v=Math.max(cfg.contact.spinFloor,c.v-cfg.contact.spinDecel*dt)}
@@ -303,7 +309,7 @@ const SlipSim=(()=>{
           const dv=r.v-f.v,m=(r.v+f.v)/2;r.v=f.v=m;
           if(dv<X.bumpMin)continue;
           const p=clamp((dv-X.bumpSafe)/(X.bumpWreck-X.bumpSafe),0,1);
-          if(f.spin>0){if(S.rng()<Math.max(p,.5))spinOut(S,r,'wreck');S.events.push({type:'hit',car:r.i,other:f.i,dv});continue}
+          if(f.spin>0){if(S.rng()<p)spinOut(S,r,'wreck');S.events.push({type:'hit',car:r.i,other:f.i,dv});continue}
           if(dv<X.bumpSafe){
             if(r.bumpT<=0){r.bump=f.bump=X.bumpGain;r.bumpT=X.bumpCool;S.events.push({type:'bump',car:r.i,other:f.i,dv})}
           }else if(S.rng()<p){spinOut(S,f,'bumped');if(S.rng()<p*.5)spinOut(S,r,'wreck');S.events.push({type:'hit',car:r.i,other:f.i,dv})}

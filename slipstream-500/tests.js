@@ -95,9 +95,9 @@ const events=(S,secs)=>{const out=[];for(let t=0;t<secs;t+=1/60){Sim.step(S,1/60
 test('driving into a car alongside bounces you back and costs you both speed',()=>{
   const S=sideBySide(1,c=>{c.contact.sideSpinMax=0;c.ai.temperaments.steady.yield=0}),me=S.cars[S.player],ai=S.cars[0],v=me.v;
   A.ok(Sim.steer(S,S.player,-1),'you go for it');
-  const ev=events(S,1.5),rub=ev.find(e=>e.type==='rub');
-  A.ok(rub&&rub.other===0,'rubbed the AI car');A.equal(me.lane,2,'back in your lane');
-  A.ok(me.v<v-1&&ai.v<v,'both lost speed');
+  const ev=events(S,.4),rub=ev.find(e=>e.type==='rub');
+  A.ok(rub&&rub.other===0,'rubbed the AI car');A.ok(me.v<v-1&&ai.v<v,'both lost speed');
+  run(S,1);A.equal(me.lane,2,'back in your lane');
 });
 
 test('leaning on a car right alongside can spin you; a spinning car slows hard and cannot steer',()=>{
@@ -110,7 +110,7 @@ test('leaning on a car right alongside can spin you; a spinning car slows hard a
 });
 
 // You, a few metres behind one AI car in the same lane and closing at dv m/s.
-const closing=(dv,f,seed=13)=>{const c=oneLine(2,f),S=Sim.create(c,{seed});run(S,3);
+const closing=(dv,f,seed=13)=>{const c=oneLine(2,c=>{c.contact.liftRange=0;f&&f(c)}),S=Sim.create(c,{seed});   // (your auto-lift off, to force the hit)run(S,3);
   const me=S.cars[S.player],a=S.cars[0];me.s=a.s-base.track.carLength-1;me.v=a.v+dv;return S};
 
 test('a gentle bump drafts both cars along faster than clean air',()=>{
@@ -123,7 +123,7 @@ test('a gentle bump drafts both cars along faster than clean air',()=>{
 test('ramming the car ahead spins it, and the car behind has to get out of the way',()=>{
   const S=closing(8),a=S.cars[0];
   const ev=events(S,.5);A.ok(ev.some(e=>e.type==='spin'&&e.car===0),'the car ahead spins');
-  run(S,1.5);A.ok(a.v<a.vTop*.6,'and slows hard');
+  run(S,1.5);A.ok(a.v<a.vTop*.7,'and slows hard');
 });
 
 test('a medium bump makes the car ahead loose, without spinning it every time',()=>{
@@ -162,5 +162,22 @@ test('two cars that spin together both get back to the pack, not just the first 
     const pack=Math.min(...S.cars.filter(o=>o!==me&&o!==other).map(o=>o.s));
     A.ok(other.s>=pack-base.track.carLength-15,`seed ${seed}: the first car is back`);
     A.ok(me.s>=pack-base.track.carLength-15,`seed ${seed}: and so are you (${(pack-me.s).toFixed(0)} m back)`);
+  }
+});
+
+test('closing fast on the car ahead, your throttle eases off so it ends in a bump draft, not a wreck',()=>{
+  for(const seed of [21,22,23,24,25]){
+    const c=oneLine(2),S=Sim.create(c,{seed});run(S,3);
+    const me=S.cars[S.player],a=S.cars[0];me.s=a.s-base.track.carLength-12;me.v=a.v+8;
+    const ev=events(S,3);A.ok(!ev.some(e=>e.type==='spin'||e.type==='hit'||e.type==='loose'),`seed ${seed}: no wreck`);
+  }
+});
+
+test('a spin with nobody steering your car still gets you back to the pack within about a lap',()=>{
+  for(const seed of [300,301,302]){
+    const c=cfgWith(c=>{c.race.laps=6}),S=Sim.create(c,{seed}),me=S.cars[S.player];   // nobody steers your car
+    run(S,20);Sim.spinOut(S,me,'test');run(S,55);
+    const last=Math.min(...S.cars.filter(o=>o!==me).map(o=>o.s));
+    A.ok(me.s>=last-base.track.carLength-15,`seed ${seed}: back with the last car (${(last-me.s).toFixed(0)} m off)`);
   }
 });
