@@ -220,3 +220,16 @@ test('coats get hung up and collected, songs get put on, and people watch the bi
     assert.equal(S.parties.length,0);E.nextDay(S);S.offer=null;S.cash=9000;S.rep=52;upkeep(S)}
   assert(coats>=4,'coats '+coats);assert(got>20,'got '+got);assert(songs.size>20&&songs.size<400,'songs '+songs.size);assert(on>0);assert(fans>0,'nobody watched');
 });
+test('plants droop and fish get hungry unless somebody sees to them',()=>{
+  const S=start(29);fair(S);S.cash=9000;let n=0;for(const k of['plant','fish','trophy'])for(let z=8,o=0;z>2&&!o;z--)for(let x=0;x<12&&!o;x++)if(!E.blocked(S,k,x,z,2)){o=1;n++;assert.equal(E.buy(S,k,x,z,2),null)}assert.equal(n,3);
+  const P=S.items.find(i=>i.k==='plant'),F=S.items.find(i=>i.k==='fish'),fresh=[E.charm(S,P),E.charm(S,F)];E.openUp(S);S.staff.clean=0;
+  for(let d=0;d<5;d++){day(S);E.nextDay(S);S.offer=null;S.cash=9000;S.regs=[];upkeep(S)}
+  assert(P.need>.8);assert(E.charm(S,P)<fresh[0]/2);E.tendTo(S,P.id);assert.equal(P.need,0);E.tendTo(S,0);assert.equal(F.need,0);
+  S.staff.clean=1;const had=F.n||4;let looked=0;for(let d=0;d<8;d++){day(S,S=>{for(const p of S.parties)if(p.gaze)looked++});E.nextDay(S);S.offer=null;S.cash=9000;upkeep(S);assert(P.need<.5&&F.need<.6,'the cleaner sees to them')}
+  assert(F.n>had,'a new fish');assert(looked>0);assert.equal(JSON.stringify(S).includes('null,null,null,null'),false);
+});
+test('trophies: won things go in the cabinet and make the place nicer',()=>{
+  const S=start(30),c={k:'trophy',id:99};assert.equal(E.charm(S,c),3);E.award(S,'second','Season 1');E.award(S,'league','Season 2');E.award(S,'record','20, by A');E.award(S,'record','25, by B');
+  assert.equal(E.onShelf(S)[0].k,'league');assert.equal(S.trophies.filter(t=>t.k==='record').length,1);assert.equal(E.charm(S,c),14);
+  const o=E.newClub('x',1);delete o.trophies;o.league={titles:2};o.held={masters:1};E.update(o);assert.deepEqual(E.onShelf(o).map(t=>t.k),['masters','league','league']);
+});
