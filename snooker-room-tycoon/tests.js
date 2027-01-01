@@ -45,7 +45,7 @@ test('three weeks of play: money adds up, nobody walks through furniture, and it
   for(let d=0;d<21&&S.phase!=='bust';d++){
     let n=0;
     day(S,S=>{if(++n%40)return;const p=E.grid(S);assert(Number.isFinite(S.cash)&&S.rep>=0&&S.rep<=100);
-      for(const q of S.parties)for(const m of q.m){assert(Number.isFinite(m.x+m.z));if(q.st==='wait'||q.st==='go'||q.st==='fun')assert(m.hide||m.do==='bar'||p.free(Math.floor(m.x),Math.floor(m.z)),`${q.st} at ${m.x},${m.z}`)}
+      for(const q of S.parties)for(const m of q.m){assert(Number.isFinite(m.x+m.z));if(q.st==='wait'||q.st==='go'||q.st==='fun')assert(m.hide||m.do==='bar'||q.oche||p.free(Math.floor(m.x),Math.floor(m.z)),`${q.st} at ${m.x},${m.z}`)}
       for(const t of E.tables(S))if(t.busy)assert(S.parties.some(q=>q.id===t.busy&&q.table===t.id))});
     const sum=o=>Object.values(o).reduce((a,b)=>a+b,0);
     assert(Math.abs(S.cash-c-sum(S.today.in)+sum(S.today.out))<.01,'books, day '+S.day);assert.equal(S.parties.length,0);
@@ -176,4 +176,20 @@ test('match day: the order and a word change the frames, until the players arriv
   assert.equal(S.guests.filter(g=>g.x.match!=null).length,M.home?3:0,'nobody turns up twice');
   while(S.t<1026)E.tick(S,.25);assert(!E.canChange(S));day(S);
   assert(M.frames.every(f=>f.win===0||f.win===1));assert.equal(r.nights,1);assert(S.regs.every(r=>Math.abs(r.form||0)<=1));
+});
+test('darts: the board scores properly and a game of 101 ends on a double',()=>{
+  const at=(v,q)=>{const B=[20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5],a=B.indexOf(v)*Math.PI/10;return E.dartScore(Math.sin(a)*q,Math.cos(a)*q)};
+  assert.equal(at(20,103).n,60);assert.equal(at(20,166).n,40);assert(at(20,166).dbl);assert.equal(at(3,130).n,3);assert.equal(at(5,103).n,15);assert.equal(at(11,166).n,22);assert.equal(E.dartScore(0,0).n,50);assert.equal(E.dartScore(0,10).n,25);assert.equal(E.dartScore(0,171).n,0);
+  for(let l=2;l<=101;l++){const s=E.dartScore(...E.dartAim(l));assert(l-s.n>=2||l===s.n&&s.dbl,'aim at '+l)}
+  const S=start(22);fair(S);S.cash=9000;S.rep=50;let put=null;for(let r=0;r<4&&!put;r++)for(let z=0;z<9&&!put;z++)for(let x=0;x<12&&!put;x++)if(!E.blocked(S,'darts',x,z,r)){put=[x,z,r];E.buy(S,'darts',x,z,r)}
+  assert(put);const b=S.items.find(i=>i.k==='darts'),o=E.oche(...put);assert(E.grid(S).free(...o));assert(!E.grid(S).empty(...o));assert(E.blocked(S,'plant',...o,0));
+  E.openUp(S);let games=0,wins=0,paid=0;const seen=new Set();
+  for(let d=0;d<8;d++){day(S,S=>{for(const p of S.parties)if(p.oche){assert(p.oche.left.every(l=>l===0||l>=2&&l<=101));assert(p.oche.in.length<=3);const k=S.day+'.'+p.id;if(p.oche.on&&!seen.has(k)){seen.add(k);games++}if(p.oche.over!==null&&!seen.has(k+'w')){seen.add(k+'w');wins+=p.oche.left[p.oche.over]===0}}});paid+=S.today.in.Darts||0;E.nextDay(S);S.offer=null;S.rep=50;upkeep(S);S.cash=9000}
+  assert(games>5&&wins>=games*.3,`${wins} of ${games} finished`);assert(paid>0);assert(S.checkout.n>=2);
+});
+test('a dartboard from before lanes finds room, or is paid back',()=>{
+  const S=start(23);E.buy(S,'plant',0,8,0);const i=S.items.find(i=>i.k==='plant');i.k='darts';delete S.lanes;E.update(S);const b=S.items.find(i=>i.k==='darts');
+  if(b)assert.equal(E.blocked(S,'darts',b.x,b.z,b.r,b.id),null);assert.equal(S.lanes,1);
+  const T=start(24);const{w,d}=E.ROOMS[0];let n=0;for(let z=0;z<d;z++)for(let x=0;x<w;x++)if(!E.blocked(T,'plant',x,z,0)){T.items.push({id:T.next++,k:'plant',x,z,r:0});T.layout++;n=1}
+  T.items.find(i=>i.k==='plant').k='darts';delete T.lanes;const c=T.cash;E.update(T);assert(!T.items.some(i=>i.k==='darts'));assert.equal(T.cash,c+220);
 });
