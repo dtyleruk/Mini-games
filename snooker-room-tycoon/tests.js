@@ -75,7 +75,7 @@ test('a price change reaches the street straight away',()=>{
 });
 test('every event and every morning visitor works',()=>{
   for(const o of E.OFFERS)for(const yes of[true,false]){const S=start(6);E.openUp(S);S.offer=o.id;assert(E.answer(S,yes).length>5);assert.equal(S.offer,null);assert(Number.isFinite(S.cash))}
-  const S=start(7);S.cash=1e6;S.rep=95;S.room=3;S.layout++;
+  const S=start(7);S.cash=1e6;S.rep=95;S.room=S.shape=3;S.layout++;
   for(const a of[['champ',13,3,0],['champ',13,7,0],['pool',18,3,0]])assert.equal(E.buy(S,...a),null);
   for(const t of E.tables(S))for(const g in t.gear)for(let i=0;i<2;i++)E.upgrade(S,t.id,g);
   E.openUp(S);
@@ -159,7 +159,7 @@ test('club prices: follow quality, split by game, and leave hand-set tables alon
   const o=E.newClub('x',1);delete o.auto;E.update(o);assert.equal(o.auto.on,false);
 });
 test('the event forecast is a number with reasons, and better clubs get a better one',()=>{
-  const S=start(20);S.room=3;S.layout++;S.cash=1e6;E.buy(S,'champ',13,3,0);E.buy(S,'champ',13,7,0);E.buy(S,'pool',18,11,0);
+  const S=start(20);S.room=S.shape=3;S.layout++;S.cash=1e6;E.buy(S,'champ',13,3,0);E.buy(S,'champ',13,7,0);E.buy(S,'pool',18,11,0);
   for(const k in E.EVENTS){const f=E.forecast(S,k);assert(f.score>=0&&f.score<=100&&f.why.length<=2,k)}
   const a=E.forecast(S,'exhibition').score;E.decorate(S,'carpet',4);E.decorate(S,'wall',4);S.staff.bar=3;assert(E.forecast(S,'exhibition').score>a+5);
 });
@@ -192,4 +192,22 @@ test('a dartboard from before lanes finds room, or is paid back',()=>{
   if(b)assert.equal(E.blocked(S,'darts',b.x,b.z,b.r,b.id),null);assert.equal(S.lanes,1);
   const T=start(24);const{w,d}=E.ROOMS[0];let n=0;for(let z=0;z<d;z++)for(let x=0;x<w;x++)if(!E.blocked(T,'plant',x,z,0)){T.items.push({id:T.next++,k:'plant',x,z,r:0});T.layout++;n=1}
   T.items.find(i=>i.k==='plant').k='darts';delete T.lanes;const c=T.cash;E.update(T);assert(!T.items.some(i=>i.k==='darts'));assert.equal(T.cash,c+220);
+});
+test('each bigger room moves one wall, and takes what stood against it along',()=>{
+  const S=start(25);S.cash=1e6;S.rep=99;S.items=S.items.filter(i=>i.k==='bar');S.layout++;
+  const put=(k,x,z,r)=>{assert.equal(E.buy(S,k,x,z,r),null);return S.items[S.items.length-1]},a=put('sofa',5,8,2),b=put('plant',11,5,3),c=put('bench',0,4,1),d=put('darts',8,4,0);
+  for(let n=0;n<3;n++){const was=E.roomAt(S),at=JSON.stringify([c.x,c.z,d.x,d.z]),bz=b.z;S.cash=1e6;assert.equal(E.expand(S),null);const R=E.roomAt(S);assert.equal((R.w>was.w)+(R.d>was.d),1);assert.equal(a.z,R.d-1);assert.equal(b.x,R.w-1);assert.equal(b.z,bz);assert.equal(JSON.stringify([c.x,c.z,d.x,d.z]),at);
+    for(const i of S.items)assert.equal(E.blocked(S,i.k,i.x,i.z,i.r,i.id),null,i.k)}
+  const o=E.newClub('x',1);o.room=1;delete o.shape;E.update(o);assert.deepEqual([E.roomAt(o).w,E.roomAt(o).d],[16,11]);assert.deepEqual([E.roomAt(o,2).w,E.roomAt(o,2).d],[24,11]);
+});
+test('moving several things: judged by where they all end up',()=>{
+  const S=start(26);S.cash=1e5;S.items=S.items.filter(i=>i.k==='bar');S.layout++;E.buy(S,'plant',5,5,0);E.buy(S,'juke',6,5,0);const[,p,j]=S.items;
+  assert.equal(E.moveMany(S,[{id:p.id,x:6,z:5,r:0},{id:j.id,x:5,z:5,r:0}]),null);assert.deepEqual([p.x,j.x],[6,5]);
+  assert(E.moveMany(S,[{id:p.id,x:5,z:5,r:0}]));assert.equal(p.x,6);assert.equal(E.moveMany(S,[{id:p.id,x:7,z:5,r:0}],true),null);assert.equal(p.x,6);
+});
+test('cue racks: cues go out, come back, and members keep their own',()=>{
+  const S=start(27);fair(S);S.cash=9000;S.rep=50;S.dues=2;let ok=null;for(let r=0;r<4&&ok===null;r++)for(let z=0;z<9&&ok===null;z++)for(let x=0;x<12&&ok===null;x++)if(!E.blocked(S,'rack',x,z,r)&&!E.buy(S,'rack',x,z,r))ok=1;assert(ok);
+  const k=S.items.find(i=>i.k==='rack'),r=E.addRegular(S,'senior',4242,90);E.openUp(S);let out=0,own=0,back=0;const had=new Set();
+  for(let d=0;d<6;d++){day(S,S=>{const n=E.cuesOut(S,k.id);assert(n<=8);out=Math.max(out,n);for(const p of S.parties){if(p.own&&p.st==='play')own++;for(const m of p.m){if(m.cue)had.add(m);else if(p.st==='leave'&&had.has(m)){had.delete(m);back++}}}});E.nextDay(S);S.offer=null;r.love=90;S.cash=9000;S.rep=50;upkeep(S)}
+  assert(out>=4,'out '+out);assert(own>0);assert(back>10,'back '+back);assert.equal(E.cuesOut(S,k.id),0);
 });
