@@ -457,3 +457,31 @@ test('the last snooker club: the elders tell it in turn, and the frame from 1979
   assert(asked>=1&&q.done,'finished');assert(S.trophies.some(t=>t.k==='old'));const t=S.oldTales.find(t=>t.k==='old');assert.equal(t.lines.length,5);assert.match(t.lines[4][1],/did touch my sleeve/);assert(!S.tales.some(t=>t.quarrel));
   for(const w of['back','pub'])assert(!E.newClub('x',5,'tough',w).oldq);
 });
+// a club with one story ready to be asked about
+const asked=(seed,k,x)=>{const S=club(seed,6);S.cash=9e3;const[a,b]=S.regs;S.tales=[];S.pals=[];S.day=9;S.offer=null;for(const r of S.regs){r.love=70;r.visits=9;r.skid=0}const t=E.startTale(S,k,a.id,b.id,'It began.',{ask:S.day,...x});return{S,a,b,t}};
+test('every story asks what you think, and every answer does something different',()=>{
+  for(const[k,x]of[['skid',{next:99}],['record',{n:40}],['miss',{next:99,tries:0}]])for(const ans of[true,2,false]){const{S,a,b,t}=asked(350,k,x);if(k==='skid'){a.skid=9;t.c=S.regs[2].id}if(k==='miss'){b.gone=5;b.love=0;b.gripe='dear';for(const t of E.tables(S))t.price*=3}
+    E.talesDay(S);assert.equal(S.offer,k);const o=E.offer(S);for(const w of[o.text,o.a[0],o.b[0],o.c[0]])assert(!/undefined|null|NaN/.test(E.said(S,w)),E.said(S,w));
+    const sk=a.skill,love=a.love;assert(E.answer(S,ans).length>5);assert.equal(S.offer,null);
+    if(k==='skid'){if(ans)assert(a.skill>sk);assert(ans===2?a.love<love:ans?a.love>love:t.alone)}
+    if(k==='record')assert(ans===2?t.end&&E.pairOf(S,a.id,b.id).k==='friends':ans?t.on>S.day:!t.on);
+    if(k==='miss')assert(ans===2?t.promise>S.day:ans?t.treat===S.day+1:!t.promise&&!t.treat)}
+  const{S}=asked(351,'record',{n:40});E.talesDay(S);S.tales=[];assert.match(E.answer(S,true),/Too late/);
+});
+test('a promise kept brings them back, and a broken one is remembered',()=>{
+  for(const keep of[1,0]){const{S,a,b,t}=asked(352,'miss',{next:99,tries:0});b.gone=5;b.love=0;b.gripe='dear';for(const t of E.tables(S))t.price*=3;E.talesDay(S);E.answer(S,2);a.love=90;
+    if(keep)for(const t of E.tables(S))t.price=E.fairPrice(S,t);for(let d=0;d<8&&!t.end;d++){S.day++;E.talesDay(S)}
+    assert.equal(!b.gone,!!keep);if(keep)assert.match(t.lines.at(-1)[1],/kept your word/);else{assert(a.love<85);assert(t.lines.some(l=>/nothing has changed/.test(l[1])))}}
+});
+test('an evening on the house is free, gets a table, and can win them back',()=>{
+  let back=0,came=0;for(let s=0;s<5;s++){const{S,a,b,t}=asked(360+s,'miss',{next:99,tries:0});b.gone=5;b.love=0;b.gripe='visit';S.dirt=0;for(const t of E.tables(S)){t.wear=0;for(const g in t.gear)t.gear[g]=2;t.price*=4}E.openUp(S);S.tales=[t];t.ask=0;t.treat=S.day;S.guests=[];E.talesGuests(S);S.guests.sort((p,q)=>p.t-q.t);assert(S.guests.some(g=>g.x.treat));
+    day(S,S=>{const p=S.parties.find(p=>p.treat);if(p?.st==='play'){came=1;assert.equal(p.rate,0)}});assert(t.lines.length>1);if(!b.gone)back++}
+  assert(came&&back>0,back+' back');
+});
+test('record night: goes at it, watched, and the record is only beaten by beating it',()=>{
+  let won=0,goes=0,crowd=0;for(let s=0;s<4;s++){const{S,a,b,t}=asked(370+s,'record',{n:20});a.skill=.9;S.record={name:E.regName(b),n:20};S.records=[{name:E.regName(b),n:20,r:b.id,day:3}];t.ask=0;t.on=S.day;t.off=0;S.league=null;S.event=null;E.openUp(S);if(!S.guests.some(g=>g.x.solo)){S.guests=[];E.talesGuests(S);S.guests.sort((p,q)=>p.t-q.t)}let best=0;
+    day(S,S=>{const p=S.parties.find(p=>p.solo);if(p){goes=Math.max(goes,p.goes||0);best=Math.max(best,p.best||0);crowd=Math.max(crowd,S.parties.filter(q=>q.round===p.table).length)}});
+    const txt=t.lines.at(-1)[1];if(best>20){won++;assert.match(txt,/did it/);assert.equal(S.record.name,E.regName(a));assert.equal(S.record.n,best)}else assert.match(txt,/goes at it|record/)}
+  assert(goes>1,'goes '+goes);assert(won>0,'won');assert(crowd>0,'crowd');
+});
+test('the loser of a bet brushes the tables for a week',()=>{const{S,b}=asked(380,'record',{n:20});S.tales=[];const T=E.tables(S);for(const t of T)t.wear=.5;S.brush={r:b.id,until:S.day+2};E.talesDay(S);assert(T.every(t=>t.wear<.5));assert(E.remember(S,b).some(l=>/brushing/.test(l)));S.day+=3;E.talesDay(S);assert(!S.brush)});
