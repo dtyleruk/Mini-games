@@ -79,7 +79,8 @@ test('every event and every morning visitor works',()=>{
   for(const a of[['champ',13,3,0],['champ',13,7,0],['pool',18,3,0],['darts',0,12,1]])assert.equal(E.buy(S,...a),null);
   for(const t of E.tables(S))for(const g in t.gear)for(let i=0;i<2;i++)E.upgrade(S,t.id,g);
   E.openUp(S);
-  for(const k in E.EVENTS){S.rep=95;S.cash=1e6;for(const t of E.tables(S))t.wear=0;assert.equal(E.bookEvent(S,k),null,k);day(S);E.nextDay(S);S.offer=null;day(S);assert.equal(S.held[k],1,k);assert(S.today.verdict);E.nextDay(S);S.offer=null}
+  S.dues=3;for(let i=0;i<6;i++)E.addRegular(S,'local',900+i*41,90);
+  for(const k in E.EVENTS){S.rep=95;S.cash=1e6;for(const r of E.ours(S))r.love=90;for(const t of E.tables(S))t.wear=0;assert.equal(E.bookEvent(S,k),null,k);day(S);E.nextDay(S);S.offer=null;day(S);assert.equal(S.held[k],1,k);assert(S.today.verdict);E.nextDay(S);S.offer=null}
   assert(S.won);
 });
 test('frames: every one finishes with a winner, no ball gets lost, and better players win more',()=>{
@@ -139,7 +140,7 @@ test('goal bars: always a sensible number, and full once the goal is done',()=>{
 test('members pay a fee, get money off, and are harder to lose',()=>{
   const S=start(17);fair(S);S.dues=4;const r=E.addRegular(S,'senior',4242,70),o=E.addRegular(S,'senior',5353,30);E.openUp(S);
   assert(E.isMember(S,r)&&!E.isMember(S,o));r.member=true;r.love=35;assert(E.isMember(S,r));r.love=20;assert(!E.isMember(S,r));r.love=90;
-  let seen=0,n=0;for(let d=0;d<12;d++){day(S,S=>{const p=S.parties.find(p=>p.reg===r.id&&p.st==='play'&&p.match==null);if(p&&p!==n){n=p;seen++;const t=S.items.find(i=>i.id===p.table);assert(Math.abs(p.rate-t.price*.65)<.01);assert(Math.abs(p.saved-t.price*.35)<.01)}});E.nextDay(S);S.offer=null;r.love=90;upkeep(S);assert.equal(S.today.in.Memberships,E.members(S).length*4)}
+  let seen=0,n=0;for(let d=0;d<12;d++){day(S,S=>{const p=S.parties.find(p=>p.reg===r.id&&p.st==='play'&&p.match==null);if(p&&p!==n){n=p;seen++;const t=S.items.find(i=>i.id===p.table);assert(Math.abs(p.rate-t.price*.75)<.01);assert(Math.abs(p.saved-t.price*.25)<.01)}});E.nextDay(S);S.offer=null;r.love=90;upkeep(S);assert.equal(S.today.in.Memberships,E.members(S).length*4)}
   assert(seen>2);
   const a=r.love,b=o.love=40;S.offer='war';E.answer(S,false);assert.equal(r.love,a);assert(o.love<b);
 });
@@ -206,8 +207,8 @@ test('moving several things: judged by where they all end up',()=>{
   assert(E.moveMany(S,[{id:p.id,x:5,z:5,r:0}]));assert.equal(p.x,6);assert.equal(E.moveMany(S,[{id:p.id,x:7,z:5,r:0}],true),null);assert.equal(p.x,6);
 });
 test('cue racks: cues go out, come back, and members keep their own',()=>{
-  const S=start(27);fair(S);S.cash=9000;S.rep=50;S.dues=2;let ok=null;for(let r=0;r<4&&ok===null;r++)for(let z=0;z<9&&ok===null;z++)for(let x=0;x<12&&ok===null;x++)if(!E.blocked(S,'rack',x,z,r)&&!E.buy(S,'rack',x,z,r))ok=1;assert(ok);
-  const k=S.items.find(i=>i.k==='rack'),r=E.addRegular(S,'senior',4242,90);E.openUp(S);let out=0,own=0,back=0;const had=new Set();
+  const S=start(27);fair(S);S.cash=9000;S.rep=50;S.dues=3;let ok=null;for(let r=0;r<4&&ok===null;r++)for(let z=0;z<9&&ok===null;z++)for(let x=0;x<12&&ok===null;x++)if(!E.blocked(S,'rack',x,z,r)&&!E.buy(S,'rack',x,z,r))ok=1;assert(ok);
+  const k=S.items.find(i=>i.k==='rack'),r=E.addRegular(S,'senior',4242,90,{mv:5,member:true});E.openUp(S);let out=0,own=0,back=0;const had=new Set();
   for(let d=0;d<6;d++){day(S,S=>{const n=E.cuesOut(S,k.id);assert(n<=8);out=Math.max(out,n);for(const p of S.parties){if(p.own&&p.st==='play')own++;for(const m of p.m){if(m.cue)had.add(m);else if(p.st==='leave'&&had.has(m)){had.delete(m);back++}}}});E.nextDay(S);S.offer=null;r.love=90;S.cash=9000;S.rep=50;upkeep(S)}
   assert(out>=4,'out '+out);assert(own>0);assert(back>10,'back '+back);assert.equal(E.cuesOut(S,k.id),0);
 });
@@ -270,4 +271,47 @@ test('regulars ask for things, and are grateful',()=>{
 test('jobs on the report: paid for once, and counted in the day',()=>{
   const S=start(71);fair(S);S.cash=3000;E.openUp(S);day(S);for(const t of E.tables(S))t.wear=.8;const c=S.cash,n=S.today.net,f=E.fixes(S).find(f=>f.k==='cloths');assert(f.cost>0);assert.equal(E.fix(S,'cloths'),null);assert.equal(S.cash,c-f.cost);assert.equal(Math.round(S.today.net),Math.round(n-f.cost));assert(!E.fixes(S).some(f=>f.k==='cloths'));
   S.cash=100;E.tables(S)[0].wear=.9;assert.equal(E.fixes(S).find(f=>f.k==='cloths').ids.length,1);assert(E.fix(S,'cloths'));
+});
+const club=(seed,n,x={})=>{const S=start(seed);fair(S);S.cash=9000;S.dues=3;for(let i=0;i<n;i++)E.addRegular(S,i%2?'senior':'local',seed*31+i*77,80,x);return S};
+test('members settle in over time: a usual, a cue, a seat, a name in gold',()=>{
+  const S=club(80,1),r=S.regs[0];E.openUp(S);assert.equal(S.board.length,1);assert.equal(S.board[0].gold,0);const at=k=>E.been(S,r,k);
+  assert(!at('usual'));E.settleIn(S,r,2);assert(at('usual')&&!at('cue'));E.settleIn(S,r,3);assert(at('cue')&&!at('seat'));E.settleIn(S,r,5);assert(at('seat'));assert(S.items.some(i=>i.id===r.seat));E.settleIn(S,r,15);assert.equal(S.board[0].gold,1);
+  E.defect(S,r);assert(S.board[0].gone);assert(!E.been(S,r,'usual'));
+  const T=club(81,3);T.regs[0].mv=12;E.openUp(T);let sat=0;for(let d=0;d<10;d++){day(T,T=>{for(const p of T.parties)if(p.st==='telly'&&p.seat)sat++});E.nextDay(T);T.offer=null;T.cash=9000;for(const r of T.regs)r.love=80;upkeep(T)}assert(T.regs.slice(0,3).every(r=>r.mv>2),'visits count');assert(sat>0,'a drink in the favourite seat');
+  const o=JSON.parse(JSON.stringify(T));delete o.board;delete o.weekly;o.dues=4;const k=o.regs.filter(r=>r.member&&!r.gone).length;E.update(o);assert.equal(o.dues,3);assert.equal(o.board.length,k);
+});
+test('members’ evening: only members after five, they like it, and it can be every week',()=>{
+  const S=club(82,7);S.staff.bar=1;E.openUp(S);const out=E.addRegular(S,'local',99,35);assert.equal(E.setWeekly(S,'membersnight',1),null);assert(E.setWeekly(S,'dartsnight',1));assert.equal(E.diary(S,2).join().includes('members'),true);
+  day(S);const mv=S.regs.slice(0,7).reduce((n,r)=>n+(r.mv||0),0),love=out.love;E.nextDay(S);S.offer=null;assert.equal(S.event.k,'membersnight');assert.equal(S.today.out.Events,60);assert(out.love>love);
+  const late=new Set();let n=0;day(S,S=>{for(const p of S.parties)if(!late.has(p.id)){late.add(p.id);if(S.t>1026){assert(p.mem,'only members');n++}}});assert(n>=4);assert.equal(S.held.membersnight,1);assert(S.regs.slice(0,7).reduce((n,r)=>n+(r.mv||0),0)>=mv+8);assert(!S.event);
+  for(let d=0;d<7;d++){E.nextDay(S);S.offer=null;S.cash=9000;for(const r of S.regs)r.love=Math.max(r.love,70);day(S)}assert.equal(S.held.membersnight,2);
+});
+test('the members choose a captain, who steadies nerves and is missed',()=>{
+  const S=club(83,6);E.openUp(S);assert(S.captain);assert(E.captainSays(S).length>5);const c=S.regs.find(r=>r.id===S.captain),o=S.regs.find(r=>r!==c),l=o.love;E.defect(S,c);assert.equal(S.captain,null);assert(o.love<l);E.election(S);assert(S.captain&&S.captain!==c.id);S.dues=0;E.election(S);assert.equal(S.captain,null);
+});
+test('darts players come for the darts: they pay, wait, grumble and come back',()=>{
+  const S=start(90);fair(S);S.cash=9000;S.rep=60;assert(!(E.crowd(S).darter>0));let put=null;for(let z=8;z>1&&!put;z--)for(let x=0;x<12&&!put;x++)for(let r=0;r<4&&!put;r++)if(!E.blocked(S,'darts',x,z,r)&&!E.buy(S,'darts',x,z,r))put=1;
+  const f=E.boards(S)[0],n=E.crowd(S).darter;assert(n>2);f.price=16;assert(E.crowd(S).darter<n*.7);f.price=E.laneFair(f);E.openUp(S);let play=0,wait=0,ids=new Set();
+  for(let d=0;d<10;d++){day(S,S=>{const on=S.parties.filter(p=>p.fun===f.id);assert(on.length<2,'one group at a time');for(const p of S.parties)if(p.folk==='darter'){ids.add(p.id);if(p.st==='darts')play++;if(p.st==='wait')wait++}});assert(!S.parties.length);assert(S.today.in.Darts>15,'takings');S.rep=60;E.nextDay(S);S.offer=null;S.cash=9000;upkeep(S)}
+  assert(play>100);assert(ids.size>12);assert(f.wear>.1);
+  f.wear=.9;const q=E.laneQ(f),w=E.laneFair(f);assert(E.fixes(S).some(x=>x.k==='board'));assert.equal(E.newBoard(S,f.id),null);assert(E.laneQ(f)>q&&E.laneFair(f)>w);assert.equal(E.matchBoard(S,f.id),null);assert.equal(E.laneFair(f),11);assert(E.matchBoard(S,f.id));
+  const o=JSON.parse(JSON.stringify(S)),g=o.items.find(i=>i.k==='darts');delete g.price;delete g.wear;delete g.level;delete g.took;E.update(o);assert.equal(g.price,8);day(o);assert(Number.isFinite(o.cash));
+});
+test('the bar takes time to pour a drink',()=>{
+  const S=start(95);fair(S);E.openUp(S);const need=E.BAR[E.bar(S).level].time;let quick=0,n=0;const at=new Map();
+  day(S,S=>{for(const p of S.parties)for(const m of p.m){if(m.do==='bar'){if(!at.has(m))at.set(m,S.t)}else if(at.has(m)){n++;if(S.t-at.get(m)<need*.7)quick++;at.delete(m)}}});assert(n>10);assert(quick<=n*.05,quick+' of '+n);
+});
+test('the page’s scripts share one set of names without clashing',()=>{
+  const all=[...html.matchAll(/<script(?![^>]*src)[^>]*>([\s\S]*?)<\/script>/g)].map(m=>m[1]);assert(all.length>1);new Function(all.join('\n'));
+});
+test('some darts players become regulars, though not in every club',()=>{
+  let won=0;for(let s=90;s<98;s++){const S=start(s);fair(S);S.cash=9000;S.rep=60;let put=null;for(let z=8;z>1&&!put;z--)for(let x=0;x<12&&!put;x++)for(let r=0;r<4&&!put;r++)if(!E.blocked(S,'darts',x,z,r)&&!E.buy(S,'darts',x,z,r))put=1;
+    E.openUp(S);for(let d=0;d<8;d++){day(S);S.rep=60;E.nextDay(S);S.offer=null;S.cash=9000;upkeep(S)}if(S.regs.some(r=>r.folk==='darter'))won++}
+  assert(won>=2,won+' of 8 clubs');
+});
+test('settled members always have something to say, whatever they are doing',()=>{
+  const S=start(97);fair(S);S.cash=9000;S.dues=3;let put=null;for(let z=8;z>1&&!put;z--)for(let x=0;x<12&&!put;x++)for(let r=0;r<4&&!put;r++)if(!E.blocked(S,'rack',x,z,r)&&!E.buy(S,'rack',x,z,r))put=1;assert(put);
+  for(let i=0;i<9;i++)E.addRegular(S,i%3?'local':'senior',500+i*771,92,{mv:12,member:true});E.openUp(S);let own=0;const said=new Set();
+  for(let d=0;d<5;d++){day(S,S=>{for(const p of S.parties)for(const m of p.m)for(const[x]of E.thoughts(S,p,m)){assert(!/undefined|NaN/.test(x),x);said.add(x);if(/^My own cue/.test(x))own++}});E.nextDay(S);S.offer=null;S.cash=9000;upkeep(S)}
+  assert(own>0,'own cues');
 });

@@ -89,6 +89,8 @@ h2{font-size:30px}h3{font-size:21px}
 .pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:6px}
 .pick button{border:3px solid transparent;border-radius:11px;background:#eadbba;min-height:46px;padding:5px;font-weight:700;line-height:1.15}
 .pick button[aria-pressed=true]{border-color:var(--maroon)}
+@media(min-width:820px) and (max-width:990px){#name{display:none}}
+.pick.week{grid-template-columns:repeat(4,1fr)}
 .pick small{display:block;font-weight:500}
 .pick i{display:block;height:22px;border-radius:6px;margin-bottom:4px}
 .bar{height:9px;border-radius:9px;background:#e4d5b3;overflow:hidden}.bar i{display:block;height:100%;background:var(--green)}
@@ -200,13 +202,14 @@ const KINDS={
   heater:{cat:'comfort',name:'Stove',w:1,d:1,cost:420,amb:8,about:'Warm hands play better.'},
   fruit:{cat:'fun',name:'Fruit machine',w:1,d:1,cost:600,use:1,amb:2,fun:7,about:'Takes about £7 a go from people waiting or leaving.'},
   arcade:{cat:'fun',name:'Arcade cabinet',w:1,d:1,cost:850,use:1,amb:5,fun:6,about:'A bit less money than a fruit machine, a bit more charm.'},
-  darts:{cat:'fun',name:'Darts lane',w:1,d:3,lane:1,cost:280,use:1,amb:6,fun:8,about:'People waiting play a proper game of 101, finishing on a double. It keeps them happy for ages, and they pay £8 a game.'},
+  darts:{cat:'fun',name:'Darts lane',w:1,d:3,lane:1,cost:280,use:1,amb:6,fun:8,about:'Brings in darts players of its own, for a few games of 101 each. People waiting for a table play too. You set the price of a game.'},
   juke:{cat:'fun',name:'Jukebox',w:1,d:1,cost:520,use:1,amb:9,fun:1,about:'People get up and put a song on for £1. The place livens up while it plays, though not everyone likes the choice.'},
   tv:{cat:'fun',name:'Television',w:1,d:1,cost:450,use:1,amb:9,about:'Snooker on all day. Every third evening there is a big match, when people gather round and buy drinks. Leave some floor in front of it.'},
   plant:{cat:'decor',name:'Pot plant',w:1,d:1,cost:45,amb:4,about:'Droops if nobody waters it, and perks up when somebody does. A cleaner will see to it, or you can. Hard to kill.'},
   coats:{cat:'decor',name:'Coat stand',w:1,d:1,cost:60,use:1,amb:3,about:'People hang their coats up on the way in, which they like. Best near the door. Holds ten.'},
-  rack:{cat:'decor',name:'Cue rack',w:1,d:1,cost:180,use:1,amb:6,about:'People pick up a straight cue on the way to a table, and put it back after. Members keep their own cue in it, which they love. Holds eight.'},
+  rack:{cat:'decor',name:'Cue rack',w:1,d:1,cost:180,use:1,amb:6,about:'People pick up a straight cue on the way to a table, and put it back after. Members who have been around a while keep their own in it, which they love. Holds eight.'},
   fish:{cat:'decor',name:'Fish tank',w:2,d:1,cost:750,use:1,amb:13,about:'People stop to look, which calms them down. Keep the fish fed and more will come along. Cleaners feed them, and sometimes a regular does.'},
+  board:{cat:'decor',name:'Members’ board',w:1,d:1,cost:160,use:1,amb:3,about:'Everyone who joins gets their name painted on it, in gold if they stay long enough. Starts bare.'},
   trophy:{cat:'decor',name:'Trophy cabinet',w:2,d:1,cost:450,use:1,amb:3,about:'Starts empty. Everything your club wins goes in it, and the more there is to admire, the better the place feels.'}
 };
 // What goes on a table. Each has a basic level that comes with it and two better ones. Pool costs less.
@@ -251,6 +254,7 @@ const FOLK={
   student:{name:'Students',plays:'pool',ref:13.8,fussy:15,thirst:1.3,skill:.35,hours:[0,0,1,2,3,4,6,8,10,11,10,6,1]},
   club:{name:'Club players',plays:'snooker',ref:17.5,fussy:46,thirst:1,skill:.8,hours:[0,1,2,2,3,3,5,9,12,11,8,3,0]},
   pro:{name:'Serious players',plays:'snooker',ref:24,fussy:72,thirst:.9,skill:.95,hours:[1,2,3,3,3,3,3,5,7,7,5,2,0]},
+  darter:{name:'Darts players',plays:'darts',ref:10.5,fussy:20,thirst:1.3,skill:.3,hours:[0,0,1,1,1,2,4,8,10,10,8,4,0]},
   learner:{name:'Learners',plays:'any',ref:26,fussy:10,thirst:.7,skill:.2,hours:[1,2,2,2,3,4,5,4,3,1,0,0,0]}};
 const WEEK=[.75,.8,.85,.95,1.25,1.4,1.05];
 const PROMOS={
@@ -259,6 +263,7 @@ const PROMOS={
 const EVENTS={
   poolnight:{name:'Pool night',cost:90,rep:0,gain:2,about:'A crowd of students tomorrow evening.',need:S=>tables(S,'pool').length>=2||'Needs two pool tables'},
   dartsnight:{name:'Darts night',cost:120,rep:0,gain:2,about:'Eight players in a knockout tomorrow evening, at £5 each, and a crowd at £3.',need:S=>S.items.some(i=>i.k==='darts')||'Needs a darts lane'},
+  membersnight:{name:'Members’ evening',cost:60,rep:0,gain:1,about:'From 5pm tomorrow it is members and their guests only. You lose the passing trade, but they spend more, settle in faster, and other regulars will want to join.',need:S=>!S.dues?'Needs membership, in Team':members(S).length>=4||'Needs four members'},
   open:{name:'Club open',cost:400,rep:40,gain:4,about:'Eight pairs pay £30 to enter, and people pay £4 to watch.',need:S=>tables(S,'snooker').length>=3||'Needs three snooker tables'},
   exhibition:{name:'Exhibition night',cost:1800,rep:62,gain:5,about:'A retired champion does trick shots. £12 a ticket.',need:S=>S.items.some(i=>i.k==='champ')||'Needs a championship table'},
   masters:{name:'The Masters final',cost:6000,rep:76,gain:8,about:'The big one, live on television. £25 a ticket.',
@@ -294,7 +299,7 @@ const GOALS=[
 const TALK={
   wait:['No table free',-1],dear:['Too dear',-1],nopool:['No pool table',-1],nosnooker:['No snooker table',-1],full:['Nowhere to sit and wait',-1],
   worn:['The cloth is worn out',-1],poor:['Not good enough for us',-1],dirty:['It is dirty',-1],cramped:['No room to cue',-1],wc:['Where are the toilets?',-1],queue:['Slow at the bar',-1],drab:['A bit grim in here',-1],
-  shabby:['Looking tired in here',-1],drinks:['Dear drinks',-1],table:['Lovely table',1],value:['Good value',1],mood:['Great atmosphere',1],bar:['Quick service',1]};
+  board:['That dartboard has had it',-1],oche:['Proper dartboard',1],shabby:['Looking tired in here',-1],drinks:['Dear drinks',-1],table:['Lovely table',1],value:['Good value',1],mood:['Great atmosphere',1],bar:['Quick service',1]};
 
 // ---- Small helpers
 let hook=()=>{};                      // the page listens here for things to show: hook(type,data)
@@ -455,7 +460,7 @@ const fairPrice=(S,t)=>Math.max(2,Math.round(rated(S,t,PAR)*.94));
 // Prices the club keeps for you: so much over or under fair, for every table or with pool and snooker apart. A table priced by hand is left alone.
 const AUTO={on:false,split:false,all:0,pool:0,snooker:0},LEVELS=[-40,60];
 const levelFor=(S,t)=>S.auto.split?S.auto[KINDS[t.k].table]:S.auto.all;
-function keepPrices(S){if(S.auto?.on)for(const t of tables(S))if(!t.own)t.price=clamp(Math.round(rated(S,t,PAR)*.94*(1+levelFor(S,t)/100)),2,60)}
+function keepPrices(S){if(S.auto?.on)for(const i of boards(S))if(!i.own)i.price=clamp(Math.round(laneFair(i)*(1+S.auto.all/100)),2,30);if(S.auto?.on)for(const t of tables(S))if(!t.own)t.price=clamp(Math.round(rated(S,t,PAR)*.94*(1+levelFor(S,t)/100)),2,60)}
 function setAuto(S,x){const A=S.auto={...AUTO,...S.auto};if(x.split&&!A.split)A.pool=A.snooker=A.all;if(x.split===false&&A.split)A.all=A.snooker;if(x.on&&!A.on)for(const t of tables(S))t.own=false;Object.assign(A,x);for(const k of['all','pool','snooker'])A[k]=clamp(A[k],...LEVELS);keepPrices(S)}
 function priceWord(S,t){const r=t.price/rated(S,t,PAR);return r<.7?'A bargain':r<.86?'Cheap':r<1.02?'Fair':r<1.22?'Dear':'Very dear'}
 const priceNow=(S,t)=>S.t<1020?t.price*(1-S.disc):t.price;
@@ -469,6 +474,7 @@ const onShelf=S=>[...S.trophies].sort((a,b)=>PRIZES[b.k].pts-PRIZES[a.k].pts||b.
 function charm(S,i){return charm0(S,i)*(living(i)&&has(S,'clean','green')?1.35:1)}
 function charm0(S,i){             // how much nicer this makes the place today
   if(i.k==='plant')return 4*(1-.85*clamp((need(i)-.4)/.6));if(i.k==='fish')return Math.min(21,5+fishIn(i)*2)*(1-.6*clamp((need(i)-.5)/.5));
+  if(i.k==='board')return 2+Math.min(15,(S.board||[]).reduce((n,b)=>n+(b.gone?0:b.gold?1.6:.8),0));
   if(i.k==='trophy')return 3+Math.min(21,S.trophies.reduce((n,t)=>n+PRIZES[t.k].pts,0));return KINDS[i.k].amb||0}
 function tendTo(S,id){for(const i of S.items)if(living(i)&&(!id||i.id===id))i.need=0;return null}
 const wilting=S=>[['plant','The plants are drooping. They could do with some water.'],['fish','The fish are looking hungry.']].filter(([k])=>S.items.some(i=>i.k===k&&need(i)>=.6)).map(a=>a[1]);
@@ -487,13 +493,20 @@ function mood(S){
   return clamp(6+(song(S)?5:0)+(has(S,'fit','whistle')?3:0)+a/Math.pow(area,.75)+CARPETS[S.carpet].amb*(1-.8*S.tired.carpet)+WALLS[S.wall].amb*(1-.8*S.tired.wall)-shabby(S)*14+BAR[bar(S).level].amb,0,100);
 }
 const clean=S=>100-S.dirt;
+// A darts lane is looked after like a table, but simpler: a price a game, a board that wears out, and one better board.
+const boards=S=>S.items.filter(i=>i.k==='darts'),laneQ=i=>54+(i.level?24:0)-(i.wear||0)*34,laneFair=i=>Math.round((i.level?11:8)*(1-.25*(i.wear||0))),NEWBOARD=45,MATCHBOARD=420;
+const fitLane=i=>{i.price??=8;i.wear??=0;i.level??=0;i.took??=0;return i};
+function newBoard(S,id){const i=S.items.find(i=>i.id===id),no=short(S,NEWBOARD);if(no)return no;spend(S,'Upkeep',NEWBOARD);i.wear=0;keepPrices(S);return null}
+function matchBoard(S,id){const i=S.items.find(i=>i.id===id);if(i.level)return'Already the best';const no=short(S,MATCHBOARD);if(no)return no;spend(S,'Upgrades',MATCHBOARD);i.level=1;i.wear=0;if(!S.auto?.on&&i.price<laneFair(i))i.price=laneFair(i);S.layout++;keepPrices(S);return null}
 function crowd(S){           // how many groups of each kind to expect in a whole day
   const r=S.rep,wd=WEEK[(S.day-1)%7],n=tables(S);
   const value=n.length?n.reduce((s,t)=>s+rated(S,t,PAR)/Math.max(1,t.price*(1-S.disc*.4)),0)/n.length:1;
   let m=mode(S).crowd*clamp(Math.pow(value,.7),.45,1.5)*pull(S);
   for(const p of S.promos)m*=PROMOS[p.k].mult;
   const wknd=(S.day-1)%7>4;
-  return{local:Math.max(1,r*.4-2)*wd*m,senior:Math.max(1,r*.21-1)*(wknd?.6:1.05)*m,student:Math.max(1,r*.32-1.5)*wd*m,club:Math.max(0,(r-26)*.62)*wd*m*(has(S,'coach','star')?1.18:1),pro:Math.max(0,(r-54)*.95)*wd*m,learner:crew(S,'coach').reduce((a,c)=>a+({shout:4,calm:6.5}[c.q]||5),0)};
+  const L=S.event?.k==='dartsnight'&&S.event.day===S.day?[]:boards(S),dm=L.length?clamp(Math.pow(L.reduce((n,i)=>n+laneFair(i)/Math.max(1,i.price),0)/L.length,.8),.3,1.5)*Math.pow(L.length,.7)*L.reduce((n,i)=>n+(i.level?1.35:1),0)/L.length:0;
+  let m0=mode(S).crowd*pull(S);for(const p of S.promos)m0*=PROMOS[p.k].mult;
+  return{darter:Math.max(.8,r*.11-1)*wd*m0*dm,local:Math.max(1,r*.4-2)*wd*m,senior:Math.max(1,r*.21-1)*(wknd?.6:1.05)*m,student:Math.max(1,r*.32-1.5)*wd*m,club:Math.max(0,(r-26)*.62)*wd*m*(has(S,'coach','star')?1.18:1),pro:Math.max(0,(r-54)*.95)*wd*m,learner:crew(S,'coach').reduce((a,c)=>a+({shout:4,calm:6.5}[c.q]||5),0)};
 }
 
 // ---- A new club
@@ -512,7 +525,7 @@ function lanes(S){               // a dartboard used to take one square. Make ro
     for(let r=0;r<4&&!at;r++)for(let z=0;z<d&&!at;z++)for(let x=0;x<w&&!at;x++)if(!blocked(S,'darts',x,z,r,i.id))at=[x,z,r];
     if(at)[i.x,i.z,i.r]=at;else{S.items.splice(S.items.indexOf(i),1);S.cash+=220}S.layout++}
 }
-function update(S){S.shape??=S.room;if(!S.trophies){S.trophies=[];const put=(k,text)=>S.trophies.push({k,text,day:S.day});for(let n=0;n<(S.league?.titles||0);n++)put('league','An earlier season');if(S.held?.masters)put('masters','Held here');if(S.record?.n>=15)put('record',`${S.record.n}, by ${S.record.name}`)}lanes(S);S.auto??={...AUTO};if(S.rival)return S;Object.assign(S,{regs:[],nextR:1,dues:0,rival:{rep:clamp(26+S.day*.55,26,Math.max(30,S.rep)),war:0},league:null,tired:{carpet:.3,wall:.2},record:null});
+function update(S){S.shape??=S.room;S.weekly??={};if(S.dues)S.dues=DUES.fee;if(!S.board){S.board=[];for(const r of S.regs||[])if(!r.gone&&r.member&&S.dues){r.mv=Math.min(12,Math.round(r.visits*.5));S.board.push({r:r.id,name:regName(r),day:S.day,gold:0,gone:0})}}if(!S.trophies){S.trophies=[];const put=(k,text)=>S.trophies.push({k,text,day:S.day});for(let n=0;n<(S.league?.titles||0);n++)put('league','An earlier season');if(S.held?.masters)put('masters','Held here');if(S.record?.n>=15)put('record',`${S.record.n}, by ${S.record.name}`)}lanes(S);boards(S).forEach(fitLane);if(S.checkout?.n>100)S.checkout=null;S.auto??={...AUTO};if(S.rival)return S;Object.assign(S,{regs:[],nextR:1,dues:0,rival:{rep:clamp(26+S.day*.55,26,Math.max(30,S.rep)),war:0},league:null,tired:{carpet:.3,wall:.2},record:null});
   if(S.goal>12)S.goal+=2;else if(S.goal>10)S.goal+=1;return S}
 const blankDay=S=>({groups:0,served:0,lost:0,rep0:S.rep,in:{},out:{},talk:{},event:null});
 const book=(S,side,what,sum)=>{S.today[side][what]=(S.today[side][what]||0)+sum;S.cash+=side==='in'?sum:-sum};
@@ -520,7 +533,7 @@ const say=(S,key,at)=>{S.today.talk[key]=(S.today.talk[key]||0)+1;if(at)hook('sa
 function add(S,k,x,z,r){
   const i={id:S.next++,k,x,z,r};
   if(KINDS[k].table)Object.assign(i,{price:KINDS[k].rate,wear:k==='old'?.35:0,gear:{cloth:0,balls:0,light:0,cues:0,score:0},busy:0,took:0,all:0});
-  S.items.push(i);S.layout++;return i;
+  if(k==='darts')fitLane(i);S.items.push(i);S.layout++;return i;
 }
 
 // ---- Things the player does. Each returns null when done, or the reason it can't be.
@@ -584,13 +597,18 @@ function eventBlock(S,k){const E=EVENTS[k];if(S.event)return'One event at a time
 // How an event would probably go as the club stands, on the same scale as the real verdict, and what is holding it back.
 const CROWD={poolnight:[12,0,'pool','student'],dartsnight:[0,20],open:[8,9,'snooker','club'],exhibition:[0,24],masters:[4,38,'snooker','pro']};
 function forecast(S,k){
-  const[n,w,type,folk]=CROWD[k],L=S.last,busy=(L?.svcN?L.svc/L.svcN:7)+(n+w)*.3/(1+S.staff.bar),svc=clamp(112-busy*5,0,100),md=mood(S),cl=Math.max(0,clean(S)-8),seat=clamp(seats(S).length/Math.max(4,(n+w)*.6)),wc=S.items.some(i=>i.k==='wc')?0:4,fin=s=>clamp((s-wc-4)*1.15,0,100);
+  const[n,w,type,folk]=k==='membersnight'?[0,Math.max(4,members(S).length)*2]:CROWD[k],L=S.last,busy=(L?.svcN?L.svc/L.svcN:7)+(n+w)*.3/(1+S.staff.bar),svc=clamp(112-busy*5,0,100),md=mood(S),cl=Math.max(0,clean(S)-8),seat=clamp(seats(S).length/Math.max(4,(n+w)*.6)),wc=S.items.some(i=>i.k==='wc')?0:4,fin=s=>clamp((s-wc-4)*1.15,0,100);
   let sum=w*fin(md*.45+cl*.2+svc*.2+5+seat*10),q=99,wait=0;
   if(n){const T=tables(S,type).sort((a,b)=>quality(S,b)-quality(S,a)).slice(0,n),avg=f=>T.length?T.reduce((s,t)=>s+f(t),0)/T.length:0;q=avg(t=>quality(S,t));wait=clamp((n/Math.max(1,T.length)-2)*6,0,30);
     sum+=n*fin(q*.45+md*.22+cl*.12+svc*.1+avg(t=>clamp(50+130*(1-t.price/rated(S,t,FOLK[folk].ref)),0,100)*.2-shared(S,t)*10)-Math.min(10,wait*.3)-Math.max(0,FOLK[folk].fussy-q)*.4)}
   const why=[[md<45,45-md,'a nicer atmosphere'],[cl<65,65-cl,'a cleaner room'],[busy>11,(busy-11)*4,'more bar staff'],[w&&seat<.7,(1-seat)*20,'more seats'],[q<50,(50-q)*1.2,`better ${type} tables`],[wait>12,wait,`more ${type} tables`],[wc>0,15,'toilets']].filter(x=>x[0]).sort((a,b)=>b[1]-a[1]).slice(0,2).map(x=>x[2]);
   return{score:clamp(sum/(n+w)-7,0,100),why};      // real nights come out about 7 lower, checked on many clubs
 }
+// Some nights can be every week. S.weekly is {event: day of the week, from 0 for Monday}
+const WEEKLY=['poolnight','dartsnight','membersnight'];
+const dueOn=(S,day)=>WEEKLY.find(k=>S.weekly?.[k]===(day-1)%7);
+function setWeekly(S,k,d){const W=S.weekly??={};if(d<0){delete W[k];return null}if(WEEKLY.some(o=>o!==k&&W[o]===d))return'Something is already on that night';W[k]=d;return null}
+function weeklyDay(S){const k=dueOn(S,S.day);if(!k||S.event)return;const E=EVENTS[k],no=E.need(S)===true?short(S,E.cost):E.need(S);if(no)return news(S,`No ${E.name.toLowerCase()} this week. ${no}.`);spend(S,'Events',E.cost);S.event={k,day:S.day}}
 function bookEvent(S,k){const no=eventBlock(S,k);if(no)return no;spend(S,'Events',EVENTS[k].cost);S.event={k,day:S.day+1};return null}
 const debt=S=>S.loans.reduce((s,l)=>s+l.left,0);
 function borrow(S,n){const L=LOANS[n];if(S.rep<L.rep)return`Needs ${(L.rep/20).toFixed(2).replace(/0$/,'')} stars`;if(S.loans.length>=2)return'The bank won’t lend you more yet';
@@ -623,6 +641,7 @@ function askDone(S){const a=asking(S);if(!a||!ASKS[a.k].done(S,a))return;const r
 function diary(S,day=S.day){const o=[],L=S.league,m=L&&L.next===day,M=S.day===day&&S.today.match;
   if(m||M){const F=M||fixture(S);o.push(`${F.derby?'the derby':'league match'} ${F.home?'here at 5pm':`away to ${CLUBS[F.opp].name}`}`)}
   if(S.event?.day===day)o.push(S.event.k==='dartsnight'?'darts night, first throw about 6pm':EVENTS[S.event.k].name.replace('The ','the '));
+  else if(day>S.day&&!S.event&&dueOn(S,day)&&EVENTS[dueOn(S,day)].need(S)===true)o.push(EVENTS[dueOn(S,day)].name.toLowerCase());
   const b=bigMatch(S,day);if(b&&S.items.some(i=>i.k==='tv'))o.push(`${b} on TV at 7pm`);
   return o}
 // ---- Jobs worth doing before you open again
@@ -630,10 +649,11 @@ function fixes(S){const o=[],T=tables(S).filter(t=>t.wear>.4).sort((a,b)=>b.wear
   if(T.length){const l=[];let c=0;for(const t of T)if(!l.length||c+clothCost(t)<=S.cash){l.push(t.id);c+=clothCost(t)}const w=Math.round(T[0].wear*100);
     o.push({k:'cloths',ids:l,cost:c,text:T.length>1?`${T.length} cloths are worn, the worst ${w}%`:`The cloth on table ${tables(S).indexOf(T[0])+1} is ${w}% worn`,btn:T.length===1?'New cloth':l.length<T.length?`New cloth for the worst${l.length>1?' '+l.length:''}`:T.length>2?'New cloths for all of them':'New cloths for both'})}
   for(const[w,v,t,b]of[['carpet',S.tired.carpet,'The carpet is getting shabby','Deep clean'],['wall',S.tired.wall,'The walls are getting shabby','Repaint'],['seats',seatWear(S),'The seats are coming apart','Repair them']])if(v>.5)o.push({k:w,cost:freshCost(S,w),text:t,btn:b});
+  const B=boards(S).filter(i=>i.wear>.5);if(B.length)o.push({k:'board',cost:B.length*NEWBOARD,text:B.length>1?`${B.length} dartboards are more hole than board`:'The dartboard is more hole than board',btn:B.length>1?'New boards':'New board'});
   const g=S.items.filter(i=>living(i)&&need(i)>=.55);if(g.length)o.push({k:'tend',cost:0,text:g.some(i=>i.k==='fish')?g.some(i=>i.k==='plant')?'The plants and fish need seeing to':'The fish are hungry':'The plants are thirsty',btn:g.some(i=>i.k==='plant')?'Water them':'Feed them'});
   return o}
 function fix(S,k){const f=fixes(S).find(f=>f.k===k);if(!f)return'Already done';const no=f.cost&&short(S,f.cost);if(no)return no;
-  if(k==='cloths')for(const id of f.ids)recover(S,id);else if(k==='tend')tendTo(S,0);else freshen(S,k);
+  if(k==='cloths')for(const id of f.ids)recover(S,id);else if(k==='board')for(const i of boards(S).filter(i=>i.wear>.5))newBoard(S,i.id);else if(k==='tend')tendTo(S,0);else freshen(S,k);
   if(S.phase==='report'&&f.cost){const D=S.today,h=S.hist[S.hist.length-1];D.net-=f.cost;D.profit-=f.cost;S.total.profit-=f.cost;D.cash=S.cash;if(h){h.profit-=f.cost;h.cash=Math.round(S.cash)}}return null}
 function goals(S){askDone(S);while(S.goal<GOALS.length&&GOALS[S.goal].done(S)){const g=GOALS[S.goal++];if(g.pay)book(S,'in','Goals',g.pay);hook('goal',g)}}
 function openUp(S){if(!tables(S).length)return'Put in a table first';S.phase='open';startDay(S);return null}
@@ -649,17 +669,25 @@ function stroll(m,dt){           // returns true when there
 }
 const send=(S,m,to)=>{m.path=walk(S,[m.x,m.z],to)};
 function arrive(S,folk,extra){
-  const F=FOLK[folk],n=extra?.dn!=null?1:extra?.looks?2:extra?.watch?pick(S,[1,2,2,3]):F.plays==='pool'?pick(S,[2,2,3]):2;
+  const F=FOLK[folk],n=extra?.dn!=null?1:extra?.looks?2:extra?.watch?pick(S,[1,2,2,3]):F.plays==='pool'||F.plays==='darts'?pick(S,[2,2,3]):2;
   const p={id:S.nextP++,folk,st:'arrive',wants:F.plays==='any'?(rnd(S)<.5?'any':pick(S,['pool','snooker','snooker'])):F.plays,purse:between(S,.92,1.4),wait:0,patience:between(S,14,28),svc:[],table:0,seat:0,fun:0,rounds:0,sat:null,m:[],...extra};
   for(let i=0;i<n;i++)p.m.push({x:2+i*.5-.4,z:-3.4-i*.6,path:[[2+(i%2?.3:-.3),-.4],[2+(i%2?.3:-.3),1-.3*i+.3]],face:0,look:Math.floor(rnd(S)*1e6),do:''});
   if(p.looks)p.looks.forEach(([l],i)=>p.m[i].look=l);const reg=regular(S,p.reg);if(reg){p.m[0].look=reg.look;p.patience*=1.8}
+  if(folk==='darter')for(const m of p.m)m.hand=.16;
   S.parties.push(p);if(!p.watch&&p.match==null)S.today.groups++;
   return p;
 }
 const will=(S,p,t)=>rated(S,t,FOLK[p.folk].ref)*p.purse;
 const suits=(S,p,t)=>(p.wants==='any'||KINDS[t.k].table===p.wants)&&quality(S,t)>=FOLK[p.folk].fussy-14&&rateFor(S,p,t)<=will(S,p,t);
 const ahead=(S,p)=>isMember(S,regular(S,p.reg))?[]:S.parties.filter(q=>q.st==='wait'&&q!==p&&isMember(S,regular(S,q.reg)));      // members get the next free table
+const koOn=S=>S.today.ko&&!S.today.ko.over&&S.t>1020;
+function chooseLane(S,p){         // the same, for a dartboard
+  const L=boards(S);if(!L.length)return quit(S,p,'wait');const good=L.filter(i=>laneQ(i)>24),ok=good.filter(i=>i.price<=(p.folk==='darter'?laneFair(i)*1.3:10)*p.purse);if(!good.length)return quit(S,p,'poor');if(!ok.length)return quit(S,p,'dear');
+  const first=ahead(S,p).some(q=>q.wants==='darts'),f=!koOn(S)&&!first&&S.t<SHUT-35&&ok.filter(i=>!S.parties.some(o=>o.fun===i.id)).sort((a,b)=>laneQ(b)-laneQ(a))[0];
+  if(f){p.st='darts';p.fun=p.at=f.id;p.seat=0;p.tv=p.gaze=0;p.oche=null;p.funT=50;p.legs=0;p.sets=p.mem?2:pick(S,[1,2,2,3]);p.q=laneQ(f);p.rate=f.price;p.val=laneFair(f)*1.25;p.sh=0;p.wear=0;p.nextDrink??=S.t+between(S,3,12);const c=front('darts',f.x,f.z,f.r)[0];p.m.forEach((m,n)=>{m.sit=-1;if(!m.do)m.path=walk(S,[m.x,m.z],[c[0]+.5+n*.2,c[1]+.5])});return}
+  if(p.st!=='wait')settle(S,p)}
 function choose(S,p){            // find a table, wait for one, or give up
+  if(p.wants==='darts')return chooseLane(S,p);
   const all=tables(S).filter(t=>p.wants==='any'||KINDS[t.k].table===p.wants);
   if(p.match!=null){const next=S.parties.some(o=>o.match!=null&&o.match<p.match&&['arrive','wait'].includes(o.st));const t=!next&&all.filter(t=>!t.busy).sort((a,b)=>quality(S,b)-quality(S,a))[0];if(t)return sit(S,p,t);if(p.st!=='wait')settle(S,p);return}
   if(!all.length)return quit(S,p,p.wants==='pool'?'nopool':'nosnooker');
@@ -673,8 +701,12 @@ function choose(S,p){            // find a table, wait for one, or give up
   settle(S,p);
 }
 function seatFor(S){for(const i of S.items){const n=KINDS[i.k].seats;if(n&&!S.parties.some(p=>p.seat===i.id))return i}}
+const mySeat=(S,p)=>{const r=regular(S,p.reg),i=r&&been(S,r,'seat')&&S.items.find(i=>i.id===r.seat);return i&&!S.parties.some(o=>o!==p&&o.seat===i.id)?i:null};
+function stayOn(S,p){              // a drink in the favourite seat after a game, if nobody needs it
+  const s=mySeat(S,p);if(!s||S.t>SHUT-40||seats(S).filter(i=>!S.parties.some(o=>o.seat===i.id)).length<2&&S.parties.some(o=>o.st==='wait'))return false;
+  const f=front(s.k,s.x,s.z,s.r);p.st='telly';p.stay=1;p.seat=s.id;p.until=S.t+between(S,14,32);p.nextDrink=S.t+between(S,1,5);p.m.forEach((m,i)=>{const c=f[i%f.length];m.path=viaRack(S,p,m,[c[0]+.5,c[1]+.5]);m.sit=i<KINDS[s.k].seats?i:-1});return true}
 function settle(S,p){            // somewhere to sit, or else somewhere to stand
-  p.st='wait';const s=seatFor(S);
+  p.st='wait';const s=mySeat(S,p)||seatFor(S);
   if(s){p.seat=s.id;s.tired=clamp((s.tired||0)+.006);const f=front(s.k,s.x,s.z,s.r);p.m.forEach((m,i)=>{const c=f[i%f.length];send(S,m,[c[0]+.5,c[1]+.5]);m.sit=i<KINDS[s.k].seats?i:-1})}
   else{const p0=grid(S),spots=[],rings=new Set();for(const t of tables(S))for(const c of ring(t.k,t.x,t.z,t.r))rings.add(c.join());
     const b=front('bar',bar(S).x,bar(S).z,bar(S).r);for(const c of b)rings.add(c.join());
@@ -683,10 +715,12 @@ function settle(S,p){            // somewhere to sit, or else somewhere to stand
 }
 function sit(S,p,t){
   t.busy=p.id;t.f=null;p.table=p.at=t.id;p.seat=0;p.fun=0;p.oche=null;p.tv=p.gaze=p.ring=0;p.st='go';p.m.forEach(m=>{m.sit=-1});
-  const r=ring(t.k,t.x,t.z,t.r),k=p.match==null&&p.folk!=='learner'?rackFor(S,p,t):null;p.rack=k?.id||0;p.own=k&&isMember(S,regular(S,p.reg))?1:0;
+  const r=ring(t.k,t.x,t.z,t.r),k=p.match==null&&p.folk!=='learner'?rackFor(S,p,t):null;p.rack=k?.id||0;p.own=k&&been(S,regular(S,p.reg),'cue')?1:0;
   p.m.forEach((m,i)=>{const c=r[(i*5+2)%r.length];m.rk=k?1:0;if(!m.do)send(S,m,k?rackPoint(k,i%2):[c[0]+.5,c[1]+.5])});
 }
-function quit(S,p,why){p.why=why;say(S,why,p.m[0]);S.today.lost++;visited(S,p,0,why);const T=S.today.turned??={},w=why+(why==='wait'||why==='full'?'.'+p.wants:'');T[w]=(T[w]||0)+1;S.rep=clamp(S.rep+(12-S.rep)*(why==='wait'||why==='dear'?.004:.0025),0,100);leave(S,p)}
+function socialise(S,p){           // no table came up on members' evening, but that was never the point
+  p.sat0=p.seat;p.watch=1;const s=mark(S,p);p.watch=0;S.today.event?.push(s);visited(S,p,Math.max(s,48));S.dirt=clamp(S.dirt+p.m.length*.3,0,100);footfall(S,p.m.length);leave(S,p)}
+function quit(S,p,why){if(p.mem)return socialise(S,p);p.why=why;say(S,why,p.m[0]);S.today.lost++;visited(S,p,0,why);const T=S.today.turned??={},w=why+(why==='wait'||why==='full'?'.'+p.wants:'');T[w]=(T[w]||0)+1;S.rep=clamp(S.rep+(12-S.rep)*(why==='wait'||why==='dear'?.004:.0025),0,100);leave(S,p)}
 function leave(S,p){p.st='leave';p.seat=0;p.fun=0;p.oche=null;p.tv=p.gaze=p.ring=0;
   p.m.forEach((m,i)=>{m.do='';m.sit=-1;m.wc=0;m.hide=0;m.out=1;const w=wayOut(S,p,m);m.on=!m.coat;m.path=[...w,[2,-.5],[2+(p.id%2?3:-3)+i*.4,-2.6-i*.4],[p.id%2?roomAt(S).w+4:-5,-2.6-i*.4]]})}
 // Where people stand at the bar. The queue winds back through open floor, keeping off the darts lanes, the doorway and, if it can, the space round tables.
@@ -703,7 +737,7 @@ function barSpot(S,n){const l=queueLine(S);return l[Math.min(n,l.length-1)]}
 const barQueue=S=>{const q=[];for(const p of S.parties)for(const m of p.m)if(m.do==='bar')q.push([p,m]);return q.sort((a,b)=>a[1].q-b[1].q)};
 function thirsty(S,p){const f=p.st==='play'&&S.items.find(i=>i.id===p.table)?.f,up=f?.who?f.who[f.turn]:0,m=p.m.find((m,i)=>i!==up&&!m.do)||(p.m.length===1&&!p.m[0].do?p.m[0]:null);if(!m)return;
   m.do='bar';m.q=S.day*1440+S.t;m.sv=0;m.sit=-1;send(S,m,barSpot(S,barQueue(S).length-1))}
-const homeSpot=(S,p,i)=>{if((p.tv||p.gaze||p.ring)&&p.m[i].spot)return p.m[i].spot;const k=p.m[i].rk&&S.items.find(o=>o.id===p.rack);if(k)return rackPoint(k,i%2);if(p.oche&&p.fun){const f=S.items.find(o=>o.id===p.fun);return lanePoint(f,i%2?.3:-.3,1.25)}const t=S.items.find(o=>o.id===(p.table||p.seat));if(!t)return null;const r=(p.table?ring:front)(t.k,t.x,t.z,t.r),c=r[(p.table?i*5+2:i)%r.length];return[c[0]+.5,c[1]+.5]};
+const homeSpot=(S,p,i)=>{if((p.tv||p.gaze||p.ring)&&p.m[i].spot)return p.m[i].spot;const k=p.m[i].rk&&S.items.find(o=>o.id===p.rack);if(k)return rackPoint(k,i%2);if(p.fun&&(p.oche||p.st==='darts')){const f=S.items.find(o=>o.id===p.fun);return lanePoint(f,i%2?.3:-.3,1.25)}const t=S.items.find(o=>o.id===(p.table||p.seat));if(!t)return null;const r=(p.table?ring:front)(t.k,t.x,t.z,t.r),c=r[(p.table?i*5+2:i)%r.length];return[c[0]+.5,c[1]+.5]};
 function goHome(S,p,m){m.do='';const i=p.m.indexOf(m),h=homeSpot(S,p,i);if(h){m.do='back';send(S,m,h);if(p.seat)m.sit=i<KINDS[S.items.find(o=>o.id===p.seat).k].seats?i:-1}}
 function errands(S,p,dt){        // trips to the bar and the toilets, which happen while the others play on or wait
   if(S.t>=(p.nextDrink??=S.t+between(S,4,22))&&S.t<SHUT-15){p.nextDrink=S.t+between(S,22,48)/FOLK[p.folk].thirst*(S.drink>1.1?1.4:S.drink<.95?.85:1);thirsty(S,p)}
@@ -722,8 +756,8 @@ function tend(S,dt){             // the bar: you, plus anyone you have hired, ea
   q.forEach(([p,m],n)=>{
     const s=barSpot(S,n);const far=Math.hypot(m.x-s[0],m.z-s[1]);if(!m.path.length&&far>.2)far>1.1?send(S,m,s):m.path=[s];
     if(!stroll(m,dt)||n>=1+B3.length)return;const by=B3[n];      // staff first, then you
-    m.sv+=dt*({chat:.8,quick:1.4,sell:.9}[by?.q]||1);if(m.sv<b.time)return;
-    const heads=p.m.length,sum=heads*b.spend*S.drink*between(S,.8,1.25)*(by?.q==='sell'?1.12:1);if(by){by.n++;if(by.q==='quick')S.dirt=clamp(S.dirt+.1,0,100);const r=by.q==='chat'&&regular(S,p.reg);if(r)fond(S,r,2)}
+    m.sv+=dt*({chat:.8,quick:1.4,sell:.9}[by?.q]||1)*(been(S,regular(S,p.reg),'usual')?1.3:1);if(m.sv<b.time)return;
+    const heads=p.m.length,sum=heads*b.spend*S.drink*between(S,.8,1.25)*(by?.q==='sell'?1.12:1)*(p.mem?1.2:1);if(by){by.n++;if(by.q==='quick')S.dirt=clamp(S.dirt+.1,0,100);const r=by.q==='chat'&&regular(S,p.reg);if(r)fond(S,r,2)}
     book(S,'in','Bar',sum);book(S,'out','Stock',heads*b.stock);p.rounds++;p.spent=(p.spent||0)+sum;{const w=S.day*1440+S.t-m.q;p.svc.push(w);S.today.svc=(S.today.svc||0)+w;S.today.svcN=(S.today.svcN||0)+1}m.pint=1;hook('pay',{sum,x:m.x,z:m.z});
     goHome(S,p,m);
   });
@@ -758,7 +792,7 @@ function joinTv(S,p){              // find everyone a place to stand in front of
     if(spots.length<p.m.length)continue;p.tv=k.id;p.seat=0;p.m.forEach((m,i)=>{m.sit=-1;m.spot=spots[i];m.path=[...viaRack(S,p,m,m.spot),m.spot];if(m.put!=null)m.put+=1});return true}
   return false}
 function gaze(S,p){                // stop to look at the fish or the trophies
-  const g=grid(S),seen=reach(g),l=S.items.filter(i=>(i.k==='fish'||i.k==='trophy')&&!S.parties.some(o=>o.gaze===i.id)&&front(i.k,i.x,i.z,i.r).every(([a,b])=>g.free(a,b)&&seen[b*g.w+a]));if(!l.length)return false;
+  const g=grid(S),seen=reach(g),l=S.items.filter(i=>(i.k==='fish'||i.k==='trophy'||i.k==='board')&&!S.parties.some(o=>o.gaze===i.id)&&front(i.k,i.x,i.z,i.r).every(([a,b])=>g.free(a,b)&&seen[b*g.w+a]));if(!l.length)return false;
   const i=pick(S,l);p.gaze=i.id;p.gazeT=between(S,4,9);p.seat=0;p.m.forEach((m,n)=>{m.sit=-1;m.spot=lanePoint(i,[-.45,.45,0][n%3],n>1?1.45:1);m.path=[...viaRack(S,p,m,m.spot),m.spot];if(m.put!=null)m.put+=1});return true}
 function gazing(S,p,dt){           // true once they have seen enough
   if(p.m.some(m=>!m.do&&m.path.length))return false;if((p.gazeT-=dt)>0)return false;
@@ -770,8 +804,8 @@ function dartScore(x,y){const q=Math.hypot(x,y),R=ROUNDS;if(q<=R.bull)return{n:5
 function dartAim(left){            // what a pub player goes for with this many left
   const at=(v,q)=>{const a=BOARD.indexOf(v)*Math.PI/10;return[Math.sin(a)*q,Math.cos(a)*q]};
   if(left===50)return[0,0];if(left<=40&&left%2===0)return at(left/2,166);if(left<=60)return at(left>40?left-40:[32,16,8,4,2].map(d=>left-d).find(v=>v>0),130);return at(left===61?19:20,103)}
-const dartHand=m=>.25+((m.look>>6)%60)/100;      // nothing to do with how well they play snooker
-function throwDart(S,m,left){const a=dartAim(left),spread=(36-29*dartHand(m))*Math.sqrt(-2*Math.log(1-rnd(S)*.9999)),w=rnd(S)*Math.PI*2,x=a[0]+Math.cos(w)*spread,y=a[1]+Math.sin(w)*spread;return{x:+x.toFixed(1),y:+y.toFixed(1),...dartScore(x,y)}}
+const dartHand=m=>Math.min(.68,.25+((m.look>>6)%60)/100+(m.hand||0));      // nothing to do with how well they play snooker
+function throwDart(S,m,left){const a=dartAim(left),spread=(37-27*dartHand(m))*Math.sqrt(-2*Math.log(1-rnd(S)*.9999)),w=rnd(S)*Math.PI*2,x=a[0]+Math.cos(w)*spread,y=a[1]+Math.sin(w)*spread;return{x:+x.toFixed(1),y:+y.toFixed(1),...dartScore(x,y)}}
 const lanePoint=(f,x,z)=>{const[cx,cz]=centre(f),[a,b]=DIRS[f.r];return[cx+x*b+z*a,cz-x*a+z*b]};      // x across the lane, z from the board end (-1.5) to the other (1.5)
 const DART=.5;                     // minutes between darts
 function playDarts(S,p,f,dt){
@@ -784,7 +818,7 @@ function playDarts(S,p,f,dt){
   if(!o.next){o.next=S.t+pace;return}if(S.t<o.next)return;
   const d=throwDart(S,up,o.left[o.turn]),l=o.left[o.turn]-d.n;o.in.push({x:d.x,y:d.y,at:S.t});o.next=Math.max(S.t,o.next+pace);hook('dart');
   if(l===0&&d.dbl){o.left[o.turn]=0;o.over=o.turn;p.funT=1.6;const w=nameOf(p,o.turn);hook('say',{text:`${w.first} checks out on ${d.n===50?'the bull':'double '+d.n/2}`,good:1,x:up.x,z:up.z});
-    if(o.from>(S.checkout?.n||0)){S.checkout={n:o.from,name:w.name};if(o.from>=60)news(S,`${w.name} checked out ${o.from}, the best on your dartboard so far.`)}return}
+    if(o.from===101)news(S,`${w.name} finished 101 in three darts. It can’t be done in fewer.`);else if(o.from>(S.checkout?.n||0)){S.checkout={n:o.from,name:w.name};if(o.from>=60)news(S,`${w.name} checked out ${o.from}, the best on your dartboard so far.`)}return}
   if(l<2){o.left[o.turn]=o.from;o.fetch=1}else{o.left[o.turn]=l;if(o.in.length>2)o.fetch=1}      // bust, or three darts gone
 }
 // ---- Darts night: eight players, seven games. Each player arrives alone. Two are put together for a game, then part again.
@@ -808,9 +842,9 @@ function koEnd(S,p){const K=S.today.ko,n=p.game,G=K.games[n],o=p.oche,w=o?.over?
   if(n<6)K.games[n<4?4+(n>>1):6].p[n%2]=G.w;else crown(S,names[w],names[1-w],[p,b][w].reg)}
 function crown(S,a,b,reg){const K=S.today.ko;K.over=1;K.champ=a.name;award(S,'darts',`Won by ${a.name}`);const r=regular(S,reg);if(r)fond(S,r,10);news(S,`${a.name} won darts night${b?`, beating ${b.name} in the final`:''}.`);for(const p of S.parties)if(p.dn!=null&&p.st==='watch')p.until=Math.min(SHUT-5,S.t+between(S,8,40))}
 function koLate(S){const K=S.today.ko;if(!K||K.over)return;const l=S.parties.filter(p=>p.dn!=null&&p.m.length&&!K.games.some(g=>g.w!=null&&g.p.includes(p.dn)&&g.w!==p.dn)).sort((a,b)=>dartHand(b.m[0])-dartHand(a.m[0]));if(l.length)crown(S,nameOf(l[0],0),null,l[0].reg)}      // ran out of evening
-function payFun(S,p,f){const c=KINDS[f.k].fun,lane=KINDS[f.k].lane;book(S,'in',lane?'Darts':'Machines',c);p.spent=(p.spent||0)+c;hook('pay',{sum:c,x:p.m[0].x,z:p.m[0].z});if(lane)p.darts=1}
+function payFun(S,p,f){const lane=KINDS[f.k].lane,c=lane?f.price:KINDS[f.k].fun;if(lane){f.took+=c;f.wear=clamp(f.wear+.008)}book(S,'in',lane?'Darts':'Machines',c);p.spent=(p.spent||0)+c;hook('pay',{sum:c,x:p.m[0].x,z:p.m[0].z});if(lane)p.darts=1}
 function amuse(S,p,only){             // a go on something on the way out, or while waiting
-  const i=S.items.filter(i=>KINDS[i.k].fun&&i.k!=='juke'&&(!only||KINDS[i.k].lane)&&!(KINDS[i.k].lane&&S.today.ko&&!S.today.ko.over&&S.t>1035)&&(!KINDS[i.k].lane||p.m.length>1&&S.t<SHUT-45)&&!S.parties.some(o=>o.fun===i.id));if(!i.length)return false;
+  const i=S.items.filter(i=>KINDS[i.k].fun&&i.k!=='juke'&&(!only||KINDS[i.k].lane)&&!(KINDS[i.k].lane&&(koOn(S)||i.price>laneFair(i)*1.3||laneQ(i)<24||S.parties.some(o=>o!==p&&o.st==='wait'&&o.wants==='darts')))&&(!KINDS[i.k].lane||p.m.length>1&&S.t<SHUT-45)&&!S.parties.some(o=>o.fun===i.id));if(!i.length)return false;
   const f=pick(S,i);p.fun=f.id;p.oche=null;p.funT=KINDS[f.k].lane?45:between(S,6,14);if(KINDS[f.k].lane){p.seat=0;for(const m of p.m)m.sit=-1}const c=front(f.k,f.x,f.z,f.r)[0];p.m.forEach((m,n)=>{if(!m.do)m.path=viaRack(S,p,m,[c[0]+.5+n*.25,c[1]+.5])});return true;
 }
 const waited=p=>p.svc.length?p.svc.reduce((a,b)=>a+b,0)/p.svc.length:6;      // minutes at the bar, on average
@@ -822,7 +856,7 @@ function score(S,p){             // how happy they are, 0 to 100
 }
 function mark(S,p){              // their verdict on the way out, with anything they would say aloud
   const sv=waited(p),md=mood(S),cl=clean(S);
-  if(!p.watch){if(p.wear>.6)say(S,'worn');if(p.q>72)say(S,'table');if(p.match==null&&50+130*(1-p.rate/p.val)>68)say(S,'value');if(p.sh>.3&&rnd(S)<.5)say(S,'cramped')}
+  if(!p.watch){if(p.wear>.6)say(S,'worn');if(p.q>72&&p.wants!=='darts')say(S,'table');if(p.match==null&&50+130*(1-p.rate/p.val)>68)say(S,'value');if(p.sh>.3&&rnd(S)<.5)say(S,'cramped')}
   if(cl<55)say(S,'dirty');if(md<22&&rnd(S)<.5)say(S,'drab');if(md>62)say(S,'mood');if(S.drink>1.1&&p.rounds&&rnd(S)<.4)say(S,'drinks');if(shabby(S)>.55&&rnd(S)<.4)say(S,'shabby');if(sv>14)say(S,'queue');else if(p.svc.length&&sv<6)say(S,'bar');
   return score(S,p);
 }
@@ -832,9 +866,13 @@ function finish(S,p){
   if(sum)book(S,'in',p.entry?'Entry fees':p.folk==='learner'?'Lessons':'Tables',sum);p.spent=(p.spent||0)+sum;if(p.saved>0)S.today.perks=(S.today.perks||0)+p.saved*mins/60;t.took+=sum;t.all+=sum;if(sum)hook('pay',{sum,x:centre(t)[0],z:centre(t)[1],big:1});
   const w0=t.wear;t.wear=clamp(t.wear+mins/60*.0125*[1,.75,.6][t.gear.cloth]*crew(S,'fit').reduce((a,c)=>a*(c.q==='care'?.41:.47),1)*(KINDS[t.k].table==='pool'?.8:1));
   S.today.rub=(S.today.rub||0)+(t.wear-w0)*clothCost(t);t.busy=0;t.f=null;p.table=0;keepPrices(S);footfall(S,p.m.length);S.dirt=clamp(S.dirt+p.m.length*.42,0,100);if(p.match==null){S.today.served++;S.total.served++}
-  const s=p.sat=mark(S,p),said=s-Math.max(0,-gap(S))*.4;S.rep=clamp(S.rep+(said-S.rep)*(said>S.rep?.032:.02),0,100);visited(S,p,s);if(p.ev)S.today.event.push(s);
+  reckon(S,p)}
+function finishDarts(S,p){p.fun=0;p.oche=null;p.darts=0;S.today.served++;S.total.served++;footfall(S,p.m.length);S.dirt=clamp(S.dirt+p.m.length*.35,0,100);const f=S.items.find(i=>i.id===p.at);if(f?.wear>.55)say(S,'board',p.m[0]);if(f?.level&&rnd(S)<.5)say(S,'oche',p.m[0]);reckon(S,p)}
+function reckon(S,p){            // what they thought of it, and what they do next
+  const s=p.sat=mark(S,p),said=s-Math.max(0,-gap(S))*.4;S.rep=clamp(S.rep+(said-S.rep)*(said>S.rep?p.mem?.012:.032:.02),0,100);visited(S,p,s);if(p.ev)S.today.event.push(s);
   for(const m of p.m)m.do='';
   if(telly(S)&&S.t<FT-15&&p.match==null&&rnd(S)<.5&&joinTv(S,p)){p.st='telly';p.until=Math.min(FT,S.t+between(S,25,60));p.nextDrink=S.t+between(S,2,12)}
+  else if(stayOn(S,p));
   else if(S.t<SHUT-15&&rnd(S)<.25&&gaze(S,p))p.st='gaze';
   else if(S.t<SHUT-20&&rnd(S)<.4&&amuse(S,p))p.st='fun';else leave(S,p);
 }
@@ -868,6 +906,8 @@ function stepParty(S,p,dt){
     case'telly':for(const m of p.m)if(!m.do){stroll(m,dt);putBack(m)}errands(S,p,dt);if(S.t>=p.until)leave(S,p);return;
     case'watch':for(const m of p.m)if(!m.do)stroll(m,dt);errands(S,p,dt);
       if(S.t>=p.until){const s=mark(S,p);S.rep=clamp(S.rep+(s-S.rep)*.003,0,100);S.today.event?.push(s);S.dirt=clamp(S.dirt+p.m.length*.3,0,100);footfall(S,p.m.length);leave(S,p)}return;
+    case'darts':{const f=S.items.find(i=>i.id===p.fun);for(const m of p.m)if(!m.do&&(!p.oche?.on||m.path.length>1))stroll(m,dt);if(p.oche||p.m.every(m=>m.do||!m.path.length))playDarts(S,p,f,dt);errands(S,p,dt);
+      if((p.funT-=dt)<0){payFun(S,p,f);if(++p.legs<p.sets&&S.t<SHUT-35&&!koOn(S)&&!(S.event?.k==='dartsnight'&&S.event.day===S.day&&S.t>990)){p.oche=null;p.funT=50}else finishDarts(S,p)}return}
     case'ko':{const f=S.items.find(i=>i.id===p.fun);if(!p.oche?.on)for(const m of p.m)if(m.path.length)stroll(m,dt);playDarts(S,p,f,dt);if((p.funT-=dt)<0)koEnd(S,p);return}
     case'fun':for(const m of p.m){stroll(m,dt);putBack(m)}
       {const f=S.items.find(i=>i.id===p.fun);if(f&&KINDS[f.k].lane)playDarts(S,p,f,dt);if((p.funT-=dt)<0){if(f)payFun(S,p,f);leave(S,p)}}return;
@@ -911,7 +951,21 @@ const maxRegs=S=>Math.round(6+S.rep*.22);
 const MEMBER=48;                 // how fond someone has to be to pay for membership
 const isMember=(S,r)=>!!(S.dues&&r&&!r.gone&&(r.love>=MEMBER||r.member&&r.love>=MEMBER-20));      // once in, it takes a lot to leave
 const members=S=>ours(S).filter(r=>isMember(S,r));
-const PLANS=[{fee:0,off:0},{fee:2,off:.2},{fee:4,off:.35}],perk=S=>PLANS.find(p=>p.fee===S.dues)?.off||0;      // a daily fee, for money off tables
+const DUES={fee:3,off:.25},perk=S=>S.dues?DUES.off:0;      // a daily fee, for money off tables
+// Members settle in over time. r.mv counts visits since they joined. S.board is every name painted so far.
+const STAGE={usual:2,cue:5,seat:10,gold:25},been=(S,r,k)=>isMember(S,r)&&(r.mv||0)>=STAGE[k];
+function join(S,r){const o=(S.board??=[]).find(b=>b.r===r.id);r.member=true;if(o){o.gone=0;return}S.board.push({r:r.id,name:regName(r),day:S.day,gold:0,gone:0})}
+function settleIn(S,r,n){const was=r.mv||0,now=r.mv=was+n,got=k=>was<STAGE[k]&&now>=STAGE[k];
+  if(got('cue')&&S.items.some(i=>i.k==='rack'))news(S,`${regName(r)} keeps a cue here now, with a name on it.`);
+  if(now>=STAGE.seat&&!S.items.some(i=>i.id===r.seat)){const l=seats(S);r.seat=l.length?pick(S,l).id:0}
+  if(got('gold')){const o=S.board.find(b=>b.r===r.id);if(o)o.gold=1;news(S,`${regName(r)}’s name is in gold on the members’ board.`)}}
+const keepers=S=>ours(S).filter(r=>been(S,r,'cue'));
+const onBoard=S=>{const l=[...(S.board||[])];while(l.length>16){const g=l.findIndex(b=>b.gone);l.splice(g<0?0:g,1)}return l};
+// The members choose a captain by themselves. Whoever it is steadies the team, and tells you what people are saying.
+function election(S){const m=members(S);if(S.captain&&!m.some(r=>r.id===S.captain))S.captain=null;if(S.captain||m.length<5)return;
+  const v=r=>r.love+(r.mv||0)*2+(r.look>>5)%30,c=m.sort((a,b)=>v(b)-v(a))[0];S.captain=c.id;fond(S,c,8);news(S,`The members have chosen ${regName(c)} as club captain.`)}
+function captainSays(S){const A=asking(S),t=S.last?.talk||{},W={queue:'They’re waiting too long at the bar.',worn:'The cloths are worn out, and they’ve noticed.',dirty:'It could do with a good clean.',cramped:'They keep bumping cues. The tables want more room.',wc:'There’s nowhere to go. You know what I mean.',drab:'It’s a bit grim in here, they say.',shabby:'The place is looking tired.',drinks:'Nobody likes the bar prices.',wait:'They’re sick of waiting for a table.'};
+  const w=Object.keys(W).filter(k=>t[k]>3).sort((a,b)=>t[b]-t[a])[0];return w?W[w]:A?`Have a think about ${regName(regular(S,A.r)).split(' ')[0]}’s idea, would you?`:'No complaints. I did ask.'}
 const rateFor=(S,p,t)=>priceNow(S,t)*(p.folk==='learner'?2:1)*(isMember(S,regular(S,p.reg))?1-perk(S):1);
 function addRegular(S,folk,look,love=42,x={}){const r={id:S.nextR++,folk,look,love,visits:1,won:0,lost:0,top:0,skill:clamp(FOLK[folk].skill+((look>>4)%21-10)*.01,.1,.97),fav:0,...x};S.regs.push(r);return r}
 const fond=(S,r,n,gripe)=>{if(n<0&&has(S,'clean','gossip'))n*=.7;r.love=clamp(r.love+n,0,100);if(n<0&&gripe)r.gripe=gripe;else if(n>3)r.gripe=null};
@@ -919,19 +973,20 @@ const GRIPE={wait:'I waited all night for a table last time.',full:'I couldn’t
 function visited(S,p,s,why){       // a regular, or someone who might become one, goes home
   const r=regular(S,p.reg);
   if(r){r.visits++;r.last=S.day;if(why)fond(S,r,-(why==='wait'||why==='full'?4:8)*(isMember(S,r)?.6:1),why);
-    else{const k=clamp((s-36)*.2,-6,6);fond(S,r,k<0&&isMember(S,r)?k/2:k,'visit');if(p.sat>=60&&!r.fav)r.fav=p.at}
+    if(isMember(S,r))settleIn(S,r,p.mem?2:1);if(p.mem)fond(S,r,4);
+    if(!why){const k=clamp((s-36)*.2,-6,6);fond(S,r,k<0&&isMember(S,r)?k/2:k,'visit');if(p.sat>=60&&!r.fav)r.fav=p.at}
     return}
   if(!why&&!p.watch&&p.match==null&&p.folk!=='learner'&&s>40&&ours(S).length<maxRegs(S)&&rnd(S)<.035+(s-40)*.0035){
     const n=addRegular(S,p.folk,p.m[0].look,36+s*.12,{fav:p.at});news(S,`${regName(n)} is becoming a regular.`);goals(S)}
 }
-function defect(S,r){r.gone=S.day;r.love=0;S.league&&(S.league.team=S.league.team.filter(i=>i!==r.id));news(S,`${regName(r)} has gone over to ${RIVAL.name}.${r.gripe?` “${GRIPE[r.gripe]}”`:''}`)}
+function defect(S,r){r.gone=S.day;r.love=0;r.mv=0;{const b=S.board?.find(b=>b.r===r.id);if(b)b.gone=S.day;if(S.captain===r.id){S.captain=null;for(const o of members(S))fond(S,o,-3);news(S,'Your club captain has walked out. The members are shaken.')}}S.league&&(S.league.team=S.league.team.filter(i=>i!==r.id));news(S,`${regName(r)} has gone over to ${RIVAL.name}.${r.gripe?` “${GRIPE[r.gripe]}”`:''}`)}
 function regularsDay(S){           // each morning: who is coming in, who has had enough
-  for(const r of ours(S)){r.form=clamp((r.form||0)*.93+(rnd(S)-.5)*.24,-1,1);r.member=isMember(S,r);if(!r.member&&S.day-(r.last||S.day)>5)r.love=clamp(r.love-.4,0,100);if(r.love<15&&rnd(S)<.25)defect(S,r)}
+  for(const r of ours(S)){r.form=clamp((r.form||0)*.93+(rnd(S)-.5)*.24,-1,1);{const m=isMember(S,r);if(m&&!r.member){join(S,r);news(S,`${regName(r)} has joined the club.${S.items.some(i=>i.k==='board')?' The name is on the board.':''}`)}r.member=m}if(!r.member&&S.day-(r.last||S.day)>5)r.love=clamp(r.love-.4,0,100);if(r.love<15&&rnd(S)<.25)defect(S,r)}
   const M=S.today.match,busy=M?S.league.team:[];
   for(const r of ours(S)){if(busy.includes(r.id)||rnd(S)>.16+r.love*.0045+(r.member?.08:0))continue;
     const H=FOLK[r.folk].hours;let k=rnd(S)*H.reduce((a,b)=>a+b),h=0;while((k-=H[h])>0&&h<12)h++;
     S.guests.push({t:Math.min(LAST_IN-10,OPEN+h*60+rnd(S)*60),folk:r.folk,x:{reg:r.id}})}
-  const m=members(S);if(m.length)book(S,'in','Memberships',m.length*S.dues);
+  election(S);const m=members(S);if(m.length)book(S,'in','Memberships',m.length*S.dues);
 }
 
 // ---- The rival across town
@@ -948,11 +1003,11 @@ const known=r=>(r.nights||0)>1;
 const formWord=r=>(r.form||0)>.35?'In great form':(r.form||0)<-.35?'Out of form':'Steady form';
 const nerveWord=r=>!known(r)?'untested on match nights':['gets nervous on match nights','takes match nights in their stride','loves a big night'][nerve(r)+1];
 const shift3=(r,win)=>{r.form=clamp((r.form||0)+(win?.16:-.16),-1,1)};
-const nightSkill=(r,F)=>clamp(r.skill+(r.form||0)*.06+nerve(r)*(F.derby?.09:.05)+(F.home?.03:-.03),.05,.99);
+const nightSkill=(r,F)=>clamp(r.skill+(r.form||0)*.06+nerve(r)*(F.derby?.09:.05)*(nerve(r)<0&&F.cap?.4:1)+(F.home?.03:-.03),.05,.99);
 // A word with one player. The right one helps, the wrong one gets in their head.
 const WORDS={attack:{name:'Go for your shots',about:'Works against someone careful. Bigger breaks.'},tight:{name:'Keep it tight',about:'Works against someone who goes for everything.'},calm:{name:'Settle down',about:'Works on anyone with nerves.'}};
-const wordHelps=(r,b,F,w)=>w==='calm'?nerve(r)<0?(F.derby?.09:.05)+.05:-.03:(w==='attack')===(b.style==='tight')?.11:-.06;
-const canPlay=r=>r.folk!=='student'&&r.folk!=='learner';
+const wordHelps=(r,b,F,w)=>w==='calm'?nerve(r)<0?(F.derby?.09:.05)*(F.cap?.4:1)+.05:-.03:(w==='attack')===(b.style==='tight')?.11:-.06;
+const canPlay=r=>r.folk!=='student'&&r.folk!=='darter'&&r.folk!=='learner';
 const squad=S=>S.league.team.map(i=>regular(S,i)).filter(r=>r&&!r.gone);
 const bestTeam=S=>ours(S).filter(canPlay).sort((a,b)=>b.skill-a.skill).slice(0,3).map(r=>r.id);
 const leagueBlock=S=>S.league?'Already in':ours(S).filter(canPlay).length<3?'Needs three regulars who play snooker':!tables(S,'snooker').length?'Needs a snooker table':short(S,150);
@@ -969,7 +1024,7 @@ function rivals(S,opp){             // three players for the other side. Anyone 
 function matchDay(S){
   const L=S.league;if(!L||L.next!==S.day)return;const F=fixture(S),T=squad(S).map(r=>r.id);for(const id of bestTeam(S))if(T.length<3&&!T.includes(id))T.push(id);
   for(const r of ours(S).filter(canPlay).sort((a,b)=>b.skill-a.skill))if(T.length<3&&!T.includes(r.id))T.push(r.id);
-  L.team=T;S.today.match={...F,them:rivals(S,F.opp),frames:[]};lineUp(S);
+  L.team=T;S.today.match={...F,cap:!!S.captain,them:rivals(S,F.opp),frames:[]};lineUp(S);
   if(F.home)for(let i=0;i<(F.derby?20:8);i++)S.guests.push({t:between(S,1035,1110),folk:'local',x:{watch:F.derby?5:3,away:F.derby&&i%3===0}});
 }
 const canChange=S=>!!S.today.match?.them&&S.phase==='open'&&S.t<1025;
@@ -1030,7 +1085,7 @@ const NAMES={old:['Arthur','Beryl','Cliff','Doreen','Eric','Frank','Gladys','Har
     student:['Studies geography, in theory','Studying engineering','Training to be a chef','Studying history of art','Doing a master’s in something about soil','Studies drama and it shows'],
     any:['Plumber','Drives a taxi','Works at the council','Hairdresser','Fits kitchens','Sells insurance','Teaches at the primary school','Night shifts at the hospital','Runs a market stall','Fixes lifts','Builds websites','Baker, up since four']},
   QUIRKS=['Always blames the chalk.','Has never once admitted to a foul.','Hums while cueing.','Keeps a lucky 50p in one shoe.','Tells the same story about meeting a famous referee.','Only trusts the blue ball.','Brings sandwiches and thinks nobody has noticed.','Can’t play without a waistcoat somewhere nearby.','Apologises to the balls.','Celebrates other people’s misses very quietly.','Once potted the black by accident and still talks about it.','Walks round the table twice before every shot.','Allergic to cats, owns three.','Says “unlucky” before the ball has stopped.','Learnt everything from watching television.','Will explain side spin to anyone who stands still.','Owes someone here a fiver.','Afraid of pigeons.','Swears the floor slopes.','Gives every cue a name.'],
-  PLAYS={local:'Plays for fun, mostly',senior:'Plays slowly and wins',student:'Pool only, and loudly',club:'Club player with their own cue',pro:'Plays seriously and notices everything',learner:'Here for a lesson with the coach'};
+  PLAYS={local:'Plays for fun, mostly',senior:'Plays slowly and wins',student:'Pool only, and loudly',club:'Club player with their own cue',pro:'Plays seriously and notices everything',learner:'Here for a lesson with the coach',darter:'Here for the darts, and brought their own'};
 const from=(look,n,list)=>list[(Math.imul(look+n*7919+1,2654435761)>>>9)%list.length];
 function who(folk,look){
   const pool=folk==='senior'?NAMES.old:folk==='student'?NAMES.young:NAMES.any,h=(Math.imul(look+31,1597334677)>>>8)/16777216,[a,b]=folk==='senior'?[65,88]:folk==='student'?[18,24]:folk==='learner'?[16,60]:[24,62],k=FOLK[folk]?FOLK[folk].skill:.5;
@@ -1040,15 +1095,22 @@ const WHY={wait:'We gave up waiting for a table.',full:'No table, and nowhere to
 // What is on someone's mind, most pressing first, as [words, 1 good / 0 neither / -1 bad]. All of it is true.
 function thoughts(S,p,m){
   const o=[],add=(t,g=0)=>o.push([t,g]),md=mood(S),cl=clean(S),sv=waited(p),playing=p.st==='play';
-  if(p.why&&WHY[p.why])add(WHY[p.why],-1);
+  if(p.why&&WHY[p.why])add(p.wants==='darts'&&p.why==='wait'?'We only came for the darts, and never got near the board.':p.wants==='darts'&&p.why==='poor'?'You could post a letter through that board.':WHY[p.why],-1);
+  if(p.st==='darts'){const f=S.items.find(i=>i.id===p.fun);if(f.wear>.5)add('My darts keep falling out of that board.',-1);else if(f.level)add('Good light, good board. No excuses.',1);if(f.price>laneFair(f)*1.1)add(`£${f.price} a game is a bit steep.`,-1)}
   else if(p.st==='leave'&&p.sat!=null)p.sat>=70?add('That was a great visit. We’ll tell people.',1):p.sat>=45?add('Decent enough. We’d come back.'):add('We won’t be rushing back.',-1);
   else if(p.st==='leave')add('Time to go home.');
   if(m.do==='bar'){const n=barQueue(S).findIndex(q=>q[1]===m);n>S.staff.bar+1?add(`${n} people ahead of me at the bar.`,-1):add('Just getting the drinks in.')}
   if(m.do==='wc')add('Back in a minute.');if(m.do==='juke')add('Right, what have they got on here?');
-  if(p.st==='telly'||p.tv)add(telly(S)?[`Couldn’t miss ${telly(S)}.`,'He’ll need the blue here.','I’d have gone in off that.','Best seat in the house, and I’m standing up.'][m.look%4]:'Good match, that.',1);
+  if(p.stay&&p.st==='telly')add('One more, then home.');
+  else if(p.st==='telly'||p.tv)add(telly(S)?[`Couldn’t miss ${telly(S)}.`,'He’ll need the blue here.','I’d have gone in off that.','Best seat in the house, and I’m standing up.'][m.look%4]:'Good match, that.',1);
   if(p.gaze){const i=S.items.find(i=>i.id===p.gaze),n=m.look%3;if(i?.k==='fish')add(need(i)>.6?'Has anyone fed these lately?':[`${fishName(i,n)} is my favourite.`,'I could watch these all night.','That one looks like my brother-in-law.'][n],need(i)>.6?-1:1);
+    else if(i?.k==='board'){const b=(S.board||[]).filter(b=>!b.gone),me=p.reg&&b.find(b=>b.r===p.reg),g=(S.board||[]).find(b=>b.gone);add(me?me.gold?'There I am. In gold.':'There I am, look.':g&&m.look%2?`${g.name}, crossed out. Shame, that.`:b.length?'I wouldn’t mind my name up there.':'No names yet. Somebody has to be first.',1)}
     else if(i){const l=onShelf(S),t=l[m.look%(l.length||1)];add(t?`${PRIZES[t.k].name}. ${t.text}. Not bad at all.`:'An empty cabinet. You have to admire the optimism.',t?1:0)}}
   {const r=p.m[0]===m&&regular(S,p.reg),a=asking(S);if(a&&r&&a.r===r.id)add({item:`What this place needs is ${a.k==='item'?wishes[a.x][0]:''}.`,darts:'When’s the next darts night, then?',pool:'You should do a pool night. I’d fill it.',cloth:'They need to change the cloth on my table.',team:'Just one game for the team. That’s all I ask.'}[a.k],0);
+    else if(r&&p.mem)add(['Nice to have the place to ourselves.','This is what I pay my three quid for.','Everyone knows everyone tonight.'][m.look%3],1);
+    else if(r&&S.captain===r.id)add('Club captain, me. I’ve told everybody.',1);
+    else if(r&&p.seat&&p.seat===r.seat&&been(S,r,'seat'))add('This is my seat. It just is.',1);
+    else if(r&&p.rounds&&been(S,r,'usual')&&m.look%2)add('They had my drink poured before I got to the bar.',1);
     else if(r?.got&&m.look%2)add(`${r.got[0].toUpperCase()+r.got.slice(1).replace(/^(an?) /,'')} was my idea, you know.`.replace(/^(.)/,c=>c.toUpperCase()),1);
     const K=S.today.ko;if(K&&p.dn!=null)add(K.champ===nameOf(p,p.m.indexOf(m)).name?'I won! I actually won!':p.st==='ko'?'Steady hand. Nice and slow.':K.games.some(g=>g.w!=null&&g.p.includes(p.dn)&&g.w!==p.dn)?'Out. My dad would have hit that double.':'I could win this, you know.',1);else if(p.ring)add('Better than anything on the telly.',1)}
   {const g=song(S);if(g&&p.st!=='leave'&&p.st!=='arrive'){const l=likes(m,g.n);if(l===0)add(`Oh, I love “${SONGS[g.n]}”.`,1);else if(l===3)add(`Who put “${SONGS[g.n]}” on again?`,0)}}
@@ -1059,10 +1121,10 @@ function thoughts(S,p,m){
   else if(p.st==='fun')add('One go on this, then home.');
   if(p.st==='watch')add('Good night out, this.',p.sat0?1:0);
   if(p.st==='wait'){
-    const left=p.patience*(p.seat?1.6:.8)-p.wait;add(left<6?'If nothing comes up soon, we’re off.':`Waiting for ${p.wants==='pool'?'a pool table':p.wants==='snooker'?'a snooker table':'any table'}.`,left<6?-1:0);
+    const left=p.patience*(p.seat?1.6:.8)-p.wait;add(left<6?'If nothing comes up soon, we’re off.':`Waiting for ${p.wants==='pool'?'a pool table':p.wants==='snooker'?'a snooker table':p.wants==='darts'?'the dartboard':'any table'}.`,left<6?-1:0);
     p.seat?add('At least there’s somewhere to sit.',1):add('I wish there was somewhere to sit.',-1)}
   const reg=p.m[0]===m&&regular(S,p.reg);
-  if(reg&&p.st!=='leave'){if(reg.gripe)add(GRIPE[reg.gripe],-1);else if(reg.love>=75)add('This is my club. I wouldn’t go anywhere else.',1);if(p.own&&!i)add('My own cue, right where I left it.',1);else if(p.rack&&m.look%3===0)add('Found a nice straight one in that rack.',1);if(isMember(S,reg)&&p.saved>0)add('Members’ rate. That’s why I joined.',1);if(p.table&&p.table===reg.fav)add('My usual table. Lovely.',1)}
+  if(reg&&p.st!=='leave'){if(reg.gripe)add(GRIPE[reg.gripe],-1);else if(reg.love>=75)add('This is my club. I wouldn’t go anywhere else.',1);if(p.own)add('My own cue, right where I left it.',1);else if(p.rack&&m.look%3===0)add('Found a nice straight one in that rack.',1);if(isMember(S,reg)&&p.saved>0)add('Members’ rate. That’s why I joined.',1);if(p.table&&p.table===reg.fav)add('My usual table. Lovely.',1)}
   if(p.away)add('I’m only here to see your lot get beaten.');
   if(playing){const g=S.items.find(i=>i.id===p.table)?.f;
     if(g?.who){const i=g.who.indexOf(p.m.indexOf(m)),d=i<0?0:g.sc[i]-g.sc[1-i];i<0?add('Winner stays on, so I’m next.'):g.n>3&&d&&add(g.kind==='pool'?d>0?'I’m winning this one.':'I’m behind here.':d>0?`I’m ${d} in front.`:`I’m ${-d} behind.`,d>0?1:0)}
@@ -1091,8 +1153,10 @@ function startDay(S){
   if(S.event&&S.event.day===S.day){
     S.today.event=[];const k=S.event.k,put=(n,a,b,folk,x)=>{for(let i=0;i<n;i++)S.guests.push({t:between(S,a,b),folk,x:{ev:1,...x}})};
     if(k==='poolnight')put(12,1050,1230,'student');
-    if(k==='dartsnight'){const team=S.today.match?S.league.team:[],rs=ours(S).filter(r=>!team.includes(r.id)).sort((a,b)=>(S.ask?.r===b.id)-(S.ask?.r===a.id)||b.love-a.love).slice(0,5);S.guests=S.guests.filter(g=>!rs.some(r=>r.id===g.x.reg));S.today.ko=newKo();
-      for(let i=0;i<8;i++){const r=rs[[0,4,2,6,1].indexOf(i)];S.guests.push({t:1030+i*5+rnd(S)*5,folk:r?.folk||pick(S,['local','local','senior','student']),x:{ev:1,watch:5,dn:i,reg:r?.id}})}put(10,1050,1160,'local',{watch:3})}
+    if(k==='dartsnight'){const team=S.today.match?S.league.team:[],rs=ours(S).filter(r=>!team.includes(r.id)).sort((a,b)=>(S.ask?.r===b.id)-(S.ask?.r===a.id)||(b.folk==='darter')-(a.folk==='darter')||b.love-a.love).slice(0,5);S.guests=S.guests.filter(g=>!rs.some(r=>r.id===g.x.reg)&&g.folk!=='darter');S.today.ko=newKo();
+      for(let i=0;i<8;i++){const r=rs[[0,4,2,6,1].indexOf(i)];S.guests.push({t:1030+i*5+rnd(S)*5,folk:r?.folk||pick(S,['darter','darter','local','senior']),x:{ev:1,watch:5,dn:i,reg:r?.id}})}put(10,1050,1160,'local',{watch:3})}
+    if(k==='membersnight'){const team=S.today.match?S.league.team:[];S.guests=S.guests.filter(g=>g.x.match!=null||g.x.watch||g.t<1020&&!isMember(S,regular(S,g.x.reg)));
+      for(const r of ours(S))if(isMember(S,r)){if(!team.includes(r.id)&&rnd(S)<.94)S.guests.push({t:between(S,1020,1190),folk:r.folk,x:{ev:1,mem:1,reg:r.id,patience:45}})}else if(r.love>=26)fond(S,r,5)}
     if(k==='open'){put(8,1050,1200,'club',{entry:30,patience:150});put(9,1060,1200,'local',{watch:4})}
     if(k==='exhibition')put(24,1050,1170,'local',{watch:12});
     if(k==='masters'){put(4,1020,1140,'pro',{entry:100,patience:200});put(38,1020,1170,'local',{watch:25})}
@@ -1103,7 +1167,7 @@ function tick(S,dt){
   if(S.phase!=='open'&&S.phase!=='closing')return;
   S.t+=dt;
   if(S.phase==='open'){
-    if(S.t<LAST_IN){
+    if(S.t<LAST_IN&&!(S.t>=1020&&S.event?.k==='membersnight'&&S.event.day===S.day)){
       const h=clamp(Math.floor((S.t-600)/60),0,12),now=[S.day,h,S.layout,S.disc,...S.items.map(i=>i.price)].join(),c=S.crowdV===now?S.crowdC:(S.crowdV=now,S.crowdC=crowd(S));
       for(const f in c){const H=FOLK[f].hours;if(rnd(S)<c[f]*H[h]/H.reduce((a,b)=>a+b)*dt/60&&S.parties.length<70)arrive(S,f)}
     }
@@ -1141,8 +1205,8 @@ function endDay(S){
   hook('day',D);
 }
 function nextDay(S){
-  S.last=S.today;S.day++;S.t=OPEN;S.phase='open';S.today=blankDay(S);rivalDay(S);livingDay(S);askDay(S);S.promos=S.promos.filter(p=>--p.left>0);
-  for(const t of tables(S))t.took=0;keepPrices(S);S.deal=null;S.offer=null;
+  S.last=S.today;S.day++;S.t=OPEN;S.phase='open';S.today=blankDay(S);rivalDay(S);livingDay(S);askDay(S);weeklyDay(S);S.promos=S.promos.filter(p=>--p.left>0);
+  for(const t of [...tables(S),...boards(S)])t.took=0;keepPrices(S);S.deal=null;S.offer=null;
   if(S.day>3&&S.day-S.lastOffer>2&&rnd(S)<.3){const o=OFFERS.filter(o=>o.id!==S.lastKind&&o.when(S));if(o.length){const k=pick(S,o);S.offer=k.id;S.lastKind=k.id;S.lastOffer=S.day}}
   startDay(S);
 }
@@ -1171,7 +1235,7 @@ const OFFERS=[
 const offer=S=>OFFERS.find(o=>o.id===S.offer);
 function answer(S,yes){const o=offer(S);S.offer=null;return(yes?o.a:o.b)[1](S)}
 
-if(typeof module!=='undefined')module.exports={MODES,ROOMS,KINDS,GEAR,BAR,FOLK,STAFF,EVENTS,PROMOS,GOALS,LOANS,OFFERS,TALK,CARPETS,WALLS,DOOR,OPEN,SHUT,setHook,newClub,blocked,buy,move,sell,upgrade,recover,upgradeBar,decorate,decorCost,expand,hire,promote,bookEvent,eventBlock,borrow,repay,openUp,tick,nextDay,answer,offer,tables,bar,quality,fairPrice,priceWord,shared,mood,crowd,walk,ring,cells,front,grid,bills,rent,wages,repayments,who,thoughts,score,budget,gearCost,clothCost,resale,debt,endDay,TOP,rack,takeShot,afterShot,playOut,update,charm,HABITS,crew,applicants,diary,fixes,fix,asking,askDay,askLine,ASKS,koStep,queueLine,tendTo,award,onShelf,gaze,telly,bigMatch,song,coatsOn,roomAt,moveMany,cuesOut,dartScore,dartAim,throwDart,oche,ours,lineUp,canChange,nerve,nightSkill,wordHelps,WORDS,setAuto,keepPrices,forecast,PLANS,isMember,regular,regName,members,addRegular,joinLeague,leagueBlock,pickPlayer,fixture,standing,squad,RIVAL,FIX,CLUBS,pull,shabby,freshen,freshCost,worthIt,seats,defect};
+if(typeof module!=='undefined')module.exports={boards,laneFair,laneQ,newBoard,matchBoard,MODES,ROOMS,KINDS,GEAR,BAR,FOLK,STAFF,EVENTS,PROMOS,GOALS,LOANS,OFFERS,TALK,CARPETS,WALLS,DOOR,OPEN,SHUT,setHook,newClub,blocked,buy,move,sell,upgrade,recover,upgradeBar,decorate,decorCost,expand,hire,promote,bookEvent,eventBlock,borrow,repay,openUp,tick,nextDay,answer,offer,tables,bar,quality,fairPrice,priceWord,shared,mood,crowd,walk,ring,cells,front,grid,bills,rent,wages,repayments,who,thoughts,score,budget,gearCost,clothCost,resale,debt,endDay,TOP,rack,takeShot,afterShot,playOut,update,charm,DUES,STAGE,been,settleIn,keepers,onBoard,election,captainSays,setWeekly,weeklyDay,dueOn,HABITS,crew,applicants,diary,fixes,fix,asking,askDay,askLine,ASKS,koStep,queueLine,tendTo,award,onShelf,gaze,telly,bigMatch,song,coatsOn,roomAt,moveMany,cuesOut,dartScore,dartAim,throwDart,oche,ours,lineUp,canChange,nerve,nightSkill,wordHelps,WORDS,setAuto,keepPrices,forecast,isMember,regular,regName,members,addRegular,joinLeague,leagueBlock,pickPlayer,fixture,standing,squad,RIVAL,FIX,CLUBS,pull,shabby,freshen,freshCost,worthIt,seats,defect};
 </script>
 <script>
 // The 3D room. It reads S and never decides anything, except where a player stands round the table while they play.
@@ -1239,15 +1303,16 @@ function itemModel(k,lv){
   if(k==='heater'){m.box(.62,.62,.46,0,.14,-.12,BLACK);m.box(.4,.3,.03,0,.28,.12,'#ff8a2b');for(let i=0;i<4;i++)m.box(.02,.3,.02,-.15+i*.1,.28,.145,BLACK);for(const a of[-1,1])for(const b of[-.3,.06])m.box(.06,.14,.06,a*.25,0,b,BLACK);m.tube(.07,.07,1.7,0,.76,-.2,'#2c2628',10);m.box(.7,.05,.52,0,.76,-.12,'#2c2628')}
   if(k==='fruit'){m.box(.66,1.75,.55,0,0,-.12,'#7d1430');m.box(.54,.4,.03,0,.98,.17,'#fff0c4');for(let i=0;i<3;i++){m.box(.14,.28,.02,-.17+i*.17,1.04,.19,'#fff');m.ball(.05,-.17+i*.17,1.18,.2,['#d3202c','#f4c33a','#7a2fb0'][i])}m.box(.58,.22,.03,0,1.46,.17,'#ffd23f');m.box(.6,.12,.24,0,.8,.2,'#2b2f3a');for(let i=0;i<4;i++)m.ball(.03,-.2+i*.13,.93,.24,['#ff5a3c','#5ad86f','#4fc3ff','#ffd23f'][i]);m.box(.3,.14,.03,0,.2,.17,BLACK)}
   if(k==='arcade'){m.box(.66,.8,.7,0,0,-.05,'#1f3f8f');m.box(.66,.95,.42,0,.8,-.19,'#1f3f8f');m.box(.52,.42,.02,0,.98,.05,'#11131a',-.2);m.box(.4,.3,.02,0,1.04,.055,'#53e0c4',-.2);m.box(.66,.2,.3,0,1.62,-.1,'#ff8b2e');m.box(.62,.06,.3,0,.8,.16,'#20242e');m.tube(.012,.012,.12,-.15,.86,.18,BLACK,6);m.ball(.035,-.15,1,.18,'#d3202c');for(const x of[.05,.17])m.tube(.03,.03,.03,x,.86,.18,'#ffd23f',10)}
-  if(k==='darts'){m.box(.96,2.15,.08,0,0,-1.42,DARK);m.box(.84,1.1,.03,0,.98,-1.37,'#7d2231');m.tube(.4,.4,.06,0,1.5-.03,-1.34,BLACK,36,PI/2);m.box(.96,.07,.3,0,2.13,-1.32,BRASS);m.box(.72,.015,2.05,0,0,-.28,'#26221f');for(const a of[-.38,.38])m.box(.03,.02,2.05,a,0,-.28,'#8f2a35');m.box(.76,.03,.07,0,0,.52,'#f7f1e2')}
+  if(k==='darts'){m.box(.96,2.15,.08,0,0,-1.42,DARK);m.box(.84,1.1,.03,0,.98,-1.37,'#7d2231');m.tube(.4,.4,.06,0,1.5-.03,-1.34,BLACK,36,PI/2);m.box(.96,.07,.3,0,2.13,-1.32,BRASS);m.box(.72,.015,2.05,0,0,-.28,'#26221f');for(const a of[-.38,.38])m.box(.03,.02,2.05,a,0,-.28,'#8f2a35');m.box(.76,.03,.07,0,0,.52,'#f7f1e2');if(lv){m.tube(.52,.52,.05,0,1.5-.025,-1.35,'#1f4f8a',40,PI/2);m.tube(.4,.4,.07,0,1.5-.035,-1.34,BLACK,36,PI/2);for(const a of[-1,1]){m.tube(.012,.012,.5,a*.4,2.06,-1.14,BRASS,6,PI/2);m.box(.1,.05,.1,a*.4,2.0,-.92,'#fff3c4')}}}
   if(k==='juke'){m.box(.74,.95,.5,0,0,-.16,'#6a2f16');m.tube(.37,.37,.5,0,.7,-.16,'#6a2f16',24,PI/2);m.tube(.31,.31,.02,0,.93,.09,'#ffcf5a',24,PI/2);m.tube(.22,.22,.02,0,.94,.105,'#ff5a7a',24,PI/2);m.box(.5,.34,.03,0,.2,.1,'#ffd98a');for(let i=0;i<5;i++)m.box(.03,.34,.02,-.18+i*.09,.2,.12,'#7d1430');for(const s of[-1,1])m.tube(.035,.035,.95,s*.34,.02,.11,'#4fe0d0',8)}
   if(k==='tv'){m.box(.07,1.4,.07,0,0,-.35,BLACK);m.box(.5,.04,.4,0,0,-.3,BLACK);m.box(.98,.6,.07,0,1.3,-.3,BLACK);m.box(.9,.52,.02,0,1.34,-.26,'#1f9a5a');m.box(.6,.03,.01,0,1.42,-.245,'#0b5f36');for(let i=0;i<6;i++)m.ball(.02,-.3+i*.12,1.55+(i%3)*.06,-.245,i?'#d3202c':'#fff')}
   if(k==='plant'){const q=lv||0;m.tube(.2,.15,.3,0,0,0,'#b4592f',12);m.tube(.17,.17,.02,0,.29,0,q?'#6b4a30':'#2a1a12',12);m.tube(.02,.025,.25,0,.3,0,'#4d6b35',6);
     for(let i=0;i<11;i++){const a=i*2.4,e=.1+(i%4)*.06+q*.035,g=new T3.SphereGeometry(.13,7,5);g.scale(.55-q*.05,1.7,.3);const t=.6+q*.55;m.put(g,[['#2f7a3f','#3d9150','#256634'],['#56803a','#6b9144','#48702f'],['#8a8a3c','#9a9346','#6f7a34'],['#a58a45','#b39a52','#8a7638']][q][i%3],Math.sin(a)*e,.55+(i%5)*.08-q*.055,Math.cos(a)*e,Math.cos(a)*t,a,-Math.sin(a)*(.2+q*.3))}}
   if(k==='coats'){m.tube(.03,.03,1.75,0,.04,0,WOOD,8);m.tube(.22,.25,.05,0,0,0,WOOD,14);m.ball(.05,0,1.82,0,BRASS);for(let i=0;i<5;i++)m.tube(.012,.012,.3,Math.sin(i*1.257)*.1,1.5,Math.cos(i*1.257)*.1,BRASS,5,Math.cos(i*1.257)*.8,0,-Math.sin(i*1.257)*.8);
     for(let i=0;i<Math.min(PEGS,lv||0);i++){const a=i*1.257+(i>4?.6:0),q=i>4?.24:.17;const g=new T3.CylinderGeometry(.06,.15,.8,8);g.scale(1,1,.55);m.put(g,COATS[i*5%6],Math.sin(a)*q,1.14-(i>4?.1:0),Math.cos(a)*q,0,a)}}
-  if(k==='rack'){m.box(.86,1.75,.07,0,.05,-.4,'#4a1c10');m.box(.86,.06,.2,0,.12,-.32,DARK);m.box(.86,.05,.13,0,1.2,-.34,DARK);for(let i=0;i<SLOTS-(lv||0);i++){m.tube(.012,.022,1.45,-.35+i*.1,.2,-.31,i%3===1?'#b5713c':'#dcb377',6);m.tube(.023,.025,.4,-.35+i*.1,.19,-.31,i%3===1?'#5a1420':BLACK,6)}}
+  if(k==='rack'){m.box(.86,1.75,.07,0,.05,-.4,'#4a1c10');m.box(.86,.06,.2,0,.12,-.32,DARK);m.box(.86,.05,.13,0,1.2,-.34,DARK);const[out,own]=lv||[0,3];for(let i=0;i<SLOTS-out;i++){const x=-.35+i*.1,mine=i<own;m.tube(.012,.022,1.45,x,.2,-.31,mine?'#a3482e':i%3===1?'#c98a4e':'#dcb377',6);m.tube(.023,.025,.4,x,.19,-.31,mine?'#5a1420':BLACK,6);if(mine){m.tube(.026,.026,.03,x,.6,-.31,BRASS,8);m.box(.075,.045,.01,x,1.27,-.268,'#f6ecd2')}}}
   if(k==='fish'){m.box(1.7,.62,.55,0,0,-.14,'#3c2016');m.box(1.7,.62,.03,0,.62,-.4,'#0f4f6b');m.box(1.74,.07,.57,0,1.24,-.14,BLACK);m.box(1.7,.08,.53,0,.62,-.14,'#e3c98a');for(const a of[-1,1])for(const b of[-.4,.12])m.box(.03,.62,.03,a*.85,.62,b,BLACK);for(let i=0;i<6;i++)m.box(.04,.18+i%3*.08,.02,-.7+i*.28,.68,-.3+i%2*.12,i%2?'#2f8a4a':'#3fa85c');m.tube(.1,.13,.16,.45,.69,-.2,'#8a7f74',7);m.box(.2,.05,.02,-.25,.7,-.1,'#c8142b')}
+  if(k==='board'){m.box(.92,.34,.16,0,0,-.38,'#4a1c10');m.box(.96,1.62,.05,0,.34,-.43,'#4a1c10');m.box(1,.07,.1,0,1.94,-.41,BRASS);m.box(.96,.05,.09,0,.34,-.41,DARK);for(const a of[-1,1])m.box(.05,1.6,.08,a*.46,.36,-.41,DARK)}
   if(k==='trophy'){m.box(1.8,.4,.5,0,0,-.18,'#4a1c10');m.box(1.8,1.35,.05,0,.4,-.4,'#7a1f2a');for(const a of[-1,1])m.box(.05,1.35,.45,a*.88,.4,-.2,'#4a1c10');for(const y of[.4,.95,1.72])m.box(1.8,.04,.46,0,y,-.2,'#4a1c10');
     (lv||[]).forEach((c,i)=>{const x=-.7+(i%6)*.28,y=i<6?.99:.44,z=-.16;
       if(c==='league'||c==='masters'){const b=c==='masters'?1.3:1,g=c==='masters'?'#ffe08a':BRASS;m.tube(.07*b,.08*b,.07,x,y,z,BLACK,12);m.tube(.018,.03,.1*b,x,y+.07,z,g,8);m.tube(.1*b,.035,.19*b,x,y+.07+.1*b,z,g,14);for(const a of[-1,1])m.put(new T3.TorusGeometry(.045*b,.012,5,12),g,x+a*.115*b,y+.18+.1*b,z)}
@@ -1327,11 +1392,20 @@ function buildRoom(){
 // ---- Items
 const looks=new Map();             // item id -> its 3D group
 const gone=i=>i.k==='rack'&&i.id?Math.min(SLOTS,cuesOut(S,i.id)-S.parties.reduce((n,p)=>n+(p.rack===i.id?p.m.filter(m=>m.rk).length:0),0)):0;
+const kept=i=>{const R=S.items.filter(o=>o.k==='rack'),n=R.indexOf(i);return keepers(S).filter((r,j)=>j%R.length===n)};      // whose cues live in this rack
+const ownIn=i=>i.id?clamp(Math.min(5,kept(i).length)-S.parties.filter(p=>p.rack===i.id&&p.own&&p.m[0].cue).length,0,SLOTS-gone(i)):3;
+const boardKey=i=>i.id?onBoard(S).map(b=>b.r+(b.gold?'g':'')+(b.gone?'x':'')).join():'shop';
 const hung=i=>i.id?S.parties.reduce((n,p)=>n+(p.coat===i.id&&p.hung?p.m.filter(m=>m.coat).length:0),0):3;
 const droop=i=>need(i)<.4?0:need(i)<.6?1:need(i)<.8?2:3,cups=i=>i.id?onShelf(S).map(t=>t.k):['masters','league','derby','league','second','record'];
-const modelKey=i=>i.k==='plant'?'plant'+droop(i):i.k==='trophy'?'trophy'+cups(i).join():i.k==='coats'?'coats'+Math.min(PEGS,hung(i)):i.k==='rack'?'rack'+gone(i):i.gear?[i.k,i.gear.light,i.gear.score,i.gear.cues>1].join():i.k+(i.level||'');
-function geoFor(i){const k=modelKey(i);return geos[k]??=(i.gear?tableModel(i.k,i.gear):itemModel(i.k,i.k==='rack'?gone(i):i.k==='coats'?hung(i):i.k==='plant'?droop(i):i.k==='trophy'?cups(i):i.level)).geo()}
+const modelKey=i=>i.k==='plant'?'plant'+droop(i):i.k==='trophy'?'trophy'+cups(i).join():i.k==='coats'?'coats'+Math.min(PEGS,hung(i)):i.k==='rack'?'rack'+gone(i)+'.'+ownIn(i):i.k==='board'?'board'+boardKey(i):i.gear?[i.k,i.gear.light,i.gear.score,i.gear.cues>1].join():i.k+(i.level||'');
+function geoFor(i){const k=modelKey(i);return geos[k]??=(i.gear?tableModel(i.k,i.gear):itemModel(i.k,i.k==='rack'?[gone(i),ownIn(i)]:i.k==='coats'?hung(i):i.k==='plant'?droop(i):i.k==='trophy'?cups(i):i.level)).geo()}
 const MM=.36/225;                 // the board is drawn big, so it can be read from above
+const boardArt={};
+function boardFace(i){             // names, painted by hand. The shop shows a made-up one
+  const shop=!i.id,B=boardArt[shop?'shop':'club']??=(()=>{const c=document.createElement('canvas');c.width=430;c.height=770;const t=new T3.CanvasTexture(c);t.colorSpace=T3.SRGBColorSpace;t.anisotropy=8;return{c,t,m:new T3.MeshStandardMaterial({map:t,roughness:.6,emissive:'#fff',emissiveMap:t,emissiveIntensity:.22})}})(),key=boardKey(i)+S.name;if(B.key===key)return B.m;B.key=key;
+  const g=B.c.getContext('2d'),l=shop?['Arthur Webb','Dawn Khan','Reg Pickles','Mo Patel','Vera Cole','Kev Rowe'].map((name,n)=>({name,gold:n<2,gone:n===3})):onBoard(S);g.fillStyle='#33130b';g.fillRect(0,0,430,770);g.textAlign='center';g.fillStyle='#e0b04a';g.font='700 46px "Barlow Condensed",Barlow,sans-serif';g.fillText('MEMBERS',215,62);g.fillRect(95,80,240,3);
+  const two=l.length>8,step=two?78:80;l.forEach((b,n)=>{const x=two?n%2?318:112:215,y=140+(two?n>>1:n)*step,w=two?196:380;g.font=`600 ${two?30:40}px "Barlow Condensed",Barlow,sans-serif`;g.fillStyle=b.gone?'#8d7a6c':b.gold?'#ffc93c':'#f4ead6';const[a,...z]=b.name.split(' '),t=two?a[0]+'. '+z.join(' '):b.name;g.fillText(t,x,y,w);if(b.gone){const q=Math.min(w,g.measureText(t).width)/2+6;g.fillRect(x-q,y-12,q*2,3)}});
+  if(!l.length){g.fillStyle='#8d7a6c';g.font='500 34px Barlow,sans-serif';g.fillText('Nobody yet',215,150)}B.t.needsUpdate=true;return B.m}
 let face3=null;
 function dartFace(){              // the board itself, painted from the same numbers the rules score with
   if(face3)return face3;const c=document.createElement('canvas');c.width=c.height=512;const g=c.getContext('2d'),k=256/225,R=ROUNDS,a=PI/20;g.translate(256,256);g.fillStyle='#14110f';g.beginPath();g.arc(0,0,256,0,7);g.fill();
@@ -1367,6 +1441,7 @@ function drawScreens(now){
 function dress(i){                 // a group for one item
   const g=new T3.Group(),b=new T3.Mesh(geoFor(i),mats.main);b.castShadow=b.receiveShadow=true;g.add(b);g.userData.key=modelKey(i);
   if(i.k==='fish'){const q=new T3.Mesh(geos.water??=new T3.BoxGeometry(1.66,.54,.5),geos.wet??=new T3.MeshStandardMaterial({color:'#7fd6ee',transparent:true,opacity:.28,roughness:.1,depthWrite:false,emissive:'#3fa9c9',emissiveIntensity:.35}));q.position.set(0,.96,-.14);q.renderOrder=2;g.add(q);if(!i.id)for(let n=0;n<4;n++){const f=new T3.Mesh(fishGeo(),new T3.MeshStandardMaterial({color:FINS[n]}));f.position.set(-.55+n*.36,.85+n%2*.16,-.05);f.rotation.y=n%2?PI/2:-PI/2;g.add(f)}}
+  if(i.k==='board'){const q=new T3.Mesh(geos.boardface??=new T3.PlaneGeometry(.86,1.54),boardFace(i));q.position.set(0,1.16,-.4);g.add(q)}
   if(i.k==='tv'){const q=new T3.Mesh(geos.tvface??=new T3.PlaneGeometry(.9,.52),tvScreen().m);q.position.set(0,1.6,-.222);g.add(q)}
   if(KINDS[i.k].lane){const q=new T3.Mesh(geos.dartface??=new T3.CircleGeometry(.36,48),dartFace());q.position.set(0,1.5,-1.3);g.add(q)}
   if(i.gear){
@@ -1428,7 +1503,7 @@ function drawBalls(){
 
 // ---- People
 const SKIN=['#f0c8a4','#e3ae83','#c98a5c','#9a623c','#6b4128','#f5d6bb'],HAIR=['#2b1b14','#4a2d1a','#8a5a2b','#c99a4a','#1a1618','#7a3018'],GREY=['#d9d6cf','#b9b6b0','#efece6'];
-const TOPS={local:['#35557a','#7a3b2e','#4b6b46','#6d5a86','#b8763a'],senior:['#8a7a55','#6a7f8a','#7d5a5e','#5f6f52'],student:['#e0573e','#3fa7a0','#f0b63c','#7b56c4','#d9668f'],club:['#f1ece0'],pro:['#f4f0e8'],learner:['#59a5d8','#8cc152','#f08a4b']},LEGS=['#2c3242','#3b2f2a','#4a5568','#1f1f26'];
+const TOPS={local:['#35557a','#7a3b2e','#4b6b46','#6d5a86','#b8763a'],senior:['#8a7a55','#6a7f8a','#7d5a5e','#5f6f52'],student:['#e0573e','#3fa7a0','#f0b63c','#7b56c4','#d9668f'],club:['#f1ece0'],pro:['#f4f0e8'],darter:['#d6457e','#1f9fb0','#e8842c','#7a3fb5'],learner:['#59a5d8','#8cc152','#f08a4b']},LEGS=['#2c3242','#3b2f2a','#4a5568','#1f1f26'];
 const M=new T3.Matrix4(),Q=new T3.Matrix4(),R=new T3.Matrix4(),E3=new T3.Euler(),V3=new T3.Vector3(1,1,1);
 const counts={};const colours={};const C=h=>colours[h]??=col(h);
 function limb(n,base,x,y,z,rx,ry,rz,c,s=1){const m=parts[n],i=counts[n]++;if(i>=m.instanceMatrix.count)return;E3.set(rx,ry,rz);Q.makeRotationFromEuler(E3);if(s!==1)Q.scale(V3.setScalar(s));Q.setPosition(x,y,z);R.multiplyMatrices(base,Q);m.setMatrixAt(i,R);m.setColorAt(i,C(c))}
@@ -1478,6 +1553,7 @@ function drawPeople(dt,now){
       if(m.on||p.st==='arrive'&&!m.coat){o.top=o.vest=COATS[(m.look>>3)%6]}
       if(m.do==='juke'&&still){const j=S.items.find(i=>i.k==='juke');if(j){const[x,z]=DIRS[j.r];m.face=Math.atan2(-x,-z)}}
       if(p.gaze&&still&&!m.do){const k=S.items.find(i=>i.id===p.gaze);if(k){const[x,z]=centre(k);m.face=Math.atan2(x-m.x,z-m.z)}}
+      if(!n&&S.captain&&p.reg===S.captain){o.top='#1c2f5e';o.vest='#d9a53f'}
       if(p.ring&&still&&!m.do){const k=S.items.find(i=>i.id===p.ring);if(k){const[x,z]=lanePoint(k,0,-.9);m.face=Math.atan2(x-m.x,z-m.z);if(S.parties.some(q=>q.fun===k.id&&q.oche&&q.oche.over!==null)&&m.look%4)o.cheer=1}}
       if(p.tv&&still&&!m.do){const k=S.items.find(i=>i.id===p.tv);if(k){const[x,z]=centre(k);m.face=Math.atan2(x-m.x,z-m.z);if(cheering()&&telly(S)&&(m.look>>1)%3)o.cheer=1}}
       if(!play)b.u=null;if(p.oche&&fun&&!m.do){o.pint=0;const q=p.oche;if(q.over===null&&q.turn===n&&!q.fetch&&q.next)o.dart=1-clamp((q.next-S.t-.06)/(DART*.7))}
@@ -1596,7 +1672,7 @@ const SAYS={chat:['How’s your mum, NAME?','NAME! The usual?','And then what di
 let talkAt=0;
 function smallTalk(now){if(!speed||speed>2||demo||cover||placing||now<talkAt)return;talkAt=now+7000+Math.random()*8000;
   const l=onShow.filter(o=>o.job&&o.job!=='you'),o=l[Math.random()*l.length|0],c=o&&S.people.find(c=>c.look===o.look&&c.job===o.job);if(!c)return;if(c.job==='bar'&&!barQueue(S).length||c.q==='green'&&!S.items.some(living))return;
-  const at=c.job==='bar'&&barQueue(S)[0],L=SAYS[c.q],t=L[Math.random()*L.length|0].replace('NAME',at?nameOf(at[0],at[0].m.indexOf(at[1])).first:'love');tag('say yes',t,o.x,2.1,o.z,2600)}
+  const at=c.job==='bar'&&barQueue(S)[0],L=at&&at[0].m[0]===at[1]&&been(S,regular(S,at[0].reg),'usual')?['The usual, NAME?','Already pouring, NAME.']:SAYS[c.q],t=L[Math.random()*L.length|0].replace('NAME',at?nameOf(at[0],at[0].m.indexOf(at[1])).first:'love');tag('say yes',t,o.x,2.1,o.z,2600)}
 let badge=null,halo=null;
 function drawChosen(dt){
   const c=panel==='person'&&chosen,o=c&&onShow.find(o=>c.job?o.job===c.job&&o.n===c.n:o.p?.id===c.p&&o.p.m.indexOf(o.m)===c.i);
@@ -1667,6 +1743,7 @@ const PANELS={
     return['Prices',(T.length?`<div class="card"><b>Table prices</b><div class="pick">${[[1,'One setting'],[0,'Table by table']].map(([v,l])=>`<button data-act="auto:${v}" aria-pressed="${!!A.on===!!v}">${l}</button>`).join('')}</div>
       ${A.on?`<p class="mut">Prices follow each table’s quality as it wears or improves.</p>${A.split?row('pool','Pool',tables(S,'pool'))+row('snooker','Snooker',tables(S,'snooker')):row('all','Every table',T)}<div class="pick">${[[0,'Same for both'],[1,'Split pool and snooker']].map(([v,l])=>`<button data-act="split:${v}" aria-pressed="${!!A.split===!!v}">${l}</button>`).join('')}</div>`:`<p class="mut">Better tables can charge more. Dear prices send people away and slowly give the club a bad name.</p>${btn('fair','Set every table to a fair price')}`}</div>`:'<p>Put in a table first, from Build.</p>')+
     T.map(t=>`<div class="card"><div class="row"><div><b>${num(t)}. ${KINDS[t.k].name}</b><div>${word3(t)} <span class="mut">for quality ${Math.round(quality(S,t))}</span></div></div>${stepper('price:'+t.id,'£'+t.price,{l:'Price',min:t.price<=2,max:t.price>=60})}</div>${A.on&&t.own?`<p class="mut">Priced by hand.</p>${btn('unown:'+t.id,'Follow the club price')}`:''}${btn('item:'+t.id,'Look after this table')}</div>`).join('')+
+    boards(S).map((i,n,l)=>`<div class="card"><div class="row"><div><b>${l.length>1?`Darts lane ${n+1}`:'Darts lane'}</b><div>${laneWord(i)} <span class="mut">a game</span></div></div>${stepper('price:'+i.id,'£'+i.price,{l:'Price',min:i.price<=2,max:i.price>=30})}</div>${A.on&&i.own?`<p class="mut">Priced by hand.</p>${btn('unown:'+i.id,'Follow the club price')}`:''}${btn('item:'+i.id,'Look after the board')}</div>`).join('')+
     `<div class="card"><b>Money off before 5pm</b><p class="mut">Pensioners like it, and it fills quiet hours.</p><div class="pick">${[[0,'None'],[.2,'20%'],[.4,'40%']].map(([v,l])=>`<button data-act="disc:${v}" aria-pressed="${S.disc===v}">${l}</button>`).join('')}</div></div>
     <div class="card"><b>Bar prices</b><p class="mut">Dearer drinks earn more a round, but people buy fewer and enjoy the visit less.</p><div class="pick">${[[.8,'Cheap'],[1,'Normal'],[1.3,'Dear']].map(([v,l])=>`<button data-act="drink:${v}" aria-pressed="${S.drink===v}">${l}</button>`).join('')}</div></div>`]},
   staff:()=>['Staff',`<p class="mut">You run the bar yourself. Everyone else is paid each night. Let someone go and they still get today’s wage. New people come asking every day.</p>`+Object.entries(STAFF).map(([k,s])=>{const l=crew(S,k),full=l.length>=s.max;return`<div class="card"><div class="row"><h3>${s.name}</h3><span class="mut">£${s.wage} a day each</span></div><p>${s.about}</p>${full?'':(([t,g])=>`<p class="${g>0?'good':g<0?'mut':''}">${t}</p>`)(worthIt(S,k))}
@@ -1674,7 +1751,7 @@ const PANELS={
     ${full?'<p class="mut">That’s as many as you need.</p>':`<p><b>Looking for work today</b></p>`+applicants(S,k).map((c,i)=>{const w=who('staff',c.look),H=HABITS[k][c.q];return`<div class="hand"><div><b>${w.name}</b>, ${w.age}<div>${H.name}</div><div class="mut">${H.about}</div></div>${btn(`take:${k}:${i}`,'Hire',{go:1})}</div>`}).join('')}</div>`}).join('')],
   team:()=>teamPanel(),
   events:()=>['Events',(S.event?`<div class="card"><h3>${EVENTS[S.event.k].name} is ${S.event.day===S.day?'tonight':'tomorrow'}</h3><p>${EVENTS[S.event.k].about.replace('tomorrow evening','on the night')} Keep some tables and seats ready.</p></div>`:'')+
-    `<h3>Nights</h3>`+Object.entries(EVENTS).map(([k,E])=>{const no=eventBlock(S,k);return`<div class="card"><div class="row"><b>${E.name}</b><b>${money(E.cost)}</b></div><p>${E.about} A good night earns the club a better name.</p>${typeof E.need(S)==='string'||S.rep<E.rep?'':(({score,why})=>`<p class="${score>=52?'good':score<44?'bad':''}"><b>${score>=52?'Looks like a good night.':score<44?'Likely to fall flat.':'Could go either way.'}</b>${score<52&&why.length?` It would help to have ${why.join(' and ')}.`:''}</p>`)(forecast(S,k))}${btn('event:'+k,no||'Book it for tomorrow',{go:1,no})}</div>`}).join('')+
+    `<h3>Nights</h3>`+Object.entries(EVENTS).map(([k,E])=>{const no=eventBlock(S,k);return`<div class="card"><div class="row"><b>${E.name}</b><b>${money(E.cost)}</b></div><p>${E.about} A good night earns the club a better name.</p>${typeof E.need(S)==='string'||S.rep<E.rep?'':(({score,why})=>`<p class="${score>=52?'good':score<44?'bad':''}"><b>${score>=52?'Looks like a good night.':score<44?'Likely to fall flat.':'Could go either way.'}</b>${score<52&&why.length?` It would help to have ${why.join(' and ')}.`:''}</p>`)(forecast(S,k))}${btn('event:'+k,no||'Book it for tomorrow',{go:1,no})}${WEEKLY.includes(k)&&(E.need(S)===true||S.weekly[k]!=null)?`<p style="margin-top:10px"><b>Every week</b>${S.weekly[k]!=null?` on ${DAYS[S.weekly[k]]}s, ${money(E.cost)} each time`:''}</p><div class="pick week">${[-1,0,1,2,3,4,5,6].map(d=>`<button data-act="weekly:${k}:${d}" aria-pressed="${(S.weekly[k]??-1)===d}" ${d>=0&&WEEKLY.some(o=>o!==k&&S.weekly[o]===d)?'disabled style="opacity:.45"':''}>${d<0?'No':DAYS[d].slice(0,3)}</button>`).join('')}</div>`:''}</div>`}).join('')+
     `<h3>Advertising</h3>`+Object.entries(PROMOS).map(([k,P])=>{const on=S.promos.find(p=>p.k===k);return`<div class="card"><div class="row"><b>${P.name}</b><b>${money(P.cost)}</b></div><p>${P.about}</p>${btn('promo:'+k,on?`${on.left} day${on.left>1?'s':''} left`:S.cash<P.cost?'You can’t afford that':'Start today',{go:1,no:on||S.cash<P.cost})}</div>`}).join('')],
   club:()=>{const R=roomAt(S,S.room+1),b=bar(S),B=BAR[b.level+1],md=mood(S),cl=100-S.dirt,dec=(what,list,cols)=>`<div class="card"><b>${what==='carpet'?'Carpet':'Walls'}</b><div class="pick">${list.map((c,i)=>`<button data-act="${what}:${i}" aria-pressed="${S[what]===i}" ${S[what]!==i&&S.cash<decorCost(S,list,i)?'disabled style="opacity:.55"':''}><i style="background:${cols[i]}"></i>${c.name}<small>${S[what]===i?'Now':money(decorCost(S,list,i))}</small></button>`).join('')}</div></div>`;
     return['Club',`<div class="card"><div class="row"><b>Atmosphere</b><span>${Math.round(md)} of 100</span></div>${meter(md,md<25)}<div class="row"><b>Cleanliness</b><span>${Math.round(cl)} of 100</span></div>${meter(cl,cl<55)}<p class="mut">You mop up a little each night. A bigger crowd needs a cleaner.</p></div>
@@ -1695,21 +1772,23 @@ const PANELS={
       const h=crew(S,c.job).find(x=>x.look===c.look),H=HABITS[c.job][h.q],d=S.day-h.since;return[w.name,`<div class="card"><b>${J.name}, ${w.age}</b><p><b>${H.name}.</b> ${H.about}</p><p>${w.quirk}</p><p class="mut">${d?`Here ${d} day${d>1?'s':''}`:'Started today'}, paid £${J.wage} a day.${h.n?c.job==='bar'?` Has served ${h.n.toLocaleString('en-GB')} rounds.`:` Has seen to the plants and fish ${h.n} time${h.n>1?'s':''}.`:''}</p></div>${mind(t)}${track}`]}
     const p=S.parties.find(p=>p.id===c.p),m=p?.m[c.i];if(!m)return[c.name||'Gone home','<div class="card"><p>They’ve gone home for the night.</p></div>'];
     const w=nameOf(p,c.i),reg=!c.i&&regular(S,p.reg||(p.match!=null?S.today.match?.frames[p.match].id:0)),t=S.items.find(i=>i.id===p.table),pals=p.m.map((x,i)=>i===c.i?'':`<button class="alt" data-act="person:${p.id}:${i}">${nameOf(p,i).name}</button>`).join('');c.name=w.name;
-    const doing=m.do==='bar'?'At the bar':m.do==='wc'?'In the toilets':m.do==='juke'?'Choosing a song':p.st==='ko'?`${ROUND3(p.game)}, ${p.oche?.left[c.i]??101} left`:p.dn!=null&&p.st==='watch'&&S.today.ko&&!S.today.ko.over&&!S.today.ko.games.some(g=>g.w!=null&&g.p.includes(p.dn)&&g.w!==p.dn)?'Waiting for their next game':p.ring?'Watching the darts':p.tv?`Watching ${telly(S)||'the snooker'}`:p.gaze?S.items.find(i=>i.id===p.gaze)?.k==='fish'?'Looking at the fish':S.trophies.length?'Admiring the trophies':'Looking at an empty cabinet':p.st==='play'?`${p.match!=null?'League match':'Playing'} on table ${num(t)}`:p.st==='go'?`Heading for table ${num(t)}`:p.oche&&p.fun?`Playing darts, ${p.oche.left[c.i]} left`:p.st==='wait'?'Waiting for a table':p.st==='watch'?'Here to watch':p.st==='fun'?`On the ${KINDS[S.items.find(i=>i.id===p.fun)?.k]?.name.toLowerCase()||'machines'}`:p.st==='leave'?'On the way out':'Just arrived';
+    const doing=m.do==='bar'?'At the bar':m.do==='wc'?'In the toilets':m.do==='juke'?'Choosing a song':p.st==='ko'?`${ROUND3(p.game)}, ${p.oche?.left[c.i]??101} left`:p.dn!=null&&p.st==='watch'&&S.today.ko&&!S.today.ko.over&&!S.today.ko.games.some(g=>g.w!=null&&g.p.includes(p.dn)&&g.w!==p.dn)?'Waiting for their next game':p.ring?'Watching the darts':p.stay&&p.st==='telly'?'In their favourite seat':p.st==='telly'&&!p.tv?'Staying for a drink':p.gaze&&S.items.find(i=>i.id===p.gaze)?.k==='board'?'Reading the members’ board':p.tv?`Watching ${telly(S)||'the snooker'}`:p.gaze?S.items.find(i=>i.id===p.gaze)?.k==='fish'?'Looking at the fish':S.trophies.length?'Admiring the trophies':'Looking at an empty cabinet':p.st==='play'?`${p.match!=null?'League match':'Playing'} on table ${num(t)}`:p.st==='go'?`Heading for table ${num(t)}`:p.oche&&p.fun?`Playing darts, ${p.oche.left[c.i]} left`:p.st==='wait'?`Waiting for a ${p.wants==='darts'?'dartboard':'table'}`:p.st==='watch'?'Here to watch':p.st==='fun'?`On the ${KINDS[S.items.find(i=>i.id===p.fun)?.k]?.name.toLowerCase()||'machines'}`:p.st==='leave'?'On the way out':'Just arrived';
     const happy=p.st==='play'||p.st==='watch'?score(S,p):p.sat,left=clamp(100-p.wait/(p.patience*(p.seat?1.6:.8))*100,0,100);
-    return[w.name,`<div class="card"><b>${FOLK[p.folk].name.replace('ies','y').replace(/s$/,'')}, ${w.age}</b><p>${w.job}. ${w.quirk}</p><p class="mut">${w.plays}.${p.folk==='student'?'':` Highest break ${w.best}.`}</p></div>${reg?`<div class="card"><b>${members(S).includes(reg)?'Member':'Regular'}</b><div class="row"><span>Fondness for the club</span><b>${Math.round(reg.love)} of 100</b></div>${meter(reg.love,reg.love<30)}<p class="mut">${reg.visits} visit${reg.visits>1?'s':''}. ${frameLine(reg)}</p></div>`:p.away?'<div class="card"><p>Came over with '+RIVAL.name+'.</p></div>':''}
+    return[w.name,`<div class="card"><b>${FOLK[p.folk].name.replace('ies','y').replace(/s$/,'')}, ${w.age}</b><p>${w.job}. ${w.quirk}</p><p class="mut">${w.plays}.${p.folk==='student'||p.folk==='darter'?'':` Highest break ${w.best}.`}</p></div>${reg?`<div class="card"><b>${members(S).includes(reg)?'Member':'Regular'}</b><div class="row"><span>Fondness for the club</span><b>${Math.round(reg.love)} of 100</b></div>${meter(reg.love,reg.love<30)}<p class="mut">${reg.visits} visit${reg.visits>1?'s':''}. ${frameLine(reg)}</p></div>`:p.away?'<div class="card"><p>Came over with '+RIVAL.name+'.</p></div>':''}
     <div class="card"><b>${doing}</b>${happy!=null?`<div class="row"><span>Enjoying it</span><b>${Math.round(happy)} of 100</b></div>${meter(happy,happy<40)}`:p.st==='wait'?`<div class="row"><span>Patience left</span><b>${Math.round(left)}%</b></div>${meter(left,left<30)}`:''}
       <table><tr><td>Group has spent</td><td>${money(p.spent||0)}</td></tr>${p.st==='play'&&!p.entry&&p.match==null?`<tr><td>Table bill so far</td><td>${money(p.rate*(S.t-p.from)/60)}</td></tr>`:''}${!p.watch&&!p.entry&&p.st!=='leave'&&budget(S,p)?`<tr><td>Would pay up to</td><td>£${budget(S,p)} an hour</td></tr>`:''}</table></div>
     ${mind(thoughts(S,p,m).slice(0,5))}${pals?`<div class="card"><b>Here with</b>${pals}</div>`:''}${p.st==='leave'?'':track}`]},
   item:()=>{
     const i=S.items.find(i=>i.id===picked);if(!i)return null;const K=KINDS[i.k],busy=inUse(S,i),mv=`${btn('move:'+i.id,'Move',{go:1,no:busy})}${busy?'<p class="mut">Someone is using it, so it can’t be moved or sold just now.</p>':''}`,sell3=i.k==='bar'?'':btn('sell:'+i.id,`Sell for ${money(resale(i))}`,{no:busy});
-    if(!i.gear)return[i.k==='bar'?BAR[i.level].name:K.name,`${mv}<div class="card"><p>${i.k==='bar'?'You serve here. Upgrade it from the Club panel, and hire bar staff when queues build up.':K.about}</p>${K.amb?`<p class="mut">Adds to the atmosphere. More than one of the same thing adds less each time.</p>`:''}</div>${i.k==='plant'?`<div class="card"><div class="row"><b>Water</b><span>${['Happy','A bit dry','Drooping','Parched'][droop(i)]}</span></div>${meter(100-need(i)*100,need(i)>.6)}${btn('tend:'+i.id,'Water it',{no:need(i)<.05})}${btn('tend:0','See to every plant and fish')}</div>`:''}${i.k==='fish'?`<div class="card"><div class="row"><b>${fishIn(i)} fish</b><span>${need(i)<.5?'Well fed':need(i)<.75?'Peckish':'Hungry'}</span></div>${meter(100-need(i)*100,need(i)>.6)}<p>${[...Array(fishIn(i))].map((_,n)=>fishName(i,n)).join(', ')}</p><p class="mut">${fishIn(i)<9?'Keep them fed and another will turn up.':'That’s a full tank.'}</p>${btn('tend:'+i.id,'Feed the fish',{no:need(i)<.05})}</div>`:''}${i.k==='trophy'?`<div class="card"><b>${S.trophies.length?'On show':'Nothing in it yet'}</b>${S.trophies.length?`<table>${onShelf(S).map(t=>`<tr><td>${PRIZES[t.k].name}</td><td>${esc(t.text)}</td></tr>`).join('')}</table>`:'<p>Win the league, come second, win the derby, host the Masters, or have someone make a break of 15 or more.</p>'}</div>`:''}${i.k==='tv'?`<div class="card"><b>Next big match</b><p>${(()=>{for(let n=S.t<FT||S.phase==='prep'?0:1;n<4;n++){const q=bigMatch(S,S.day+n);if(q)return`${q[0].toUpperCase()+q.slice(1)}, ${n?(n===1?'tomorrow':'on '+dayName(S.day+n)):'today'} at 7pm.`}})()}</p></div>`:''}${i.k==='juke'?`<div class="card"><b>Now playing</b><p>${song(S)?`“${SONGS[song(S).n]}”, put on by ${song(S).by}.`:'Nothing. Somebody will get up soon.'}</p></div>`:''}${K.lane?(()=>{const q=S.parties.find(p=>p.fun===i.id&&p.oche);return`${q?`<div class="card"><b>On the board now</b>${q.m.map((x,n)=>`<div class="row"><button class="alt" data-act="person:${q.id}:${n}">${nameOf(q,n).name}</button><b>${q.oche.left[n]||'Won'}${q.oche.left[n]?' left':''}</b></div>`).join('')}</div>`:''}${S.checkout?`<div class="card"><b>Best checkout here</b><p>${S.checkout.n}, by ${S.checkout.name}</p></div>`:''}`})():''}${sell3}`];
+    if(!i.gear)return[i.k==='bar'?BAR[i.level].name:K.name,`${mv}${K.lane?`<div class="card"><b>${i.level?'Match board, with lights':'Pub board'}</b><div class="row"><span>Wear</span><b>${Math.round(i.wear*100)}%</b></div>${meter(i.wear*100,1)}${btn('nboard:'+i.id,`New board, ${money(NEWBOARD)}`,{no:i.wear<.05||S.cash<NEWBOARD})}${i.level?'':`<p class="mut">A match board and proper lights bring more darts players, who will pay £11 a game.</p>${btn('mboard:'+i.id,`Match board and lights, ${money(MATCHBOARD)}`,{go:1,no:S.cash<MATCHBOARD})}`}</div><div class="card"><div class="row"><div><b>Price a game</b><div>${laneWord(i)}</div></div>${stepper('price:'+i.id,'£'+i.price,{l:'Price',min:i.price<=2,max:i.price>=30})}</div><div class="row"><span>Taken today</span><b>${money(i.took)}</b></div></div>`:''}<div class="card"><p>${i.k==='bar'?'You serve here. Upgrade it from the Club panel, and hire bar staff when queues build up.':K.about}</p>${K.amb?`<p class="mut">Adds to the atmosphere. More than one of the same thing adds less each time.</p>`:''}</div>${i.k==='plant'?`<div class="card"><div class="row"><b>Water</b><span>${['Happy','A bit dry','Drooping','Parched'][droop(i)]}</span></div>${meter(100-need(i)*100,need(i)>.6)}${btn('tend:'+i.id,'Water it',{no:need(i)<.05})}${btn('tend:0','See to every plant and fish')}</div>`:''}${i.k==='fish'?`<div class="card"><div class="row"><b>${fishIn(i)} fish</b><span>${need(i)<.5?'Well fed':need(i)<.75?'Peckish':'Hungry'}</span></div>${meter(100-need(i)*100,need(i)>.6)}<p>${[...Array(fishIn(i))].map((_,n)=>fishName(i,n)).join(', ')}</p><p class="mut">${fishIn(i)<9?'Keep them fed and another will turn up.':'That’s a full tank.'}</p>${btn('tend:'+i.id,'Feed the fish',{no:need(i)<.05})}</div>`:''}${i.k==='trophy'?`<div class="card"><b>${S.trophies.length?'On show':'Nothing in it yet'}</b>${S.trophies.length?`<table>${onShelf(S).map(t=>`<tr><td>${PRIZES[t.k].name}</td><td>${esc(t.text)}</td></tr>`).join('')}</table>`:'<p>Win the league, come second, win the derby, host the Masters, or have someone make a break of 15 or more.</p>'}</div>`:''}${i.k==='rack'?(l=>`<div class="card"><b>${l.length?'Kept here':'Nobody keeps a cue here yet'}</b><p>${l.length?l.map(regName).join(', '):'Members do, after about five visits.'}</p></div>`)(kept(i)):''}${i.k==='board'?`<div class="card"><b>${S.board.length?'On the board':'Nobody yet'}</b>${S.board.length?`<table>${[...S.board].reverse().map(b=>`<tr><td>${b.gone?`<s>${b.name}</s>`:b.name}</td><td>${b.gone?`Left on day ${b.gone}`:b.gold?'In gold':`Joined on day ${b.day}`}</td></tr>`).join('')}</table>`:`<p>${S.dues?'Regulars join once they are fond enough of the club.':'Turn membership on in Team, and regulars will start to join.'}</p>`}</div>`:''}${i.k==='tv'?`<div class="card"><b>Next big match</b><p>${(()=>{for(let n=S.t<FT||S.phase==='prep'?0:1;n<4;n++){const q=bigMatch(S,S.day+n);if(q)return`${q[0].toUpperCase()+q.slice(1)}, ${n?(n===1?'tomorrow':'on '+dayName(S.day+n)):'today'} at 7pm.`}})()}</p></div>`:''}${i.k==='juke'?`<div class="card"><b>Now playing</b><p>${song(S)?`“${SONGS[song(S).n]}”, put on by ${song(S).by}.`:'Nothing. Somebody will get up soon.'}</p></div>`:''}${K.lane?(()=>{const q=S.parties.find(p=>p.fun===i.id&&p.oche);return`${q?`<div class="card"><b>On the board now</b>${q.m.map((x,n)=>`<div class="row"><button class="alt" data-act="person:${q.id}:${n}">${nameOf(q,n).name}</button><b>${q.oche.left[n]||'Won'}${q.oche.left[n]?' left':''}</b></div>`).join('')}</div>`:''}${S.checkout?`<div class="card"><b>Best checkout here</b><p>${S.checkout.n}, by ${S.checkout.name}</p></div>`:''}`})():''}${sell3}`];
     const on3=S.parties.find(p=>p.id===i.busy),q=quality(S,i),sh=Math.round(shared(S,i)*100);
     return[`Table ${num(i)}`,`${mv}<div class="card"><b>${K.name}</b><div class="row"><span>Quality</span><b>${Math.round(q)} of 100</b></div>${meter(q)}<div class="row"><span>Cloth wear</span><b>${Math.round(i.wear*100)}%</b></div>${meter(i.wear*100,1)}${btn('recover:'+i.id,`New cloth, ${money(clothCost(i))}`,{no:i.wear<.02||S.cash<clothCost(i)})}<p>${sh>30?`${sh}% of the space round it is shared with another table, so players bump cues.`:sh?'A little of the space round it is shared. Barely noticed.':'Plenty of room to cue.'}</p></div>
     <div class="card"><div class="row"><div><b>Price an hour</b><div>${word3(i)}</div></div>${stepper('price:'+i.id,'£'+i.price,{l:'Price',min:i.price<=2,max:i.price>=60})}</div><div class="row"><span>Taken today</span><b>${money(i.took)}</b></div></div>
     ${on3?`<div class="card"><b>On this table now</b>${i.f?`<div class="row"><span>${nameOf(on3,i.f.who[0]).first}</span><b>${i.f.sc[0]} – ${i.f.sc[1]}</b><span>${nameOf(on3,i.f.who[1]).first}</span></div>`:''}${on3.m.map((x,n)=>`<button class="alt" data-act="person:${on3.id}:${n}">${nameOf(on3,n).name}</button>`).join('')}</div>`:''}
     ${Object.entries(GEAR).map(([g,G])=>{const l=i.gear[g],c=l<2?gearCost(i,g,l+1):0;return`<div class="card"><div class="row"><div><b>${G.name}</b><div class="mut">${G.levels[l]}${G.about?'. '+G.about:''}</div></div></div>${l<2?btn(`gear:${i.id}:${g}`,`${G.levels[l+1]}, ${money(c)} for +${G.q[l+1]-G.q[l]} quality`,{no:S.cash<c}):'<p class="good">The best there is</p>'}</div>`}).join('')}${sell3}`]}
 };
+const laneWord=i=>{const k=i.price/laneFair(i);return k>1.3?'<span class="bad">Too dear for most</span>':k>1.05?'<span class="bad">Dear</span>':k<.85?'<span class="good">Cheap</span>':'Fair'};
+const settled=r=>{const n=r.mv||0,h=[['usual','a usual at the bar'],['cue',S.items.some(i=>i.k==='rack')?'a cue in the rack':'a cue to leave here, if you had a rack'],['seat','a favourite seat'],['gold','a name in gold']],got=h.filter(([k])=>n>=STAGE[k]).map(x=>x[1]),next=h.find(([k])=>n<STAGE[k]);return`${got.length?`Has ${got.length>1?got.slice(0,-1).join(', ')+' and '+got[got.length-1]:got[0]}.`:'Just joined.'}${next?` In ${STAGE[next[0]]-n} more visit${STAGE[next[0]]-n>1?'s':''}: ${next[1]}.`:''}`};
 const frameLine=r=>`${r.won+r.lost?`Won ${r.won} frame${r.won===1?'':'s'}, lost ${r.lost}.`:'No frames finished here yet.'}${r.top?` Best break here ${r.top}.`:''}`;
 const leagueRows=rows=>`<table><tr><th></th><th>Played</th><th>Won</th><th>Frames</th><th>Points</th></tr>${rows.map(r=>`<tr class="${r.i?'':'us'}"><td>${esc(clubName(S,r.i))}</td><td>${r.p}</td><td>${r.w}</td><td>${r.f}–${r.a}</td><td>${r.pts}</td></tr>`).join('')}</table>`;
 const inDays=n=>n<=0?'today':n===1?'tomorrow':`in ${n} days`;
@@ -1720,8 +1799,9 @@ function teamPanel(){
     :`<div class="card"><h3>The Thursday league</h3><p>Three of your regulars take on three other clubs, home and away. Your first match is at home in two days, then every Thursday. Home matches bring a paying crowd, and the season ends with a derby against ${RIVAL.name}.</p>${btn('league',leagueBlock(S)||'Enter a team, £150',{go:1,no:leagueBlock(S)})}</div>`}
     <div class="card"><h3>${RIVAL.name}</h3><div class="row"><span>${RIVAL.owner}’s place across town</span><span>${starRow(R.rep)}</span></div><p>${rivalSays(S)}</p><p class="${p<0?'bad':'good'}">${R.war>0?'They have cut their prices for now. ':''}${p<-1?`They are pulling away ${-p}% of your crowd.`:p>1?`Being the better club brings you ${p}% more people.`:'People see little between you.'}</p>${gap(S)<-6?'<p class="mut">People compare you with them, which drags your stars down until you catch up.</p>':''}</div>
     <h3>Regulars, ${o.length} of ${maxRegs(S)}</h3>${o.length?'':'<p>Nobody yet. People who enjoy themselves may start coming back.</p>'}
-    ${o.length?`<div class="card"><b>Membership</b><p class="mut">Regulars who are fond of the club pay a small fee every day for money off their tables. Members get the next free table, come more often and won’t listen to ${RIVAL.owner}. Everyone else waits a little longer.</p><div class="pick">${PLANS.map(P=>`<button data-act="dues:${P.fee}" aria-pressed="${S.dues===P.fee}">${P.fee?`${P.off*100}% off<small>£${P.fee} a day</small>`:'None'}</button>`).join('')}</div>${S.dues?`<p>${M} member${M===1?'':'s'}, paying ${money(M*S.dues)} a day.${S.last?.perks?` Yesterday their discount saved them ${money(S.last.perks)}.`:''}</p>`:''}</div>`:''}
-    ${o.map(r=>{const w=who(r.folk,r.look),t=L&&L.team.includes(r.id);return`<div class="card"><div class="row"><div><b>${w.name}</b><div class="mut">${FOLK[r.folk].name.replace('ies','y').replace(/s$/,'')}, ${w.age}${isMember(S,r)?'. Member':''}</div></div>${L&&canPlay(r)?`<button class="${t?'go':'alt'}" data-act="pick:${r.id}" aria-pressed="${t}">${t?'In the team':'Pick'}</button>`:''}</div><div class="row"><span>Fondness</span><b>${Math.round(r.love)}</b></div>${meter(r.love,r.love<30)}${canPlay(r)?`<div class="row"><span>Skill</span><b>${Math.round(r.skill*100)}</b></div><p class="mut">${formWord(r)}, ${nerveWord(r)}.</p>`:''}<p class="mut">${frameLine(r)}</p>${r.gripe?`<p class="bad">“${GRIPE[r.gripe]}”</p>`:''}</div>`}).join('')}
+    ${o.length?`<div class="card"><b>Membership</b><p class="mut">Regulars who are fond of the club pay £${DUES.fee} a day for ${DUES.off*100}% off their tables and the next free one. They settle in the more they come: a usual at the bar, then their own cue in the rack, a favourite seat, and in the end their name in gold. They won’t listen to ${RIVAL.owner}. Everyone else waits a little longer.</p><div class="pick">${[[0,'Off'],[1,'On']].map(([v,l])=>`<button data-act="dues:${v}" aria-pressed="${!!S.dues===!!v}">${l}</button>`).join('')}</div>${S.dues?`<p>${M} member${M===1?'':'s'}, paying ${money(M*S.dues)} a day.${S.last?.perks?` Yesterday their discount saved them ${money(S.last.perks)}.`:''}</p>${M&&M<5&&!S.captain?'<p class="mut">With five, they’ll choose a captain.</p>':''}`:''}</div>`:''}
+    ${S.captain&&regular(S,S.captain)?`<div class="card"><b>Club captain: ${regName(regular(S,S.captain))}</b><p>“${captainSays(S)}”</p><p class="mut">Chosen by the members. Keeps nervous players calm on match nights. Look for the blue blazer.</p></div>`:''}
+    ${o.map(r=>{const w=who(r.folk,r.look),t=L&&L.team.includes(r.id);return`<div class="card"><div class="row"><div><b>${w.name}</b><div class="mut">${FOLK[r.folk].name.replace('ies','y').replace(/s$/,'')}, ${w.age}${S.captain===r.id?'. Club captain':isMember(S,r)?'. Member':''}</div></div>${L&&canPlay(r)?`<button class="${t?'go':'alt'}" data-act="pick:${r.id}" aria-pressed="${t}">${t?'In the team':'Pick'}</button>`:''}</div><div class="row"><span>Fondness</span><b>${Math.round(r.love)}</b></div>${meter(r.love,r.love<30)}${canPlay(r)?`<div class="row"><span>Skill</span><b>${Math.round(r.skill*100)}</b></div><p class="mut">${formWord(r)}, ${nerveWord(r)}.</p>`:''}<p class="mut">${frameLine(r)}</p>${isMember(S,r)?`<p class="mut">${settled(r)}</p>`:''}${r.gripe?`<p class="bad">“${GRIPE[r.gripe]}”</p>`:''}</div>`}).join('')}
     ${lost.length?`<div class="card"><b>Gone to ${RIVAL.name}</b><p>${lost.slice(-8).map(regName).join(', ')}</p></div>`:''}
     ${S.record?`<div class="card"><b>Club record break</b><p>${S.record.n}, by ${S.record.name}</p></div>`:''}`]}
 function draw(){
@@ -1737,10 +1817,10 @@ const ACT={
   place:k=>startPlacing(k),item:id=>open3('item',+id),move:id=>startPlacing(null,+id),
   price:(id,d)=>{const t=S.items.find(i=>i.id===+id);t.price=clamp(t.price+ +d,2,60);if(S.auto.on)t.own=true},
   auto:v=>setAuto(S,{on:!!+v}),split:v=>setAuto(S,{split:!!+v}),level:(k,d)=>setAuto(S,{[k]:S.auto[k]+10*d}),unown:id=>{S.items.find(i=>i.id===+id).own=false;keepPrices(S)},
-  fair:()=>{for(const t of tables(S))t.price=fairPrice(S,t);toast('Every table is at a fair price')},
+  fair:()=>{for(const t of tables(S))t.price=fairPrice(S,t);for(const i of boards(S))i.price=laneFair(i);toast('Everything is at a fair price')},
   disc:v=>{S.disc=+v},drink:v=>{S.drink=+v},
   take:(k,i)=>{const c=applicants(S,k)[+i],no=hire(S,k,1,c);if(!no)toast(`${who('staff',c.look).first} starts right away`);return no},letgo:(k,l)=>{if(sure!==+l){sure=+l;return}sure=0;return hire(S,k,-1,+l)},fix:k=>fix(S,k),panel:k=>{open3(k)},event:k=>bookEvent(S,k),promo:k=>promote(S,k),expand:()=>expand(S),bar:()=>upgradeBar(S),
-  fresh:k=>freshen(S,k),league:()=>joinLeague(S),lineup:()=>{matchMorning()},tend:id=>{tendTo(S,+id);sfx.put()},arrange:()=>{startArrange()},pick:id=>{const no=pickPlayer(S,+id);if(!no&&canChange(S))lineUp(S,null,S.league.team.includes(S.today.match.word?.id)?S.today.match.word:null);return no},dues:v=>{S.dues=+v},
+  fresh:k=>freshen(S,k),league:()=>joinLeague(S),lineup:()=>{matchMorning()},tend:id=>{tendTo(S,+id);sfx.put()},arrange:()=>{startArrange()},pick:id=>{const no=pickPlayer(S,+id);if(!no&&canChange(S))lineUp(S,null,S.league.team.includes(S.today.match.word?.id)?S.today.match.word:null);return no},dues:v=>{S.dues=+v?DUES.fee:0},weekly:(k,d)=>setWeekly(S,k,+d),nboard:id=>newBoard(S,+id),mboard:id=>matchBoard(S,+id),
   carpet:n=>+n===S.carpet?null:decorate(S,'carpet',+n),wall:n=>+n===S.wall?null:decorate(S,'wall',+n),
   loan:n=>borrow(S,+n),repay:n=>repay(S,+n),recover:id=>recover(S,+id),gear:(id,g)=>upgrade(S,+id,g),
   sell:id=>{const no=sell(S,+id);if(!no)open3(null);return no}
@@ -1872,7 +1952,7 @@ function begin(fresh){
   else if(S.phase==='report')reportCard();else if(S.phase==='bust')bustCard();else morning();
 }
 function enter(){for(const g of looks.values())itemsRoot.remove(g);looks.clear();S.seed0??=S.seed;$('app').classList.toggle('demo',demo);open3(null);buildRoom();syncItems();home();cam.yaw=.62;cam.pitch=.86;fit();cam.turn=null;foot();top3()}
-function turnedAway(D){const o={},W={nosnooker:'Wanted snooker, and you have no table',nopool:'Wanted pool, and you have no table','wait.snooker':'Gave up waiting for a snooker table','wait.pool':'Gave up waiting for a pool table','wait.any':'Gave up waiting for any table',full:'Had nowhere to sit and wait',dear:'Found it too dear',poor:'Wanted better tables, or fresher cloths'};
+function turnedAway(D){const o={},W={nosnooker:'Wanted snooker, and you have no table',nopool:'Wanted pool, and you have no table','wait.snooker':'Gave up waiting for a snooker table','wait.pool':'Gave up waiting for a pool table','wait.any':'Gave up waiting for any table','wait.darts':'Gave up waiting for the dartboard',full:'Had nowhere to sit and wait',dear:'Found it too dear',poor:'Wanted better tables, or fresher cloths'};
   for(const k in D.turned||{}){const w=W[k]||W[k.split('.')[0]];o[w]=(o[w]||0)+D.turned[k]}const l=Object.entries(o).map(([w,n])=>[n,w]).sort((a,b)=>b[0]-a[0]);return l.length>5?[...l.slice(0,4),[l.slice(4).reduce((n,x)=>n+x[0],0),'Other reasons']]:l}
 function koCard(K){return`<div class="card"><h3>Darts night: ${esc(K.champ)}</h3><table>${K.games.map((g,i)=>g.w==null?'':`<tr><td style="white-space:nowrap">${ROUND3(i)}</td><td><b>${g.names[g.won]}</b> beat ${g.names[1-g.won]}</td></tr>`).join('')}</table></div>`}
 function matchCard(D){const m=D.match;return`<div class="card match"><h3>${m.derby?'The derby':'League match'}: ${m.won?'won':'lost'} ${m.us}–${3-m.us}</h3><p class="mut">${m.home?'At home to':'Away at'} ${CLUBS[m.opp].name}</p><table>${m.frames.map(f=>`<tr class="${f.win?'us':''}"><td>${f.a||'No player'}</td><td>${f.sc?f.sc.join(' – '):'lost'}</td><td>${f.b}</td></tr>`).join('')}</table>${m.derby?`<p>${m.won?`${RIVAL.owner} left without shaking hands.`:`${RIVAL.owner} bought everyone a drink. At your bar, at least.`}</p>`:''}${m.final?`<b>Season over. You came ${['first','second','third','last'][m.final-1]}${m.prize?` and won ${money(m.prize)}`:''}.</b>${leagueRows(m.rows)}`:''}</div>`}
@@ -1905,7 +1985,7 @@ function morning(){if(S.offer)offerCard();else if(canChange(S)&&!S.today.match.r
 function matchMorning(){
   const M=S.today.match,L=S.league,pool=ours(S).filter(canPlay).sort((a,b)=>b.skill-a.skill),T=L.team.map(id=>regular(S,id)),w=M.word,odds=(a,b)=>{const d=nightSkill({...a,look:known(a)?a.look:2048},M)-b.skill;return d>.14?['Should win','good']:d>.04?['Slight favourite','good']:d>-.05?['Too close to call','']:d>-.15?['Slight underdog','bad']:['Up against it','bad']};
   const at=$('cover').scrollTop,again=!!cover;
-  show(`<div><h2>${M.derby?'Derby day':'Match day'}</h2><p>${CLUBS[M.opp].name}, ${M.home?'here at 5pm':'away tonight'}. Three frames, best of three. Set the order, then have a word with one of them at the bottom if you like.</p></div>
+  show(`<div><h2>${M.derby?'Derby day':'Match day'}</h2><p>${CLUBS[M.opp].name}, ${M.home?'here at 5pm':'away tonight'}. Three frames, best of three. Set the order, then have a word with one of them at the bottom if you like.${M.cap&&regular(S,S.captain)?` ${regName(regular(S,S.captain))}, your captain, will keep nerves steady.`:''}</p></div>
     ${M.them.map((b,i)=>{const a=T[i],n=who(b.folk,b.look),o=a&&odds(a,b);return`<div class="card"><div class="row"><label>Frame ${i+1}<select data-slot="${i}">${a?'':'<option value="">Nobody</option>'}${pool.map(r=>`<option value="${r.id}" ${r===a?'selected':''}>${regName(r)}, skill ${Math.round(r.skill*100)}</option>`).join('')}</select></label></div>${a?`<p class="mut">${formWord(a)}, ${nerveWord(a)}.</p>`:''}<div class="row"><span>v <b>${n.name}</b>, skill ${Math.round(b.skill*100)}, ${STYLE[b.style]}${b.ex?'. <span class="bad">Used to be one of yours</span>':''}</span>${o?`<b class="${o[1]}" style="text-align:end">${o[0]}</b>`:''}</div></div>`}).join('')}
     ${T.length?`<div class="card"><b>Have a word with one of them</b><div class="pick">${T.map(r=>`<button data-who="${r.id}" aria-pressed="${w?.id===r.id}">${who(r.folk,r.look).first}</button>`).join('')}</div>${w?`<div class="pick">${Object.entries(WORDS).map(([k,W])=>`<button data-word="${k}" aria-pressed="${w.k===k}">${W.name}</button>`).join('')}</div><p class="mut">${WORDS[w.k].about} The wrong word does more harm than good.</p>`:'<p class="mut">It can help, if you pick the right words.</p>'}</div>`:''}
     <button class="go stay" id="ok">${M.word||M.touched?'That’s the team':'Same as usual'}</button>`);
