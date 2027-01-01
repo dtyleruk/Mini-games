@@ -233,3 +233,19 @@ test('trophies: won things go in the cabinet and make the place nicer',()=>{
   assert.equal(E.onShelf(S)[0].k,'league');assert.equal(S.trophies.filter(t=>t.k==='record').length,1);assert.equal(E.charm(S,c),14);
   const o=E.newClub('x',1);delete o.trophies;o.league={titles:2};o.held={masters:1};E.update(o);assert.deepEqual(E.onShelf(o).map(t=>t.k),['masters','league','league']);
 });
+test('the bar queue keeps off the darts lane, the doorway and the furniture',()=>{
+  let tried=0;for(let seed=31;seed<37;seed++){const S=start(seed);S.cash=9000;const R=E.ROOMS[0];let n=0;
+    for(let r=0;r<4;r++)for(let z=0;z<R.d;z++)for(let x=0;x<R.w;x++)if((x*7+z*3+r+seed)%5===0&&!S.items.some(i=>i.k==='darts')&&!E.blocked(S,'darts',x,z,r)){E.buy(S,'darts',x,z,r);n++}
+    assert.equal(n,1);tried++;const d=S.items.find(i=>i.k==='darts'),w=d.r%2?3:1,h=d.r%2?1:3,g=E.grid(S),l=E.queueLine(S);assert(l.length>8);
+    for(const[x,z]of l){assert(!(x>=d.x&&x<d.x+w&&z>=d.z&&z<d.z+h),'in the lane');assert(g.free(Math.floor(x),Math.floor(z)),'in the furniture')}}
+  assert.equal(tried,6);
+});
+test('home league frames start in order, even with one snooker table',()=>{
+  for(let seed=40;seed<44;seed++){const S=start(seed);S.items=S.items.filter((i,n,a)=>i.k!=='old'||a.findIndex(o=>o.k==='old')===n);S.layout++;fair(S);S.cash=9000;for(let i=0;i<5;i++)E.addRegular(S,'club',seed*99+i,70);E.joinLeague(S);E.openUp(S);let seen=0;
+    for(let d=0;d<12&&!seen;d++){const order=[];day(S,S=>{for(const p of S.parties)if(p.match!=null&&(p.st==='go'||p.st==='play')&&!order.includes(p.match))order.push(p.match)});if(order.length){seen=1;assert(order.length>1);assert.deepEqual(order,[...order].sort())}E.nextDay(S);S.offer=null;S.cash=9000;upkeep(S)}
+    assert(seen,'a home match')}
+});
+test('the report only mentions thirsty plants if they are still thirsty, and new tables arrive at a fair price',()=>{
+  const S=start(45);S.cash=9000;E.buy(S,'plant',0,8,0);const P=S.items.find(i=>i.k==='plant');for(const t of E.tables(S))assert(Math.abs(t.price-E.fairPrice(S,t))<=1);
+  E.openUp(S);const dry=()=>(S.today.news||[]).some(n=>/drooping/.test(n));P.need=.7;day(S);assert(dry());E.nextDay(S);S.offer=null;E.tendTo(S,0);day(S);assert(!dry());
+});

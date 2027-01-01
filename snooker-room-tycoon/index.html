@@ -454,10 +454,11 @@ function charm(S,i){              // how much nicer this makes the place today
   if(i.k==='plant')return 4*(1-.85*clamp((need(i)-.4)/.6));if(i.k==='fish')return Math.min(21,5+fishIn(i)*2)*(1-.6*clamp((need(i)-.5)/.5));
   if(i.k==='trophy')return 3+Math.min(21,S.trophies.reduce((n,t)=>n+PRIZES[t.k].pts,0));return KINDS[i.k].amb||0}
 function tendTo(S,id){for(const i of S.items)if(living(i)&&(!id||i.id===id))i.need=0;return null}
-function livingDay(S){let dry=0,thin=0;
-  for(const i of S.items)if(living(i)){const was=need(i);i.need=clamp(was+(i.k==='fish'?.25:.2));if(was<.6&&i.need>=.6)i.k==='fish'?thin=1:dry=1;
+const wilting=S=>[['plant','The plants are drooping. They could do with some water.'],['fish','The fish are looking hungry.']].filter(([k])=>S.items.some(i=>i.k===k&&need(i)>=.6)).map(a=>a[1]);
+function livingDay(S){
+  for(const i of S.items)if(living(i)){const was=need(i);i.need=clamp(was+(i.k==='fish'?.25:.2));
     if(i.k==='fish'){i.good=i.need<.6?(i.good||0)+1:0;if(i.good>=6&&fishIn(i)<9){i.n=fishIn(i)+1;i.good=0;news(S,`There’s a new fish in the tank. Everyone is calling it ${fishName(i,i.n-1)}.`)}}}
-  if(dry)news(S,'The plants are drooping. They could do with some water.');if(thin)news(S,'The fish are looking hungry.')}
+  for(const w of wilting(S))hook('news',w)}
 function chores(S,dt){             // a cleaner gets round to whatever needs it most
   const c=S.chore;if(c&&(c.day!==S.day||!S.staff.clean||!S.items.some(i=>i.id===c.id)))S.chore=null;
   else if(c){if(S.t>=c.t){S.items.find(i=>i.id===c.id).need=0;S.chore=null}}
@@ -512,7 +513,7 @@ function spend(S,what,c){book(S,'out',what,c)}
 function buy(S,k,x,z,r){
   const c=costOf(S,k),no=short(S,c)||blocked(S,k,x,z,r);if(no)return no;
   spend(S,'Equipment',c);if(S.deal&&S.deal.k===k)S.deal=null;
-  add(S,k,x,z,r);keepPrices(S);relayout(S);goals(S);return null;
+  add(S,k,x,z,r);relayout(S);if(KINDS[k].table){const t=S.items[S.items.length-1];t.price=fairPrice(S,t)}keepPrices(S);goals(S);return null;
 }
 const inUse=(S,i)=>KINDS[i.k].table?!!i.busy:S.parties.some(p=>p.seat===i.id||p.fun===i.id||p.tv===i.id||p.gaze===i.id||p.m.some(m=>m.wc===i.id));
 function move(S,id,x,z,r){
@@ -601,7 +602,7 @@ const suits=(S,p,t)=>(p.wants==='any'||KINDS[t.k].table===p.wants)&&quality(S,t)
 const ahead=(S,p)=>isMember(S,regular(S,p.reg))?[]:S.parties.filter(q=>q.st==='wait'&&q!==p&&isMember(S,regular(S,q.reg)));      // members get the next free table
 function choose(S,p){            // find a table, wait for one, or give up
   const all=tables(S).filter(t=>p.wants==='any'||KINDS[t.k].table===p.wants);
-  if(p.match!=null){const t=all.filter(t=>!t.busy).sort((a,b)=>quality(S,b)-quality(S,a))[0];if(t)return sit(S,p,t);if(p.st!=='wait')settle(S,p);return}
+  if(p.match!=null){const next=S.parties.some(o=>o.match!=null&&o.match<p.match&&['arrive','wait'].includes(o.st));const t=!next&&all.filter(t=>!t.busy).sort((a,b)=>quality(S,b)-quality(S,a))[0];if(t)return sit(S,p,t);if(p.st!=='wait')settle(S,p);return}
   if(!all.length)return quit(S,p,p.wants==='pool'?'nopool':'nosnooker');
   const fussy=FOLK[p.folk].fussy,good=all.filter(t=>quality(S,t)>=fussy-14);
   if(!good.length)return quit(S,p,'poor');
@@ -629,7 +630,17 @@ function sit(S,p,t){
 function quit(S,p,why){p.why=why;say(S,why,p.m[0]);S.today.lost++;visited(S,p,0,why);const T=S.today.turned??={},w=why+(why==='wait'||why==='full'?'.'+p.wants:'');T[w]=(T[w]||0)+1;S.rep=clamp(S.rep+(12-S.rep)*(why==='wait'||why==='dear'?.004:.0025),0,100);leave(S,p)}
 function leave(S,p){p.st='leave';p.seat=0;p.fun=0;p.oche=null;p.tv=p.gaze=0;
   p.m.forEach((m,i)=>{m.do='';m.sit=-1;m.wc=0;m.hide=0;m.out=1;const w=wayOut(S,p,m);m.on=!m.coat;m.path=[...w,[2,-.5],[2+(p.id%2?3:-3)+i*.4,-2.6-i*.4],[p.id%2?roomAt(S).w+4:-5,-2.6-i*.4]]})}
-function barSpot(S,n){const b=bar(S),f=front('bar',b.x,b.z,b.r),p=grid(S),ok=f.filter(([x,z])=>p.free(x,z)),c=ok[n%ok.length],[dx,dz]=DIRS[b.r],row=Math.floor(n/ok.length);return[c[0]+.5+dx*row*.55,c[1]+.5-dz*.12+dz*row*.55]}
+// Where people stand at the bar. The queue winds back through open floor, keeping off the darts lanes, the doorway and, if it can, the space round tables.
+const queues=new WeakMap();
+function queueLine(S){const p=grid(S);let l=queues.get(p);if(l)return l;
+  const b=bar(S),key=(x,z)=>x+','+z,no=new Set(DOOR.map(c=>key(...c))),near=new Set;
+  for(const i of S.items){if(KINDS[i.k].lane)for(const c of cells(i.k,i.x,i.z,i.r))no.add(key(...c));if(KINDS[i.k].table)for(const c of ring(i.k,i.x,i.z,i.r))near.add(key(...c))}
+  const all=front('bar',b.x,b.z,b.r).filter(c=>p.free(...c)),ok=all.filter(c=>!no.has(key(...c))),first=ok.length?ok:all,[dx,dz]=DIRS[b.r],seen=new Set(first.map(c=>key(...c))),q=first.map(c=>[...c,0]),more=[];
+  for(let n=0;n<q.length;n++){const[x,z,d]=q[n];if(d)more.push(q[n]);if(d<6)for(const[a,c]of DIRS){const X=x+a,Z=z+c,k=key(X,Z);if(p.free(X,Z)&&!seen.has(k)&&!no.has(k)){seen.add(k);q.push([X,Z,d+1])}}}
+  more.sort((a,b)=>a[2]+(near.has(key(a[0],a[1]))?4:0)-b[2]-(near.has(key(b[0],b[1]))?4:0));
+  l=first.map(([x,z])=>[x+.5-dx*.12,z+.5-dz*.12]);for(const[x,z]of first)l.push([x+.5+dx*.43,z+.5+dz*.43]);
+  for(const[x,z]of more)l.push([x+.27,z+.5],[x+.77,z+.5]);queues.set(p,l);return l}
+function barSpot(S,n){const l=queueLine(S);return l[Math.min(n,l.length-1)]}
 const barQueue=S=>{const q=[];for(const p of S.parties)for(const m of p.m)if(m.do==='bar')q.push([p,m]);return q.sort((a,b)=>a[1].q-b[1].q)};
 function thirsty(S,p){const f=p.st==='play'&&S.items.find(i=>i.id===p.table)?.f,up=f?.who?f.who[f.turn]:0,m=p.m.find((m,i)=>i!==up&&!m.do)||(p.m.length===1&&!p.m[0].do?p.m[0]:null);if(!m)return;
   m.do='bar';m.q=S.day*1440+S.t;m.sv=0;m.sit=-1;send(S,m,barSpot(S,barQueue(S).length-1))}
@@ -650,7 +661,7 @@ function errands(S,p,dt){        // trips to the bar and the toilets, which happ
 function tend(S,dt){             // the bar: you, plus anyone you have hired, each serve one person at a time
   const q=barQueue(S),b=BAR[bar(S).level];
   q.forEach(([p,m],n)=>{
-    const s=barSpot(S,n);if(!m.path.length&&Math.hypot(m.x-s[0],m.z-s[1])>.2)m.path=[s];
+    const s=barSpot(S,n);const far=Math.hypot(m.x-s[0],m.z-s[1]);if(!m.path.length&&far>.2)far>1.1?send(S,m,s):m.path=[s];
     if(!stroll(m,dt)||n>=1+S.staff.bar)return;
     m.sv+=dt;if(m.sv<b.time)return;
     const heads=p.m.length,sum=heads*b.spend*S.drink*between(S,.8,1.25);
@@ -1033,6 +1044,7 @@ function endDay(S){
   D.net=sum(D.in,()=>1)-sum(D.out,()=>1);
   S.best=Math.max(S.best,Math.round(D.profit));S.total.profit+=D.profit;
   S.dirt=clamp(S.dirt-20-S.staff.clean*10,0,100);
+  for(const w of wilting(S))news(S,w);
   goals(S);D.rep1=S.rep;D.day=S.day;D.cash=S.cash;
   S.hist.push({day:S.day,served:D.served,lost:D.lost,profit:Math.round(D.profit),rep:S.rep,cash:Math.round(S.cash)});if(S.hist.length>60)S.hist.shift();
   S.over=S.cash<0?S.over+1:0;
@@ -1072,7 +1084,7 @@ const OFFERS=[
 const offer=S=>OFFERS.find(o=>o.id===S.offer);
 function answer(S,yes){const o=offer(S);S.offer=null;return(yes?o.a:o.b)[1](S)}
 
-if(typeof module!=='undefined')module.exports={MODES,ROOMS,KINDS,GEAR,BAR,FOLK,STAFF,EVENTS,PROMOS,GOALS,LOANS,OFFERS,TALK,CARPETS,WALLS,DOOR,OPEN,SHUT,setHook,newClub,blocked,buy,move,sell,upgrade,recover,upgradeBar,decorate,decorCost,expand,hire,promote,bookEvent,eventBlock,borrow,repay,openUp,tick,nextDay,answer,offer,tables,bar,quality,fairPrice,priceWord,shared,mood,crowd,walk,ring,cells,front,grid,bills,rent,wages,repayments,who,thoughts,score,budget,gearCost,clothCost,resale,debt,endDay,TOP,rack,takeShot,afterShot,playOut,update,charm,tendTo,award,onShelf,gaze,telly,bigMatch,song,coatsOn,roomAt,moveMany,cuesOut,dartScore,dartAim,throwDart,oche,ours,lineUp,canChange,nerve,nightSkill,wordHelps,WORDS,setAuto,keepPrices,forecast,PLANS,isMember,regular,regName,members,addRegular,joinLeague,leagueBlock,pickPlayer,fixture,standing,squad,RIVAL,FIX,CLUBS,pull,shabby,freshen,freshCost,worthIt,seats,defect};
+if(typeof module!=='undefined')module.exports={MODES,ROOMS,KINDS,GEAR,BAR,FOLK,STAFF,EVENTS,PROMOS,GOALS,LOANS,OFFERS,TALK,CARPETS,WALLS,DOOR,OPEN,SHUT,setHook,newClub,blocked,buy,move,sell,upgrade,recover,upgradeBar,decorate,decorCost,expand,hire,promote,bookEvent,eventBlock,borrow,repay,openUp,tick,nextDay,answer,offer,tables,bar,quality,fairPrice,priceWord,shared,mood,crowd,walk,ring,cells,front,grid,bills,rent,wages,repayments,who,thoughts,score,budget,gearCost,clothCost,resale,debt,endDay,TOP,rack,takeShot,afterShot,playOut,update,charm,queueLine,tendTo,award,onShelf,gaze,telly,bigMatch,song,coatsOn,roomAt,moveMany,cuesOut,dartScore,dartAim,throwDart,oche,ours,lineUp,canChange,nerve,nightSkill,wordHelps,WORDS,setAuto,keepPrices,forecast,PLANS,isMember,regular,regName,members,addRegular,joinLeague,leagueBlock,pickPlayer,fixture,standing,squad,RIVAL,FIX,CLUBS,pull,shabby,freshen,freshCost,worthIt,seats,defect};
 </script>
 <script>
 // The 3D room. It reads S and never decides anything, except where a player stands round the table while they play.
@@ -1755,7 +1767,7 @@ function begin(fresh){
 }
 function enter(){for(const g of looks.values())itemsRoot.remove(g);looks.clear();S.seed0??=S.seed;$('app').classList.toggle('demo',demo);open3(null);buildRoom();syncItems();home();cam.yaw=.62;cam.pitch=.86;fit();cam.turn=null;foot();top3()}
 function turnedAway(D){const o={},W={nosnooker:'Wanted snooker, and you have no table',nopool:'Wanted pool, and you have no table','wait.snooker':'Gave up waiting for a snooker table','wait.pool':'Gave up waiting for a pool table','wait.any':'Gave up waiting for any table',full:'Had nowhere to sit and wait',dear:'Found it too dear',poor:'Wanted better tables'};
-  for(const k in D.turned||{}){const w=W[k]||W[k.split('.')[0]];o[w]=(o[w]||0)+D.turned[k]}return Object.entries(o).map(([w,n])=>[n,w]).sort((a,b)=>b[0]-a[0]).slice(0,4)}
+  for(const k in D.turned||{}){const w=W[k]||W[k.split('.')[0]];o[w]=(o[w]||0)+D.turned[k]}const l=Object.entries(o).map(([w,n])=>[n,w]).sort((a,b)=>b[0]-a[0]);return l.length>5?[...l.slice(0,4),[l.slice(4).reduce((n,x)=>n+x[0],0),'Other reasons']]:l}
 function matchCard(D){const m=D.match;return`<div class="card match"><h3>${m.derby?'The derby':'League match'}: ${m.won?'won':'lost'} ${m.us}–${3-m.us}</h3><p class="mut">${m.home?'At home to':'Away at'} ${CLUBS[m.opp].name}</p><table>${m.frames.map(f=>`<tr class="${f.win?'us':''}"><td>${f.a||'No player'}</td><td>${f.sc?f.sc.join(' – '):'lost'}</td><td>${f.b}</td></tr>`).join('')}</table>${m.derby?`<p>${m.won?`${RIVAL.owner} left without shaking hands.`:`${RIVAL.owner} bought everyone a drink. At your bar, at least.`}</p>`:''}${m.final?`<b>Season over. You came ${['first','second','third','last'][m.final-1]}${m.prize?` and won ${money(m.prize)}`:''}.</b>${leagueRows(m.rows)}`:''}</div>`}
 function reportCard(){
   const D=S.today,rows=(o,m)=>Object.entries(o).filter(([,v])=>Math.round(v)).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<tr><td>${k}</td><td>${money(m*v)}</td></tr>`).join(''),d=(D.rep1-D.rep0)/20;
@@ -1782,7 +1794,7 @@ function morning(){if(S.offer)offerCard();else if(canChange(S)&&!S.today.match.r
 function matchMorning(){
   const M=S.today.match,L=S.league,pool=ours(S).filter(canPlay).sort((a,b)=>b.skill-a.skill),T=L.team.map(id=>regular(S,id)),w=M.word,odds=(a,b)=>{const d=nightSkill({...a,look:known(a)?a.look:2048},M)-b.skill;return d>.14?['Should win','good']:d>.04?['Slight favourite','good']:d>-.05?['Too close to call','']:d>-.15?['Slight underdog','bad']:['Up against it','bad']};
   const at=$('cover').scrollTop,again=!!cover;
-  show(`<div><h2>${M.derby?'Derby day':'Match day'}</h2><p>${CLUBS[M.opp].name}, ${M.home?'here at 5pm':'away tonight'}. Three frames, best of three.</p></div>
+  show(`<div><h2>${M.derby?'Derby day':'Match day'}</h2><p>${CLUBS[M.opp].name}, ${M.home?'here at 5pm':'away tonight'}. Three frames, best of three. Set the order, then have a word with one of them at the bottom if you like.</p></div>
     ${M.them.map((b,i)=>{const a=T[i],n=who(b.folk,b.look),o=a&&odds(a,b);return`<div class="card"><div class="row"><label>Frame ${i+1}<select data-slot="${i}">${a?'':'<option value="">Nobody</option>'}${pool.map(r=>`<option value="${r.id}" ${r===a?'selected':''}>${regName(r)}, skill ${Math.round(r.skill*100)}</option>`).join('')}</select></label></div>${a?`<p class="mut">${formWord(a)}, ${nerveWord(a)}.</p>`:''}<div class="row"><span>v <b>${n.name}</b>, skill ${Math.round(b.skill*100)}, ${STYLE[b.style]}${b.ex?'. <span class="bad">Used to be one of yours</span>':''}</span>${o?`<b class="${o[1]}" style="text-align:end">${o[0]}</b>`:''}</div></div>`}).join('')}
     ${T.length?`<div class="card"><b>Have a word with one of them</b><div class="pick">${T.map(r=>`<button data-who="${r.id}" aria-pressed="${w?.id===r.id}">${who(r.folk,r.look).first}</button>`).join('')}</div>${w?`<div class="pick">${Object.entries(WORDS).map(([k,W])=>`<button data-word="${k}" aria-pressed="${w.k===k}">${W.name}</button>`).join('')}</div><p class="mut">${WORDS[w.k].about} The wrong word does more harm than good.</p>`:'<p class="mut">It can help, if you pick the right words.</p>'}</div>`:''}
     <button class="go stay" id="ok">${M.word||M.touched?'That’s the team':'Same as usual'}</button>`);
