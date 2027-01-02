@@ -8,6 +8,9 @@ const SLIP_CFG={
     lastLapAggro:1.6,     // multiplies AI aggression once the leader starts the last lap
     timeLimit:400         // s, a safety stop for headless runs
   },
+  // Championship: the season lengths on the menu, the range a custom season can be, and the points for 1st, 2nd, 3rd... (ties go to more wins,
+  // then more seconds, and so on).
+  champ:{lengths:[3,5,8],minRaces:2,maxRaces:20,points:[20,16,14,12,10,8,6,5,4,3,2,1]},   // lengths: the menu's presets; Custom allows min to max
   track:{
     lanes:4,
     laneWidth:4.2,        // m, used for drawing

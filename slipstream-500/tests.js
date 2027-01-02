@@ -181,3 +181,26 @@ test('a spin with nobody steering your car still gets you back to the pack withi
     A.ok(me.s>=last-base.track.carLength-15,`seed ${seed}: back with the last car (${(last-me.s).toFixed(0)} m off)`);
   }
 });
+
+// ---------- championship ----------
+const Champ=require('./champ.js');
+test('championship points add up, and ties go to more wins then more seconds',()=>{
+  const C=Champ.create(base,3),n=base.race.cars,ids=[...Array(n).keys()];
+  Champ.record(C,base,ids);                              // car 0 wins, car 1 second...
+  Champ.record(C,base,[1,0,...ids.slice(2)]);            // car 1 wins, car 0 second
+  A.equal(C.points[0],C.points[1],'level on points');
+  Champ.record(C,base,[2,1,0,...ids.slice(3)]);          // car 1 second again, car 0 third
+  A.equal(C.points[1],20+16+16);A.ok(Champ.over(C));A.equal(Champ.table(C)[0],1,'car 1 leads');
+  const D=Champ.create(base,3);Champ.record(D,base,[0,1,...ids.slice(2)]);Champ.record(D,base,[1,0,...ids.slice(2)]);
+  D.points[0]=D.points[1]=30;D.places[0]=[1,0,...Array(n-2).fill(0)];D.places[1]=[0,2,...Array(n-2).fill(0)];
+  A.equal(Champ.table(D)[0],0,'a win beats two seconds on equal points');
+});
+
+test('a saved championship reloads, and a broken or finished one is ignored',()=>{
+  const C=Champ.create(base,5);Champ.record(C,base,[...Array(base.race.cars).keys()]);
+  A.deepEqual(Champ.load(JSON.stringify(C),base),C);
+  A.equal(Champ.load('{oops',base),null);A.equal(Champ.load(JSON.stringify({...C,races:12}),base).races,12,'a custom length reloads');
+  A.equal(Champ.load(JSON.stringify({...C,races:99}),base),null,'out of range');
+  const F=Champ.create(base,3);for(let k=0;k<3;k++)Champ.record(F,base,[...Array(base.race.cars).keys()]);
+  A.equal(Champ.load(JSON.stringify(F),base),null,'finished seasons are not resumed');
+});

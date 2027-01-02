@@ -50,12 +50,19 @@ canvas{display:block;width:100%;height:100%}
 .box h2{font:400 clamp(26px,4vw,34px)/1.05 "Russo One",sans-serif;margin:0 0 6px}
 .box p{margin:0 0 8px}
 .sub{color:var(--muted)}
+.row[hidden]{display:none}
+@media(max-width:700px){.box p.more,.tp{display:none}.box{padding:14px 16px}td{padding:3px 4px}}
 .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}.row button{flex:1 1 auto}
 .keys{font-size:15px;color:var(--muted);margin-top:10px}
 kbd{font:600 14px "Saira Condensed",sans-serif;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px}
 table{border-collapse:collapse;width:100%;font-size:16px;margin-top:8px}
 td{padding:3px 6px;border-bottom:1px solid var(--line)}td.n{text-align:end;font-variant-numeric:tabular-nums;width:2.5em}
 tr.me td{font-weight:700;color:light-dark(#9a6b00,var(--acc))}
+.box h3{font:400 20px/1.1 "Russo One",sans-serif;margin:16px 0 2px}
+select{font:700 18px/1 "Saira Condensed",sans-serif;min-height:46px;border-radius:10px;padding:0 10px;background:var(--card);color:inherit;border:2px solid currentColor}
+.row label{display:flex;align-items:center;gap:8px;font-weight:700}.row label[hidden]{display:none}
+input[type=number]{font:700 18px/1 "Saira Condensed",sans-serif;width:4.2em;min-height:46px;border-radius:10px;padding:0 8px;background:var(--card);color:inherit;border:2px solid currentColor}
+td.r{text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap}td .gain{color:var(--muted);font-weight:400;font-size:14px}th{font-weight:400;font-size:13px;color:var(--muted);text-align:end;padding:0 6px}th.l{text-align:start}
 .chip{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-inline-end:6px}
 .how{color:var(--muted);max-width:75ch;margin:0 0 28px}
 </style>
@@ -75,26 +82,32 @@ tr.me td{font-weight:700;color:light-dark(#9a6b00,var(--acc))}
 <div class="ov" id="intro"><div class="box">
   <h2>Slipstream 500</h2>
   <p>Every car has the same top speed, and you start at the back of twelve. You can't win on pace alone.</p>
-  <p class="sub">Tuck in behind a car to fill your slingshot meter: longer lines run faster. Pull out into a lane with clear road ahead and the meter fires you forward. Then cut back in ahead.</p>
-  <p class="sub">Nudge the car in front to push you both along, but hit it too hard and it gets loose or spins. Don't swing across into a car alongside: get ahead of it first.</p>
-  <div class="row"><button id="go">Start the race</button></div>
+  <p class="sub more">Tuck in behind a car to fill your slingshot meter: longer lines run faster. Pull out into a lane with clear road ahead and the meter fires you forward. Then cut back in ahead.</p>
+  <p class="sub more">Nudge the car in front to push you both along, but hit it too hard and it gets loose or spins. Don't swing across into a car alongside: get ahead of it first.</p>
+  <div class="row"><button id="go">Single race</button></div>
+  <h3>Championship</h3>
+  <p class="sub">A season of races with points for every place: 20 for a win, down to 1 for 12th. Most points at the end is champion. The season is saved here between races.</p>
+  <div class="row" id="contRow" hidden><button id="champCont">Continue</button></div>
+  <div class="row"><label>Races <select id="champLen"></select></label><label id="customBox" hidden>How many <input id="champN" type="number" inputmode="numeric" min="2" max="20" value="10"></label><button class="ghost" id="champGo">New championship</button></div>
   <p class="keys"><kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd> to change lane (<kbd>↑</kbd> <kbd>↓</kbd> work too). On a phone, tap either side or swipe. Throttle is automatic. <kbd>P</kbd> pauses.</p>
 </div></div>
 <div class="ov" id="result" hidden><div class="box">
   <h2 id="rHead">Finished</h2><p class="sub" id="rSub"></p>
-  <table><tbody id="rBody"></tbody></table>
-  <div class="row"><button id="again">Race again</button></div>
-  <p class="keys"><kbd>Enter</kbd> or <kbd>R</kbd> to restart.</p>
+  <table><thead id="rHeadRow"></thead><tbody id="rBody"></tbody></table>
+  <div class="row"><button id="again">Race again</button><button class="ghost" id="menu">Menu</button></div>
+  <p class="keys" id="rKeys"><kbd>Enter</kbd> or <kbd>R</kbd> to restart.</p>
 </div></div>
-<div class="ov" id="paused" hidden><div class="box"><h2>Paused</h2><div class="row"><button id="resume">Carry on</button><button class="ghost" id="restart">Restart</button></div></div></div>
+<div class="ov" id="paused" hidden><div class="box"><h2>Paused</h2><div class="row"><button id="resume">Carry on</button><button class="ghost" id="restart">Restart</button><button class="ghost" id="pmenu">Menu</button></div></div></div>
 </div>
 <details class="mg-fold how" data-first><summary>How to play</summary>
   <p>Every car has the same top speed and you start last of twelve, so you get to the front with the air, not the engine. Change lane with the arrow keys or A and D, or tap either side of the track on a phone. The throttle is automatic.</p>
   <p><b>Draft:</b> tuck in behind a car and you run faster, and longer lines run faster still. It also fills your slingshot meter. <b>Slingshot:</b> pull out into a lane with clear road ahead and the meter fires you forward. <b>Squeeze in:</b> cars level with you or behind may ease off to let you in, but some drivers won't. <b>Bump draft:</b> run up to the car ahead and nudge it to push you both along. <b>Contact:</b> turn into a car alongside, or slam into one ahead, and somebody spins. A spin costs you about a lap. Three laps, and the pack gets rough on the last one.</p>
+  <p><b>Championship:</b> pick 3, 5 or 8 races, or Custom for anything from 2 to 20. Every place scores points (20 for a win, 16, 14, 12 and down to 1 for 12th), and whoever has the most after the last race is champion. Ties go to more wins, then more seconds. The season is saved in your browser, so you can stop between races and carry on later.</p>
 </details>
 </main>
 <script src="config.js"></script>
 <script src="sim.js"></script>
+<script src="champ.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id),cv=$('cv'),ctx=cv.getContext('2d'),stage=$('stage'),CFG=SLIP_CFG,Sim=SlipSim;
@@ -347,18 +360,69 @@ function boostTick(dt){
 // ---------- race flow ----------
 function start(){
   $('intro').hidden=true;$('result').hidden=true;$('paused').hidden=true;$('hud').hidden=false;$('meter').hidden=false;
-  mode='race';paused=false;newRace(false);shownLap=1;boost=null;pop('Green flag!');
+  mode='race';paused=false;newRace(false);shownLap=1;boost=null;pop(champ?`Race ${champ.done+1} of ${champ.races}: green flag!`:'Green flag!');
 }
+// The full finishing order: the race carries on (without drawing) until every car is home.
+function finalOrder(){const F=Sim.clone(S);while(!F.done){Sim.step(F,1/60);F.events.length=0}return Sim.standings(F)}
+const row=(i,k,cells)=>{const c=S.cars[i],[n,num,col]=ROSTER[i];
+  return `<tr class="${c.player?'me':''}"><td class="n">${k+1}</td><td><span class="chip" style="background:${col}"></span>${c.player?'You':n} <span class="sub">#${num}<span class="tp">${c.temper&&!c.player?' · '+TEMPER[c.temper]:''}</span></span></td>${cells||''}</tr>`};
 function finish(){
   const me=S.cars[S.player];mode='done';
   const p=me.place,nb=best==null||p<best;if(nb){best=p;try{localStorage.setItem('ss5-best',p)}catch(e){}}
+  const order=finalOrder();
   $('rHead').textContent=p===1?'You win!':`You finished ${ord(p)}`;
-  $('rSub').textContent=`From 12th on the grid. Best finish: ${ord(best)}${nb&&p>0?' (new best)':''}.`;
-  const st=Sim.standings(S);
-  $('rBody').innerHTML=st.map((i,k)=>{const c=S.cars[i],[n,num,col]=ROSTER[i];
-    return `<tr class="${c.player?'me':''}"><td class="n">${k+1}</td><td><span class="chip" style="background:${col}"></span>${c.player?'You':n} <span class="sub">#${num}${c.temper&&!c.player?' · '+TEMPER[c.temper]:''}</span></td></tr>`}).join('');
+  if(!champ){
+    $('rSub').textContent=`From 12th on the grid. Best finish: ${ord(best)}${nb&&p>0?' (new best)':''}.`;
+    $('rHeadRow').innerHTML='';$('rBody').innerHTML=order.map((i,k)=>row(i,k)).join('');
+    $('again').textContent='Race again';$('again').onclick=start;$('rKeys').innerHTML='<kbd>Enter</kbd> or <kbd>R</kbd> to race again.';
+  }else{
+    const gained=Champ.record(champ,CFG,order),done=Champ.over(champ),tab=Champ.table(champ),mine=Champ.place(champ,S.player);
+    saveChamp();
+    const cells=i=>`<td class="r">${ord(order.indexOf(i)+1)}</td><td class="r">${champ.points[i]} <span class="gain">+${gained[i]}</span></td>`;
+    $('rHeadRow').innerHTML='<tr><th></th><th class="l">Championship</th><th>This race</th><th>Points</th></tr>';
+    $('rBody').innerHTML=tab.map((i,k)=>row(i,k,cells(i))).join('');
+    if(!done){
+      $('rSub').textContent=`+${gained[S.player]} points. After race ${champ.done} of ${champ.races} you're ${ord(mine)} in the championship.`;
+      $('again').textContent=`Next race (${champ.done+1} of ${champ.races})`;$('again').onclick=start;
+      $('rKeys').innerHTML='<kbd>Enter</kbd> or <kbd>R</kbd> for the next race.';
+    }else{
+      const champion=tab[0],key='ss5-champ-best-'+champ.races;let cb=null;try{cb=+localStorage.getItem(key)||null}catch(e){}
+      const newBest=cb==null||mine<cb;if(newBest)try{localStorage.setItem(key,mine)}catch(e){}
+      $('rHead').textContent=champion===S.player?'You are the champion!':`${ROSTER[champion][0]} is the champion`;
+      $('rSub').textContent=(champion===S.player?`${champ.points[S.player]} points from ${champ.races} races.`:`You finished ${ord(mine)} in the championship.`)+
+        ` Best ${champ.races}-race championship: ${ord(newBest?mine:cb)}${newBest?' (new best)':''}.`;
+      const len=champ.races;
+      $('again').textContent='New championship';$('again').onclick=()=>newChamp(len);
+      $('rKeys').innerHTML='<kbd>Enter</kbd> or <kbd>R</kbd> for a new championship.';
+      champ=null;
+    }
+  }
   $('result').hidden=false;$('again').focus({preventScroll:true});
 }
+
+// ---------- championship ----------
+const Champ=SlipChamp;
+let champ=null;                                  // the season being raced, or null for a single race
+const savedChamp=()=>{try{return Champ.load(localStorage.getItem('ss5-champ'),CFG)}catch(e){return null}};
+function saveChamp(){try{if(champ&&!Champ.over(champ))localStorage.setItem('ss5-champ',JSON.stringify(champ));else localStorage.removeItem('ss5-champ')}catch(e){}}
+function newChamp(races){champ=Champ.create(CFG,races);saveChamp();start()}
+function showMenu(){
+  champ=null;mode='demo';paused=false;boost=null;
+  for(const id of ['result','paused','hud','meter'])$(id).hidden=true;
+  const sv=savedChamp();$('contRow').hidden=!sv;
+  if(sv)$('champCont').textContent=`Continue championship: race ${sv.done+1} of ${sv.races}, you're ${ord(Champ.place(sv,CFG.race.cars-1))}`;
+  $('intro').hidden=false;newRace(true);($(sv?'champCont':'go')).focus({preventScroll:true});
+}
+$('champLen').innerHTML=CFG.champ.lengths.map(n=>`<option value="${n}"${n===5?' selected':''}>${n}</option>`).join('')+'<option value="custom">Custom</option>';
+$('champN').min=CFG.champ.minRaces;$('champN').max=CFG.champ.maxRaces;
+$('champLen').onchange=()=>{const c=$('champLen').value==='custom';$('customBox').hidden=!c;if(c)$('champN').focus()};
+// The season length chosen on the menu: a preset, or a custom number kept within range.
+function chosenLength(){
+  if($('champLen').value!=='custom')return +$('champLen').value;
+  const n=Math.round(+$('champN').value)||CFG.champ.lengths[1];
+  const k=Math.max(CFG.champ.minRaces,Math.min(CFG.champ.maxRaces,n));$('champN').value=k;return k;
+}
+
 function setPause(on){if(mode!=='race')return;paused=on;$('paused').hidden=!on;if(on)$('resume').focus({preventScroll:true})}
 
 function tick(t){
@@ -397,11 +461,12 @@ function tick(t){
 // Left means the driver's left: towards the wall (outside). On a landscape screen that's up.
 const steer=d=>{if(mode==='race'&&!paused)Sim.steer(S,S.player,d)};
 addEventListener('keydown',e=>{
+  if(e.target.matches&&e.target.matches('input,select'))return;   // typing a number or picking from the menu
   const k=e.key.toLowerCase();
   if(['arrowleft','a','arrowup','w'].includes(k)){steer(1);e.preventDefault()}
   else if(['arrowright','d','arrowdown','s'].includes(k)){steer(-1);e.preventDefault()}
   else if(k==='p'||k==='escape')setPause(!paused);
-  else if((k==='enter'||k==='r')&&mode==='done'){start();e.preventDefault()}
+  else if((k==='enter'||k==='r')&&mode==='done'){$('again').click();e.preventDefault()}
 });
 let touch=null;
 stage.addEventListener('pointerdown',e=>{if(mode!=='race'||paused||e.target.closest('.ov'))return;touch={x:e.clientX,y:e.clientY,done:false};e.preventDefault()});
@@ -415,10 +480,11 @@ stage.addEventListener('pointerup',e=>{
     steer(portrait?(e.clientX-r.left<r.width/2?1:-1):(e.clientY-r.top<r.height/2?1:-1))}
   touch=null;
 });
-$('go').onclick=start;$('again').onclick=start;$('restart').onclick=start;$('resume').onclick=()=>setPause(false);
+$('go').onclick=()=>{champ=null;start()};$('again').onclick=start;$('restart').onclick=start;$('menu').onclick=showMenu;$('pmenu').onclick=showMenu;
+$('champGo').onclick=()=>newChamp(chosenLength());$('champN').onkeydown=e=>{if(e.key==='Enter'){e.stopPropagation();newChamp(chosenLength())}};$('champCont').onclick=()=>{champ=savedChamp();if(champ)start()};$('resume').onclick=()=>setPause(false);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)setPause(true)});
 
-resize();newRace(true);requestAnimationFrame(t=>{last=t;requestAnimationFrame(tick)});
+resize();showMenu();requestAnimationFrame(t=>{last=t;requestAnimationFrame(tick)});
 }
 </script>
 </body></html>
