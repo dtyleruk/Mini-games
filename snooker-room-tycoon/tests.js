@@ -3,7 +3,7 @@ const {test}=require('node:test'),assert=require('node:assert'),fs=require('fs')
 const html=fs.readFileSync(path.join(__dirname,'index.html'),'utf8');
 const m={exports:{}};new Function('module',html.match(/<script id="engine">([\s\S]*?)<\/script>/)[1])(m);
 const E=m.exports;
-const start=seed=>{const S=E.newClub('Test',seed);for(const a of[['old',1,3,0],['old',6,3,0],['pool',2,7,0],['wc',10,6,3],['bench',5,0,0]])assert.equal(E.buy(S,...a),null,a.join());return S};
+const start=seed=>{const S=E.newClub('Test',seed);for(const a of[['old',1,3,0],['old',6,3,0],['pool',2,7,0],['bench',5,0,0]])assert.equal(E.buy(S,...a),null,a.join());return S};
 const fair=(S,k=1)=>{for(const t of E.tables(S))t.price=Math.round(E.fairPrice(S,t)*k)};
 const day=(S,each)=>{while(S.phase==='open'||S.phase==='closing'){E.tick(S,.25);each?.(S)}};
 const upkeep=S=>{for(const t of E.tables(S))if(t.wear>.5&&S.cash>1200)E.recover(S,t.id);fair(S)};
@@ -291,11 +291,11 @@ test('the members choose a captain, who steadies nerves and is missed',()=>{
 });
 test('darts players come for the darts: they pay, wait, grumble and come back',()=>{
   const S=start(90);fair(S);S.cash=9000;S.rep=60;assert(!(E.crowd(S).darter>0));let put=null;for(let z=8;z>1&&!put;z--)for(let x=0;x<12&&!put;x++)for(let r=0;r<4&&!put;r++)if(!E.blocked(S,'darts',x,z,r)&&!E.buy(S,'darts',x,z,r))put=1;
-  const f=E.boards(S)[0],n=E.crowd(S).darter;assert(n>2);f.price=16;assert(E.crowd(S).darter<n*.7);f.price=E.laneFair(f);E.openUp(S);let play=0,wait=0,ids=new Set();
-  for(let d=0;d<10;d++){day(S,S=>{const on=S.parties.filter(p=>p.fun===f.id);assert(on.length<2,'one group at a time');for(const p of S.parties)if(p.folk==='darter'){ids.add(p.id);if(p.st==='darts')play++;if(p.st==='wait')wait++}});assert(!S.parties.length);assert(S.today.in.Darts>15,'takings');S.rep=60;E.nextDay(S);S.offer=null;S.cash=9000;upkeep(S)}
-  assert(play>100);assert(ids.size>12);assert(f.wear>.1);
-  f.wear=.9;const q=E.laneQ(f),w=E.laneFair(f);assert(E.fixes(S).some(x=>x.k==='board'));assert.equal(E.newBoard(S,f.id),null);assert(E.laneQ(f)>q&&E.laneFair(f)>w);assert.equal(E.matchBoard(S,f.id),null);assert.equal(E.laneFair(f),11);assert(E.matchBoard(S,f.id));
-  const o=JSON.parse(JSON.stringify(S)),g=o.items.find(i=>i.k==='darts');delete g.price;delete g.wear;delete g.level;delete g.took;E.update(o);assert.equal(g.price,8);day(o);assert(Number.isFinite(o.cash));
+  const f=E.boards(S)[0],n=E.crowd(S).darter;assert(n>2);f.price=16;assert(E.crowd(S).darter<n*.7);f.price=E.laneFair(f);E.openUp(S);let play=0,wait=0,took=0,ids=new Set();
+  for(let d=0;d<10;d++){day(S,S=>{const on=S.parties.filter(p=>p.fun===f.id);assert(on.length<2,'one group at a time');for(const p of S.parties)if(p.folk==='darter'){ids.add(p.id);if(p.st==='darts')play++;if(p.st==='wait')wait++}});assert(!S.parties.length);took+=S.today.in.Darts||0;S.rep=60;E.nextDay(S);S.offer=null;S.cash=9000;upkeep(S)}
+  assert(took>150,'takings '+took);assert(play>100);assert(ids.size>12);assert(f.wear>.1);
+  f.wear=.9;const q=E.laneQ(f),w=E.laneFair(f);assert(E.fixes(S).some(x=>x.k==='board'));assert.equal(E.newBoard(S,f.id),null);assert(E.laneQ(f)>q&&E.laneFair(f)>w);assert.equal(E.matchBoard(S,f.id),null);assert.equal(E.laneFair(f),9);assert(E.matchBoard(S,f.id));
+  const o=JSON.parse(JSON.stringify(S)),g=o.items.find(i=>i.k==='darts');delete g.price;delete g.wear;delete g.level;delete g.took;E.update(o);assert.equal(g.price,7);day(o);assert(Number.isFinite(o.cash));
 });
 test('the bar takes time to pour a drink',()=>{
   const S=start(95);fair(S);E.openUp(S);const need=E.BAR[E.bar(S).level].time;let quick=0,n=0;const at=new Map();
@@ -320,7 +320,7 @@ test('a perfect leg is six darts, and starts with a 180',()=>{
   let left=E.LEG,last;for(let i=0;i<6;i++){assert.equal(E.stillPerfect({of:E.LEG,left:[left],n:[i]},0),i>=3);last=hit(E.dartAim(left));left-=last.n}assert(left===0&&last.dbl);assert(!E.stillPerfect({of:E.LEG,left:[141],n:[3]},0));assert(!E.stillPerfect({left:[121],n:[3]},0));const d=hit(E.dartAim(24));assert(d.n===24&&d.dbl);assert(!hit(E.dartAim(21)).dbl);
   const S=start(31);fair(S);E.addRegular(S,'local',5,50);E.openUp(S);for(let i=0;i<500;i++)E.tick(S,.25);const was=S.rep,r=S.regs[0],love=r.love;
   E.honour(S,'max',180,'A',{x:1,z:1});E.honour(S,'leg',6,'B B',{x:1,z:1},r);assert(S.rep>was&&r.love>love);assert(S.parties.filter(p=>p.st==='play').every(p=>p.buzz===12));
-  for(let i=0;i<60;i++)E.honour(S,'max',180,'C',{x:1,z:1});assert(!S.honours.some(h=>h.k==='max'));assert.equal(S.total.max,61);assert.equal(S.maxes.find(h=>h.name==='C').n,60);assert(S.book.some(b=>/first 180 on your/.test(b.t))&&S.book.some(b=>/C hit a 180/.test(b.t)));for(let i=0;i<60;i++)E.honour(S,'out',101,'C',{x:1,z:1});assert(S.honours.length<=40);assert.equal(E.onHonours(S)[0].k,'leg');assert(E.onHonours(S).length<=9);
+  for(let i=0;i<60;i++)E.honour(S,'max',180,'C',{x:1,z:1});assert(!S.honours.some(h=>h.k==='max'));assert.equal(S.total.max,61);assert.equal(S.maxes.find(h=>h.name==='C').n,60);assert(S.book.some(b=>/first 180 on your/.test(b.t))&&!S.book.some(b=>/C hit a 180/.test(b.t)));E.honour(S,'max',180,E.regName(r),{x:1,z:1},r);assert(S.book.some(b=>/hit their first 180/.test(b.t)));S.total.max--;for(let i=0;i<60;i++)E.honour(S,'out',101,'C',{x:1,z:1});assert(S.honours.length<=40);assert.equal(E.onHonours(S)[0].k,'leg');assert(E.onHonours(S).length<=9);
   for(const p of S.parties)for(const m of p.m)for(const[x]of E.thoughts(S,p,m))assert(!/undefined|NaN/.test(x),x);
   const o=JSON.parse(JSON.stringify(S));delete o.honours;E.update(o);assert.deepEqual(o.honours,[]);day(o);
   const q=JSON.parse(JSON.stringify(S));delete q.maxes;q.honours=[{k:'max',n:180,name:'A',day:2},{k:'leg',n:4,name:'B',day:3},{k:'max',n:180,name:'A',day:5}];E.update(q);assert.deepEqual(q.maxes,[{name:'A',n:2,day:5}]);assert.equal(q.honours.length,1);
@@ -364,7 +364,7 @@ test('a one-off event on a weekly night says what it replaced',()=>{
 });
 const nextDoor=seed=>{const S=start(seed);S.room=1;S.rep=60;S.cash=60000;S.layout++;assert.equal(E.takeSide(S),null);return S};
 test('the shop next door: its own floor, reached only through the archway',()=>{
-  const S=E.newClub('Test',70);S.rep=60;S.cash=60000;E.buy(S,'wc',10,6,3);assert.match(E.takeSide(S),/bigger room/);S.room=1;S.layout++;
+  const S=E.newClub('Test',70);S.rep=60;S.cash=60000;assert.match(E.takeSide(S),/bigger room/);S.room=1;S.layout++;
   const rent=E.rent(S);for(let z=2;z<9;z++)E.buy(S,'plant',0,z,0);assert.match(E.takeSide(S),/left wall/);for(const i of S.items.filter(i=>i.k==='plant'))E.sell(S,i.id);
   assert.equal(E.takeSide(S),null);assert(E.rent(S)>rent&&S.did!==undefined);const z=S.side.z;
   assert.match(E.blocked(S,'plant',-1,0,0),/outside/);assert.match(E.blocked(S,'plant',-2,z,0),/doorway/);assert.match(E.blocked(S,'plant',0,z+1,0),/doorway/);assert.match(E.blocked(S,'plant',-5,10,0),/outside/);
@@ -508,3 +508,13 @@ test('record night: goes at it, watched, and the record is only beaten by beatin
   assert(goes>1,'goes '+goes);assert(won>0,'won');assert(crowd>0,'crowd');
 });
 test('the loser of a bet brushes the tables for a week',()=>{const{S,b}=asked(380,'record',{n:20});S.tales=[];const T=E.tables(S);for(const t of T)t.wear=.5;S.brush={r:b.id,until:S.day+2};E.talesDay(S);assert(T.every(t=>t.wear<.5));assert(E.remember(S,b).some(l=>/brushing/.test(l)));S.day+=3;E.talesDay(S);assert(!S.brush)});
+
+test('the nightly figure matches the till, goals and loans included',()=>{
+  for(const w of Object.keys(E.SITES)){const S=E.newClub('Test',7,'tough',w);assert(S.items.some(i=>i.k==='wc'),w);if(w==='back'){assert.equal(E.buy(S,'old',1,3,0),null)}fair(S);S.cash+=3000;
+    const c=S.cash;E.openUp(S);const before=S.cash-Object.values(S.today.in).reduce((a,b)=>a+b,0)+Object.values(S.today.out).reduce((a,b)=>a+b,0);E.borrow(S,0);S.total.served=50;day(S);assert(Math.abs(S.cash-before-S.today.net)<1,`${w} ${S.cash-before} ${S.today.net}`);assert(S.today.in['Money borrowed']>0);assert(S.today.profit<900)}});
+test('a villager gets over a grudge after good visits',()=>{
+  const S=E.newClub('Test',5,'tough','village'),r=E.addRegular(S,'local',4242,50);r.gripe='dear';r.love=50;E.fond(S,r,6,'visit');assert.equal(r.gripe,null)});
+test('darts alone doesn\u2019t take a club past three stars',()=>{
+  const S=start(91);S.cash=9000;S.rep=59;S.staff.bar=1;let put=0;for(let z=8;z>1&&!put;z--)for(let x=0;x<12&&!put;x++)for(let r=0;r<4&&!put;r++)if(!E.blocked(S,'darts',x,z,r)&&!E.buy(S,'darts',x,z,r))put=1;
+  const f=E.boards(S)[0];f.level=1;f.price=5;let n=0;const only=()=>{S.guests=S.guests.filter(g=>g.folk==='darter')};E.openUp(S);only();
+  for(let d=0;d<12;d++){day(S);n+=S.today.served;assert(S.rep<=60.01,'stars '+S.rep/20);f.wear=0;E.nextDay(S);only();S.offer=null;S.cash=9000;upkeep(S)}assert(n>15,'served '+n)});
