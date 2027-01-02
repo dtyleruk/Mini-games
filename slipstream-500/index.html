@@ -88,7 +88,10 @@ tr.me td{font-weight:700;color:light-dark(#9a6b00,var(--acc))}
 </div></div>
 <div class="ov" id="paused" hidden><div class="box"><h2>Paused</h2><div class="row"><button id="resume">Carry on</button><button class="ghost" id="restart">Restart</button></div></div></div>
 </div>
-<p class="how">Test build (steps 1 to 3): the pack, the draft, the slingshot, bump drafting, contact and wrecks. Sound and polish come next.</p>
+<details class="mg-fold how" data-first><summary>How to play</summary>
+  <p>Every car has the same top speed and you start last of twelve, so you get to the front with the air, not the engine. Change lane with the arrow keys or A and D, or tap either side of the track on a phone. The throttle is automatic.</p>
+  <p><b>Draft:</b> tuck in behind a car and you run faster, and longer lines run faster still. It also fills your slingshot meter. <b>Slingshot:</b> pull out into a lane with clear road ahead and the meter fires you forward. <b>Squeeze in:</b> cars level with you or behind may ease off to let you in, but some drivers won't. <b>Bump draft:</b> run up to the car ahead and nudge it to push you both along. <b>Contact:</b> turn into a car alongside, or slam into one ahead, and somebody spins. A spin costs you about a lap. Three laps, and the pack gets rough on the last one.</p>
+</details>
 </main>
 <script src="config.js"></script>
 <script src="sim.js"></script>
@@ -325,11 +328,18 @@ function contactPop(e){
 }
 function pop(t,secs=1.1){const p=$('pop');p.textContent=t;p.classList.add('on');popT=secs}
 // Your slingshot as you see it: the speed you've gained over where you were when it fired.
+// The slingshot readout counts only what the slingshot itself adds: its quick kick (fading as the car
+// settles) plus its lingering push (which the car takes a moment to pick up). Other speed changes, such
+// as the pull back to the pack after a spin, aren't boost.
 let boost=null;
-const boostGain=()=>boost?(S.cars[S.player].v-boost.v0)*MPH:0;
+const boostGain=()=>boost?boost.g*MPH:0;
 const boostFrac=()=>!boost?0:boost.t<.8?1:Math.max(0,Math.min(1,boostGain()/boost.peak));
 function boostTick(dt){
-  if(!boost)return;boost.t+=dt;const g=boostGain();boost.peak=Math.max(boost.peak,g);
+  if(!boost)return;boost.t+=dt;
+  const me=S.cars[S.player],K=CFG.car,L=CFG.sling;
+  boost.lag+=(me.sling*me.vTop-boost.lag)*dt/K.tauUp;
+  const kicked=boost.kick0-Math.max(0,me.kick||0),kickPart=kicked*Math.exp(-Math.max(0,boost.t-L.kickTime)/K.tauDown);
+  boost.g=boost.lag+kickPart;const g=boostGain();boost.peak=Math.max(boost.peak,g);
   if(boost.t<1.6)pop(`${boost.power<.5?'Small slingshot':'Slingshot'} +${Math.round(boost.peak)} mph`,.9);
   if(boost.t>1&&g<boost.peak*.15||boost.t>7)boost=null;
 }
@@ -362,7 +372,8 @@ function tick(t){
         if(e.car!==S.player&&e.other!==S.player&&e.by!==S.player)continue;
         contactPop(e);
         if(e.car!==S.player)continue;
-        if(e.type==='sling')boost={v0:e.v,peak:0,power:e.power,t:0};
+        if(e.type==='sling')boost={peak:0,power:e.power,t:0,g:0,lag:0,kick0:CFG.sling.kick*S.cars[S.player].vTop*e.power};
+        if(e.type==='spin')boost=null;
         if(e.type==='slingLow')pop('Meter too low for a slingshot');
         if(e.type==='blocked'){pop('Blocked',1.4);if(e.by!=null)flash[e.by]=.9}
         if(e.type==='squeeze')pop('Squeezing in…',1.2);

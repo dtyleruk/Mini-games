@@ -20,6 +20,7 @@ A collection of small browser games made with Claude. Each one is a single page 
 | Flipping Burgers: grill, flip and serve burgers from a van before the queue loses patience | [`flipping-burgers/`](flipping-burgers/) |
 | Pirate Broadside: secret orders, two ships or two fleets, every turn at once | [`pirate-broadside/`](pirate-broadside/) |
 | Mastermind: crack the hidden colour code, set by the computer or a friend | [`mastermind/`](mastermind/) |
+| Slipstream 500: stock car drafting, start last of twelve and use the draft, slingshots and bump drafting to win | [`slipstream-500/`](slipstream-500/) |
 
 ## How it fits together
 
@@ -27,7 +28,7 @@ A collection of small browser games made with Claude. Each one is a single page 
 - Each game lives in its own folder as `index.html`, with a `thumb.jpg` for its card.
 - `back.js` adds the "← All games" link to the top of every game page, and notes when the game was opened for the home page's "Recently played" order. Each game loads it with `<script src="../back.js" defer></script>`. It also runs the folding "How to play" sections: wrap the instructions in `<details class="mg-fold" data-first><summary>How to play</summary>…</details>` and they are open on someone's first visit and folded after that.
 - `net.js` lets browsers play each other online with a four-letter room code, and `lobby.js` is the online menu and waiting room built on it (Claw Snatch, Redline Ladder, Bubble Drop, Vector Grand Prix, Slot Racer, Fleabag, Potting Shed and Pirate Broadside use both). See below.
-- Every game saves to the browser under its own key prefix (`vgp-`, `bd-`, `redline-ladder-`, `st-`, `cs-`, `sr-`, `tt-`, `ss-`, `ge-`, `sm-`, `hz-`, `fb-`, `ps-`, `bg-`, `pb-`, `mm-`), so they don't overwrite each other.
+- Every game saves to the browser under its own key prefix (`vgp-`, `bd-`, `redline-ladder-`, `st-`, `cs-`, `sr-`, `tt-`, `ss-`, `ge-`, `sm-`, `hz-`, `fb-`, `ps-`, `bg-`, `pb-`, `mm-`, `ss5-`), so they don't overwrite each other.
 
 ## Slot Racer's track builder
 
