@@ -518,3 +518,27 @@ test('darts alone doesn\u2019t take a club past three stars',()=>{
   const S=start(91);S.cash=9000;S.rep=59;S.staff.bar=1;let put=0;for(let z=8;z>1&&!put;z--)for(let x=0;x<12&&!put;x++)for(let r=0;r<4&&!put;r++)if(!E.blocked(S,'darts',x,z,r)&&!E.buy(S,'darts',x,z,r))put=1;
   const f=E.boards(S)[0];f.level=1;f.price=5;let n=0;const only=()=>{S.guests=S.guests.filter(g=>g.folk==='darter')};E.openUp(S);only();
   for(let d=0;d<12;d++){day(S);n+=S.today.served;assert(S.rep<=60.01,'stars '+S.rep/20);f.wear=0;E.nextDay(S);only();S.offer=null;S.cash=9000;upkeep(S)}assert(n>15,'served '+n)});
+
+// ---- Stories for when things are going well
+const happy=(seed,k)=>{
+  const S=E.newClub('Test',seed);S.cash=2e5;S.rep=90;E.expand(S);for(const k of['club','club','bench','sofa','bench','darts','rack']){let ok=0;const R=E.roomAt(S);for(let z=0;z<R.d&&!ok;z++)for(let x=0;x<R.w&&!ok;x++)for(let r=0;r<4&&!ok;r++)if(!E.blocked(S,k,x,z,r)&&!E.buy(S,k,x,z,r))ok=1;assert(ok,k)}
+  S.rep=55;S.cash=9000;S.dues=3;S.staff.bar=2;fair(S);for(let i=0;i<14;i++)E.addRegular(S,['senior','local','senior','club','darter','darter','local'][i%7],seed*31+i*977,80-i,{visits:20,mv:i<5?14:i<9?6:0,member:i<9,skill:[.7,.3,.6,.62,.3,.3,.35][i%7]});
+  S.day=25;S.happyNext=S.skidNext=S.duelNext=999;const c=S.regs,sofa=S.items.find(i=>i.k==='sofa').id;for(const r of c)if(r.mv>9)r.seat=sofa;S.captain=c[0].id;S.pals=[{a:c[4].id,b:c[5].id,w:[3,2],k:'rivals',d:1},{a:c[0].id,b:c[2].id,w:[6,4],k:'friends',d:1}];
+  E.openUp(S);S.tales=[];if(!E.happyStart(S,k,S.regs))return null;S.guests=[];E.talesGuests(S);S.guests.sort((a,b)=>a.t-b.t);return{S,t:S.tales[0],a:E.regular(S,S.tales[0].a),b:E.regular(S,S.tales[0].b)}};
+const play7=(S,t,ans,each,n=18)=>{for(let d=0;d<n&&!t.end;d++){day(S,each);assert(S.phase==='report');E.nextDay(S);S.cash=9000;if(S.offer===t.k){const o=E.offer(S);for(const w of[o.text,o.a[0],o.b[0],o.c&&o.c[0]].map(x=>E.said(S,x)))assert(!/undefined|NaN/.test(w),w);assert(E.answer(S,ans).length>5)}S.offer=null}
+  assert(!/undefined|NaN/.test(JSON.stringify([S.book,t,S.oldTales])))};
+for(const[k,roles]of[['seat',['sit','glare','own']],['cap',['camp']],['turned',['vic','mark']],['darts',[]],['love',['pair','couple','guest']],['bye',[]]])test(`happy clubs: ${k} can be seen in the room, every answer ends it, and nobody is left behind`,()=>{
+  for(const ans of[true,2,false]){const h=happy(2,k)||happy(5,k);assert(h,'starts');const{S,t,a,b}=h,seen=new Set();play7(S,t,ans,S=>{for(const p of S.parties)if(p.scene){seen.add(p.role);assert(p.m.length===(p.role==='pair'||p.role==='couple'?2:1))}});
+    assert(t.end,k+' ends');if(ans===true)for(const r of roles)assert(seen.has(r),r);
+    if(k==='seat'){const s=S.items.find(i=>i.id===t.seat);assert.equal(!!s.plate,ans===true);if(s.plate){S.parties=[];const l=a.love;E.sell(S,s.id);assert(a.love<l)}}
+    if(k==='cap')assert([a.id,b.id].includes(S.captain)&&(ans||S.captain===a.id));
+    if(k==='turned'){if(ans===true)assert(!a.gone);if(ans===2)assert(a.gone,'a broken promise')}
+    if(k==='darts'){assert.match(t.lines.at(-1)[1],/2–[01] at darts/);assert.equal(S.trophies.some(t=>t.k==='cup'),ans===true)}
+    if(k==='love'){assert.equal(a.wed,b.id);assert.equal(E.photos(S).some(p=>p.wed),ans!==false)}
+    if(k==='bye'){S.offer=null;if(E.regular(S,t.a)){day(S);E.nextDay(S)}assert(!E.regular(S,t.a));assert.equal(S.left.length,1);assert(!S.regs.some(r=>r.gone&&r.id===t.a));const q=S.board.find(b=>b.r===t.a);assert(!q||q.away&&!q.gone);S.left[0].mail=S.day+1;S.cash=9000;S.offer=null;day(S);E.nextDay(S);assert(S.book.some(b=>b.k==='post'))}}
+});
+test('a promise of a better table, kept, keeps a star',()=>{const{S,t,a}=happy(2,'turned');day(S);E.nextDay(S);if(S.offer!=='turned'){S.offer=null;day(S);E.nextDay(S)}assert.equal(S.offer,'turned');E.answer(S,2);assert(t.promise);S.cash=5e4;S.parties=[];for(const x of E.tables(S,'snooker'))for(const g in E.GEAR)for(let i=0;i<2;i++)E.upgrade(S,x.id,g);S.offer=null;day(S);E.nextDay(S);assert(t.end&&!a.gone);assert.match(t.lines.at(-1)[1],/there it is/)});
+test('a pupil gets better, and one day beats the teacher',()=>{let won=0;for(const s of[1,2,3]){const{S,t,b}=happy(s,'learn'),was=b.skill;let n=0;play7(S,t,true,S=>{for(const p of S.parties)if(p.lesson&&p.st==='play'){n++;assert.equal(p.rate,t.free?0:p.rate)}},24);assert(n&&b.skill>was+.05);if(t.end)won++}assert(won>1,'won '+won)});
+test('nothing else takes the last dartboard before a grudge match',()=>{const{S,t}=happy(2,'darts');t.on=S.day;S.t=990;assert.equal(E.dartDue(S),1);S.t=700;assert.equal(E.dartDue(S),0)});
+test('a busy club has a story of this sort about once a week, never the same one twice running',()=>{const{S}=happy(3,'turned');S.tales=[];S.happyNext=0;S.taleLast={};const k=[];for(let d=0;d<40;d++){S.day++;const n=S.nextTale;S.offer=null;E.happyNext(S,S.regs.filter(r=>!r.gone));if(S.nextTale>n){k.push(S.tales.at(-1).k);S.tales=[]}}assert(k.length>=4&&k.length<=11,k.join());for(let i=1;i<k.length;i++)assert(k[i]!==k[i-1])});
+
