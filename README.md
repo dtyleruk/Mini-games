@@ -21,7 +21,7 @@ A collection of small browser games made with Claude. Each one is a single page 
 | Pirate Broadside: secret orders, two ships or two fleets, every turn at once | [`pirate-broadside/`](pirate-broadside/) |
 | Mastermind: crack the hidden colour code, set by the computer or a friend | [`mastermind/`](mastermind/) |
 | Slipstream 500: stock car drafting, start last of twelve and use the draft, slingshots and bump drafting to win | [`slipstream-500/`](slipstream-500/) |
-| Spelling Bees: turn-based word game, spell words to take the whole honeycomb from a rival hive | [`spelling-bees/`](spelling-bees/) |
+| Spelling Bees: turn-based word game, spell words to take the honeycomb from up to three rival hives | [`spelling-bees/`](spelling-bees/) |
 
 ## How it fits together
 
@@ -37,7 +37,7 @@ Players lay pieces (straights, turns, S-bends, a bridge, an X) on a 10 by 6 grid
 
 ## Spelling Bees' words and rules
 
-The rules and the computer players are in the `engine` script of `spelling-bees/index.html`, checked by `node --test spelling-bees/tests.js`. `words.js` is the word list, with British and American spellings. It is made by `make-words.js`, which says where the words come from and which ones the computer may use, and the licence is in `words-licence.txt`. Online, both browsers start from the same seed and send only the tiles of each word, so anything random in the rules has to come from `rand(s)`.
+The rules and the computer players are in the `engine` script of `spelling-bees/index.html`, checked by `node --test spelling-bees/tests.js`. `words.js` is the word list, with British and American spellings. It is made by `make-words.js`, which says where the words come from and which ones the computer may use, and the licence is in `words-licence.txt`. Each number of hives (two, three or four) has its own board in `GRIDS`. Online, every browser starts from the same seed and only the tiles of each word are sent. The host passes them on and plays for the computer's hives and for anyone who leaves, so anything random in the rules has to come from `rand(s)`.
 
 ## Adding a game
 
