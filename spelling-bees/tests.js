@@ -41,12 +41,13 @@ test('a letter you use but do not win leaves the rival beside it alone',()=>{
   const s=board([[1,0,0],[1,1,'C'],[1,2,'A'],[5,4,'T'],[5,5,1]]);
   assert.deepEqual(E.play(s,ids([1,1],[1,2],[5,4])).hit,[]);assert.equal(E.count(s,1),1);
 });
-test('knocking out the queen gives one more turn, and only then is a new one crowned',()=>{
+test('knocking out the queen gives one more turn, and she never comes back',()=>{
   const s=board([[1,0,0],[1,1,'C'],[1,2,'A'],[1,3,'T'],[1,4,1],[1,5,1],[1,6,1],[0,.5,'D'],[0,1.5,'O'],[2,1.5,'G']],{queen:[null,E.at(1,4)]});
   const r=E.play(s,ids([1,1],[1,2],[1,3]));
   assert(r.queen&&r.again);assert.equal(s.turn,0);assert.equal(s.queen[1],null);
   const q=E.play(s,ids([0,.5],[0,1.5],[2,1.5]));
-  assert(!q.again);assert.equal(s.turn,1);assert.equal(s.own[s.queen[1]],1);
+  assert(!q.again);assert.equal(s.turn,1);assert.equal(s.queen[1],null);
+  E.swap(s);assert.equal(s.turn,0);assert.equal(s.queen[1],null);
 });
 test('taking the last rival tile wins',()=>{
   const s=board([[1,0,0],[1,1,'C'],[1,2,'A'],[1,3,'T'],[1,4,1]],{queen:[null,E.at(1,4)]});
@@ -73,11 +74,11 @@ test('the same seed and the same words give the same game, as online play needs'
   for(let t=0;t<30&&a.winner===null;t++){const p=E.think(a,E.LEVELS[2],W.list,r);p?(E.play(a,p),E.play(b,JSON.parse(JSON.stringify(p)))):(E.swap(a),E.swap(b));assert.deepEqual(a,b)}
 });
 test('whole games at every level: words are allowed, the board stays sound and somebody wins',()=>{
-  for(let g=0;g<40;g++){const s=E.newGame(g*31+1,g%2),L=E.LEVELS[g%4],r=rng(g+1);let t=0;
+  for(let g=0;g<40;g++){const s=E.newGame(g*31+1,g%2),L=E.LEVELS[g%4],r=rng(g+1),gone=[];let t=0;
     for(;s.winner===null&&t<500;t++){
       const p=E.think(s,L,W.list,r);if(!p){E.swap(s);continue}
       assert.equal(E.why(s,p,W.dict),'');assert(p.length<=L.len);E.play(s,p);
-      if(s.winner===null){assert(E.count(s,0)&&E.count(s,1));assert.equal(s.own[s.queen[s.turn]],s.turn)}
+      if(s.winner===null){assert(E.count(s,0)&&E.count(s,1));s.queen.forEach((q,p)=>{if(q===null)gone[p]=1;else{assert(!gone[p]);assert.equal(q,E.HOME[p]);assert.equal(s.own[q],p)}})}
       s.own.forEach((o,i)=>{if(o===E.LETTER)assert(/^[A-Z]$/.test(s.let[i]));if(o===E.EMPTY)assert(!E.NEAR[i].some(j=>s.own[j]===0||s.own[j]===1))});
     }
     assert(s.winner!==null,'no winner in '+t)}

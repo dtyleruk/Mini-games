@@ -53,12 +53,12 @@ h1{font-size:22px;line-height:1.1;font-weight:700}
 .cell:focus-visible{outline:none}.cell:focus-visible .face{stroke:#111}
 
 /* the word being made */
-footer{display:flex;flex-direction:column;gap:8px;background:var(--deep);border-radius:22px;padding:8px}
+footer{position:relative;display:flex;flex-direction:column;gap:8px;background:var(--deep);border-radius:22px;padding:8px}
 #tray{height:54px;display:flex;justify-content:center;align-items:center;gap:4px}
 #tray button,#tray i{flex:0 1 46px;min-width:0;height:50px;border:0;border-radius:12px;padding:0;background:#d9d3c4;color:var(--ink);font:600 clamp(18px,5.6vw,27px)/50px Fredoka,system-ui,sans-serif;text-align:center;font-style:normal}
 #tray .w0{background:var(--c0)}#tray .w1{background:var(--c1)}
-#tray p{color:var(--muted)}
-#msg{min-height:1.4em;text-align:center;font-weight:600}
+/* whose turn it is, in the same place as the word, until there is one */
+#msg{position:absolute;inset:8px 8px auto;height:54px;display:grid;place-content:center;text-align:center;font-weight:600;font-size:18px;pointer-events:none}
 .acts{display:grid;grid-template-columns:1fr 1.7fr;gap:8px}
 .go{background:#fff;color:var(--deep);border:0;border-radius:16px;padding:10px 18px;min-height:52px;font-weight:700;font-size:19px}
 .alt{background:var(--panel);border:0;border-radius:16px;padding:10px 14px;min-height:52px;font-weight:600}
@@ -87,7 +87,7 @@ footer{display:flex;flex-direction:column;gap:8px;background:var(--deep);border-
 #endR{display:flex;flex-direction:column;gap:8px}
 #words{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-height:32vh;overflow:auto;align-items:start}
 #words ol{list-style:none;margin:0;padding:10px 12px;border-radius:14px;background:var(--c);color:var(--ink);font-weight:600;min-height:100%}
-#words li{display:flex;justify-content:space-between;gap:6px;overflow-wrap:anywhere}
+#words li{overflow-wrap:anywhere}
 @media(max-width:350px){h1{font-size:18px}.pill{padding:6px 11px}}
 @media(orientation:landscape) and (max-height:620px){
   #app{display:grid;grid-template:auto auto 1fr/minmax(0,1.1fr) minmax(0,1fr);max-width:960px;gap:8px 18px}
@@ -121,7 +121,7 @@ footer{display:flex;flex-direction:column;gap:8px;background:var(--deep);border-
     <p><b>Win tiles.</b> Letters joined to your colour become yours. So do letters joined to those, so a word can reach a long way out. New letters appear around them.</p>
     <p><b>Knock tiles back.</b> Every rival tile touching one you just won turns back into a letter, ready for the next turn.</p>
     <p><b>Letters that don't join up</b> still help you spell, but you don't win them. They change to new letters.</p>
-    <p><b>Go for the queen.</b> Knock out the rival queen and you get another turn. Her hive crowns a new one afterwards.</p>
+    <p><b>Go for the queen.</b> Knock out the rival queen and you get another turn. Each hive has only one, so once she's gone, she's gone.</p>
     <p>Each word can be played once a game. Take the rival's last tile and the comb is yours.</p>
   </div></details>
 </div></div>
@@ -206,20 +206,12 @@ function play(s,path){
   r.fresh.forEach(i=>s.let[i]='');
   r.fresh.concat(r.hit).forEach(i=>setLetter(s,i));
   r.shown=reveal(s);
-  if(r.queen)s.queen[foe]=null;
+  if(r.queen)s.queen[foe]=null; // for good: each hive has one queen a game
   if(!count(s,foe))s.winner=p;
   s.log.push({p,word,got:r.got.length,hit:r.hit.length});
   r.again=r.queen&&s.winner===null;
-  r.crowned=r.again||s.winner!==null?null:turnTo(s,foe);
+  if(!r.again&&s.winner===null)s.turn=foe;
   return Object.assign(r,{p,word});
-}
-// A hive that lost its queen crowns another at the start of its next turn, as deep in its territory as it can.
-function turnTo(s,p){
-  s.turn=p;
-  if(s.queen[p]!==null)return null;
-  const mine=s.own.flatMap((o,i)=>o===p?[i]:[]),safe=i=>NEAR[i].filter(j=>s.own[j]===p).length/NEAR[i].length;
-  const best=Math.max(...mine.map(safe)),pick=mine.filter(i=>safe(i)===best);
-  return s.queen[p]=pick[Math.floor(rand(s)*pick.length)];
 }
 // Give up a turn for a new set of letters. If nobody plays a word for four turns, the bigger hive wins (-1 is a draw).
 function swap(s){
@@ -227,8 +219,9 @@ function swap(s){
   s.skips++;s.log.push({p,word:'',got:0,hit:0});
   for(let i=0;i<45;i++)if(s.own[i]===LETTER){fresh.push(i);s.let[i]=''}
   fresh.forEach(i=>setLetter(s,i));
-  if(s.skips>=MAXSKIPS){const d=count(s,0)-count(s,1);s.winner=d>0?0:d<0?1:-1;return {p,fresh,crowned:null}}
-  return {p,fresh,crowned:turnTo(s,1-p)};
+  if(s.skips>=MAXSKIPS){const d=count(s,0)-count(s,1);s.winner=d>0?0:d<0?1:-1;return {p,fresh}}
+  s.turn=1-p;
+  return {p,fresh};
 }
 
 // ---- The computer ----
@@ -352,7 +345,6 @@ let DICT=null,LIST=[],G=null,V=null,P=[],path=[],busy=true,gid=0,mode=store('mod
 const level=()=>LEVELS.find(l=>l.id===lv);
 const copy=g=>({own:[...g.own],let:[...g.let],queen:[...g.queen]});
 const mine=()=>G&&!busy&&G.winner===null&&P[G.turn].me;
-const plural=(n,w)=>n+' '+w+(n===1?'':'s');
 
 function drawCell(i,pop){
   const el=CELL[i],o=V.own[i];
@@ -364,9 +356,9 @@ function drawCell(i,pop){
 function drawSeats(){
   $('seats').innerHTML=P.map((p,k)=>{
     const l=G.log.findLast(x=>x.p===k);
-    return `<div class="seat p${k}${G.winner===null&&G.turn===k?' on':''}"><svg viewBox="-36 -36 72 66" aria-hidden="true">${bee(k,1)}</svg><div><b>${esc(p.name)}</b><span>${l?l.word||'Swapped':''}</span></div><i aria-label="tiles">${count(V,k)}</i></div>`}).join('');
+    return `<div class="seat p${k}${G.winner===null&&G.turn===k?' on':''}"><svg viewBox="-36 -36 72 66" aria-hidden="true">${bee(k,V.queen[k]!==null)}</svg><div><b>${esc(p.name)}</b><span>${l?l.word||'Swapped':''}</span></div><i aria-label="tiles">${count(V,k)}</i></div>`}).join('');
 }
-// The picked letters: marked on the comb, spelled out below it, and what they would do.
+// The picked letters: spelled out below the comb, and marked on it with the tiles they would win and knock back.
 function drawPick(){
   const p=G.turn,r=reach(G,path),cant=why(G,path,DICT),on=mine();
   CELL.forEach((el,i)=>{
@@ -374,12 +366,11 @@ function drawPick(){
     el.classList.toggle('hit',r.hit.includes(i));
   });
   const tag=on?'button':'i';
-  $('tray').innerHTML=path.map((i,k)=>`<${tag} ${on?`data-k="${k}" aria-label="Take out ${G.let[i]}"`:''} class="${r.got.includes(i)?'w'+p:''}">${G.let[i]}</${tag}>`).join('')||
-    (on?'<p>Tap letters to spell a word</p>':'');
+  $('tray').innerHTML=path.map((i,k)=>`<${tag} ${on?`data-k="${k}" aria-label="Take out ${G.let[i]}"`:''} class="${r.got.includes(i)?'w'+p:''}">${G.let[i]}</${tag}>`).join('');
   $('play').disabled=!on||!DICT||!!cant;
   $('clear').disabled=!on;$('clear').textContent=path.length?'Clear':sure?'Yes, swap':'Swap letters';
-  const gain=r.got.length?'Wins '+plural(r.got.length,'tile')+(r.hit.length?', knocks back '+r.hit.length:'')+(r.queen?' and the queen':''):'Joins nothing, so wins no tiles';
-  $('msg').textContent=!on||!path.length?(sure?'Use your turn to change every letter?':said):cant==='used'?'That word has been played':cant==='word'&&DICT?'Not a word yet':gain;
+  $('play').textContent=on&&cant==='used'?'Already played':'Play';
+  $('msg').textContent=path.length?'':sure?'Use your turn to change every letter?':said;
 }
 function say(t){said=t;$('msg').textContent=t}
 function turnLine(){
@@ -416,15 +407,14 @@ document.addEventListener('keydown',e=>{
   // typing picks the spare tile with that letter that does the most good now
   let best=-1,bv=-1;
   for(let i=0;i<45;i++)if(G.own[i]===LETTER&&G.let[i]===L&&!path.includes(i)){const r=reach(G,[...path,i]),v=r.got.length*2+r.hit.length*2+(r.queen?9:0);if(v>bv){bv=v;best=i}}
-  if(best>=0)pick(best);else say2('No spare '+L+' on the comb');
+  if(best>=0)pick(best);else tone(150,0,.1);
 });
-const say2=t=>{$('msg').textContent=t};
 
 function settle(i){V.own[i]=G.own[i];V.let[i]=G.let[i];if(V.queen[0]===i||V.queen[1]===i)V.queen[V.queen[0]===i?0:1]=null}
 // a worker flies from the hive to the tile it is about to fill
 function fly(i,p){
   if(calm)return;
-  let from=V.queen[p];if(from===null)from=V.own.indexOf(p);if(from<0)return;
+  let from=V.queen[p];if(from===null)from=V.own.reduce((b,o,j)=>o===p&&(b<0||DIST[i][j]<DIST[i][b])?j:b,-1);if(from<0)return;
   const g=document.createElementNS('http://www.w3.org/2000/svg','g'),flip=X(i)<X(from)?-1:1,mx=(X(i)+X(from))/2,my=Math.min(Y(i),Y(from))-50;
   g.innerHTML=`<g transform="scale(${flip*.8} .8)">${bee(p,0)}</g>`;$('air').append(g);
   const at=(x,y)=>({transform:`translate(${x}px,${y}px)`});
@@ -434,7 +424,6 @@ async function doPlay(tiles){
   const id=gid,p=G.turn,ok=()=>id===gid;
   path=[...tiles];busy=true;idle=false;drawPick();
   const r=play(G,path);save();path=[];
-  say((P[p].me&&!P[1-p].me?'You':P[p].name)+' played '+r.word);
   $('play').disabled=$('clear').disabled=true;
   const gap=calm?30:Math.max(75,125-r.got.length*4);
   r.got.forEach((i,k)=>setTimeout(()=>ok()&&fly(i,p),k*gap));
@@ -444,7 +433,7 @@ async function doPlay(tiles){
   CELL.forEach((el,i)=>{el.classList.remove('sel');if(r.fresh.includes(i)){settle(i);drawCell(i,1)}});
   if(r.hit.length){
     await wait(180);if(!ok())return;
-    if(r.queen){tone(700,0,.5,'sawtooth',.1,140);say((P[p].me&&!P[1-p].me?'You':P[p].name)+' got the queen! '+(r.again?'Another turn.':''))}
+    if(r.queen){tone(700,0,.5,'sawtooth',.1,140);}
     for(const i of r.hit){settle(i);drawCell(i,1);tone(190,0,.12,'square',.06,110);drawSeats();await wait(calm?20:80);if(!ok())return}
   }
   r.shown.forEach(i=>{settle(i);drawCell(i,1)});
@@ -455,14 +444,13 @@ async function doSwap(){
   const id=gid,ok=()=>id===gid;
   busy=true;idle=false;path=[];sure=false;
   const r=swap(G);save();
-  $('play').disabled=$('clear').disabled=true;$('tray').innerHTML='';
+  $('play').disabled=$('clear').disabled=true;$('tray').innerHTML='';say('');
   for(const i of r.fresh){settle(i);drawCell(i,1);tone(330,0,.05);await wait(calm?0:18);if(!ok())return}
   await wait(250);after(r,ok);
 }
 async function after(r,ok){
   if(!ok())return;
   V=copy(G);
-  if(r.crowned!==null){drawCell(r.crowned,1);tone(523,0,.15);tone(784,.12,.3)}
   CELL.forEach((_,i)=>{if(!CELL[i].classList.contains('pop'))drawCell(i)});
   drawSeats();
   if(G.winner!==null)return finish(ok);
@@ -495,9 +483,8 @@ async function finish(ok){
   }
   const me=P.filter(p=>p.me).length===1?P.findIndex(p=>p.me):-1,won=G.log.at(-1).word!=='';
   $('endT').textContent=w<0?'A draw':me<0?P[w].name+' wins!':w===me?'The comb is yours!':P[w].name+' takes the comb';
-  const top=G.log.reduce((a,b)=>b.word.length>a.word.length?b:a);
-  $('endP').textContent=(won?'':'Nobody played a word for four turns, so the bigger hive wins. ')+(top.word?`Longest word: ${top.word}, by ${P[top.p].me&&me>=0?'you':P[top.p].name}.`:'');
-  $('words').innerHTML=P.map((p,k)=>`<ol class="p${k}" aria-label="${esc(p.name)}">${G.log.filter(l=>l.p===k&&l.word).map(l=>`<li><span>${l.word}</span><span>+${l.got}</span></li>`).join('')}</ol>`).join('');
+  $('endP').textContent=won?'':'Nobody played a word for four turns, so the bigger hive wins.';$('endP').classList.toggle('hidden',won);
+  $('words').innerHTML=P.map((p,k)=>`<ol class="p${k}" aria-label="${esc(p.name)}">${G.log.filter(l=>l.p===k&&l.word).map(l=>`<li>${l.word}</li>`).join('')}</ol>`).join('');
   ended();$('end').classList.remove('hidden');
   if(me<0||w===me)[523,659,784,1047].forEach((f,i)=>tone(f,i*.12,.35));else [392,330,262].forEach((f,i)=>tone(f,i*.16,.35));
 }
