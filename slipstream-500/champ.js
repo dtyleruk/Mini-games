@@ -26,7 +26,7 @@ const SlipChamp=(()=>{
   // A saved season, checked before use (anything malformed is ignored).
   function load(json,cfg){
     try{const C=JSON.parse(json),n=cfg.race.cars;
-      if(C&&cfg.champ.lengths.includes(C.races)&&C.done>=0&&C.done<C.races&&C.points.length===n&&C.places.length===n)return C}catch(e){}
+      if(C&&Number.isInteger(C.races)&&C.races>=cfg.champ.minRaces&&C.races<=cfg.champ.maxRaces&&C.done>=0&&C.done<C.races&&C.points.length===n&&C.places.length===n)return C}catch(e){}
     return null;
   }
   return {create,record,table,over,place,load};

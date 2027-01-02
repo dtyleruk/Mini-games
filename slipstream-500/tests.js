@@ -199,7 +199,8 @@ test('championship points add up, and ties go to more wins then more seconds',()
 test('a saved championship reloads, and a broken or finished one is ignored',()=>{
   const C=Champ.create(base,5);Champ.record(C,base,[...Array(base.race.cars).keys()]);
   A.deepEqual(Champ.load(JSON.stringify(C),base),C);
-  A.equal(Champ.load('{oops',base),null);A.equal(Champ.load(JSON.stringify({...C,races:4}),base),null);
+  A.equal(Champ.load('{oops',base),null);A.equal(Champ.load(JSON.stringify({...C,races:12}),base).races,12,'a custom length reloads');
+  A.equal(Champ.load(JSON.stringify({...C,races:99}),base),null,'out of range');
   const F=Champ.create(base,3);for(let k=0;k<3;k++)Champ.record(F,base,[...Array(base.race.cars).keys()]);
   A.equal(Champ.load(JSON.stringify(F),base),null,'finished seasons are not resumed');
 });
