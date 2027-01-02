@@ -21,18 +21,23 @@ A collection of small browser games made with Claude. Each one is a single page 
 | Pirate Broadside: secret orders, two ships or two fleets, every turn at once | [`pirate-broadside/`](pirate-broadside/) |
 | Mastermind: crack the hidden colour code, set by the computer or a friend | [`mastermind/`](mastermind/) |
 | Slipstream 500: stock car drafting, start last of twelve and use the draft, slingshots and bump drafting to win | [`slipstream-500/`](slipstream-500/) |
+| Spelling Bees: turn-based word game, spell words to take the honeycomb from up to three rival hives | [`spelling-bees/`](spelling-bees/) |
 
 ## How it fits together
 
 - `index.html` is the home page. It builds the grid of game cards from `games.json`, with a search box (title, description and tags) and a choice of order.
 - Each game lives in its own folder as `index.html`, with a `thumb.jpg` for its card.
 - `back.js` adds the "← All games" link to the top of every game page, and notes when the game was opened for the home page's "Recently played" order. Each game loads it with `<script src="../back.js" defer></script>`. It also runs the folding "How to play" sections: wrap the instructions in `<details class="mg-fold" data-first><summary>How to play</summary>…</details>` and they are open on someone's first visit and folded after that.
-- `net.js` lets browsers play each other online with a four-letter room code, and `lobby.js` is the online menu and waiting room built on it (Claw Snatch, Redline Ladder, Bubble Drop, Vector Grand Prix, Slot Racer, Fleabag, Potting Shed and Pirate Broadside use both). See below.
-- Every game saves to the browser under its own key prefix (`vgp-`, `bd-`, `redline-ladder-`, `st-`, `cs-`, `sr-`, `tt-`, `ss-`, `ge-`, `sm-`, `hz-`, `fb-`, `ps-`, `bg-`, `pb-`, `mm-`, `ss5-`), so they don't overwrite each other.
+- `net.js` lets browsers play each other online with a four-letter room code, and `lobby.js` is the online menu and waiting room built on it (Claw Snatch, Redline Ladder, Bubble Drop, Vector Grand Prix, Slot Racer, Fleabag, Potting Shed, Pirate Broadside and Spelling Bees use both). See below.
+- Every game saves to the browser under its own key prefix (`vgp-`, `bd-`, `redline-ladder-`, `st-`, `cs-`, `sr-`, `tt-`, `ss-`, `ge-`, `sm-`, `hz-`, `fb-`, `ps-`, `bg-`, `pb-`, `mm-`, `ss5-`, `sb-`), so they don't overwrite each other.
 
 ## Slot Racer's track builder
 
 Players lay pieces (straights, turns, S-bends, a bridge, an X) on a 10 by 6 grid, and any single closed loop can be raced. The pieces are listed in `PIECES` in the `engine` script of `slot-racer/index.html`. A track is stored as a short code, two characters a piece, and a share link carries that code after the `#`, so nothing is stored on a server. The code numbers pieces by their place in `PIECES`, so add new pieces at the end or old links will break. `node --test slot-racer/tests.js` checks the pieces, codes and lots of random tracks.
+
+## Spelling Bees' words and rules
+
+The rules and the computer players are in the `engine` script of `spelling-bees/index.html`, checked by `node --test spelling-bees/tests.js`. `words.js` is the word list, with British and American spellings. It is made by `make-words.js`, which says where the words come from and which ones the computer may use, and the licence is in `words-licence.txt`. Each number of hives (two, three or four) has its own board in `GRIDS`. Online, every browser starts from the same seed and only the tiles of each word are sent. The host passes them on and plays for the computer's hives and for anyone who leaves, so anything random in the rules has to come from `rand(s)`.
 
 ## Adding a game
 
