@@ -1,0 +1,592 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Spelling Bees</title>
+<meta name="claude:search" content="Spelling Bees is a turn-based word game like Capitals, for one or two players. Spell words from the hexagon letter tiles to win them for your hive and knock back the tiles of the rival hive. It has four computer opponents and a two-player mode on one screen. White, amber and blue honeycomb tiles sit on a dark green meadow with bees and flowers.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#174a39;--deep:#0f3528;--panel:#215b47;--text:#fffaf0;--muted:#bfdccb;--wax:#fffaf0;--waxside:#c9bfa5;--ink:#2a1d10;
+  --c0:#f69c2c;--d0:#b96a10;--t0:#ffd596;--c1:#4589ff;--d1:#2456b8;--t1:#b3d0ff;box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*,*:before,*:after{box-sizing:inherit}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:500 16px/1.4 Fredoka,system-ui,sans-serif;overflow:hidden}
+#meadow{position:fixed;left:0;right:0;bottom:0;width:100%;height:min(30vh,240px);z-index:-1;pointer-events:none}
+#app{max-width:560px;margin:0 auto;height:calc(100% - 32px);padding:8px 12px 12px;display:flex;flex-direction:column;gap:8px}
+.hidden{display:none!important}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2px}
+h1,h2,p{margin:0}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:8px}
+h1{font-size:22px;line-height:1.1;font-weight:700}
+.btns{display:flex;gap:6px}
+.pill{background:var(--panel);border:0;border-radius:99px;padding:6px 15px;min-height:44px;font-weight:600;white-space:nowrap}
+
+/* who's who */
+#seats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seat{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:0 9px;padding:5px 12px 5px 8px;border-radius:16px;background:var(--panel);border:3px solid transparent;min-height:58px}
+.seat.on{background:var(--c);color:var(--ink);border-color:#fff}
+.seat svg{width:40px;height:40px}
+.seat b{display:block;font-size:17px;line-height:1.2;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seat span{display:block;font-size:14px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seat i{font:700 30px/1 Fredoka,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.p0{--c:var(--c0)}.p1{--c:var(--c1)}
+
+/* the comb */
+#wrap{flex:1 1 auto;min-height:0;display:flex}
+#board{width:100%;height:100%;overflow:visible;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.face,.side,.ring{stroke-width:9;stroke-linejoin:round}
+.cell text{font:600 42px Fredoka,system-ui,sans-serif;text-anchor:middle;fill:var(--ink);pointer-events:none}
+.top{transition:transform .12s}
+.e .ring{fill:none;stroke:#ffffff12;stroke-width:15}
+.l{cursor:pointer}.busy .l{cursor:default}
+.l .side{fill:var(--waxside);stroke:var(--waxside)}.l .face{fill:var(--wax);stroke:var(--wax)}
+.o0 .side{fill:var(--d0);stroke:var(--d0)}.o0 .face{fill:var(--c0);stroke:var(--c0)}
+.o1 .side{fill:var(--d1);stroke:var(--d1)}.o1 .face{fill:var(--c1);stroke:var(--c1)}
+.sheen{fill:none;stroke:#fff;stroke-opacity:.28;stroke-width:5;stroke-linecap:round}
+.sel .top{transform:translateY(5px)}
+.sel .face{fill:#d9d3c4;stroke:#d9d3c4}
+.sel.w0 .face{fill:var(--t0);stroke:var(--c0)}.sel.w1 .face{fill:var(--t1);stroke:var(--c1)}
+.hit .face{stroke:#fff;stroke-dasharray:13 10;animation:crawl .8s linear infinite}
+@keyframes crawl{to{stroke-dashoffset:-23}}
+.pop{animation:pop .32s ease-out}
+@keyframes pop{0%{transform:scale(.55)}65%{transform:scale(1.09)}}
+.cell:focus-visible{outline:none}.cell:focus-visible .face{stroke:#111}
+
+/* the word being made */
+footer{display:flex;flex-direction:column;gap:8px;background:var(--deep);border-radius:22px;padding:8px}
+#tray{height:54px;display:flex;justify-content:center;align-items:center;gap:4px}
+#tray button,#tray i{flex:0 1 46px;min-width:0;height:50px;border:0;border-radius:12px;padding:0;background:#d9d3c4;color:var(--ink);font:600 clamp(18px,5.6vw,27px)/50px Fredoka,system-ui,sans-serif;text-align:center;font-style:normal}
+#tray .w0{background:var(--c0)}#tray .w1{background:var(--c1)}
+#tray p{color:var(--muted)}
+#msg{min-height:1.4em;text-align:center;font-weight:600}
+.acts{display:grid;grid-template-columns:1fr 1.7fr;gap:8px}
+.go{background:#fff;color:var(--deep);border:0;border-radius:16px;padding:10px 18px;min-height:52px;font-weight:700;font-size:19px}
+.alt{background:var(--panel);border:0;border-radius:16px;padding:10px 14px;min-height:52px;font-weight:600}
+.go:disabled,.alt:disabled{background:#2a5f4c;color:#a9c9b9;cursor:default}
+
+/* menus */
+.cover{position:fixed;inset:0;background:var(--bg);display:flex;padding:44px 16px 20px;z-index:10;overflow:auto}
+.cover.thin{background:#0f3528cc}
+.card{margin:auto;max-width:440px;width:100%;display:flex;flex-direction:column;gap:14px}
+.thin .card{background:var(--bg);border-radius:24px;padding:22px}
+.card h2{font-size:34px;line-height:1.05;font-weight:700}
+.card a{color:inherit}
+#logo{width:100%;display:block;overflow:visible}
+.mut{color:var(--muted)}
+.hows{display:flex;flex-direction:column;gap:9px;padding-bottom:8px}
+.opts{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}
+.opts button{background:var(--panel);border:3px solid transparent;border-radius:14px;min-height:50px;padding:4px;font-weight:600}
+.opts button[aria-pressed=true]{background:var(--c0);color:var(--ink);border-color:#fff}
+#lvInfo{min-height:2.8em}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.fld{width:100%;min-height:50px;border:0;border-radius:14px;padding:8px 14px;background:#fff;color:var(--ink);font:600 18px Fredoka,system-ui,sans-serif}
+.fld.code{letter-spacing:.2em;text-transform:uppercase}
+.bigcode{font-size:52px;line-height:1;font-weight:700;letter-spacing:.2em;padding-left:.2em;text-align:center}
+.err{background:#fff;color:#a3211a;border-radius:12px;padding:8px 12px}
+.row{display:flex;gap:8px}.row button{flex:1}
+#endR{display:flex;flex-direction:column;gap:8px}
+#words{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-height:32vh;overflow:auto;align-items:start}
+#words ol{list-style:none;margin:0;padding:10px 12px;border-radius:14px;background:var(--c);color:var(--ink);font-weight:600;min-height:100%}
+#words li{display:flex;justify-content:space-between;gap:6px;overflow-wrap:anywhere}
+@media(max-width:350px){h1{font-size:18px}.pill{padding:6px 11px}}
+@media(orientation:landscape) and (max-height:620px){
+  #app{display:grid;grid-template:auto auto 1fr/minmax(0,1.1fr) minmax(0,1fr);max-width:960px;gap:8px 18px}
+  #wrap{grid-area:1/1/4/2}.bar,#seats,footer{grid-column:2}footer{align-self:center}
+}
+@media(prefers-reduced-motion:reduce){.pop,.hit .face{animation:none}.top{transition:none}}
+</style><script src="../back.js" defer></script>
+</head><body>
+<svg id="meadow" viewBox="0 0 800 240" preserveAspectRatio="xMidYMax slice" aria-hidden="true"></svg>
+<div id="app">
+<div class="bar"><h1>Spelling Bees</h1><div class="btns"><button class="pill" id="menu">Menu</button><button class="pill" id="snd"></button></div></div>
+<div id="seats"></div>
+<div id="wrap"><svg id="board" viewBox="-58 -52 599 672" role="group" aria-label="The comb"></svg></div>
+<footer>
+  <div id="tray"></div>
+  <div id="msg" role="status"></div>
+  <div class="acts"><button class="alt" id="clear"></button><button class="go" id="play">Play</button></div>
+</footer>
+</div>
+
+<div class="cover" id="start"><div class="card">
+  <h2 aria-label="Spelling Bees"><svg id="logo" viewBox="-60 -60 684 340" aria-hidden="true"></svg></h2>
+  <p>Two hives, one comb. Spell words to win tiles for your hive, and keep going until the whole comb is yours.</p>
+  <button class="go" id="carry">Carry on</button>
+  <div class="opts" id="who" role="group" aria-label="Who to play"></div>
+  <div id="lvBox"><div class="opts" id="lvs" role="group" aria-label="Level"></div><p class="mut" id="lvInfo" style="margin-top:8px"></p></div>
+  <button class="go" id="new" disabled>Loading the words…</button>
+  <button class="alt" id="onl" disabled>Play a friend online</button>
+  <details class="mg-fold" data-first><summary>How to play</summary><div class="hows">
+    <p>Make a word of three letters or more from any letters on the comb, in any order. They don't need to touch.</p>
+    <p><b>Win tiles.</b> Letters joined to your colour become yours. So do letters joined to those, so a word can reach a long way out. New letters appear around them.</p>
+    <p><b>Knock tiles back.</b> Every rival tile touching one you just won turns back into a letter, ready for the next turn.</p>
+    <p><b>Letters that don't join up</b> still help you spell, but you don't win them. They change to new letters.</p>
+    <p><b>Go for the queen.</b> Knock out the rival queen and you get another turn. Her hive crowns a new one afterwards.</p>
+    <p>Each word can be played once a game. Take the rival's last tile and the comb is yours.</p>
+  </div></details>
+</div></div>
+<div class="cover thin hidden" id="online"><div class="card" id="onCard"></div></div>
+<div class="cover thin hidden" id="end"><div class="card">
+  <h2 id="endT"></h2><p id="endP"></p><div id="words" tabindex="0" aria-label="Words played"></div>
+  <div class="two"><button class="go" id="again">Play again</button><button class="alt" id="change">Menu</button></div><div id="endR"></div>
+</div></div>
+
+<script id="engine">
+// The rules, with no drawing. The board is 45 hexagons in seven columns (6, 7, 6, 7, 6, 7, 6), numbered down each column.
+// own[i] is 0 or 1 for a player's tile, LETTER for a letter tile, EMPTY for one not reached yet.
+const LETTER=2,EMPTY=-1;
+const POS=[];for(let c=0;c<7;c++)for(let r=0;r<(c%2?7:6);r++)POS.push([c,r+(c%2?0:.5)]);
+const at=(c,y)=>POS.findIndex(p=>p[0]===c&&p[1]===y);
+const NEAR=POS.map(([c,y])=>[[c,y-1],[c,y+1],[c-1,y-.5],[c-1,y+.5],[c+1,y-.5],[c+1,y+.5]].map(p=>at(...p)).filter(i=>i>=0));
+// steps between any two tiles
+const DIST=POS.map((_,a)=>{const d=Array(45).fill(99);d[a]=0;const q=[a];for(const i of q)for(const j of NEAR[i])if(d[j]===99){d[j]=d[i]+1;q.push(j)}return d});
+const HOME=[at(1,1),at(5,5)],MIN=3,MAXSKIPS=4;
+// How often each letter turns up
+const BAG={A:9,B:2,C:3,D:4,E:12,F:2,G:3,H:3,I:8,J:.6,K:1.4,L:5,M:3,N:6,O:8,P:3,Q:.35,R:6,S:5,T:6,U:4,V:1.3,W:1.8,X:.6,Y:2,Z:.6};
+const VOWELS='AEIOU';
+
+// Every random pick comes from s.rng, so two browsers that start from the same seed and play the same words stay in step.
+function rand(s){s.rng=(s.rng+0x6D2B79F5)|0;let t=Math.imul(s.rng^s.rng>>>15,1|s.rng);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}
+// A letter for tile i: about two in five are vowels, and no letter crowds the board.
+function draw(s,i){
+  const n={};let all=0,v=0;
+  for(let j=0;j<45;j++)if(j!==i&&s.own[j]===LETTER&&s.let[j]){n[s.let[j]]=(n[s.let[j]]||0)+1;all++;if(VOWELS.includes(s.let[j]))v++}
+  const want=v<all*.34?1:v>all*.46?0:-1,pool=[];let sum=0;
+  for(const L in BAG){
+    const vow=VOWELS.includes(L);
+    if(want>=0&&vow!==!!want||L==='Q'&&!n.U)continue;
+    const w=BAG[L]*(BAG[L]<2?(n[L]?0:1):Math.pow(.6,n[L]||0));
+    if(w){pool.push([L,w]);sum+=w}
+  }
+  let x=rand(s)*sum;
+  for(const [L,w] of pool)if((x-=w)<0)return L;
+  return 'E';
+}
+function setLetter(s,i){s.own[i]=LETTER;s.let[i]='';s.let[i]=draw(s,i)}
+function newGame(seed,first=0){
+  const s={rng:seed|0,own:Array(45).fill(EMPTY),let:Array(45).fill(''),queen:[...HOME],turn:first,used:[],log:[],skips:0,winner:null};
+  HOME.forEach((h,p)=>[h,...NEAR[h]].forEach(i=>s.own[i]=p));
+  reveal(s);
+  return s;
+}
+// Every empty tile beside somebody's territory gets a letter.
+function reveal(s){
+  const out=[];
+  for(let i=0;i<45;i++)if(s.own[i]===EMPTY&&NEAR[i].some(j=>s.own[j]===0||s.own[j]===1))out.push(i);
+  out.forEach(i=>setLetter(s,i));
+  return out;
+}
+const count=(s,p)=>s.own.reduce((n,o)=>n+(o===p),0);
+const wordOf=(s,path)=>path.map(i=>s.let[i]).join('');
+// What these letters would do: got = tiles won (used tiles joined to your territory, directly or through each other),
+// hit = the rival's tiles beside those, which turn back into letters, queen = whether one of them is the rival's queen.
+function reach(s,path,p=s.turn){
+  const got=[],hit=[],own=s.own,foe=1-p;
+  let left=path.filter(i=>{for(const j of NEAR[i])if(own[j]===p){got.push(i);return false}return true});
+  for(let k=0;k<got.length&&left.length;k++)left=left.filter(i=>NEAR[got[k]].includes(i)?(got.push(i),false):true);
+  for(const i of got)for(const j of NEAR[i])if(own[j]===foe&&!hit.includes(j))hit.push(j);
+  return {got,hit,queen:hit.includes(s.queen[foe])};
+}
+// Why these letters can't be played, or '' if they can. dict is optional: a Map or Set of words in capitals.
+function why(s,path,dict){
+  if(s.winner!==null)return 'over';
+  if(!Array.isArray(path)||path.some(i=>!Number.isInteger(i)||s.own[i]!==LETTER)||new Set(path).size!==path.length)return 'tiles';
+  const w=wordOf(s,path);
+  if(path.length<MIN)return 'short';
+  if(s.used.includes(w))return 'used';
+  return dict&&!dict.has(w)?'word':'';
+}
+// Play a word. Changes s, and returns what happened so that it can be shown.
+function play(s,path){
+  const p=s.turn,foe=1-p,word=wordOf(s,path),r=reach(s,path);
+  s.used.push(word);s.skips=0;
+  r.got.forEach(i=>{s.own[i]=p;s.let[i]=''});
+  r.fresh=path.filter(i=>!r.got.includes(i)).sort((a,b)=>a-b);
+  r.hit.sort((a,b)=>a-b);
+  r.fresh.forEach(i=>s.let[i]='');
+  r.fresh.concat(r.hit).forEach(i=>setLetter(s,i));
+  r.shown=reveal(s);
+  if(r.queen)s.queen[foe]=null;
+  if(!count(s,foe))s.winner=p;
+  s.log.push({p,word,got:r.got.length,hit:r.hit.length});
+  r.again=r.queen&&s.winner===null;
+  r.crowned=r.again||s.winner!==null?null:turnTo(s,foe);
+  return Object.assign(r,{p,word});
+}
+// A hive that lost its queen crowns another at the start of its next turn, as deep in its territory as it can.
+function turnTo(s,p){
+  s.turn=p;
+  if(s.queen[p]!==null)return null;
+  const mine=s.own.flatMap((o,i)=>o===p?[i]:[]),safe=i=>NEAR[i].filter(j=>s.own[j]===p).length/NEAR[i].length;
+  const best=Math.max(...mine.map(safe)),pick=mine.filter(i=>safe(i)===best);
+  return s.queen[p]=pick[Math.floor(rand(s)*pick.length)];
+}
+// Give up a turn for a new set of letters. If nobody plays a word for four turns, the bigger hive wins (-1 is a draw).
+function swap(s){
+  const p=s.turn,fresh=[];
+  s.skips++;s.log.push({p,word:'',got:0,hit:0});
+  for(let i=0;i<45;i++)if(s.own[i]===LETTER){fresh.push(i);s.let[i]=''}
+  fresh.forEach(i=>setLetter(s,i));
+  if(s.skips>=MAXSKIPS){const d=count(s,0)-count(s,1);s.winner=d>0?0:d<0?1:-1;return {p,fresh,crowned:null}}
+  return {p,fresh,crowned:turnTo(s,1-p)};
+}
+
+// ---- The computer ----
+// len: longest word it knows. tier: 1 everyday words, 2 well-known ones too. know: how much of that list comes to mind on a
+// given turn. tries: how many words it thinks through. pick: it plays one of its best few. plan: whether it thinks about queens.
+const LEVELS=[
+  {id:'grub',name:'Grub',info:'Only knows short, everyday words. Good for a first game.',len:4,tier:1,know:.3,tries:12,pick:5,plan:0},
+  {id:'drone',name:'Drone',info:'A few longer words, not always in the best place.',len:5,tier:1,know:.07,tries:8,pick:3,plan:.1},
+  {id:'worker',name:'Worker',info:'Good words in good places, and it goes for your queen when it can.',len:6,tier:1,know:.07,tries:10,pick:3,plan:.3},
+  {id:'hornet',name:'Hornet',info:'Long words in all the right places. Hard to beat.',len:7,tier:2,know:.05,tries:16,pick:2,plan:.8}];
+// How good the board is for p after playing path. Bigger is better.
+function worth(s,path,plan,p=s.turn){
+  const r=reach(s,path,p),foe=1-p;
+  let v=r.got.length+r.hit.length*1.1+(r.queen?6:0);
+  if(r.hit.length&&r.hit.length===count(s,foe))return 1000+v;
+  if(plan){
+    let near=99,risk=99;const q=s.queen[foe],mine=s.queen[p];
+    if(q!==null&&!r.queen){for(const i of r.got)near=Math.min(near,DIST[i][q]);for(let i=0;i<45;i++)if(s.own[i]===p)near=Math.min(near,DIST[i][q]);v-=plan*near*.7}
+    if(mine!==null){for(let i=0;i<45;i++)if(s.own[i]===foe&&!r.hit.includes(i))risk=Math.min(risk,DIST[i][mine]);if(risk<5)v-=plan*(5-risk)*.9}
+  }
+  return v;
+}
+// The best tiles to spell word with, or null if the letters aren't there: start with the handiest, then improve one at a time.
+function place(s,word,plan=0){
+  const by={},p=s.turn;
+  for(const L of new Set(word)){
+    by[L]=[];for(let i=0;i<45;i++)if(s.own[i]===LETTER&&s.let[i]===L)by[L].push(i);
+    const k=i=>(NEAR[i].some(j=>s.own[j]===p)?10:0)+NEAR[i].filter(j=>s.own[j]===1-p).length;
+    by[L].sort((a,b)=>k(b)-k(a));
+  }
+  const path=[];
+  for(const L of word){const i=by[L].find(j=>!path.includes(j));if(i===undefined)return null;path.push(i)}
+  let v=worth(s,path,plan,p);
+  for(let go=0,better=true;better&&go<3;go++){
+    better=false;
+    for(let k=0;k<path.length;k++)for(const j of by[word[k]])if(!path.includes(j)){
+      const was=path[k];path[k]=j;const x=worth(s,path,plan,p);
+      if(x>v+1e-9){v=x;better=true}else path[k]=was;
+    }
+  }
+  return {path,v,word};
+}
+// The computer's word, as tiles, or null to swap. list is [[WORD, tier], ...] of common words.
+function think(s,L,list,rnd=Math.random){
+  const have={},reachy={};
+  for(let i=0;i<45;i++)if(s.own[i]===LETTER){const c=s.let[i];have[c]=(have[c]||0)+1;
+    const q=NEAR[i].some(j=>s.own[j]===s.turn)?1+NEAR[i].filter(j=>s.own[j]===1-s.turn).length*.8:.4;reachy[c]=Math.max(reachy[c]||0,q)}
+  const fits=(w)=>{const n={};for(const c of w)if((n[c]=(n[c]||0)+1)>(have[c]||0))return false;return true};
+  const look=know=>{
+    const c=[];
+    for(const [w,t] of list)if(w.length<=L.len&&t<=L.tier&&fits(w)&&(know>=1||rnd()<know)&&!s.used.includes(w)){let v=0;for(const x of w)v+=reachy[x];c.push([v,w])}
+    return c.sort((a,b)=>b[0]-a[0]);
+  };
+  let c=look(L.know);if(!c.length)c=look(1);
+  const out=c.slice(0,L.tries).map(x=>place(s,x[1],L.plan)).sort((a,b)=>b.v-a.v);
+  if(!out.length)return null;
+  return (out[0].v>=1000?out[0]:out[Math.floor(rnd()*Math.min(L.pick,out.length))]).path;
+}
+function parseWords(text){
+  const dict=new Set(),list=[];
+  for(const x of text.toUpperCase().split('\n')){const t=x.charCodeAt(x.length-1)-48,w=t<=2?x.slice(0,-1):x;dict.add(w);if(t<=2)list.push([w,t])}
+  return {dict,list};
+}
+</script>
+<script src="../net.js"></script><script src="../lobby.js"></script>
+<script>
+const $=id=>document.getElementById(id),calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem('sb-'+k);if(v===null)localStorage.removeItem('sb-'+k);else localStorage.setItem('sb-'+k,v)}catch(e){}return null};
+const load=k=>{try{return JSON.parse(store(k))}catch(e){return null}};
+const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+
+// ---- Drawing ----
+const X=i=>POS[i][0]*80.5,Y=i=>POS[i][1]*93;
+const HEX='M43 0L21.5 37.5H-21.5L-43 0L-21.5-37.5H21.5Z',SHEEN='M-37-3L-20-32H20';
+// A bee, about 60 across. p picks the hive, queen adds the crown.
+function bee(p,queen){
+  const body=p?'#cfe2ff':'#ffdf57',dark=p?'#15305f':'#4a2708';
+  return `<g><g fill="#fff" fill-opacity=".85" stroke="${dark}" stroke-width="1.5"><ellipse cx="-9" cy="-15" rx="8" ry="14" transform="rotate(-28 -9 -15)"/><ellipse cx="5" cy="-16" rx="8" ry="14" transform="rotate(14 5 -16)"/></g>
+    <path d="M-25 4l-9 2 8 5z" fill="${dark}"/><ellipse cy="4" rx="26" ry="17" fill="${body}"/>
+    <path d="M-15-10q-5 14 0 28l8 2.500q-5-16 0-33zM0-13q-4 17 0 34l8-1q-4-16 0-32z" fill="${dark}"/>
+    <circle cx="17" cy="0" r="3.400" fill="${dark}"/><circle cx="18" cy="-1.200" r="1.100" fill="#fff"/><path d="M14 8q4 3.500 8 0" stroke="${dark}" stroke-width="2" fill="none" stroke-linecap="round"/>
+    ${queen?`<path d="M8-12l-1-14 7 6 5-9 5 9 7-5-2 14z" fill="#ffc400" stroke="#6b3d00" stroke-width="1.800" stroke-linejoin="round" transform="rotate(12 17-14)"/>`:`<path d="M15-10q0-9 6-11M20-8q3-7 9-7" stroke="${dark}" stroke-width="2" fill="none" stroke-linecap="round"/>`}</g>`;
+}
+function cellHtml(own,L,queen){
+  if(own===EMPTY)return `<path class="ring" d="${HEX}" transform="scale(.72)"/>`;
+  return `<path class="side" d="${HEX}" transform="translate(0 7)"/><g class="top"><path class="face" d="${HEX}"/>${own===LETTER?`<text y="15">${L}</text>`:queen?`<g transform="translate(-1 5)">${bee(own,1)}</g>`:`<path class="sheen" d="${SHEEN}"/>`}</g>`;
+}
+$('board').innerHTML=POS.map((_,i)=>`<g transform="translate(${X(i)} ${Y(i)})"><g class="cell" data-i="${i}"></g></g>`).join('')+'<g id="air" pointer-events="none"></g>';
+const CELL=[...$('board').querySelectorAll('.cell')];
+$('logo').innerHTML=[...'SPELLING'].map((c,i)=>[c,i*80.5,i%2*46.5,[2,2,0,2,2,1,2,2][i]]).concat([...'BEES'].map((c,i)=>[c,(i+2)*80.5,93+i%2*46.5,[0,2,2,1][i]]))
+  .map(([c,x,y,o])=>`<g class="cell ${o===2?'l':'o'+o}" transform="translate(${x} ${y})">${cellHtml(2,c)}</g>`).join('')+
+  `<g transform="translate(66 178) rotate(-14) scale(1.700)">${bee(0,1)}</g><g transform="translate(510 196) scale(-1.700 1.700) rotate(-10)">${bee(1,1)}</g>`+
+  `<path d="M2 236q14-24 32-22M574 250q-14-22-30-26" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-dasharray="1 11"/>`;
+{ // the meadow: grass, then daisies, poppies and cornflowers
+  let g='<path d="M0 240V150Q120 110 260 150T540 140T800 150V240Z" fill="#1c5541"/><path d="M0 240V190Q150 160 330 190T800 180V240Z" fill="#226349"/>';
+  const stem=(x,y)=>`<path d="M${x} 245Q${x-8} ${(y+245)/2} ${x} ${y}" stroke="#3a8a5f" stroke-width="5" fill="none"/>`;
+  const petals=(x,y,n,rx,ry,c,mid)=>stem(x,y)+Array.from({length:n},(_,k)=>`<ellipse cx="${x}" cy="${y-ry}" rx="${rx}" ry="${ry}" fill="${c}" transform="rotate(${k*360/n} ${x} ${y})"/>`).join('')+`<circle cx="${x}" cy="${y}" r="${ry*.55}" fill="${mid}"/>`;
+  for(const [x,y,k] of [[30,150,0],[92,190,1],[150,205,2],[215,180,0],[285,212,1],[350,200,2],[430,208,0],[505,196,1],[570,206,2],[640,176,0],[712,192,1],[768,150,2]])
+    g+=k===0?petals(x,y,10,5,13,'#fff6e0','#f6b52c'):k===1?petals(x,y,5,11,12,'#ef5a47','#3b1512'):petals(x,y,8,5,12,'#7fa8ff','#2b4fa8');
+  $('meadow').innerHTML=g;
+}
+
+// ---- Sound ----
+let ac=null,mute=store('mute')==='1';
+const wake=()=>{if(!ac)try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}if(ac&&ac.state==='suspended')ac.resume()};
+function tone(f,t=0,d=.18,type='triangle',v=.16,to){
+  if(mute||!ac)return;const o=ac.createOscillator(),g=ac.createGain(),a=ac.currentTime+t;
+  o.type=type;o.frequency.setValueAtTime(f,a);if(to)o.frequency.exponentialRampToValueAtTime(to,a+d);
+  g.gain.setValueAtTime(0,a);g.gain.linearRampToValueAtTime(v,a+.01);g.gain.exponentialRampToValueAtTime(.001,a+d);o.connect(g).connect(ac.destination);o.start(a);o.stop(a+d);
+}
+const SCALE=[262,294,330,392,440,523,587,659,784,880,1047,1175,1319,1568,1760];
+const note=k=>SCALE[Math.min(k,SCALE.length-1)];
+const showSnd=()=>{$('snd').textContent=mute?'Sound off':'Sound on'};showSnd();
+$('snd').onclick=()=>{mute=!mute;store('mute',mute?'1':'0');showSnd();wake();tone(523)};
+
+// ---- The game on screen ----
+// G is the real state. V is what the board shows, which catches up with G a tile at a time.
+// P: the two players, {name, me: someone at this screen, ai: a level}. path: the letters picked so far.
+let DICT=null,LIST=[],G=null,V=null,P=[],path=[],busy=true,gid=0,mode=store('mode')==='two'?'two':'one',lv=LEVELS.some(l=>l.id===store('lv'))?store('lv'):'grub',O=null,sure=false,said='',idle=false;
+const level=()=>LEVELS.find(l=>l.id===lv);
+const copy=g=>({own:[...g.own],let:[...g.let],queen:[...g.queen]});
+const mine=()=>G&&!busy&&G.winner===null&&P[G.turn].me;
+const plural=(n,w)=>n+' '+w+(n===1?'':'s');
+
+function drawCell(i,pop){
+  const el=CELL[i],o=V.own[i];
+  el.innerHTML=cellHtml(o,V.let[i],V.queen[0]===i||V.queen[1]===i);
+  el.setAttribute('class','cell '+(o===EMPTY?'e':o===LETTER?'l':'o'+o));
+  if(o===LETTER){el.setAttribute('role','button');el.setAttribute('aria-label',V.let[i])}else{el.removeAttribute('role');el.removeAttribute('aria-label')}
+  if(pop&&!calm){void el.getBBox();el.classList.add('pop')}
+}
+function drawSeats(){
+  $('seats').innerHTML=P.map((p,k)=>{
+    const l=G.log.findLast(x=>x.p===k);
+    return `<div class="seat p${k}${G.winner===null&&G.turn===k?' on':''}"><svg viewBox="-36 -36 72 66" aria-hidden="true">${bee(k,1)}</svg><div><b>${esc(p.name)}</b><span>${l?l.word||'Swapped':''}</span></div><i aria-label="tiles">${count(V,k)}</i></div>`}).join('');
+}
+// The picked letters: marked on the comb, spelled out below it, and what they would do.
+function drawPick(){
+  const p=G.turn,r=reach(G,path),cant=why(G,path,DICT),on=mine();
+  CELL.forEach((el,i)=>{
+    el.classList.toggle('sel',path.includes(i));el.classList.toggle('w'+p,r.got.includes(i));el.classList.remove('w'+(1-p));
+    el.classList.toggle('hit',r.hit.includes(i));
+  });
+  const tag=on?'button':'i';
+  $('tray').innerHTML=path.map((i,k)=>`<${tag} ${on?`data-k="${k}" aria-label="Take out ${G.let[i]}"`:''} class="${r.got.includes(i)?'w'+p:''}">${G.let[i]}</${tag}>`).join('')||
+    (on?'<p>Tap letters to spell a word</p>':'');
+  $('play').disabled=!on||!DICT||!!cant;
+  $('clear').disabled=!on;$('clear').textContent=path.length?'Clear':sure?'Yes, swap':'Swap letters';
+  const gain=r.got.length?'Wins '+plural(r.got.length,'tile')+(r.hit.length?', knocks back '+r.hit.length:'')+(r.queen?' and the queen':''):'Joins nothing, so wins no tiles';
+  $('msg').textContent=!on||!path.length?(sure?'Use your turn to change every letter?':said):cant==='used'?'That word has been played':cant==='word'&&DICT?'Not a word yet':gain;
+}
+function say(t){said=t;$('msg').textContent=t}
+function turnLine(){
+  if(G.winner!==null)return '';
+  const p=P[G.turn];
+  return p.me?(P[1-G.turn].me?p.name+"'s turn":'Your turn'):p.name+(p.ai?' is thinking…':' is choosing a word…');
+}
+
+function pick(i){
+  if(!mine()||G.own[i]!==LETTER)return;
+  wake();sure=false;
+  const k=path.indexOf(i);
+  if(k>=0){path.splice(k,1);tone(220,0,.09)}else{if(path.length>=15)return;path.push(i);tone(note(path.length+1),0,.12)}
+  drawPick();
+}
+$('board').addEventListener('click',e=>{const c=e.target.closest('.cell');if(c)pick(+c.dataset.i)});
+$('tray').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b&&mine()){path.splice(+b.dataset.k,1);tone(220,0,.09);drawPick()}});
+$('clear').onclick=()=>{
+  if(!mine())return;wake();
+  if(path.length){path=[];return drawPick()}
+  if(!sure){sure=true;return drawPick()}
+  send({t:'swap',n:G.log.length});doSwap();
+};
+$('play').onclick=()=>{
+  if(!mine()||!DICT||why(G,path,DICT))return;
+  wake();send({t:'word',path,n:G.log.length});doPlay(path);
+};
+document.addEventListener('keydown',e=>{
+  if(!mine()||e.ctrlKey||e.metaKey||e.altKey||document.querySelector('.cover:not(.hidden)'))return;
+  if(e.key==='Enter'&&!e.target.closest('button')){e.preventDefault();return $('play').click()}
+  if(e.key==='Backspace'&&path.length){path.pop();return drawPick()}
+  if(e.key==='Escape'){path=[];sure=false;return drawPick()}
+  const L=e.key.toUpperCase();if(!/^[A-Z]$/.test(L))return;
+  // typing picks the spare tile with that letter that does the most good now
+  let best=-1,bv=-1;
+  for(let i=0;i<45;i++)if(G.own[i]===LETTER&&G.let[i]===L&&!path.includes(i)){const r=reach(G,[...path,i]),v=r.got.length*2+r.hit.length*2+(r.queen?9:0);if(v>bv){bv=v;best=i}}
+  if(best>=0)pick(best);else say2('No spare '+L+' on the comb');
+});
+const say2=t=>{$('msg').textContent=t};
+
+function settle(i){V.own[i]=G.own[i];V.let[i]=G.let[i];if(V.queen[0]===i||V.queen[1]===i)V.queen[V.queen[0]===i?0:1]=null}
+// a worker flies from the hive to the tile it is about to fill
+function fly(i,p){
+  if(calm)return;
+  let from=V.queen[p];if(from===null)from=V.own.indexOf(p);if(from<0)return;
+  const g=document.createElementNS('http://www.w3.org/2000/svg','g'),flip=X(i)<X(from)?-1:1,mx=(X(i)+X(from))/2,my=Math.min(Y(i),Y(from))-50;
+  g.innerHTML=`<g transform="scale(${flip*.8} .8)">${bee(p,0)}</g>`;$('air').append(g);
+  const at=(x,y)=>({transform:`translate(${x}px,${y}px)`});
+  g.animate([at(X(from),Y(from)),at(mx,my),at(X(i),Y(i))],{duration:420,easing:'ease-in-out'}).onfinish=()=>g.remove();
+}
+async function doPlay(tiles){
+  const id=gid,p=G.turn,ok=()=>id===gid;
+  path=[...tiles];busy=true;idle=false;drawPick();
+  const r=play(G,path);save();path=[];
+  say((P[p].me&&!P[1-p].me?'You':P[p].name)+' played '+r.word);
+  $('play').disabled=$('clear').disabled=true;
+  const gap=calm?30:Math.max(75,125-r.got.length*4);
+  r.got.forEach((i,k)=>setTimeout(()=>ok()&&fly(i,p),k*gap));
+  if(!calm)await wait(400);
+  for(const [k,i] of r.got.entries()){if(!ok())return;settle(i);drawCell(i,1);tone(note(k+2),0,.2);drawSeats();await wait(gap)}
+  if(!ok())return;
+  CELL.forEach((el,i)=>{el.classList.remove('sel');if(r.fresh.includes(i)){settle(i);drawCell(i,1)}});
+  if(r.hit.length){
+    await wait(180);if(!ok())return;
+    if(r.queen){tone(700,0,.5,'sawtooth',.1,140);say((P[p].me&&!P[1-p].me?'You':P[p].name)+' got the queen! '+(r.again?'Another turn.':''))}
+    for(const i of r.hit){settle(i);drawCell(i,1);tone(190,0,.12,'square',.06,110);drawSeats();await wait(calm?20:80);if(!ok())return}
+  }
+  r.shown.forEach(i=>{settle(i);drawCell(i,1)});
+  if(r.queen)await wait(900);
+  after(r,ok);
+}
+async function doSwap(){
+  const id=gid,ok=()=>id===gid;
+  busy=true;idle=false;path=[];sure=false;
+  const r=swap(G);save();
+  $('play').disabled=$('clear').disabled=true;$('tray').innerHTML='';
+  for(const i of r.fresh){settle(i);drawCell(i,1);tone(330,0,.05);await wait(calm?0:18);if(!ok())return}
+  await wait(250);after(r,ok);
+}
+async function after(r,ok){
+  if(!ok())return;
+  V=copy(G);
+  if(r.crowned!==null){drawCell(r.crowned,1);tone(523,0,.15);tone(784,.12,.3)}
+  CELL.forEach((_,i)=>{if(!CELL[i].classList.contains('pop'))drawCell(i)});
+  drawSeats();
+  if(G.winner!==null)return finish(ok);
+  next(r.again);
+}
+function next(again){
+  const id=gid,p=P[G.turn];
+  busy=!p.me;path=[];sure=false;say(again&&p.me?(P[1-G.turn].me?p.name+', take another turn':'You got the queen! Another turn'):turnLine());drawPick();
+  if(p.ai)return computer(id);
+  idle=true; // the board has caught up, so a friend's turn can be shown
+  if(O)drain();
+}
+async function computer(id){
+  await wait(calm?500:900);if(id!==gid)return;
+  const t=think(G,P[G.turn].ai,LIST);
+  if(!t)return doSwap();
+  for(const i of t){path.push(i);drawPick();tone(note(path.length+1),0,.08,'sine',.08);await wait(calm?120:230);if(id!==gid)return}
+  await wait(450);if(id!==gid)return;
+  doPlay(t);
+}
+// The winner takes the whole comb, then the card comes up.
+async function finish(ok){
+  const w=G.winner;busy=true;path=[];drawPick();say('');store('game',null);
+  if(w>=0){
+    if(P[w].me&&P[1-w].ai)store('beat-'+P[1-w].ai.id,'1');
+    const c=V.queen[w]??V.own.indexOf(w),rest=V.own.flatMap((o,i)=>o===w?[]:[i]).sort((a,b)=>DIST[c][a]-DIST[c][b]);
+    await wait(400);
+    for(const [k,i] of rest.entries()){if(!ok())return;V.own[i]=w;if(V.queen[1-w]===i)V.queen[1-w]=null;drawCell(i,1);drawSeats();tone(note(k%15),0,.15);await wait(calm?0:45)}
+    await wait(900);if(!ok())return;
+  }
+  const me=P.filter(p=>p.me).length===1?P.findIndex(p=>p.me):-1,won=G.log.at(-1).word!=='';
+  $('endT').textContent=w<0?'A draw':me<0?P[w].name+' wins!':w===me?'The comb is yours!':P[w].name+' takes the comb';
+  const top=G.log.reduce((a,b)=>b.word.length>a.word.length?b:a);
+  $('endP').textContent=(won?'':'Nobody played a word for four turns, so the bigger hive wins. ')+(top.word?`Longest word: ${top.word}, by ${P[top.p].me&&me>=0?'you':P[top.p].name}.`:'');
+  $('words').innerHTML=P.map((p,k)=>`<ol class="p${k}" aria-label="${esc(p.name)}">${G.log.filter(l=>l.p===k&&l.word).map(l=>`<li><span>${l.word}</span><span>+${l.got}</span></li>`).join('')}</ol>`).join('');
+  ended();$('end').classList.remove('hidden');
+  if(me<0||w===me)[523,659,784,1047].forEach((f,i)=>tone(f,i*.12,.35));else [392,330,262].forEach((f,i)=>tone(f,i*.16,.35));
+}
+
+// ---- Starting, saving, menus ----
+function save(){if(!O&&G)store('game',G.winner===null?JSON.stringify({g:G,mode,lv}):null)}
+const seats=()=>mode==='two'?[{name:'Amber',me:true},{name:'Blue',me:true}]:[{name:'You',me:true},{name:level().name,ai:level()}];
+function open(){
+  gid++;idle=false;V=copy(G);path=[];sure=false;said='';
+  for(const id of ['start','online','end'])$(id).classList.add('hidden');
+  $('menu').textContent=O?'Leave':'Menu';
+  CELL.forEach((_,i)=>drawCell(i));drawSeats();next();
+}
+function fresh(){
+  const first=+store('first')||0;store('first',1-first);
+  G=newGame(Math.random()*2**31,first);P=seats();save();open();
+}
+const good=s=>s&&s.g&&Array.isArray(s.g.own)&&s.g.own.length===45&&Array.isArray(s.g.log)&&s.g.winner===null&&LEVELS.some(l=>l.id===s.lv);
+function menu(){
+  gid++;busy=true;$('menu').textContent='Menu';
+  for(const id of ['online','end'])$(id).classList.add('hidden');
+  $('start').classList.remove('hidden');
+  $('who').innerHTML=[['one','Computer'],['two','Two players']].map(([k,t])=>`<button data-who="${k}" aria-pressed="${mode===k}">${t}</button>`).join('');
+  $('lvBox').classList.toggle('hidden',mode!=='one');
+  $('lvs').innerHTML=LEVELS.map(l=>`<button data-lv="${l.id}" aria-pressed="${lv===l.id}">${l.name}</button>`).join('');
+  $('lvInfo').textContent=level().info+(store('beat-'+lv)?' You have beaten it.':'');
+  $('carry').classList.toggle('hidden',!good(load('game')));
+  $('carry').disabled=$('new').disabled=$('onl').disabled=!DICT;
+  if(DICT){$('new').textContent=good(load('game'))?'New game':'Play';$('new').className=good(load('game'))?'alt':'go'}
+}
+$('start').addEventListener('click',e=>{
+  const b=e.target.closest('[data-who],[data-lv]');if(!b)return;wake();
+  if(b.dataset.who)store('mode',mode=b.dataset.who);else store('lv',lv=b.dataset.lv);
+  menu();
+});
+$('new').onclick=()=>{wake();fresh()};
+$('carry').onclick=()=>{const s=load('game');if(!good(s))return menu();wake();G=s.g;mode=s.mode==='two'?'two':'one';lv=s.lv;P=seats();open()};
+$('again').onclick=()=>{wake();fresh()};
+$('change').onclick=menu;
+$('menu').onclick=()=>{if(O)lob.leave();else menu()};
+function ended(){
+  $('again').parentNode.classList.toggle('hidden',!!O);
+  $('endR').innerHTML=O?lob.readyHtml('Play again')+'<button class="alt" data-lob="leave">Leave</button>':'';
+}
+
+// ---- Online ----
+// Both browsers start from the same seed, so only the tiles of each word are sent. The host is amber.
+let lob=null,starter=0;
+const send=m=>{if(O)lob.send(m)};
+const other=()=>O.role==='host'?1:0;
+function online(seed,first){
+  G=newGame(seed,first);O.q=[];
+  P=['h0','h1'].map(id=>({name:id===O.me?'You':(lob.player(id)||{name:'Friend'}).name,me:id===O.me}));open();
+}
+function hostGame(){lob.begin();const seed=Math.floor(Math.random()*2**31),first=starter++%2;lob.send({t:'game',seed,first});online(seed,first)}
+// The friend's turns wait here until this screen has finished showing the one before. n is the turn each belongs to.
+function drain(){
+  if(!O||!O.q||!O.q.length||!G||G.winner!==null||G.turn!==other())return;
+  const m=O.q.shift();
+  if(m.n!==G.log.length)return drain();
+  if(m.t==='swap')return doSwap();
+  if(why(G,m.path))return drain();
+  idle=false;path=[...m.path];
+  drawPick();const id=gid,t=path;setTimeout(()=>{if(id===gid)doPlay(t)},650);
+}
+if(window.MGLobby)lob=MGLobby.create({
+  game:'sb',max:2,auto:true,nameKey:'sb-name',defName:'Player',
+  show(h){gid++;busy=true;for(const id of ['start','end'])$(id).classList.add('hidden');$('onCard').innerHTML=h;$('online').classList.remove('hidden')},
+  text:{title:'Spelling Bees',host:'Host a game',join:"Or join a friend's game:",thing:'game',share:'Play Spelling Bees with me.',
+    intro:'Each of you plays on your own phone or computer. One hosts and gets a code, and the other joins with it.'},
+  cls:{h:'h2',btn:'go',ghost:'alt',field:'fld',code:'fld code',big:'bigcode',err:'err',row:'row'},
+  onSession:s=>{O=s},onStart:hostGame,onAgain:hostGame,
+  onMessage:m=>{
+    if(m.t==='game'&&O.role==='guest')return online(m.seed|0,m.first?1:0);
+    if((m.t==='word'&&Array.isArray(m.path)||m.t==='swap')&&O.q&&O.q.length<20){O.q.push(m);if(idle)drain()}
+  },
+  onReady:ended,onEnd:()=>{gid++;busy=true;$('menu').textContent='Menu'},onBack:menu
+});
+else $('onl').classList.add('hidden');
+$('onl').onclick=()=>{wake();lob.menu()};
+
+// ---- The word list ----
+function getWords(){
+  const s=document.createElement('script');s.src='words.js';
+  s.onload=()=>{const w=parseWords(SB_WORDS);SB_WORDS=null;DICT=w.dict;LIST=w.list;if(!$('start').classList.contains('hidden'))menu();if(lob&&lob.invited&&!O)lob.menu()};
+  s.onerror=()=>{$('new').textContent='Could not load the words. Tap to try again';$('new').disabled=false;$('new').onclick=()=>location.reload()};
+  document.head.append(s);
+}
+G=newGame(7);P=seats();V=copy(G);CELL.forEach((_,i)=>drawCell(i));drawSeats();G=null;
+menu();getWords();
+</script>
+</body></html>
