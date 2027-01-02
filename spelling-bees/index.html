@@ -46,8 +46,8 @@ h1{font-size:22px;line-height:1.1;font-weight:700}
 .sel .top{transform:translateY(5px)}
 .sel .face{fill:#d9d3c4;stroke:#d9d3c4}
 .sel.w0 .face{fill:var(--t0);stroke:var(--c0)}.sel.w1 .face{fill:var(--t1);stroke:var(--c1)}
-.hit .face{stroke:#fff;stroke-dasharray:13 10;animation:crawl .8s linear infinite}
-@keyframes crawl{to{stroke-dashoffset:-23}}
+.cell{transition:opacity .15s}
+.hit{opacity:.35}
 .pop{animation:pop .32s ease-out}
 @keyframes pop{0%{transform:scale(.55)}65%{transform:scale(1.09)}}
 .cell:focus-visible{outline:none}.cell:focus-visible .face{stroke:#111}
@@ -93,7 +93,7 @@ footer{position:relative;display:flex;flex-direction:column;gap:8px;background:v
   #app{display:grid;grid-template:auto auto 1fr/minmax(0,1.1fr) minmax(0,1fr);max-width:960px;gap:8px 18px}
   #wrap{grid-area:1/1/4/2}.bar,#seats,footer{grid-column:2}footer{align-self:center}
 }
-@media(prefers-reduced-motion:reduce){.pop,.hit .face{animation:none}.top{transition:none}}
+@media(prefers-reduced-motion:reduce){.pop{animation:none}.top,.cell{transition:none}}
 </style><script src="../back.js" defer></script>
 </head><body>
 <svg id="meadow" viewBox="0 0 800 240" preserveAspectRatio="xMidYMax slice" aria-hidden="true"></svg>
