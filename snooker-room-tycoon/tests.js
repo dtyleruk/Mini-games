@@ -325,6 +325,11 @@ test('a perfect leg is six darts, and starts with a 180',()=>{
   const o=JSON.parse(JSON.stringify(S));delete o.honours;E.update(o);assert.deepEqual(o.honours,[]);day(o);
   const q=JSON.parse(JSON.stringify(S));delete q.maxes;q.honours=[{k:'max',n:180,name:'A',day:2},{k:'leg',n:4,name:'B',day:3},{k:'max',n:180,name:'A',day:5}];E.update(q);assert.deepEqual(q.maxes,[{name:'A',n:2,day:5}]);assert.equal(q.honours.length,1);
 });
+test('the two from 1979 turn back at the bus stop twice, and only then go',()=>{
+  const S=E.newClub('x',5,'tough','village'),q=S.oldq;S.cash=2e4;for(const k of[q.a,q.b]){S.folk=S.folk.filter(v=>v.look!==k||v.folk!=='senior');E.addRegular(S,'senior',k,50)}const r=E.lookFor(S,q.a);E.openUp(S);r.gripe='dear';assert(E.stubborn(S,r));
+  const seen=[];for(let d=0;d<90&&!r.gone;d++){r.love=Math.min(r.love,2);day(S);r.love=Math.min(r.love,2);r.gripe='dear';S.cash=2e4;E.nextDay(S);S.offer=null;if((q.back?.[0]||0)>seen.length){seen.push(S.day);assert(r.love>20&&!r.gone)}}
+  assert.equal(seen.length,2);assert(r.gone,'they can still be lost');assert(S.tales.find(t=>t.k==='old').lines.some(l=>/bus stop/.test(l[1])));q.done=1;assert(!E.stubborn(S,r));
+});
 test('every table and lane keeps its last frames, and who won them',()=>{
   const S=start(41);fair(S);S.cash=9000;for(let r=0,p=0;r<4&&!p;r++)for(let z=0;z<9&&!p;z++)for(let x=0;x<12&&!p;x++)if(!E.blocked(S,'darts',x,z,r)){p=1;E.buy(S,'darts',x,z,r)}
   E.openUp(S);S.rep=60;let n=0;E.setHook(t=>{if(t==='frame')n++});for(let d=0;d<6;d++){day(S);E.nextDay(S);S.offer=null;S.rep=60;S.cash=9000;upkeep(S)}E.setHook(()=>{});
